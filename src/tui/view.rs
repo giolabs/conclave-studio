@@ -217,6 +217,11 @@ fn grey_zones(app: &App, f: &mut Frame, area: Rect) {
         left,
         &mut st,
     );
+    grey_detail(app, f, right);
+}
+
+/// Right pane of the grey-zones view: the selected zone in its document, and how to resolve it.
+fn grey_detail(app: &App, f: &mut Frame, right: Rect) {
     let g = &app.grey[app.sel_grey];
     let r = &app.rows[g.row];
     let mut text = vec![Line::from(vec![Span::styled(format!("{} ", r.doc.id.clone().unwrap_or_default()), Style::new().bold()), Span::styled(r.doc.path.clone(), Style::new().fg(DIM))]), Line::from("")];

@@ -120,8 +120,8 @@ fn section_key(heading: &str) -> String {
     heading.trim().to_ascii_lowercase()
 }
 
-pub fn parse(path: &str, raw: &str) -> Doc {
-    let (fm_raw, body_raw) = split_frontmatter(raw);
+/// Frontmatter keys with their values flattened to strings; invalid YAML yields an empty map.
+fn parse_frontmatter(fm_raw: &str) -> BTreeMap<String, String> {
     let mut frontmatter = BTreeMap::new();
     if !fm_raw.trim().is_empty()
         && let Ok(serde_yaml::Value::Mapping(map)) = serde_yaml::from_str::<serde_yaml::Value>(fm_raw)
@@ -132,6 +132,27 @@ pub fn parse(path: &str, raw: &str) -> Doc {
             }
         }
     }
+    frontmatter
+}
+
+/// Files a body bullet under the section it belongs to (open questions or rules).
+fn push_bullet(doc: &mut Doc, section: &str, line: &str, item: &str, lineno: usize) {
+    match section {
+        // Indented bullets under a question are its options (`  - a) ...`), not questions.
+        "open questions" if !line.starts_with([' ', '\t']) => {
+            let lower = item.to_ascii_lowercase();
+            if !(lower.starts_with("[x]")) {
+                doc.open_questions.push(format!("L{lineno}: {}", item.trim_start_matches("[ ]").trim()));
+            }
+        }
+        "rules" => doc.rules.push(item.to_string()),
+        _ => {}
+    }
+}
+
+pub fn parse(path: &str, raw: &str) -> Doc {
+    let (fm_raw, body_raw) = split_frontmatter(raw);
+    let frontmatter = parse_frontmatter(fm_raw);
     let body = strip_comments(body_raw);
     // 1-based line number of the body's first line inside the file.
     let offset = if fm_raw.is_empty() && !raw.starts_with("---") { 1 } else { fm_raw.lines().count() + 3 };
@@ -168,17 +189,7 @@ pub fn parse(path: &str, raw: &str) -> Doc {
         }
         let bullet = t.strip_prefix("- ").or_else(|| t.strip_prefix("* "));
         if let Some(item) = bullet {
-            match section.as_str() {
-                // Indented bullets under a question are its options (`  - a) ...`), not questions.
-                "open questions" if !line.starts_with([' ', '\t']) => {
-                    let lower = item.to_ascii_lowercase();
-                    if !(lower.starts_with("[x]")) {
-                        doc.open_questions.push(format!("L{lineno}: {}", item.trim_start_matches("[ ]").trim()));
-                    }
-                }
-                "rules" => doc.rules.push(item.to_string()),
-                _ => {}
-            }
+            push_bullet(&mut doc, &section, line, item, lineno);
         }
     }
 

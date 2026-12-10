@@ -224,7 +224,18 @@ fn openspec(root: &Path, s: &Spec, adrs: &[Adr], capability: &str, date: &str) -
     p.dir = format!("openspec/changes/{change}");
     let existing = root.join("openspec/specs").join(capability).join("spec.md").exists();
     let m = marker(&s.id);
+    openspec_checks(s, capability, existing, &mut p);
+    p.files.push(File { path: format!("{}/.openspec.yaml", p.dir), body: format!("# {m}\nschema: spec-driven\ncreated: {date}\n") });
+    p.files.push(File { path: format!("{}/proposal.md", p.dir), body: openspec_proposal(s, adrs, capability, existing, &m) });
+    p.files.push(File { path: format!("{}/specs/{capability}/spec.md", p.dir), body: openspec_spec_delta(s, existing, &m) });
+    p.files.push(File { path: format!("{}/tasks.md", p.dir), body: openspec_tasks(s, &m) });
+    if !adrs.is_empty() {
+        p.files.push(File { path: format!("{}/design.md", p.dir), body: openspec_design(adrs, &m) });
+    }
+    p
+}
 
+fn openspec_checks(s: &Spec, capability: &str, existing: bool, p: &mut Plan) {
     // dist/core/validation/constants.js: MIN/MAX_WHY_SECTION_LENGTH, MAX_REQUIREMENT_TEXT_LENGTH, MIN_PURPOSE_LENGTH.
     let why_len = s.why.chars().count();
     if !(50..=1000).contains(&why_len) {
@@ -248,7 +259,12 @@ fn openspec(root: &Path, s: &Spec, adrs: &[Adr], capability: &str, date: &str) -
     if !existing && s.why.chars().count() < 50 {
         p.errors.push("new capability: `## Purpose` (taken from Why) needs 50 characters or more".into());
     }
+    if s.tasks.is_empty() {
+        p.errors.push("`## Tasks` is empty; OpenSpec tracks progress with the tasks.md checkboxes".into());
+    }
+}
 
+fn openspec_proposal(s: &Spec, adrs: &[Adr], capability: &str, existing: bool, m: &str) -> String {
     let what = {
         let mut w = bullets(&s.scope);
         if !s.business_rules.is_empty() {
@@ -271,12 +287,14 @@ fn openspec(root: &Path, s: &Spec, adrs: &[Adr], capability: &str, date: &str) -
     } else {
         format!("- Source: conclave {}\n- Decisions: {} (see design.md)\n", s.id, adrs.iter().map(|a| a.id.as_str()).collect::<Vec<_>>().join(", "))
     };
-    let proposal = format!(
+    format!(
         "# Proposal: {title}\n\n{m}\n\n## Why\n\n{why}\n\n## What Changes\n\n{what}\n## Capabilities\n\n### New Capabilities\n{new_caps}\n### Modified Capabilities\n{mod_caps}\n## Impact\n\n{impact}",
         title = s.title,
         why = s.why,
-    );
+    )
+}
 
+fn openspec_spec_delta(s: &Spec, existing: bool, m: &str) -> String {
     let mut spec = format!("# Spec Delta\n\n{m}\n\n");
     if !existing {
         spec.push_str(&format!("## Purpose\n\n{}\n\n", one_line(&s.why)));
@@ -288,23 +306,15 @@ fn openspec(root: &Path, s: &Spec, adrs: &[Adr], capability: &str, date: &str) -
             spec.push_str(&format!("\n#### Scenario: {}\n{}", sc.name, sc.raw));
         }
     }
+    spec
+}
 
+fn openspec_tasks(s: &Spec, m: &str) -> String {
     let mut tasks = format!("# Tasks\n\n{m}\n\n## 1. {}\n\n", s.title);
     for (i, t) in s.tasks.iter().enumerate() {
         tasks.push_str(&format!("- [ ] 1.{} {t}\n", i + 1));
     }
-    if s.tasks.is_empty() {
-        p.errors.push("`## Tasks` is empty; OpenSpec tracks progress with the tasks.md checkboxes".into());
-    }
-
-    p.files.push(File { path: format!("{}/.openspec.yaml", p.dir), body: format!("# {m}\nschema: spec-driven\ncreated: {date}\n") });
-    p.files.push(File { path: format!("{}/proposal.md", p.dir), body: proposal });
-    p.files.push(File { path: format!("{}/specs/{capability}/spec.md", p.dir), body: spec });
-    p.files.push(File { path: format!("{}/tasks.md", p.dir), body: tasks });
-    if !adrs.is_empty() {
-        p.files.push(File { path: format!("{}/design.md", p.dir), body: openspec_design(adrs, &m) });
-    }
-    p
+    tasks
 }
 
 fn openspec_design(adrs: &[Adr], m: &str) -> String {
@@ -378,37 +388,8 @@ fn spec_kit(root: &Path, s: &Spec, adrs: &[Adr], date: &str) -> Plan {
     let branch = p.dir.trim_start_matches("specs/").to_string();
     let m = marker(&s.id);
     check_requirements(s, &mut p.errors);
-
-    let mut stories = String::new();
-    let mut fr = String::new();
-    let mut sc = String::new();
-    let mut n_sc = 0;
-    for (i, r) in s.requirements.iter().enumerate() {
-        stories.push_str(&format!("### User Story {n} - {name} (Priority: P{n})\n\n{text}\n\n**Acceptance Scenarios**:\n\n", n = i + 1, name = r.name, text = one_line(&r.text)));
-        for (j, scn) in r.scenarios.iter().enumerate() {
-            let steps: Vec<String> = scn.steps.iter().map(|(k, t)| format!("{} {t}", speckit_step(k))).collect();
-            stories.push_str(&format!("{}. {}\n", j + 1, steps.join(", ")));
-            if let Some((_, then)) = scn.steps.iter().find(|(k, _)| k == "THEN") {
-                n_sc += 1;
-                sc.push_str(&format!("- **SC-{n_sc:03}**: {}: {then}\n", scn.name));
-            }
-        }
-        stories.push_str("\n---\n\n");
-        fr.push_str(&format!("- **FR-{:03}**: {}\n", i + 1, one_line(&r.text)));
-    }
-    for (k, br) in s.business_rules.iter().enumerate() {
-        fr.push_str(&format!("- **FR-{:03}**: {br}\n", s.requirements.len() + k + 1));
-    }
-    let mut assumptions = String::new();
-    for x in &s.scope {
-        assumptions.push_str(&format!("- In scope: {x}\n"));
-    }
-    for x in &s.non_goals {
-        assumptions.push_str(&format!("- Out of scope: {x}\n"));
-    }
-    if !adrs.is_empty() {
-        assumptions.push_str(&format!("- Architecture decisions: {} (see research.md)\n", adrs.iter().map(|a| a.id.as_str()).collect::<Vec<_>>().join(", ")));
-    }
+    let (stories, fr, sc, n_sc) = speckit_requirements(s);
+    let assumptions = speckit_assumptions(s, adrs);
     if n_sc == 0 {
         p.errors.push("Spec Kit requires `## Success Criteria`: no scenario has a THEN step".into());
     }
@@ -429,29 +410,104 @@ fn spec_kit(root: &Path, s: &Spec, adrs: &[Adr], date: &str) -> Plan {
     p.files.push(File { path: format!("{}/spec.md", p.dir), body: spec });
     p.files.push(File { path: format!("{}/tasks.md", p.dir), body: tasks });
     if !adrs.is_empty() {
-        // templates/commands/plan.md, Phase 0: research.md with Decision / Rationale / Alternatives considered.
-        let mut r = format!("# Research: {}\n\n{m}\n", s.title);
-        for a in adrs {
-            r.push_str(&format!(
-                "\n## {}: {}\n\n- **Decision**: {}\n- **Rationale**: {}\n- **Alternatives considered**: {}\n- **Source**: `{}`\n",
-                a.id,
-                a.title,
-                a.decision,
-                a.context.join("; "),
-                if a.alternatives.is_empty() { "none recorded".into() } else { a.alternatives.join("; ") },
-                a.path
-            ));
-        }
-        p.files.push(File { path: format!("{}/research.md", p.dir), body: r });
+        p.files.push(File { path: format!("{}/research.md", p.dir), body: speckit_research(s, adrs, &m) });
     }
     p
+}
+
+/// User stories, functional requirements, success criteria and how many criteria there are.
+fn speckit_requirements(s: &Spec) -> (String, String, String, usize) {
+    let mut stories = String::new();
+    let mut fr = String::new();
+    let mut sc = String::new();
+    let mut n_sc = 0;
+    for (i, r) in s.requirements.iter().enumerate() {
+        stories.push_str(&format!("### User Story {n} - {name} (Priority: P{n})\n\n{text}\n\n**Acceptance Scenarios**:\n\n", n = i + 1, name = r.name, text = one_line(&r.text)));
+        for (j, scn) in r.scenarios.iter().enumerate() {
+            let steps: Vec<String> = scn.steps.iter().map(|(k, t)| format!("{} {t}", speckit_step(k))).collect();
+            stories.push_str(&format!("{}. {}\n", j + 1, steps.join(", ")));
+            if let Some((_, then)) = scn.steps.iter().find(|(k, _)| k == "THEN") {
+                n_sc += 1;
+                sc.push_str(&format!("- **SC-{n_sc:03}**: {}: {then}\n", scn.name));
+            }
+        }
+        stories.push_str("\n---\n\n");
+        fr.push_str(&format!("- **FR-{:03}**: {}\n", i + 1, one_line(&r.text)));
+    }
+    for (k, br) in s.business_rules.iter().enumerate() {
+        fr.push_str(&format!("- **FR-{:03}**: {br}\n", s.requirements.len() + k + 1));
+    }
+    (stories, fr, sc, n_sc)
+}
+
+fn speckit_assumptions(s: &Spec, adrs: &[Adr]) -> String {
+    let mut assumptions = String::new();
+    for x in &s.scope {
+        assumptions.push_str(&format!("- In scope: {x}\n"));
+    }
+    for x in &s.non_goals {
+        assumptions.push_str(&format!("- Out of scope: {x}\n"));
+    }
+    if !adrs.is_empty() {
+        assumptions.push_str(&format!("- Architecture decisions: {} (see research.md)\n", adrs.iter().map(|a| a.id.as_str()).collect::<Vec<_>>().join(", ")));
+    }
+    assumptions
+}
+
+fn speckit_research(s: &Spec, adrs: &[Adr], m: &str) -> String {
+    // templates/commands/plan.md, Phase 0: research.md with Decision / Rationale / Alternatives considered.
+    let mut r = format!("# Research: {}\n\n{m}\n", s.title);
+    for a in adrs {
+        r.push_str(&format!(
+            "\n## {}: {}\n\n- **Decision**: {}\n- **Rationale**: {}\n- **Alternatives considered**: {}\n- **Source**: `{}`\n",
+            a.id,
+            a.title,
+            a.decision,
+            a.context.join("; "),
+            if a.alternatives.is_empty() { "none recorded".into() } else { a.alternatives.join("; ") },
+            a.path
+        ));
+    }
+    r
 }
 
 // ---------------------------------------------------------------- GSD Core 1.24.0
 
 fn gsd(root: &Path, s: &Spec, adrs: &[Adr], phase: Option<u32>, date: &str) -> Plan {
     let mut p = Plan { framework: "gsd".into(), ..Default::default() };
-    let phases = ".planning/phases";
+    let (num, nn) = gsd_phase_dir(root, s, phase, &mut p);
+    let m = marker(&s.id);
+    check_requirements(s, &mut p.errors);
+    let mut why = s.why.lines().map(str::trim).filter(|l| !l.is_empty());
+    let goal = why.next().unwrap_or_default().to_string();
+    let background: Vec<&str> = why.collect();
+    if goal.is_empty() {
+        p.errors.push("GSD requires `## Goal`: `## Why` is empty".into());
+    }
+    if s.scope.is_empty() {
+        p.errors.push("GSD requires `**In scope:**` in `## Boundaries`: `## Scope` is empty".into());
+    }
+    let (reqs, criteria) = gsd_requirements(s);
+    let constraints = gsd_constraints(s, adrs);
+    let out_of_scope = if s.non_goals.is_empty() { "- None listed in the source spec.\n".to_string() } else { bullets(&s.non_goals) };
+    let body = format!(
+        "# Phase {num}: {title} — Specification\n\n**Created:** {date}\n**Requirements:** {n} locked\n\n{m}\n\n## Goal\n\n{goal}\n\n## Background\n\n{background}\n\n## Requirements\n\n{reqs}\n## Boundaries\n\n**In scope:**\n{scope}\n**Out of scope:**\n{out_of_scope}\n## Constraints\n\n{constraints}\n## Acceptance Criteria\n\n{criteria}\n---\n\n*Phase: {dir}*\n*Spec exported from conclave {id} on {date}*\n",
+        title = s.title,
+        n = s.requirements.len(),
+        background = if background.is_empty() { format!("See conclave {}.", s.id) } else { background.join("\n") },
+        scope = bullets(&s.scope),
+        dir = p.dir.trim_start_matches(&format!("{GSD_PHASES}/")),
+        id = s.id,
+    );
+    p.files.push(File { path: format!("{}/{nn}-SPEC.md", p.dir), body });
+    p
+}
+
+const GSD_PHASES: &str = ".planning/phases";
+
+/// Picks the phase number and sets `p.dir`; returns the number and its two-digit form.
+fn gsd_phase_dir(root: &Path, s: &Spec, phase: Option<u32>, p: &mut Plan) -> (u64, String) {
+    let phases = GSD_PHASES;
     let prev = find_marked(root, phases, "-SPEC.md", &s.id);
     let num = match (phase, &prev) {
         (Some(n), _) => n as u64,
@@ -470,18 +526,11 @@ fn gsd(root: &Path, s: &Spec, adrs: &[Adr], phase: Option<u32>, date: &str) -> P
     if phase.is_none() && prev.is_none() {
         p.warnings.push(format!("GSD: phase {num} is new; add it to `.planning/ROADMAP.md` or pass `--phase N` to use an existing one"));
     }
-    let m = marker(&s.id);
-    check_requirements(s, &mut p.errors);
-    let mut why = s.why.lines().map(str::trim).filter(|l| !l.is_empty());
-    let goal = why.next().unwrap_or_default().to_string();
-    let background: Vec<&str> = why.collect();
-    if goal.is_empty() {
-        p.errors.push("GSD requires `## Goal`: `## Why` is empty".into());
-    }
-    if s.scope.is_empty() {
-        p.errors.push("GSD requires `**In scope:**` in `## Boundaries`: `## Scope` is empty".into());
-    }
+    (num, nn)
+}
 
+/// Numbered requirements with their acceptance scenarios, and the acceptance-criteria checklist.
+fn gsd_requirements(s: &Spec) -> (String, String) {
     let mut reqs = String::new();
     let mut criteria = String::new();
     for (i, r) in s.requirements.iter().enumerate() {
@@ -499,6 +548,10 @@ fn gsd(root: &Path, s: &Spec, adrs: &[Adr], phase: Option<u32>, date: &str) -> P
             criteria.push_str(&format!("- [ ] {} exits 0\n", v.trim()));
         }
     }
+    (reqs, criteria)
+}
+
+fn gsd_constraints(s: &Spec, adrs: &[Adr]) -> String {
     let mut constraints = String::new();
     for br in &s.business_rules {
         constraints.push_str(&format!("- {br}\n"));
@@ -511,18 +564,7 @@ fn gsd(root: &Path, s: &Spec, adrs: &[Adr], phase: Option<u32>, date: &str) -> P
     if constraints.is_empty() {
         constraints = "No additional constraints beyond standard project conventions.\n".into();
     }
-    let out_of_scope = if s.non_goals.is_empty() { "- None listed in the source spec.\n".to_string() } else { bullets(&s.non_goals) };
-    let body = format!(
-        "# Phase {num}: {title} — Specification\n\n**Created:** {date}\n**Requirements:** {n} locked\n\n{m}\n\n## Goal\n\n{goal}\n\n## Background\n\n{background}\n\n## Requirements\n\n{reqs}\n## Boundaries\n\n**In scope:**\n{scope}\n**Out of scope:**\n{out_of_scope}\n## Constraints\n\n{constraints}\n## Acceptance Criteria\n\n{criteria}\n---\n\n*Phase: {dir}*\n*Spec exported from conclave {id} on {date}*\n",
-        title = s.title,
-        n = s.requirements.len(),
-        background = if background.is_empty() { format!("See conclave {}.", s.id) } else { background.join("\n") },
-        scope = bullets(&s.scope),
-        dir = p.dir.trim_start_matches(&format!("{phases}/")),
-        id = s.id,
-    );
-    p.files.push(File { path: format!("{}/{nn}-SPEC.md", p.dir), body });
-    p
+    constraints
 }
 
 /// Translate and validate. `capability` only matters for OpenSpec.
