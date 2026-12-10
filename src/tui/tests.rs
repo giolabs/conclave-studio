@@ -6,13 +6,26 @@ const ADR: &str = "---\nkind: adr\nid: ADR-0001\nstatus: proposed\nversion: 0.1.
 struct Repo(PathBuf);
 impl Drop for Repo {
     fn drop(&mut self) {
-        let _ = std::fs::remove_dir_all(&self.0);
+        // A second panic while unwinding would abort the test run and hide the original failure.
+        if let Err(e) = remove_tree(&self.0)
+            && !std::thread::panicking()
+        {
+            panic!("could not clean up {}: {e}", self.0.display());
+        }
+    }
+}
+
+/// Removes a test directory; a directory that is already gone counts as removed.
+fn remove_tree(dir: &std::path::Path) -> std::io::Result<()> {
+    match std::fs::remove_dir_all(dir) {
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(()),
+        other => other,
     }
 }
 
 fn repo(name: &str, with_config: bool) -> Repo {
     let root = std::env::temp_dir().join(format!("conclave-tui-{name}-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&root);
+    remove_tree(&root).unwrap();
     std::fs::create_dir_all(root.join("docs/adr")).unwrap();
     std::fs::create_dir_all(root.join(".git")).unwrap();
     std::fs::write(root.join(".git/HEAD"), "ref: refs/heads/main\n").unwrap();
