@@ -1,0 +1,7 @@
+//! Conclave Studio backend (ADR-0003): bot runtimes, the `BotEvent` stream and the pipeline.
+//!
+//! Each runtime adapter turns its CLI's output into [`event::BotEvent`]s, so the UI never
+//! knows which runtime produced an event (R-0003-4).
+
+pub mod claude_adapter;
+pub mod event;
