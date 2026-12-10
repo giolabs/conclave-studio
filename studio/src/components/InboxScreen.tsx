@@ -6,7 +6,7 @@ import { ROLES, ago } from "../lib/format";
 import type { Activity, InboxItem, Role } from "../lib/types";
 import { Avatar } from "./Avatar";
 import { Approval } from "./BotScreen";
-import { DecisionBar, QuestionCard, VerifyPanel } from "./Decide";
+import { DecisionBar, ImpactPanel, QuestionCard, ReadyPanel, VerifyPanel } from "./Decide";
 import { SearchField, Toolbar } from "./Toolbar";
 import { Pill, Segmented } from "./ui";
 
@@ -132,6 +132,8 @@ function Detail({ item, now, onOpen, onDone }: { item: InboxItem; now: number; o
                 ))}
               </section>
             )}
+            <ImpactPanel impact={item.impact} />
+            <ReadyPanel clear={item.sections[0]} total={item.sections[1]} />
             <VerifyPanel id={item.card.id} commands={item.verify} />
           </aside>
         )}

@@ -11,6 +11,7 @@ pub mod codex_adapter;
 pub mod codex_protocol;
 pub mod dispatch;
 pub mod event;
+pub mod impact;
 pub mod inbox;
 pub mod library;
 pub mod pipeline;

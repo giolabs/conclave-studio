@@ -51,6 +51,13 @@ export interface Question {
   options: Opt[];
 }
 
+/** One line of "If you accept": what accepting a document changes. */
+export interface Impact {
+  id: string;
+  effect: "status" | "unblocks" | "replaces" | "warning";
+  note: string;
+}
+
 export interface InboxItem {
   card: BoardCard;
   author: Role;
@@ -58,6 +65,9 @@ export interface InboxItem {
   errors: string[];
   verify: string[];
   since_ms: number | null;
+  impact: Impact[];
+  /** [sections without grey zones, sections]. */
+  sections: [number, number];
 }
 
 export type Kind = "idea" | "adr" | "spec" | "sprint";
@@ -83,6 +93,7 @@ export interface DocumentView {
   errors: string[];
   grey_zones: number;
   versions: Version[];
+  impact: Impact[];
 }
 
 export interface Outcome {

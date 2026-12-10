@@ -3,6 +3,7 @@
 //! click; `accept` also needs the native confirmation the app shows first (R-0003-5).
 
 use crate::board::{self, BoardCard};
+use crate::impact::{self, Impact};
 use crate::pipeline::log::{Decision, HandoffLog};
 use crate::pipeline::{Card, Handoff, Role, Stage, Step, advance};
 use anyhow::{Context, Result, bail};
@@ -24,6 +25,10 @@ pub struct InboxItem {
     /// The ADR's Verify commands, for `conclave check <ID>`.
     pub verify: Vec<String>,
     pub since_ms: Option<u64>,
+    /// What accepting changes ("If you accept").
+    pub impact: Vec<Impact>,
+    /// (sections without grey zones, sections), for the "ready to accept" bar.
+    pub sections: (usize, usize),
 }
 
 /// Cards held by the PO, oldest handoff first, each with its open questions.
@@ -40,11 +45,20 @@ fn item(root: &Path, idx: &Index, handoffs: &[Handoff], card: BoardCard) -> Resu
     let last = handoffs.iter().rev().find(|h| h.artifact == card.id && h.to == Role::Po);
     let author = card.implementer.or(last.map(|h| h.from)).unwrap_or(Role::TechLead);
     // Tasks waiting for review have no document of their own.
-    let (questions, errors, verify) = match lookup(idx, &card.id) {
-        Some(d) => (grey::questions(&read(root, d)?), lint::check(d).errors, d.verify.clone()),
-        None => (vec![], vec![], vec![]),
+    let Some(d) = lookup(idx, &card.id) else {
+        return Ok(InboxItem { since_ms: last.map(|h| h.at_ms), author, questions: vec![], errors: vec![], verify: vec![], impact: vec![], sections: (0, 0), card });
     };
-    Ok(InboxItem { since_ms: last.map(|h| h.at_ms), author, questions, errors, verify, card })
+    let raw = read(root, d)?;
+    Ok(InboxItem {
+        since_ms: last.map(|h| h.at_ms),
+        author,
+        questions: grey::questions(&raw),
+        errors: lint::check(d).errors,
+        verify: d.verify.clone(),
+        impact: impact::of(idx, d),
+        sections: grey::section_stats(&raw),
+        card,
+    })
 }
 
 /// Answer a grey zone: the question line becomes `- [x] ... → b) ...` in the file (BR-3), and the

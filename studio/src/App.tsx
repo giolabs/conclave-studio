@@ -15,10 +15,11 @@ import { TeamScreen } from "./components/TeamScreen";
 import { NewIdea, SearchField, Toolbar } from "./components/Toolbar";
 import { ApiContext, tauriApi } from "./lib/api";
 import * as backend from "./lib/backend";
+import { Segmented } from "./components/ui";
 import { type Bots, reduce } from "./lib/bots";
 import { sampleApi } from "./lib/sampleApi";
 import { SAMPLE_BOARD, SAMPLE_NOW } from "./lib/sample";
-import type { Board, Role } from "./lib/types";
+import type { Board, DocRow, Role } from "./lib/types";
 
 interface Opened {
   path: string;
@@ -76,6 +77,16 @@ function useSearch(): [boolean, (open: boolean) => void] {
   return [searching, setSearching];
 }
 
+/** The sprint the board names in its summary: the active one, if the repo has one. */
+function useActiveSprint(cards: number): DocRow | undefined {
+  const [sprint, setSprint] = useState<DocRow | undefined>();
+  useEffect(() => {
+    // A repo that cannot list its documents still shows its board, just without the sprint.
+    api.documents().then((docs) => setSprint(docs.find((d) => d.kind === "sprint" && d.status === "active")), () => setSprint(undefined));
+  }, [cards]);
+  return sprint;
+}
+
 type View = { screen: Screen } | { document: string } | { bot: Role };
 
 const api = backend.inTauri() ? tauriApi : sampleApi();
@@ -102,6 +113,8 @@ export default function App() {
     );
   }, []);
   const [searching, setSearching] = useSearch();
+  const [layout, setLayout] = useState<"board" | "list">("board");
+  const sprint = useActiveSprint(opened?.board.cards.length ?? 0);
   const [now, setNow] = useState(() => (backend.inTauri() ? Date.now() : SAMPLE_NOW));
 
   useEffect(() => {
@@ -148,7 +161,7 @@ export default function App() {
         {"bot" in view ? (
           <BotScreen key={view.bot} role={view.bot} live={bots[view.bot]} cards={opened.board.cards} activity={opened.board.activity} now={now} onSetup={() => setSetup(true)} />
         ) : "document" in view ? (
-          <DocumentScreen key={view.document} id={view.document} />
+          <DocumentScreen key={view.document} id={view.document} bots={bots} />
         ) : view.screen === "inbox" ? (
           <InboxScreen now={now} onOpen={open} bots={bots} activity={opened.board.activity} />
         ) : view.screen === "documents" ? (
@@ -161,7 +174,8 @@ export default function App() {
           <FlowScreen activity={opened.board.activity} bots={bots} now={now} repo={repo} pending={inbox} onOpen={open} onInbox={() => setView({ screen: "inbox" })} onPauseAll={pauseAll} />
         ) : (
           <main className="flex min-w-0 flex-1 flex-col">
-            <Toolbar title="Team board" breadcrumb={repo}>
+            <Toolbar title="Team board" breadcrumb={sprint ? `${repo} / ${sprint.id}` : repo}>
+              <Segmented label="Layout" value={layout} onChange={setLayout} options={[["board", "Board"], ["list", "List"]]} />
               <SearchField />
               <NewIdea onClick={() => document.getElementById("composer")?.focus()} />
             </Toolbar>
@@ -171,7 +185,7 @@ export default function App() {
               </p>
             )}
             <div className="flex min-h-0 flex-1">
-              <BoardView cards={opened.board.cards} onOpen={open} bots={bots} />
+              <BoardView cards={opened.board.cards} onOpen={open} bots={bots} layout={layout} sprint={sprint} now={now} />
               <ActivityFeed activity={opened.board.activity} now={now} bots={bots} onSend={(text) => api.runBot("pm", text)} />
             </div>
           </main>

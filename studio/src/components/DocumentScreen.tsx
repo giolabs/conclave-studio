@@ -3,7 +3,9 @@ import { useCallback, useEffect, useState } from "react";
 import Markdown from "react-markdown";
 import { ACCEPTABLE_FROM, useApi } from "../lib/api";
 import type { DocumentView } from "../lib/types";
-import { DecisionBar, VerifyPanel } from "./Decide";
+import type { Bots } from "../lib/bots";
+import { AskBot, authorOf } from "./AskBot";
+import { DecisionBar, ImpactPanel, VerifyPanel } from "./Decide";
 import { Toolbar } from "./Toolbar";
 import { Pill, Segmented } from "./ui";
 
@@ -66,7 +68,7 @@ function Body({ doc, mode, diff }: { doc: DocumentView; mode: Mode; diff: string
   );
 }
 
-export function DocumentScreen({ id }: { id: string }) {
+export function DocumentScreen({ id, bots = {} }: { id: string; bots?: Bots }) {
   const api = useApi();
   const [doc, setDoc] = useState<DocumentView | null>(null);
   const [mode, setMode] = useState<Mode>("rendered");
@@ -101,14 +103,18 @@ export function DocumentScreen({ id }: { id: string }) {
         <span className="flex-1" />
         {doc.grey_zones > 0 && <Pill tone="needs-po">{`${doc.grey_zones} grey zone${doc.grey_zones === 1 ? "" : "s"}`}</Pill>}
       </div>
-      <div className="flex min-h-0 flex-1 gap-8 overflow-y-auto px-6 py-[22px]">
-        <article className="max-w-[720px] min-w-0 flex-1">
-          <Body doc={doc} mode={mode} diff={diff} />
-        </article>
-        <aside className="sticky top-0 flex w-[220px] shrink-0 flex-col gap-[18px] self-start">
-          {mode === "rendered" && <Outline body={doc.body} />}
-          <VerifyPanel id={doc.id} commands={doc.verify} />
-        </aside>
+      <div className="flex min-h-0 flex-1">
+        <div className="flex min-w-0 flex-1 gap-8 overflow-y-auto px-6 py-[22px]">
+          <article className="max-w-[720px] min-w-0 flex-1">
+            <Body doc={doc} mode={mode} diff={diff} />
+          </article>
+          <aside className="sticky top-0 flex w-[200px] shrink-0 flex-col gap-[18px] self-start">
+            {mode === "rendered" && <Outline body={doc.body} />}
+            <ImpactPanel impact={doc.impact} />
+            <VerifyPanel id={doc.id} commands={doc.verify} />
+          </aside>
+        </div>
+        <AskBot doc={doc} live={bots[authorOf(doc)]} />
       </div>
       {acceptable && <DecisionBar id={doc.id} canAccept={blockedBy === null} blockedBy={blockedBy} pending={0} onDone={load} />}
     </main>

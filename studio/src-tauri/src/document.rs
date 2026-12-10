@@ -1,6 +1,7 @@
 //! Document detail: the parsed document, its status steps and its versions from git history.
 //! Git runs as a local subprocess; Studio opens no sockets (R-0003-8).
 
+use crate::impact::{self, Impact};
 use crate::inbox::find;
 use anyhow::{Context, Result, bail};
 use conclave::doc::{Kind, split_frontmatter};
@@ -38,6 +39,8 @@ pub struct DocumentView {
     pub grey_zones: usize,
     /// Newest first. Empty when the repo has no git history for the file.
     pub versions: Vec<Version>,
+    /// What accepting changes ("If you accept"). Empty when it is not waiting for that.
+    pub impact: Vec<Impact>,
 }
 
 pub fn view(root: &Path, id: &str) -> Result<DocumentView> {
@@ -62,6 +65,7 @@ pub fn view(root: &Path, id: &str) -> Result<DocumentView> {
         grey_zones: report.blockers.len(),
         errors: report.errors,
         versions: versions(root, &d.path)?,
+        impact: impact::of(&idx, d),
         source,
     })
 }
