@@ -4,6 +4,9 @@ import { useApi } from "../lib/api";
 import { ROLES, ago } from "../lib/format";
 import type { InboxItem } from "../lib/types";
 import { Avatar } from "./Avatar";
+import type { Bots } from "../lib/bots";
+import type { Role } from "../lib/types";
+import { Approval } from "./BotScreen";
 import { DecisionBar, QuestionCard, VerifyPanel } from "./Decide";
 import { Toolbar } from "./Toolbar";
 
@@ -85,7 +88,20 @@ function Detail({ item, onOpen, onDone }: { item: InboxItem; onOpen: (id: string
   );
 }
 
-export function InboxScreen({ now, onOpen }: { now: number; onOpen: (id: string) => void }) {
+/** Bots waiting for a yes or no before a tool call. */
+function Approvals({ bots, onError }: { bots: Bots; onError: (e: string) => void }) {
+  const waiting = (Object.entries(bots) as [Role, NonNullable<Bots[Role]>][]).filter(([, b]) => b.approval);
+  if (waiting.length === 0) return null;
+  return (
+    <section aria-label="Approvals" className="flex flex-col gap-2 border-b border-line px-6 py-3">
+      {waiting.map(([role, live]) => (
+        <Approval key={role} role={role} live={live} onError={onError} />
+      ))}
+    </section>
+  );
+}
+
+export function InboxScreen({ now, onOpen, bots = {} }: { now: number; onOpen: (id: string) => void; bots?: Bots }) {
   const api = useApi();
   const [items, setItems] = useState<InboxItem[] | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
@@ -99,6 +115,7 @@ export function InboxScreen({ now, onOpen }: { now: number; onOpen: (id: string)
     <main className="flex min-w-0 flex-1 flex-col">
       <Toolbar title="Decision inbox" breadcrumb={`${items?.length ?? 0} pending · only you can accept`} />
       {error && <p role="alert" className="bg-bad-soft px-6 py-1.5 text-xs text-bad">{error}</p>}
+      <Approvals bots={bots} onError={setError} />
       <div className="flex min-h-0 flex-1">
         <section aria-label="Needs your decision" className="w-[330px] shrink-0 overflow-y-auto border-r border-line">
           <h2 className="flex gap-1.5 px-4 pt-3.5 pb-1.5 text-[11px] font-semibold text-ink-3">

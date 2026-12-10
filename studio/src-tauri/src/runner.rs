@@ -4,6 +4,7 @@
 //! A run is one turn. It ends with exactly one `TurnCompleted`: the runtime's own, or one with
 //! `ok: false` and the reason when the CLI is missing, exits early or is stopped (BR-6).
 
+use crate::bridge::{self, Asked, Listener};
 use crate::claude_adapter;
 use crate::codex_adapter::{self, CodexAdapter};
 use crate::event::{Action, BotEvent, Envelope};
@@ -11,6 +12,7 @@ use crate::pipeline::Role;
 use crate::team::{self, BotDef, Runtime};
 use anyhow::{Context, Result, bail};
 use serde_json::{Value, json};
+use std::collections::HashMap;
 use std::io::{BufRead, BufReader, Read, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Child, ChildStdin, Command, Stdio};
@@ -34,16 +36,29 @@ pub struct RunSpec {
     pub prompt: String,
     /// `thread/start` params for Codex.
     pub thread: Value,
+    /// Claude only: the permission bridge socket Studio listens on during the run.
+    pub bridge: Option<PathBuf>,
+}
+
+/// Where a Claude run's permission prompts go: Studio's executable and the socket.
+pub struct BridgeTarget<'a> {
+    pub exe: &'a Path,
+    pub socket: PathBuf,
 }
 
 /// The run for a bot's definition in `cwd` (its worktree when it writes code).
-pub fn spec_for(def: &BotDef, cwd: &Path, prompt: &str) -> RunSpec {
+pub fn spec_for(def: &BotDef, cwd: &Path, prompt: &str, bridge_to: Option<BridgeTarget>) -> RunSpec {
     let mut args: Vec<String> = match def.runtime {
         Runtime::Claude => claude_adapter::ARGS.iter().map(|s| s.to_string()).collect(),
         Runtime::Codex => codex_adapter::ARGS.iter().map(|s| s.to_string()).collect(),
     };
+    let mut bridge = None;
     if def.runtime == Runtime::Claude {
         args.extend(team::claude_args(def));
+        if let Some(target) = bridge_to {
+            args.extend(bridge::claude_args(target.exe, &target.socket));
+            bridge = Some(target.socket);
+        }
     }
     RunSpec {
         bot: def.role,
@@ -53,6 +68,7 @@ pub fn spec_for(def: &BotDef, cwd: &Path, prompt: &str) -> RunSpec {
         cwd: cwd.to_path_buf(),
         prompt: prompt.to_string(),
         thread: team::codex_thread_params(def, &cwd.to_string_lossy()),
+        bridge,
     }
 }
 
@@ -60,6 +76,7 @@ enum Input {
     Line(String),
     Eof,
     Approve { request_id: String, approve: bool },
+    Asked(Asked),
     Stop,
 }
 
@@ -106,11 +123,13 @@ struct Run<F> {
     completed: bool,
     codex: CodexAdapter,
     thread_id: Option<String>,
+    /// Claude permission requests waiting for the PO, by request id.
+    pending: HashMap<String, Sender<bool>>,
 }
 
 impl<F: FnMut(Envelope)> Run<F> {
     fn new(spec: RunSpec, emit: F) -> Self {
-        Run { spec, emit, completed: false, codex: CodexAdapter::new(), thread_id: None }
+        Run { spec, emit, completed: false, codex: CodexAdapter::new(), thread_id: None, pending: HashMap::new() }
     }
 
     fn send(&mut self, event: BotEvent) {
@@ -126,6 +145,10 @@ impl<F: FnMut(Envelope)> Run<F> {
 
     fn drive(mut self, lines: Sender<Input>, rx: Receiver<Input>) {
         let name = self.spec.program.display().to_string();
+        let _listener = match self.listen(&lines) {
+            Ok(l) => l,
+            Err(e) => return self.fail(format!("{e:#}")),
+        };
         let mut child = match spawn(&self.spec) {
             Ok(child) => child,
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => return self.fail(format!("{name} CLI not found")),
@@ -154,6 +177,19 @@ impl<F: FnMut(Envelope)> Run<F> {
         }
     }
 
+    /// Claude: listen for permission requests for as long as the run lives.
+    fn listen(&self, lines: &Sender<Input>) -> Result<Option<Listener>> {
+        let Some(socket) = &self.spec.bridge else { return Ok(None) };
+        let tx = std::sync::Mutex::new(lines.clone());
+        let listener = bridge::listen(socket, move |asked| {
+            // A request that arrives after the run ended is dropped, which denies it.
+            if let Ok(tx) = tx.lock() {
+                drop(tx.send(Input::Asked(asked)));
+            }
+        })?;
+        Ok(Some(listener))
+    }
+
     /// Feed the runtime and map its output until the turn completes or the output ends.
     fn pump(&mut self, stdin: &mut Option<ChildStdin>, rx: &Receiver<Input>) -> Result<()> {
         self.begin(stdin)?;
@@ -161,6 +197,7 @@ impl<F: FnMut(Envelope)> Run<F> {
             match input {
                 Input::Line(line) => self.line(&line, stdin)?,
                 Input::Approve { request_id, approve } => self.answer(stdin, &request_id, approve)?,
+                Input::Asked(asked) => self.asked(asked),
                 Input::Stop => bail!("stopped by the PO"),
                 Input::Eof => return Ok(()),
             }
@@ -234,12 +271,30 @@ impl<F: FnMut(Envelope)> Run<F> {
         Ok(())
     }
 
-    fn answer(&mut self, stdin: &mut Option<ChildStdin>, request_id: &str, approve: bool) -> Result<()> {
-        if self.spec.runtime == Runtime::Claude {
-            self.send(BotEvent::Warning { message: "Claude Code runs don't take approvals from Studio".into() });
-            return Ok(());
+    /// A Claude permission request from the bridge. `conclave accept` is denied at once (BR-1).
+    fn asked(&mut self, asked: Asked) {
+        let action = claude_adapter::action(&asked.tool, &asked.input);
+        if let Action::Command { command } = &action
+            && is_accept(command)
+        {
+            // The bridge may have hung up already; then there is nobody to tell.
+            let _bridge_gone = asked.reply.send(false);
+            self.send(BotEvent::PermissionDenied { tool: "conclave accept".into(), detail: format!("only the PO accepts: `{command}` was denied") });
+            return;
         }
-        write_line(stdin, &codex_adapter::approval_response(request_id, approve))
+        self.pending.insert(asked.request_id.clone(), asked.reply);
+        self.send(BotEvent::ApprovalRequested { request_id: asked.request_id, action, reason: None });
+    }
+
+    fn answer(&mut self, stdin: &mut Option<ChildStdin>, request_id: &str, approve: bool) -> Result<()> {
+        if self.spec.runtime == Runtime::Codex {
+            return write_line(stdin, &codex_adapter::approval_response(request_id, approve));
+        }
+        let delivered = self.pending.remove(request_id).is_some_and(|reply| reply.send(approve).is_ok());
+        if !delivered {
+            self.send(BotEvent::Warning { message: format!("permission request {request_id} is no longer waiting") });
+        }
+        Ok(())
     }
 }
 

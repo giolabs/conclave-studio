@@ -78,7 +78,8 @@ fn assistant_block(block: &Value) -> Option<BotEvent> {
 }
 
 /// Name the action the way the PO reads it: which command, which file, which search.
-fn action(tool: &str, input: &Value) -> Action {
+/// The action a Claude Code tool call stands for.
+pub fn action(tool: &str, input: &Value) -> Action {
     let field = |k: &str| input[k].as_str().map(str::to_string);
     let found = match tool {
         "Bash" => field("command").map(|command| Action::Command { command }),

@@ -77,7 +77,7 @@ export default function App() {
   if (opened === null) return <OpenRepo onOpen={pick} error={error} />;
 
   const repo = opened.path.split("/").filter(Boolean).pop() ?? opened.path;
-  const inbox = opened.board.cards.filter((c) => c.needs_you).length;
+  const inbox = opened.board.cards.filter((c) => c.needs_you).length + Object.values(bots).filter((b) => b?.approval).length;
   const open = (id: string) => setView({ document: id });
   return (
     <ApiContext.Provider value={api}>
@@ -97,7 +97,7 @@ export default function App() {
         ) : "document" in view ? (
           <DocumentScreen key={view.document} id={view.document} />
         ) : view.screen === "inbox" ? (
-          <InboxScreen now={now} onOpen={open} />
+          <InboxScreen now={now} onOpen={open} bots={bots} />
         ) : view.screen === "flow" ? (
           <FlowScreen activity={opened.board.activity} bots={bots} now={now} repo={repo} />
         ) : (
