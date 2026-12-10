@@ -1,0 +1,71 @@
+//! `BotEvent`: the one event type both runtimes map into before anything reaches the UI
+//! (R-0003-4). Serialized as JSON for the webview and for `.conclave/studio/events.jsonl`.
+
+use serde::{Deserialize, Serialize};
+
+/// Bump when a variant or field changes meaning. Readers skip envelopes with a newer version.
+pub const BOT_EVENT_VERSION: u32 = 1;
+
+/// What a bot run reports, whatever runtime it runs on.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "type", rename_all = "snake_case")]
+pub enum BotEvent {
+    /// The runtime started or resumed a session. `session_id` resumes it later.
+    SessionStarted { session_id: String, model: Option<String> },
+    /// A piece of agent text, as it is written.
+    TextDelta { text: String },
+    /// A complete agent message.
+    Text { text: String },
+    /// The agent is reasoning; the text is not shown.
+    Thinking,
+    /// The agent started a tool call.
+    ActionStarted { call_id: String, action: Action },
+    /// A tool call finished. `output` keeps only the last lines.
+    ActionFinished { call_id: String, ok: bool, output: String },
+    /// The runtime refused a tool call, for example `conclave accept` (BR-1).
+    PermissionDenied { tool: String, detail: String },
+    /// The turn ended. `ok` is false when the runtime reported an error.
+    TurnCompleted { ok: bool, summary: String, duration_ms: Option<u64>, cost_usd: Option<f64> },
+    /// Output the adapter does not understand. Studio warns instead of crashing (ADR-0003).
+    Warning { message: String },
+}
+
+/// What a tool call does, so the avatar can say "editing auth.rs" or "running tests".
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum Action {
+    Command { command: String },
+    EditFile { path: String },
+    ReadFile { path: String },
+    Search { query: String },
+    Other { name: String },
+}
+
+/// A `BotEvent` with its schema version and the bot that produced it.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Envelope {
+    pub v: u32,
+    pub bot: String,
+    pub event: BotEvent,
+}
+
+impl Envelope {
+    pub fn new(bot: &str, event: BotEvent) -> Self {
+        Envelope { v: BOT_EVENT_VERSION, bot: bot.to_string(), event }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn envelope_serializes_with_version_and_tagged_event() {
+        let e = Envelope::new("backend", BotEvent::ActionStarted { call_id: "c1".into(), action: Action::EditFile { path: "src/auth.rs".into() } });
+        let json = serde_json::to_value(&e).unwrap();
+        assert_eq!(json["v"], BOT_EVENT_VERSION);
+        assert_eq!(json["event"]["type"], "action_started");
+        assert_eq!(json["event"]["action"]["kind"], "edit_file");
+        assert_eq!(serde_json::from_value::<Envelope>(json).unwrap(), e);
+    }
+}

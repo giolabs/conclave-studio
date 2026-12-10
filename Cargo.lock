@@ -294,6 +294,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "conclave-studio"
+version = "0.1.0"
+dependencies = [
+ "conclave",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "console"
 version = "0.16.8"
 source = "registry+https://github.com/rust-lang/crates.io-index"
