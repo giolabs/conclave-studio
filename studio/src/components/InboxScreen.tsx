@@ -36,7 +36,6 @@ function ListItem({ item, selected, now, onSelect }: { item: InboxItem; selected
 function Detail({ item, onOpen, onDone }: { item: InboxItem; onOpen: (id: string) => void; onDone: () => void }) {
   const api = useApi();
   const [picked, setPicked] = useState<Record<number, string>>({});
-  useEffect(() => setPicked({}), [item.card.id]);
   const isTask = item.card.status === null;
   const blockedBy = item.errors[0] ?? (item.card.grey_zones > 0 ? `Answer the ${greyLabel(item.card.grey_zones)} before accepting.` : null);
   const save = async (note: string) => {
@@ -112,7 +111,7 @@ export function InboxScreen({ now, onOpen }: { now: number; onOpen: (id: string)
           </ul>
           {items?.length === 0 && <p className="px-4 py-6 text-xs text-ink-3">Nothing waits for you. Bots hand you work here when it needs a decision.</p>}
         </section>
-        {current && <Detail item={current} onOpen={onOpen} onDone={load} />}
+        {current && <Detail key={current.card.id} item={current} onOpen={onOpen} onDone={load} />}
       </div>
     </main>
   );
