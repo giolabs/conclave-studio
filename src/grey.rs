@@ -1,4 +1,4 @@
-//! Grey zones as the TUI needs them: open questions with the options Claude left,
+//! Grey zones as the TUI and Studio need them: open questions with the options Claude left,
 //! and the edits that resolve them. Pure functions over the raw markdown.
 //!
 //! Option format (written by the skills, under `## Open questions`):
@@ -10,17 +10,18 @@
 //! `★` marks Claude's recommendation. Choosing `a` leaves
 //! `- [x] Is the discount applied before or after VAT? → a) Before VAT, as total.ts:42 does today`.
 
-use conclave::doc::{split_frontmatter, strip_comments, strip_inline_code};
+use crate::doc::{split_frontmatter, strip_comments, strip_inline_code};
 use anyhow::{Result, bail};
+use serde::Serialize;
 
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct Opt {
     pub key: char,
     pub text: String,
     pub recommended: bool,
 }
 
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct Question {
     /// 1-based line in the file.
     pub line: usize,
@@ -195,7 +196,7 @@ mod tests {
         let out = choose(SPEC, 17, 'b').unwrap();
         assert!(out.contains("- [x] Before or after VAT? → b) After VAT\n- [x] Already resolved"), "{out}");
         assert_eq!(questions(&out).len(), 1);
-        let d = conclave::doc::parse("x.md", &out);
+        let d = crate::doc::parse("x.md", &out);
         assert_eq!(d.open_questions.len(), 1, "{:?}", d.open_questions);
         assert!(choose(SPEC, 17, 'z').is_err());
         assert!(choose(&out, 17, 'a').is_err(), "already resolved");

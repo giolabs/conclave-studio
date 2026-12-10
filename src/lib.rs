@@ -6,6 +6,7 @@ pub mod config;
 pub mod detect;
 pub mod doc;
 pub mod export;
+pub mod grey;
 pub mod index;
 pub mod lint;
 pub mod templates;

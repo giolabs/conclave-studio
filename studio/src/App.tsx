@@ -1,10 +1,14 @@
 import { useEffect, useState } from "react";
 import { ActivityFeed } from "./components/ActivityFeed";
 import { BoardView } from "./components/BoardView";
+import { DocumentScreen } from "./components/DocumentScreen";
+import { InboxScreen } from "./components/InboxScreen";
 import { OpenRepo } from "./components/OpenRepo";
-import { Sidebar } from "./components/Sidebar";
+import { type Screen, Sidebar } from "./components/Sidebar";
 import { Toolbar } from "./components/Toolbar";
+import { ApiContext, tauriApi } from "./lib/api";
 import * as backend from "./lib/backend";
+import { sampleApi } from "./lib/sampleApi";
 import { SAMPLE_BOARD, SAMPLE_NOW } from "./lib/sample";
 import type { Board } from "./lib/types";
 
@@ -43,8 +47,13 @@ function useRepo() {
   return { opened, error, pick };
 }
 
+type View = { screen: Screen } | { document: string };
+
+const api = backend.inTauri() ? tauriApi : sampleApi();
+
 export default function App() {
   const { opened, error, pick } = useRepo();
+  const [view, setView] = useState<View>({ screen: "board" });
   const [now, setNow] = useState(() => (backend.inTauri() ? Date.now() : SAMPLE_NOW));
 
   useEffect(() => {
@@ -58,21 +67,30 @@ export default function App() {
 
   const repo = opened.path.split("/").filter(Boolean).pop() ?? opened.path;
   const inbox = opened.board.cards.filter((c) => c.needs_you).length;
+  const open = (id: string) => setView({ document: id });
   return (
-    <div className="flex h-full">
-      <Sidebar repo={repo} path={opened.path} inbox={inbox} statuses={{}} />
-      <main className="flex min-w-0 flex-1 flex-col">
-        <Toolbar title="Team board" breadcrumb={repo} />
-        {error && (
-          <p role="alert" className="border-b border-line bg-bad-soft px-6 py-1.5 text-xs text-bad">
-            {error}
-          </p>
+    <ApiContext.Provider value={api}>
+      <div className="flex h-full">
+        <Sidebar repo={repo} path={opened.path} inbox={inbox} statuses={{}} screen={"screen" in view ? view.screen : null} onNavigate={(screen) => setView({ screen })} />
+        {"document" in view ? (
+          <DocumentScreen key={view.document} id={view.document} />
+        ) : view.screen === "inbox" ? (
+          <InboxScreen now={now} onOpen={open} />
+        ) : (
+          <main className="flex min-w-0 flex-1 flex-col">
+            <Toolbar title="Team board" breadcrumb={repo} />
+            {error && (
+              <p role="alert" className="border-b border-line bg-bad-soft px-6 py-1.5 text-xs text-bad">
+                {error}
+              </p>
+            )}
+            <div className="flex min-h-0 flex-1">
+              <BoardView cards={opened.board.cards} onOpen={open} />
+              <ActivityFeed activity={opened.board.activity} now={now} />
+            </div>
+          </main>
         )}
-        <div className="flex min-h-0 flex-1">
-          <BoardView cards={opened.board.cards} />
-          <ActivityFeed activity={opened.board.activity} now={now} />
-        </div>
-      </main>
-    </div>
+      </div>
+    </ApiContext.Provider>
   );
 }

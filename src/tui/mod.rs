@@ -3,14 +3,13 @@
 //! The markdown files are the source of truth: every action edits them, and the
 //! screen reloads whenever they change on disk, whoever changed them.
 
-mod grey;
 mod view;
 mod wizard;
 
 use conclave::config::{self, Config};
 use conclave::doc::{Doc, Kind};
 use conclave::index::{self, Index};
-use conclave::{lint, workflow};
+use conclave::{grey, lint, workflow};
 use anyhow::Result;
 use ratatui::crossterm::event::{self, Event, KeyCode, KeyEvent, KeyEventKind, KeyModifiers};
 use std::path::{Path, PathBuf};

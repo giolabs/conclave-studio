@@ -62,3 +62,64 @@ body {
   -webkit-font-smoothing: antialiased;
   user-select: none;
 }
+
+/* Rendered markdown in Document detail, following the .pen's document styles. */
+.prose-doc {
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--text-primary);
+}
+.prose-doc h1 {
+  font-size: 24px;
+  font-weight: 600;
+  margin: 0 0 18px;
+}
+.prose-doc h2 {
+  font-size: 15px;
+  font-weight: 600;
+  margin: 22px 0 8px;
+}
+.prose-doc h3 {
+  font-size: 13px;
+  font-weight: 600;
+  margin: 16px 0 6px;
+}
+.prose-doc p,
+.prose-doc ul,
+.prose-doc ol {
+  margin: 0 0 10px;
+}
+.prose-doc ul {
+  list-style: disc;
+  padding-left: 18px;
+}
+.prose-doc ol {
+  list-style: decimal;
+  padding-left: 18px;
+}
+.prose-doc code {
+  font-family: "Geist Mono", ui-monospace, monospace;
+  font-size: 11.5px;
+  background: var(--bg-hover);
+  border-radius: 4px;
+  padding: 1px 4px;
+}
+.prose-doc pre {
+  background: var(--bg-subtle);
+  border-radius: 12px;
+  padding: 10px 12px;
+  overflow-x: auto;
+}
+.prose-doc pre code {
+  background: none;
+  padding: 0;
+}
+.prose-doc table {
+  border-collapse: collapse;
+  margin: 0 0 10px;
+}
+.prose-doc th,
+.prose-doc td {
+  border: 1px solid var(--border);
+  padding: 4px 8px;
+}

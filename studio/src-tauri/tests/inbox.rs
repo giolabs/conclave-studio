@@ -1,0 +1,136 @@
+//! Decision inbox and document detail against a throwaway repo.
+
+use conclave_studio::document;
+use conclave_studio::inbox::{self, accept, answer, request_changes};
+use conclave_studio::pipeline::log::HandoffLog;
+use conclave_studio::pipeline::{Handoff, Role, Stage};
+use std::path::{Path, PathBuf};
+use std::process::Command;
+
+const ADR: &str = r#"---
+kind: adr
+id: ADR-0005
+status: proposed
+version: 0.3.0
+applies_to: ["src/**"]
+---
+# ADR-0005: Auth with Clerk
+
+## Context
+- Fact with a source.
+## Decision
+Use Clerk.
+## Rules
+- R-0005-1 MUST verify webhook signatures.
+## Verify
+```bash
+true
+```
+## Alternatives
+- Auth0: rejected.
+## Consequences
+- Bad: vendor dependency.
+## Out of scope
+- SSO.
+## Open questions
+- [ ] Where does the user record of truth live?
+  - a) Clerk, mirrored to Postgres by webhook ★
+  - b) Postgres, Clerk only authenticates
+"#;
+
+struct Repo(PathBuf);
+
+impl Drop for Repo {
+    fn drop(&mut self) {
+        if let Err(e) = std::fs::remove_dir_all(&self.0) {
+            panic!("cannot remove {}: {e}", self.0.display());
+        }
+    }
+}
+
+fn git(root: &Path, args: &[&str]) {
+    let ok = Command::new("git").args(["-c", "user.name=t", "-c", "user.email=t@t"]).args(args).current_dir(root).status().unwrap().success();
+    assert!(ok, "git {args:?}");
+}
+
+fn repo(name: &str) -> Repo {
+    let root = std::env::temp_dir().join(format!("conclave-studio-inbox-{name}-{}", std::process::id()));
+    std::fs::create_dir_all(root.join("docs/adr")).unwrap();
+    std::fs::write(root.join("docs/adr/ADR-0005-auth.md"), ADR).unwrap();
+    git(&root, &["init", "-q"]);
+    git(&root, &["add", "."]);
+    git(&root, &["commit", "-q", "-m", "Propose ADR-0005"]);
+    let to_po = Handoff { from: Role::TechLead, to: Role::Po, artifact: "ADR-0005".into(), stage: Stage::Adr, note: None, at_ms: 10 };
+    HandoffLog::open(&root).unwrap().append(&to_po).unwrap();
+    Repo(root)
+}
+
+fn status(root: &Path) -> String {
+    let raw = std::fs::read_to_string(root.join("docs/adr/ADR-0005-auth.md")).unwrap();
+    raw.lines().find_map(|l| l.strip_prefix("status: ")).unwrap().to_string()
+}
+
+#[test]
+fn inbox_lists_cards_waiting_for_the_po_with_their_questions() {
+    let r = repo("list");
+    let items = inbox::inbox(&r.0).unwrap();
+    assert_eq!(items.len(), 1);
+    let item = &items[0];
+    assert_eq!((item.card.id.as_str(), item.author, item.since_ms), ("ADR-0005", Role::TechLead, Some(10)));
+    assert_eq!(item.questions[0].options.len(), 2);
+    assert!(item.questions[0].options[0].recommended);
+}
+
+#[test]
+fn inbox_answer_writes_the_choice_and_logs_the_note() {
+    let r = repo("answer");
+    let line = inbox::inbox(&r.0).unwrap()[0].questions[0].line;
+    answer(&r.0, "ADR-0005", line, 'b', Some("Invites need our own logic"), 20).unwrap();
+    let raw = std::fs::read_to_string(r.0.join("docs/adr/ADR-0005-auth.md")).unwrap();
+    assert!(raw.contains("- [x] Where does the user record of truth live? → b) Postgres, Clerk only authenticates"));
+    let decisions = HandoffLog::open(&r.0).unwrap().decisions().unwrap();
+    assert_eq!(decisions[0].note.as_deref(), Some("Invites need our own logic"));
+    assert!(answer(&r.0, "ADR-0005", line, 'a', None, 21).is_err(), "the question is closed now");
+}
+
+#[test]
+fn inbox_accept_needs_no_grey_zones_and_hands_the_adr_to_the_tech_lead() {
+    let r = repo("accept");
+    let err = accept(&r.0, "ADR-0005", 30).unwrap_err().to_string();
+    assert!(err.contains("grey zone"), "{err}");
+    assert_eq!(status(&r.0), "proposed");
+    let line = inbox::inbox(&r.0).unwrap()[0].questions[0].line;
+    answer(&r.0, "ADR-0005", line, 'a', None, 31).unwrap();
+    assert_eq!(accept(&r.0, "ADR-0005", 32).unwrap(), "accepted");
+    assert_eq!(status(&r.0), "accepted");
+    let last = HandoffLog::open(&r.0).unwrap().handoffs().unwrap().pop().unwrap();
+    assert_eq!((last.from, last.to, last.stage), (Role::Po, Role::TechLead, Stage::Spec));
+    assert!(inbox::inbox(&r.0).unwrap().is_empty());
+    assert!(accept(&r.0, "ADR-0005", 33).is_err(), "already accepted");
+}
+
+#[test]
+fn inbox_request_changes_sends_the_adr_back_with_the_note() {
+    let r = repo("changes");
+    assert!(request_changes(&r.0, "ADR-0005", "  ", 40).is_err());
+    let h = request_changes(&r.0, "ADR-0005", "Compare Auth0 pricing", 41).unwrap();
+    assert_eq!((h.to, h.note.as_deref()), (Role::TechLead, Some("Compare Auth0 pricing")));
+    assert!(inbox::inbox(&r.0).unwrap().is_empty());
+}
+
+#[test]
+fn document_view_has_steps_versions_and_a_diff() {
+    let r = repo("doc");
+    let v = document::view(&r.0, "adr-0005").unwrap();
+    assert_eq!((v.title.as_str(), v.status.as_str(), v.version.as_deref()), ("Auth with Clerk", "proposed", Some("0.3.0")));
+    assert_eq!(v.steps, ["proposed", "accepted", "superseded", "rejected"]);
+    assert!(v.body.starts_with("# ADR-0005"));
+    assert_eq!((v.grey_zones, v.verify.as_slice()), (1, ["true".to_string()].as_slice()));
+    assert_eq!(v.versions.len(), 1);
+    assert_eq!(v.versions[0].subject, "Propose ADR-0005");
+    let line = v.questions[0].line;
+    answer(&r.0, "ADR-0005", line, 'a', None, 50).unwrap();
+    let d = document::diff(&r.0, &v.path, &v.versions[0].commit).unwrap();
+    assert!(d.contains("+- [x] Where does the user record of truth live?"), "{d}");
+    assert!(document::diff(&r.0, &v.path, "HEAD; rm -rf /").is_err());
+}
