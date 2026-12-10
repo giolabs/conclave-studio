@@ -1,5 +1,5 @@
-import type { Bots } from "../lib/bots";
-import { ROLES, STATUS_LABELS, activityVerb, ago } from "../lib/format";
+import { type Bots, statusLabel } from "../lib/bots";
+import { ROLES, activityVerb, ago } from "../lib/format";
 import { useFlash, useReducedMotion } from "../lib/motion";
 import type { Activity, Role } from "../lib/types";
 import { Avatar } from "./Avatar";
@@ -90,7 +90,7 @@ function Graph({ activity, bots }: { activity: Activity[]; bots: Bots }) {
               <Avatar role={role} size={28} status={role === "po" ? undefined : status} />
               <div className="flex min-w-0 flex-col">
                 <span className="text-xs font-semibold text-ink">{ROLES[role].name}</span>
-                <span className="truncate text-[11px] text-ink-2">{role === "po" ? "Human" : (live?.action ?? STATUS_LABELS[status])}</span>
+                <span className="truncate text-[11px] text-ink-2">{role === "po" ? "Human" : statusLabel(live)}</span>
               </div>
             </div>
           </foreignObject>

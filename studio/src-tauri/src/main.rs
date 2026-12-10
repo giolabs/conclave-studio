@@ -9,6 +9,7 @@ use conclave_studio::dispatch;
 use conclave_studio::event::{BotEvent, Envelope};
 use conclave_studio::pipeline::Role;
 use conclave_studio::runner::{self, RunHandle};
+use conclave_studio::setup::{self, RuntimeCheck};
 use conclave_studio::team::{self, BotDef};
 use conclave_studio::worktree::{self, Worktree};
 use std::collections::HashMap;
@@ -208,6 +209,23 @@ fn stop_bot(runs: State<Runs>, role: Role) -> Result<(), String> {
     run.stop().map_err(text)
 }
 
+/// Pause or resume one bot, or every running bot when `role` is not given.
+#[tauri::command]
+fn set_paused(runs: State<Runs>, role: Option<Role>, paused: bool) -> Result<(), String> {
+    let live = runs_lock(&runs)?;
+    let act = |run: &RunHandle| if paused { run.pause() } else { run.resume() };
+    match role {
+        Some(role) => act(live.get(&role).ok_or_else(|| format!("{} is not running", team::key(role)))?).map_err(text),
+        None => live.values().filter(|run| !run.is_finished()).try_for_each(act).map_err(text),
+    }
+}
+
+/// Whether `claude` and `codex` are installed and signed in. Runs the CLIs, so it is async.
+#[tauri::command]
+async fn setup_check() -> Result<Vec<RuntimeCheck>, String> {
+    Ok(setup::check_all())
+}
+
 #[tauri::command]
 fn approve(runs: State<Runs>, role: Role, request_id: String, approve: bool) -> Result<(), String> {
     let live = runs_lock(&runs)?;
@@ -312,6 +330,8 @@ fn main() {
             assign_task,
             run_bot,
             stop_bot,
+            set_paused,
+            setup_check,
             approve
         ])
         .run(tauri::generate_context!())

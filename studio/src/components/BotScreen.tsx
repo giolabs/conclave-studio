@@ -1,8 +1,8 @@
-import { GitBranch, Play, Square } from "lucide-react";
+import { GitBranch, Pause, Play, Settings2, Square } from "lucide-react";
 import { type ReactNode, useCallback, useEffect, useState } from "react";
 import { useApi } from "../lib/api";
-import type { BotLive } from "../lib/bots";
-import { ROLES, STATUS_LABELS, activityVerb, ago } from "../lib/format";
+import { type BotLive, statusLabel } from "../lib/bots";
+import { ROLES, activityVerb, ago } from "../lib/format";
 import type { Activity, BotDef, BoardCard, Role, Runtime, Worktree } from "../lib/types";
 import { Avatar } from "./Avatar";
 import { EDGES } from "./FlowScreen";
@@ -31,16 +31,21 @@ function Section({ title, aside, children }: { title: string; aside?: ReactNode;
 }
 
 /** Start work: coding bots take a ready task (in their own worktree), the others a message. */
-function Start({ role, running, tasks, onError }: { role: Role; running: boolean; tasks: BoardCard[]; onError: (e: string) => void }) {
+function Start({ role, running, paused, tasks, onError }: { role: Role; running: boolean; paused: boolean; tasks: BoardCard[]; onError: (e: string) => void }) {
   const api = useApi();
   const [task, setTask] = useState("");
   const [prompt, setPrompt] = useState("");
   const fail = (e: unknown) => onError(String(e));
   if (running) {
     return (
-      <button className={button} onClick={() => api.stopBot(role).catch(fail)}>
-        <Square size={12} /> Stop
-      </button>
+      <div className="flex items-center gap-2">
+        <button className={button} onClick={() => api.setPaused(role, !paused).catch(fail)}>
+          {paused ? <Play size={12} /> : <Pause size={12} />} {paused ? "Resume" : "Pause"}
+        </button>
+        <button className={button} onClick={() => api.stopBot(role).catch(fail)}>
+          <Square size={12} /> Stop
+        </button>
+      </div>
     );
   }
   if (CODERS.includes(role)) {
@@ -188,9 +193,11 @@ export interface BotScreenProps {
   cards: BoardCard[];
   activity: Activity[];
   now: number;
+  /** Opens the setup screen, offered when a run is blocked (CLI missing or signed out). */
+  onSetup?: () => void;
 }
 
-export function BotScreen({ role, live, cards, activity, now }: BotScreenProps) {
+export function BotScreen({ role, live, cards, activity, now, onSetup }: BotScreenProps) {
   const api = useApi();
   const [def, setDef] = useState<BotDef | null>(null);
   const [trees, setTrees] = useState<Worktree[]>([]);
@@ -201,7 +208,7 @@ export function BotScreen({ role, live, cards, activity, now }: BotScreenProps) 
   }, [api, role]);
   useEffect(load, [load]);
   const status = live?.status ?? "idle";
-  const running = status === "thinking" || status === "working" || status === "waiting_for_po";
+  const running = status === "thinking" || status === "working" || status === "waiting_for_po" || status === "paused";
   const ready = cards.filter((c) => c.stage === "tasks" && c.holder === "po" && c.status === null);
   return (
     <main className="flex min-w-0 flex-1 flex-col">
@@ -214,13 +221,23 @@ export function BotScreen({ role, live, cards, activity, now }: BotScreenProps) 
             <div className="flex min-w-0 flex-1 flex-col gap-1">
               <div className="flex items-center gap-2">
                 <h2 className="text-[18px] font-semibold">{ROLES[role].name}</h2>
-                <span data-testid="bot-status" className="text-xs text-ink-2">{live?.action ?? STATUS_LABELS[status]}</span>
+                <span data-testid="bot-status" className="text-xs text-ink-2">{statusLabel(live)}</span>
               </div>
               <p className="text-[12.5px] text-ink-2">{def?.description}</p>
               {def && <p className="font-mono text-[11px] text-ink-3">{`${def.runtime === "codex" ? "Codex" : "Claude Code"} · ${def.model ?? "default model"} · ${def.path}`}</p>}
             </div>
-            <Start role={role} running={running} tasks={ready} onError={setError} />
+            <Start role={role} running={running} paused={status === "paused"} tasks={ready} onError={setError} />
           </header>
+          {status === "blocked" && (
+            <div role="alert" className="flex items-center gap-3 rounded-xl border border-bad bg-bad-soft px-4 py-2.5 text-[12.5px]">
+              <span className="flex-1 text-ink">{live?.action ?? "The last run failed."}</span>
+              {onSetup && (
+                <button className={button} onClick={onSetup}>
+                  <Settings2 size={12} /> Open setup
+                </button>
+              )}
+            </div>
+          )}
           {live && <Approval role={role} live={live} onError={setError} />}
           {live?.lastText && <p className="rounded-xl bg-subtle px-4 py-3 text-[12.5px] whitespace-pre-wrap text-ink-2">{live.lastText}</p>}
           {def && <Settings def={def} onSaved={setDef} onError={setError} />}
