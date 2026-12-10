@@ -19,41 +19,63 @@ import { Segmented } from "./components/ui";
 import { type Bots, reduce } from "./lib/bots";
 import { sampleApi } from "./lib/sampleApi";
 import { SAMPLE_BOARD, SAMPLE_NOW } from "./lib/sample";
-import type { Board, DocRow, Role } from "./lib/types";
+import type { Board, DocRow, Project, Role } from "./lib/types";
 
 interface Opened {
   path: string;
   board: Board;
 }
 
-/** The repo and board from the backend, or the sample board in a plain browser. */
+const SAMPLE_PROJECTS: Project[] = [
+  { path: "~/sample/checkout-api", name: "checkout-api", exists: true },
+  { path: "~/sample/storefront-web", name: "storefront-web", exists: true },
+  { path: "~/sample/billing-jobs", name: "billing-jobs", exists: false },
+];
+
+/** The open repo, its board and the repos opened before, or sample data in a plain browser. */
 function useRepo() {
-  const [opened, setOpened] = useState<Opened | null | undefined>(backend.inTauri() ? undefined : { path: "~/sample/checkout-api", board: SAMPLE_BOARD });
+  const live = backend.inTauri();
+  const [opened, setOpened] = useState<Opened | null | undefined>(live ? undefined : { path: SAMPLE_PROJECTS[0].path, board: SAMPLE_BOARD });
+  const [projects, setProjects] = useState<Project[]>(live ? [] : SAMPLE_PROJECTS);
   const [error, setError] = useState<string | null>(null);
+  const fail = (e: unknown) => setError(String(e));
 
   useEffect(() => {
-    if (!backend.inTauri()) return;
+    if (!live) return;
     let stop: (() => void) | undefined;
     (async () => {
       const path = await backend.repoPath();
       const board = path ? await backend.boardSnapshot() : null;
       setOpened(path && board ? { path, board } : null);
+      setProjects(await backend.repoList());
       stop = await backend.onBoard(
         (b) => setOpened((o) => (o ? { ...o, board: b } : o)),
         (message) => setError(message),
       );
-    })().catch((e: unknown) => setError(String(e)));
+    })().catch(fail);
     return () => stop?.();
-  }, []);
+  }, [live]);
 
+  // Opening a repo also puts it first in the list, so the list is read again.
+  const show = async (o: Opened | null) => {
+    if (!o) return;
+    setOpened(o);
+    setProjects(await backend.repoList());
+  };
   const pick = () => {
     setError(null);
-    backend
-      .pickRepo()
-      .then((o) => o && setOpened(o))
-      .catch((e: unknown) => setError(String(e)));
+    backend.pickRepo().then(show).catch(fail);
   };
-  return { opened, error, pick };
+  const switchTo = (path: string) => {
+    setError(null);
+    if (!live) return setOpened({ path, board: SAMPLE_BOARD });
+    backend.openRepo(path).then(show).catch(fail);
+  };
+  const forget = (path: string) => {
+    if (!live) return setProjects((all) => all.filter((p) => p.path !== path));
+    backend.forgetRepo(path).then(setProjects).catch(fail);
+  };
+  return { opened, projects, error, pick, switchTo, forget, clearError: () => setError(null) };
 }
 
 /** Whether the search palette is open: ⌘K or any toolbar's search field opens it. */
@@ -92,7 +114,7 @@ type View = { screen: Screen } | { document: string } | { bot: Role };
 const api = backend.inTauri() ? tauriApi : sampleApi();
 
 export default function App() {
-  const { opened, error, pick } = useRepo();
+  const { opened, projects, error, pick, switchTo, forget, clearError } = useRepo();
   const [view, setView] = useState<View>({ screen: "board" });
   const [bots, setBots] = useState<Bots>({});
 
@@ -112,6 +134,12 @@ export default function App() {
       () => setSetup(true),
     );
   }, []);
+  // Another repo has its own documents and bots: go back to its board with a clean slate.
+  const path = opened?.path;
+  useEffect(() => {
+    setView({ screen: "board" });
+    setBots({});
+  }, [path]);
   const [searching, setSearching] = useSearch();
   const [layout, setLayout] = useState<"board" | "list">("board");
   const sprint = useActiveSprint(opened?.board.cards.length ?? 0);
@@ -131,24 +159,35 @@ export default function App() {
     );
   }
   if (opened === undefined) return null;
-  if (opened === null) return <OpenRepo onOpen={pick} error={error} />;
+  if (opened === null) return <OpenRepo onOpen={pick} error={error} projects={projects} onSwitch={switchTo} onForget={forget} />;
 
   const repo = opened.path.split("/").filter(Boolean).pop() ?? opened.path;
   const inbox = opened.board.cards.filter((c) => c.needs_you).length + Object.values(bots).filter((b) => b?.approval).length;
   const open = (id: string) => setView({ document: id });
   const pauseAll = (paused: boolean) => api.setPaused(null, paused).then(() => setFailure(null), (e: unknown) => setFailure(String(e)));
+  // The board shows its own errors under the toolbar; elsewhere they go in the banner.
+  const onBoard = "screen" in view && view.screen === "board";
+  const notice = failure ?? (onBoard ? null : error);
+  const dismiss = () => {
+    setFailure(null);
+    clearError();
+  };
   return (
     <ApiContext.Provider value={api}>
       <div className="relative flex h-full">
-        {failure && (
-          <p role="alert" onClick={() => setFailure(null)} className="absolute top-2 left-1/2 z-10 -translate-x-1/2 cursor-pointer rounded-[9px] border border-bad bg-surface px-3 py-1.5 text-xs text-bad">
-            {failure}
+        {notice && (
+          <p role="alert" onClick={dismiss} className="absolute top-2 left-1/2 z-10 -translate-x-1/2 cursor-pointer rounded-[9px] border border-bad bg-surface px-3 py-1.5 text-xs text-bad">
+            {notice}
           </p>
         )}
         {searching && <SearchPalette onOpen={open} onClose={() => setSearching(false)} />}
         <Sidebar
           repo={repo}
           path={opened.path}
+          projects={projects}
+          onSwitch={switchTo}
+          onAdd={pick}
+          onForget={forget}
           inbox={inbox}
           bots={bots}
           screen={"screen" in view ? view.screen : null}

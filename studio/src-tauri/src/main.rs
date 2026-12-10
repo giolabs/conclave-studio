@@ -9,6 +9,7 @@ use conclave_studio::bridge;
 use conclave_studio::dispatch;
 use conclave_studio::event::{BotEvent, Envelope};
 use conclave_studio::pipeline::Role;
+use conclave_studio::projects::{self, Project};
 use conclave_studio::runner::{self, RunHandle};
 use conclave_studio::setup::{self, RuntimeCheck};
 use conclave_studio::team::{self, BotDef};
@@ -22,7 +23,6 @@ use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogKind};
 
 /// How often the board is recomputed. SPEC-0004 asks for updates within about a second.
 const POLL: Duration = Duration::from_millis(800);
-const LAST_REPO_FILE: &str = "last-repo.txt";
 
 #[derive(Default)]
 struct Repo(Mutex<Option<PathBuf>>);
@@ -36,13 +36,38 @@ fn repo_path(repo: State<Repo>) -> Result<Option<String>, String> {
     Ok(current(&repo)?.map(|p| p.display().to_string()))
 }
 
+/// Open a repository, or switch to another one. Bots run on the repository they were started
+/// in, so switching waits until none is running.
 #[tauri::command]
-fn open_repo(app: AppHandle, repo: State<Repo>, path: String) -> Result<Board, String> {
+fn open_repo(app: AppHandle, repo: State<Repo>, runs: State<Runs>, path: String) -> Result<Board, String> {
     let root = PathBuf::from(&path);
+    let switching = current(&repo)?.is_some_and(|open| open != root);
+    if switching && runs_lock(&runs)?.values().any(|run| !run.is_finished()) {
+        return Err("bots are still running in this repository: stop them before you switch".to_string());
+    }
     let snapshot = board::snapshot(&root).map_err(|e| format!("{e:#}"))?;
-    remember(&app, &root).map_err(|e| format!("cannot remember {path}: {e:#}"))?;
+    let dir = data_dir(&app)?;
+    projects::remember(&dir, &root).map_err(|e| format!("cannot remember {path}: {e:#}"))?;
     *repo.0.lock().map_err(|e| format!("repo state is poisoned: {e}"))? = Some(root);
     Ok(snapshot)
+}
+
+fn data_dir(app: &AppHandle) -> Result<PathBuf, String> {
+    app.path().app_data_dir().map_err(|e| format!("cannot find Studio's data folder: {e}"))
+}
+
+/// The repositories opened before, most recent first.
+#[tauri::command]
+fn repo_list(app: AppHandle) -> Result<Vec<Project>, String> {
+    projects::list(&data_dir(&app)?).map_err(text)
+}
+
+/// Take a repository off the list. Its files stay as they are.
+#[tauri::command]
+fn repo_forget(app: AppHandle, path: String) -> Result<Vec<Project>, String> {
+    let dir = data_dir(&app)?;
+    projects::forget(&dir, Path::new(&path)).map_err(text)?;
+    projects::list(&dir).map_err(text)
 }
 
 #[tauri::command]
@@ -251,19 +276,12 @@ fn approve(runs: State<Runs>, role: Role, request_id: String, approve: bool) -> 
     run.approve(&request_id, approve).map_err(text)
 }
 
-fn remember(app: &AppHandle, root: &Path) -> anyhow::Result<()> {
-    let dir = app.path().app_data_dir()?;
-    std::fs::create_dir_all(&dir)?;
-    std::fs::write(dir.join(LAST_REPO_FILE), root.display().to_string())?;
-    Ok(())
-}
-
 /// `--repo <path>`, else the last repo opened, else none (the webview asks for one).
-fn initial_repo(app: &AppHandle) -> Option<PathBuf> {
+fn initial_repo(app: &AppHandle) -> Result<Option<PathBuf>, String> {
     let args: Vec<String> = std::env::args().collect();
     let from_args = args.windows(2).find(|w| w[0] == "--repo").map(|w| PathBuf::from(&w[1]));
-    let last = app.path().app_data_dir().ok().and_then(|d| std::fs::read_to_string(d.join(LAST_REPO_FILE)).ok());
-    from_args.or_else(|| last.map(|s| PathBuf::from(s.trim()))).filter(|p| p.is_dir())
+    let last = projects::paths(&data_dir(app)?).map_err(text)?.into_iter().next();
+    Ok(from_args.or(last).filter(|p| p.is_dir()))
 }
 
 /// Recompute the board and emit `board` when it changed, or `board-error` when it can't be read.
@@ -326,13 +344,15 @@ fn main() {
         .manage(Runs::default())
         .setup(|app| {
             let handle = app.handle().clone();
-            *app.state::<Repo>().0.lock().map_err(|e| e.to_string())? = initial_repo(&handle);
+            *app.state::<Repo>().0.lock().map_err(|e| e.to_string())? = initial_repo(&handle)?;
             std::thread::spawn(move || watch(handle));
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
             repo_path,
             open_repo,
+            repo_list,
+            repo_forget,
             board_snapshot,
             inbox_items,
             document_view,

@@ -1,8 +1,8 @@
-import { ChevronDown, FileText, FolderGit2, GitBranch, Inbox, Kanban, PanelLeft, Pause, Play, Settings2, Timer, Users, Workflow } from "lucide-react";
+import { ChevronDown, ChevronRight, FileText, FolderGit2, GitBranch, Inbox, Kanban, PanelLeft, Pause, Play, Plus, Settings2, Timer, Users, Workflow, X } from "lucide-react";
 import type { ReactNode } from "react";
 import { ROLES, TEAM } from "../lib/format";
 import { type Bots, statusLabel } from "../lib/bots";
-import type { BotStatus, Role } from "../lib/types";
+import type { BotStatus, Project, Role } from "../lib/types";
 import { Avatar } from "./Avatar";
 
 export type Screen = "board" | "inbox" | "flow" | "documents" | "sprints" | "team";
@@ -30,9 +30,52 @@ function statusColor(status: BotStatus): string {
   return "text-ink-3";
 }
 
+type ProjectActions = Pick<SidebarProps, "onSwitch" | "onAdd" | "onForget">;
+
+/** The other repositories, collapsed, and the way to add one. Studio shows one repo at a time. */
+function OtherProjects({ projects, onSwitch, onAdd, onForget }: { projects: Project[] } & ProjectActions) {
+  return (
+    <ul className="flex flex-col gap-px px-2 pt-px" aria-label="Other repositories">
+      {projects.map((p) => (
+        <li key={p.path} className="group flex h-7 items-center rounded-[9px] hover:bg-hover">
+          <button
+            onClick={() => onSwitch?.(p.path)}
+            disabled={!p.exists}
+            title={p.exists ? p.path : `${p.path} (folder not found)`}
+            className="flex h-full min-w-0 flex-1 items-center gap-1.5 px-2 text-left disabled:opacity-50"
+          >
+            <ChevronRight size={11} className="shrink-0 text-ink-3" />
+            <FolderGit2 size={14} className="shrink-0 text-ink-3" />
+            <span className="truncate font-mono text-xs text-ink-2">{p.name}</span>
+          </button>
+          {onForget && (
+            <button onClick={() => onForget(p.path)} aria-label={`Remove ${p.name} from the list`} title="Remove from the list" className="mr-1 rounded p-0.5 text-ink-3 opacity-0 hover:text-ink focus:opacity-100 group-hover:opacity-100">
+              <X size={11} />
+            </button>
+          )}
+        </li>
+      ))}
+      {onAdd && (
+        <li>
+          <button onClick={onAdd} className="flex h-7 w-full items-center gap-1.5 rounded-[9px] px-2 text-left text-xs text-ink-2 hover:bg-hover hover:text-ink">
+            <Plus size={11} className="text-ink-3" />
+            Add repository…
+          </button>
+        </li>
+      )}
+    </ul>
+  );
+}
+
 interface SidebarProps {
   repo: string;
   path: string;
+  /** Repositories opened before. The open one is left out of the list below it. */
+  projects?: Project[];
+  onSwitch?: (path: string) => void;
+  /** Opens the folder picker to add a repository. */
+  onAdd?: () => void;
+  onForget?: (path: string) => void;
   inbox: number;
   bots: Bots;
   screen: Screen | null;
@@ -46,7 +89,7 @@ interface SidebarProps {
   onSetup?: () => void;
 }
 
-export function Sidebar({ repo, path, inbox, bots, screen, onNavigate, bot = null, onOpenBot, onPauseAll, onSetup }: SidebarProps) {
+export function Sidebar({ repo, path, projects = [], onSwitch, onAdd, onForget, inbox, bots, screen, onNavigate, bot = null, onOpenBot, onPauseAll, onSetup }: SidebarProps) {
   const live = Object.values(bots);
   const active = live.filter((b) => b && ["thinking", "working", "waiting_for_po"].includes(b.status)).length;
   const paused = live.filter((b) => b?.status === "paused").length;
@@ -69,6 +112,7 @@ export function Sidebar({ repo, path, inbox, bots, screen, onNavigate, bot = nul
         <NavItem icon={<Timer size={14} />} label="Sprints" active={screen === "sprints"} onClick={() => onNavigate("sprints")} />
         <NavItem icon={<Users size={14} />} label="Team settings" active={screen === "team"} onClick={() => onNavigate("team")} />
       </nav>
+      <OtherProjects projects={projects.filter((p) => p.path !== path)} onSwitch={onSwitch} onAdd={onAdd} onForget={onForget} />
       <div className="flex items-center px-4 pt-[22px] pb-1.5 text-[11px] font-semibold text-ink-3">
         <span className="flex-1">Team</span>
         {onPauseAll && active + paused > 0 && (
