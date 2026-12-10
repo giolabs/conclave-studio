@@ -1,0 +1,78 @@
+import { useEffect, useState } from "react";
+import { ActivityFeed } from "./components/ActivityFeed";
+import { BoardView } from "./components/BoardView";
+import { OpenRepo } from "./components/OpenRepo";
+import { Sidebar } from "./components/Sidebar";
+import { Toolbar } from "./components/Toolbar";
+import * as backend from "./lib/backend";
+import { SAMPLE_BOARD, SAMPLE_NOW } from "./lib/sample";
+import type { Board } from "./lib/types";
+
+interface Opened {
+  path: string;
+  board: Board;
+}
+
+/** The repo and board from the backend, or the sample board in a plain browser. */
+function useRepo() {
+  const [opened, setOpened] = useState<Opened | null | undefined>(backend.inTauri() ? undefined : { path: "~/sample/checkout-api", board: SAMPLE_BOARD });
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!backend.inTauri()) return;
+    let stop: (() => void) | undefined;
+    (async () => {
+      const path = await backend.repoPath();
+      const board = path ? await backend.boardSnapshot() : null;
+      setOpened(path && board ? { path, board } : null);
+      stop = await backend.onBoard(
+        (b) => setOpened((o) => (o ? { ...o, board: b } : o)),
+        (message) => setError(message),
+      );
+    })().catch((e: unknown) => setError(String(e)));
+    return () => stop?.();
+  }, []);
+
+  const pick = () => {
+    setError(null);
+    backend
+      .pickRepo()
+      .then((o) => o && setOpened(o))
+      .catch((e: unknown) => setError(String(e)));
+  };
+  return { opened, error, pick };
+}
+
+export default function App() {
+  const { opened, error, pick } = useRepo();
+  const [now, setNow] = useState(() => (backend.inTauri() ? Date.now() : SAMPLE_NOW));
+
+  useEffect(() => {
+    if (!backend.inTauri()) return;
+    const t = setInterval(() => setNow(Date.now()), 30_000);
+    return () => clearInterval(t);
+  }, []);
+
+  if (opened === undefined) return null;
+  if (opened === null) return <OpenRepo onOpen={pick} error={error} />;
+
+  const repo = opened.path.split("/").filter(Boolean).pop() ?? opened.path;
+  const inbox = opened.board.cards.filter((c) => c.needs_you).length;
+  return (
+    <div className="flex h-full">
+      <Sidebar repo={repo} path={opened.path} inbox={inbox} statuses={{}} />
+      <main className="flex min-w-0 flex-1 flex-col">
+        <Toolbar title="Team board" breadcrumb={repo} />
+        {error && (
+          <p role="alert" className="border-b border-line bg-bad-soft px-6 py-1.5 text-xs text-bad">
+            {error}
+          </p>
+        )}
+        <div className="flex min-h-0 flex-1">
+          <BoardView cards={opened.board.cards} />
+          <ActivityFeed activity={opened.board.activity} now={now} />
+        </div>
+      </main>
+    </div>
+  );
+}

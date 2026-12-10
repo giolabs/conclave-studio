@@ -19,3 +19,25 @@ jobs:
       - run: cargo build --release
       - run: bash scripts/e2e.sh
       - run: bash scripts/install-test.sh
+  studio:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: studio/package-lock.json
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+      - run: npm ci
+        working-directory: studio
+      - name: Design tokens match design/tokens.json
+        run: npm run tokens && git diff --exit-code src/tokens.css
+        working-directory: studio
+      - run: npm test
+        working-directory: studio
+      - run: npm run build
+        working-directory: studio
+      - run: cargo clippy -p conclave-studio --features app --all-targets -- -D warnings

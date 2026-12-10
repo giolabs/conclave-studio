@@ -3,6 +3,7 @@
 //! Each runtime adapter turns its CLI's output into [`event::BotEvent`]s, so the UI never
 //! knows which runtime produced an event (R-0003-4).
 
+pub mod board;
 pub mod claude_adapter;
 pub mod codex_adapter;
 pub mod codex_protocol;
