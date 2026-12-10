@@ -16,7 +16,7 @@ pub fn transition(kind: Kind) -> (&'static str, &'static str) {
 
 /// Rewrite the file with the final status (ADRs also get version 1.0.0 and the date).
 pub fn promote(root: &Path, d: &Doc) -> Result<&'static str> {
-    let kind = d.kind.context("el documento no tiene `kind`")?;
+    let kind = d.kind.context("the document has no `kind`")?;
     let (_, to) = transition(kind);
     let path = root.join(&d.path);
     let raw = std::fs::read_to_string(&path)?;

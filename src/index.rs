@@ -99,13 +99,13 @@ impl Index {
 
     pub fn load(root: &Path) -> Result<Index> {
         let path = root.join(INDEX_FILE);
-        let bytes = std::fs::read(&path).with_context(|| format!("no hay índice en {} — corré `conclave scan`", path.display()))?;
+        let bytes = std::fs::read(&path).with_context(|| format!("no index at {} — run `conclave scan`", path.display()))?;
         if bytes.len() < MAGIC.len() || &bytes[..MAGIC.len()] != MAGIC {
-            bail!("{} no es un índice de conclave — corré `conclave scan`", path.display());
+            bail!("{} is not a conclave index — run `conclave scan`", path.display());
         }
-        let idx: Index = bincode::deserialize(&bytes[MAGIC.len()..]).context("índice corrupto — corré `conclave scan`")?;
+        let idx: Index = bincode::deserialize(&bytes[MAGIC.len()..]).context("corrupt index — run `conclave scan`")?;
         if idx.format != FORMAT_VERSION {
-            bail!("índice de otra versión — corré `conclave scan`");
+            bail!("index from another version — run `conclave scan`");
         }
         Ok(idx)
     }
@@ -173,8 +173,8 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(dir.join("docs/adr")).unwrap();
         std::fs::create_dir_all(dir.join("node_modules/x")).unwrap();
-        std::fs::write(dir.join("docs/adr/ADR-0001-pagos.md"), "---\nkind: adr\nid: ADR-0001\n---\n# ADR-0001: Pagos con Stripe\n\nUsamos Stripe para cobrar.\n").unwrap();
-        std::fs::write(dir.join("README.md"), "# Proyecto\n\nNada de pagos acá, solo una mención a stripe.\n").unwrap();
+        std::fs::write(dir.join("docs/adr/ADR-0001-payments.md"), "---\nkind: adr\nid: ADR-0001\n---\n# ADR-0001: Payments with Stripe\n\nWe use Stripe to charge customers.\n").unwrap();
+        std::fs::write(dir.join("README.md"), "# Project\n\nNothing about payments here, just a mention of stripe.\n").unwrap();
         std::fs::write(dir.join("node_modules/x/README.md"), "# stripe stripe stripe\n").unwrap();
 
         let idx = Index::build(&dir).unwrap();
@@ -182,7 +182,7 @@ mod tests {
         idx.save(&dir).unwrap();
         let back = Index::load(&dir).unwrap();
         let hits = back.search("Stripe", 5);
-        assert_eq!(hits[0].path, "docs/adr/ADR-0001-pagos.md");
+        assert_eq!(hits[0].path, "docs/adr/ADR-0001-payments.md");
         assert_eq!(hits.len(), 2);
         std::fs::remove_dir_all(&dir).unwrap();
     }

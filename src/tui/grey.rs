@@ -3,12 +3,12 @@
 //!
 //! Option format (written by the skills, under `## Open questions`):
 //! ```text
-//! - [ ] ¿El descuento va antes o después del IVA?
-//!   - a) Antes del IVA, como hoy en total.ts:42 ★
-//!   - b) Después del IVA
+//! - [ ] Is the discount applied before or after VAT?
+//!   - a) Before VAT, as total.ts:42 does today ★
+//!   - b) After VAT
 //! ```
 //! `★` marks Claude's recommendation. Choosing `a` leaves
-//! `- [x] ¿El descuento va antes o después del IVA? → a) Antes del IVA, como hoy en total.ts:42`.
+//! `- [x] Is the discount applied before or after VAT? → a) Before VAT, as total.ts:42 does today`.
 
 use crate::doc::{split_frontmatter, strip_comments, strip_inline_code};
 use anyhow::{Result, bail};
@@ -94,10 +94,10 @@ pub fn questions(raw: &str) -> Vec<Question> {
 /// Tick the question at `line` and record the chosen option next to it; drops the option lines.
 pub fn choose(raw: &str, line: usize, key: char) -> Result<String> {
     let Some(q) = questions(raw).into_iter().find(|q| q.line == line) else {
-        bail!("la pregunta de la línea {line} ya no está abierta (¿se editó el archivo?)");
+        bail!("the question on line {line} is no longer open (was the file edited?)");
     };
     let Some(opt) = q.options.iter().find(|o| o.key == key) else {
-        bail!("la pregunta de la línea {line} no tiene la opción {key})");
+        bail!("the question on line {line} has no option {key})");
     };
     let mut lines: Vec<String> = raw.split('\n').map(str::to_string).collect();
     let idx = line - 1;
@@ -118,10 +118,10 @@ pub fn choose(raw: &str, line: usize, key: char) -> Result<String> {
 pub fn confirm_assumption(raw: &str, line: usize) -> Result<String> {
     let mut lines: Vec<String> = raw.split('\n').map(str::to_string).collect();
     let Some(l) = lines.get_mut(line.wrapping_sub(1)) else {
-        bail!("la línea {line} no existe");
+        bail!("line {line} does not exist");
     };
     if !l.contains("[?]") {
-        bail!("la línea {line} ya no tiene `[?]` (¿se editó el archivo?)");
+        bail!("line {line} no longer has `[?]` (was the file edited?)");
     }
     let fixed = l.replace(" [?]", "").replace("[?] ", "").replace("[?]", "");
     *l = fixed;
@@ -168,15 +168,24 @@ pub fn section(raw: &str, name: &str) -> Vec<String> {
 mod tests {
     use super::*;
 
-    const SPEC: &str = "---\nkind: spec\nid: SPEC-0005\nstatus: draft\ncapacity: \"[?]\"\n---\n# SPEC-0005: Total\n\n## Why\nEl total sale mal.\n\n## Business rules\n1. BR-1: no se combina [?]\n\n## Open questions\n<!-- vaciar para ready -->\n- [ ] ¿Antes o después del IVA?\n  - a) Antes del IVA ★\n  - b) Después del IVA\n- [x] Ya resuelta\n  - a) vieja\n- [ ] ¿Quién decide?\n";
+    const SPEC: &str = "---\nkind: spec\nid: SPEC-0005\nstatus: draft\ncapacity: \"[?]\"\n---\n# SPEC-0005: Total\n\n## Why\nThe total is wrong.\n\n## Business rules\n1. BR-1: does not stack [?]\n\n## Open questions\n<!-- empty it for ready -->\n- [ ] Before or after VAT?\n  - a) Before VAT ★\n  - b) After VAT\n- [x] Already resolved\n  - a) old\n- [ ] Who decides?\n";
+
+    #[test]
+    fn spanish_prose_is_supported() {
+        // Docs written with `lang = "es"` keep working: headings are English, prose is not parsed.
+        let raw = "## Open questions\n- [ ] ¿Antes o después del IVA?\n  - a) Antes del IVA ★\n  - b) Después del IVA\n";
+        let qs = questions(raw);
+        assert_eq!(qs[0].text, "¿Antes o después del IVA?");
+        assert!(choose(raw, 2, 'b').unwrap().contains("- [x] ¿Antes o después del IVA? → b) Después del IVA"));
+    }
 
     #[test]
     fn finds_questions_and_options() {
         let qs = questions(SPEC);
         assert_eq!(qs.len(), 2, "{qs:?}");
         assert_eq!(qs[0].line, 17);
-        assert_eq!(qs[0].text, "¿Antes o después del IVA?");
-        assert_eq!(qs[0].options, vec![Opt { key: 'a', text: "Antes del IVA".into(), recommended: true }, Opt { key: 'b', text: "Después del IVA".into(), recommended: false }]);
+        assert_eq!(qs[0].text, "Before or after VAT?");
+        assert_eq!(qs[0].options, vec![Opt { key: 'a', text: "Before VAT".into(), recommended: true }, Opt { key: 'b', text: "After VAT".into(), recommended: false }]);
         assert_eq!(qs[1].line, 22);
         assert!(qs[1].options.is_empty());
     }
@@ -184,7 +193,7 @@ mod tests {
     #[test]
     fn choosing_ticks_and_records() {
         let out = choose(SPEC, 17, 'b').unwrap();
-        assert!(out.contains("- [x] ¿Antes o después del IVA? → b) Después del IVA\n- [x] Ya resuelta"), "{out}");
+        assert!(out.contains("- [x] Before or after VAT? → b) After VAT\n- [x] Already resolved"), "{out}");
         assert_eq!(questions(&out).len(), 1);
         let d = crate::doc::parse("x.md", &out);
         assert_eq!(d.open_questions.len(), 1, "{:?}", d.open_questions);
@@ -195,7 +204,7 @@ mod tests {
     #[test]
     fn confirming_removes_marker() {
         let out = confirm_assumption(SPEC, 13).unwrap();
-        assert!(out.contains("1. BR-1: no se combina\n"));
+        assert!(out.contains("1. BR-1: does not stack\n"));
         assert!(confirm_assumption(&out, 13).is_err());
         assert_eq!(frontmatter_line(SPEC, "capacity"), Some(5));
     }
@@ -203,6 +212,6 @@ mod tests {
     #[test]
     fn section_helpers() {
         assert_eq!(section_stats(SPEC), (1, 3));
-        assert_eq!(section(SPEC, "Why"), vec!["El total sale mal.".to_string()]);
+        assert_eq!(section(SPEC, "Why"), vec!["The total is wrong.".to_string()]);
     }
 }

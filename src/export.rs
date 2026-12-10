@@ -196,21 +196,21 @@ fn bullets(items: &[String]) -> String {
 /// Rules every framework shares: SHALL/MUST and at least one GIVEN|WHEN + THEN scenario.
 fn check_requirements(s: &Spec, errors: &mut Vec<String>) {
     if s.requirements.is_empty() {
-        errors.push("la spec no tiene ningún `### Requirement:`".into());
+        errors.push("the spec has no `### Requirement:`".into());
     }
     for r in &s.requirements {
         if r.text.is_empty() {
-            errors.push(format!("requisito `{}`: falta el texto antes del primer escenario", r.name));
+            errors.push(format!("requirement `{}`: missing text before the first scenario", r.name));
         } else if !(r.text.contains("SHALL") || r.text.contains("MUST")) {
-            errors.push(format!("requisito `{}`: el texto necesita SHALL o MUST", r.name));
+            errors.push(format!("requirement `{}`: the text needs SHALL or MUST", r.name));
         }
         if r.scenarios.is_empty() {
-            errors.push(format!("requisito `{}`: necesita al menos un `#### Scenario:`", r.name));
+            errors.push(format!("requirement `{}`: needs at least one `#### Scenario:`", r.name));
         }
         for sc in &r.scenarios {
             let has = |k: &str| sc.steps.iter().any(|(kw, _)| kw == k);
             if !(has("GIVEN") || has("WHEN")) || !has("THEN") {
-                errors.push(format!("escenario `{}`: necesita un paso **GIVEN** o **WHEN** y uno **THEN**", sc.name));
+                errors.push(format!("scenario `{}`: needs a **GIVEN** or **WHEN** step and a **THEN** step", sc.name));
             }
         }
     }
@@ -228,25 +228,25 @@ fn openspec(root: &Path, s: &Spec, adrs: &[Adr], capability: &str, date: &str) -
     // dist/core/validation/constants.js: MIN/MAX_WHY_SECTION_LENGTH, MAX_REQUIREMENT_TEXT_LENGTH, MIN_PURPOSE_LENGTH.
     let why_len = s.why.chars().count();
     if !(50..=1000).contains(&why_len) {
-        p.errors.push(format!("`## Why` tiene {why_len} caracteres; OpenSpec pide entre 50 y 1000"));
+        p.errors.push(format!("`## Why` has {why_len} characters; OpenSpec requires between 50 and 1000"));
     }
     if s.scope.is_empty() {
-        p.errors.push("`## Scope` está vacío; OpenSpec pide `## What Changes`".into());
+        p.errors.push("`## Scope` is empty; OpenSpec requires `## What Changes`".into());
     }
     check_requirements(s, &mut p.errors);
     for r in &s.requirements {
         if r.text.chars().count() > 500 {
-            p.errors.push(format!("requisito `{}`: más de 500 caracteres; `openspec validate --strict` lo rechaza", r.name));
+            p.errors.push(format!("requirement `{}`: more than 500 characters; `openspec validate --strict` rejects it", r.name));
         }
     }
     if s.requirements.len() > 10 {
-        p.warnings.push("más de 10 requisitos; OpenSpec sugiere partir el cambio".into());
+        p.warnings.push("more than 10 requirements; OpenSpec suggests splitting the change".into());
     }
     if !capability.split('/').all(|seg| !seg.is_empty() && seg.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-')) {
-        p.errors.push(format!("capability `{capability}` debe ser kebab-case (ej. `user-auth`)"));
+        p.errors.push(format!("capability `{capability}` must be kebab-case (e.g. `user-auth`)"));
     }
     if !existing && s.why.chars().count() < 50 {
-        p.errors.push("capability nueva: `## Purpose` (sale de Why) necesita 50 caracteres o más".into());
+        p.errors.push("new capability: `## Purpose` (taken from Why) needs 50 characters or more".into());
     }
 
     let what = {
@@ -294,7 +294,7 @@ fn openspec(root: &Path, s: &Spec, adrs: &[Adr], capability: &str, date: &str) -
         tasks.push_str(&format!("- [ ] 1.{} {t}\n", i + 1));
     }
     if s.tasks.is_empty() {
-        p.errors.push("`## Tasks` está vacío; OpenSpec sigue el avance con los checkboxes de tasks.md".into());
+        p.errors.push("`## Tasks` is empty; OpenSpec tracks progress with the tasks.md checkboxes".into());
     }
 
     p.files.push(File { path: format!("{}/.openspec.yaml", p.dir), body: format!("# {m}\nschema: spec-driven\ncreated: {date}\n") });
@@ -410,9 +410,9 @@ fn spec_kit(root: &Path, s: &Spec, adrs: &[Adr], date: &str) -> Plan {
         assumptions.push_str(&format!("- Architecture decisions: {} (see research.md)\n", adrs.iter().map(|a| a.id.as_str()).collect::<Vec<_>>().join(", ")));
     }
     if n_sc == 0 {
-        p.errors.push("Spec Kit pide `## Success Criteria`: ningún escenario tiene un paso THEN".into());
+        p.errors.push("Spec Kit requires `## Success Criteria`: no scenario has a THEN step".into());
     }
-    p.warnings.push("Spec Kit: las prioridades P1, P2... salen del orden de los requisitos en la spec".into());
+    p.warnings.push("Spec Kit: priorities P1, P2... come from the order of the requirements in the spec".into());
 
     let spec = format!(
         "# Feature Specification: {title}\n\n**Feature Branch**: `{branch}`\n\n**Created**: {date}\n\n**Status**: Draft\n\n**Input**: conclave {id}\n\n{m}\n\n## User Scenarios & Testing *(mandatory)*\n\n{stories}## Requirements *(mandatory)*\n\n### Functional Requirements\n\n{fr}\n## Success Criteria *(mandatory)*\n\n### Measurable Outcomes\n\n{sc}\n## Assumptions\n\n{assumptions}",
@@ -424,7 +424,7 @@ fn spec_kit(root: &Path, s: &Spec, adrs: &[Adr], date: &str) -> Plan {
         tasks.push_str(&format!("- [ ] T{:03} {t}\n", i + 1));
     }
     if spec.contains("[NEEDS CLARIFICATION") {
-        p.errors.push("quedó un `[NEEDS CLARIFICATION`; Spec Kit lo trata como pregunta abierta".into());
+        p.errors.push("a `[NEEDS CLARIFICATION` is left; Spec Kit treats it as an open question".into());
     }
     p.files.push(File { path: format!("{}/spec.md", p.dir), body: spec });
     p.files.push(File { path: format!("{}/tasks.md", p.dir), body: tasks });
@@ -468,7 +468,7 @@ fn gsd(root: &Path, s: &Spec, adrs: &[Adr], phase: Option<u32>, date: &str) -> P
         None => format!("{phases}/{nn}-{}", slugify(&s.title)),
     };
     if phase.is_none() && prev.is_none() {
-        p.warnings.push(format!("GSD: la fase {num} es nueva; agregala a `.planning/ROADMAP.md` o pasá `--phase N` para usar una existente"));
+        p.warnings.push(format!("GSD: phase {num} is new; add it to `.planning/ROADMAP.md` or pass `--phase N` to use an existing one"));
     }
     let m = marker(&s.id);
     check_requirements(s, &mut p.errors);
@@ -476,10 +476,10 @@ fn gsd(root: &Path, s: &Spec, adrs: &[Adr], phase: Option<u32>, date: &str) -> P
     let goal = why.next().unwrap_or_default().to_string();
     let background: Vec<&str> = why.collect();
     if goal.is_empty() {
-        p.errors.push("GSD pide `## Goal`: `## Why` está vacío".into());
+        p.errors.push("GSD requires `## Goal`: `## Why` is empty".into());
     }
     if s.scope.is_empty() {
-        p.errors.push("GSD pide `**In scope:**` en `## Boundaries`: `## Scope` está vacío".into());
+        p.errors.push("GSD requires `**In scope:**` in `## Boundaries`: `## Scope` is empty".into());
     }
 
     let mut reqs = String::new();
@@ -543,9 +543,9 @@ pub fn conflicts(root: &Path, plan: &Plan, id: &str, force: bool) -> Vec<String>
         .filter_map(|f| {
             let cur = std::fs::read_to_string(root.join(&f.path)).ok()?;
             if !cur.contains(&m) {
-                Some(format!("{} existe y no lo generó conclave: no lo piso", f.path))
+                Some(format!("{} exists and was not generated by conclave: not overwriting it", f.path))
             } else if !force {
-                Some(format!("{} ya fue exportado: usá --force para regenerarlo", f.path))
+                Some(format!("{} was already exported: use --force to regenerate it", f.path))
             } else {
                 None
             }
@@ -566,8 +566,8 @@ pub fn write(root: &Path, plan: &Plan) -> anyhow::Result<()> {
 mod tests {
     use super::*;
 
-    const SPEC: &str = "---\nkind: spec\nid: SPEC-0007\ntype: feature\nstatus: draft\nadrs: [ADR-0001]\n---\n# SPEC-0007: Listado de pedidos\n\n## Why\nLos clientes no encuentran sus pedidos viejos y llaman a soporte para pedirlos.\n\n## Scope\n- Listado paginado.\n\n### Non-goals\n- Exportar a CSV.\n\n## Business rules\n1. BR-1: Un cliente solo ve sus pedidos.\n\n## Requirements\n### Requirement: Paginated list\nThe system SHALL list orders by cursor.\n\n#### Scenario: Next page\n- **GIVEN** 30 pedidos\n- **WHEN** pide la segunda página\n- **THEN** recibe 10 pedidos\n\n## Tasks\n1. Endpoint → verify: `npm test`\n\n## Open questions\n- [x] Resuelta.\n";
-    const ADR: &str = "---\nkind: adr\nid: ADR-0001\nstatus: accepted\nversion: 1.0.0\napplies_to: [\"src/**\"]\n---\n# ADR-0001: Cursor\n\n## Context\n- Hecho.\n## Decision\nCursor opaco.\n## Rules\n- R-0001-1 MUST NOT usar offset.\n## Verify\n```bash\n## no es un heading\n! grep -rn offset src\n```\n## Alternatives\n- Offset: descartado.\n## Consequences\n- Malo: sin salto.\n## Out of scope\n- x\n## Open questions\n";
+    const SPEC: &str = "---\nkind: spec\nid: SPEC-0007\ntype: feature\nstatus: draft\nadrs: [ADR-0001]\n---\n# SPEC-0007: Order list\n\n## Why\nCustomers cannot find their old orders and call support to ask for them.\n\n## Scope\n- Paginated list.\n\n### Non-goals\n- Export to CSV.\n\n## Business rules\n1. BR-1: A customer only sees their own orders.\n\n## Requirements\n### Requirement: Paginated list\nThe system SHALL list orders by cursor.\n\n#### Scenario: Next page\n- **GIVEN** 30 orders\n- **WHEN** they ask for the second page\n- **THEN** they get 10 orders\n\n## Tasks\n1. Endpoint → verify: `npm test`\n\n## Open questions\n- [x] Resolved.\n";
+    const ADR: &str = "---\nkind: adr\nid: ADR-0001\nstatus: accepted\nversion: 1.0.0\napplies_to: [\"src/**\"]\n---\n# ADR-0001: Cursor\n\n## Context\n- Fact.\n## Decision\nOpaque cursor.\n## Rules\n- R-0001-1 MUST NOT use offset.\n## Verify\n```bash\n## not a heading\n! grep -rn offset src\n```\n## Alternatives\n- Offset: rejected.\n## Consequences\n- Bad: no page jumps.\n## Out of scope\n- x\n## Open questions\n";
 
     fn fixture() -> (Spec, Vec<Adr>) {
         (spec_from(&doc::parse("docs/specs/s.md", SPEC)), vec![adr_from(&doc::parse("docs/adr/a.md", ADR))])
@@ -583,14 +583,14 @@ mod tests {
     #[test]
     fn export_parses_spec_and_adr() {
         let (s, a) = fixture();
-        assert_eq!(s.title, "Listado de pedidos");
-        assert_eq!(s.scope, vec!["Listado paginado."]);
-        assert_eq!(s.non_goals, vec!["Exportar a CSV."]);
-        assert_eq!(s.business_rules, vec!["BR-1: Un cliente solo ve sus pedidos."]);
+        assert_eq!(s.title, "Order list");
+        assert_eq!(s.scope, vec!["Paginated list."]);
+        assert_eq!(s.non_goals, vec!["Export to CSV."]);
+        assert_eq!(s.business_rules, vec!["BR-1: A customer only sees their own orders."]);
         assert_eq!(s.requirements[0].scenarios[0].steps.len(), 3);
         assert_eq!(s.tasks.len(), 1);
-        assert_eq!(a[0].decision, "Cursor opaco.");
-        assert_eq!(a[0].alternatives, vec!["Offset: descartado."], "a `##` inside a code fence is not a section");
+        assert_eq!(a[0].decision, "Opaque cursor.");
+        assert_eq!(a[0].alternatives, vec!["Offset: rejected."], "a `##` inside a code fence is not a section");
     }
 
     #[test]
@@ -599,7 +599,7 @@ mod tests {
         let root = tmp();
         let p = plan(&root, "openspec", &s, &a, "orders", None);
         assert!(p.errors.is_empty(), "{:?}", p.errors);
-        assert_eq!(p.dir, "openspec/changes/spec-0007-listado-de-pedidos");
+        assert_eq!(p.dir, "openspec/changes/spec-0007-order-list");
         let paths: Vec<&str> = p.files.iter().map(|f| f.path.trim_start_matches(&format!("{}/", p.dir))).collect();
         assert_eq!(paths, vec![".openspec.yaml", "proposal.md", "specs/orders/spec.md", "tasks.md", "design.md"]);
         let spec = &p.files[2].body;
@@ -621,7 +621,7 @@ mod tests {
         s.requirements[0].scenarios[0].steps.retain(|(k, _)| k != "THEN");
         let p = plan(&tmp(), "openspec", &s, &a, "Bad Cap", None);
         let all = p.errors.join("\n");
-        for needle in ["50 y 1000", "SHALL o MUST", "**THEN**", "kebab-case"] {
+        for needle in ["between 50 and 1000", "SHALL or MUST", "**THEN**", "kebab-case"] {
             assert!(all.contains(needle), "missing `{needle}` in {all}");
         }
     }
@@ -633,32 +633,32 @@ mod tests {
         std::fs::create_dir_all(root.join("specs/004-algo")).unwrap();
         let p = plan(&root, "spec-kit", &s, &a, "", None);
         assert!(p.errors.is_empty(), "{:?}", p.errors);
-        assert_eq!(p.dir, "specs/005-listado-de-pedidos");
+        assert_eq!(p.dir, "specs/005-order-list");
         let spec = &p.files[0].body;
-        for h in ["## User Scenarios & Testing *(mandatory)*", "## Requirements *(mandatory)*", "## Success Criteria *(mandatory)*", "**FR-001**", "**FR-002**: BR-1", "**SC-001**", "1. **Given** 30 pedidos, **When** pide la segunda página, **Then** recibe 10 pedidos"] {
+        for h in ["## User Scenarios & Testing *(mandatory)*", "## Requirements *(mandatory)*", "## Success Criteria *(mandatory)*", "**FR-001**", "**FR-002**: BR-1", "**SC-001**", "1. **Given** 30 orders, **When** they ask for the second page, **Then** they get 10 orders"] {
             assert!(spec.contains(h), "missing {h}");
         }
         assert!(p.files[1].body.contains("- [ ] T001 Endpoint"));
-        assert!(p.files[2].body.contains("- **Decision**: Cursor opaco."));
+        assert!(p.files[2].body.contains("- **Decision**: Opaque cursor."));
         // a second export finds the first one through the marker
         write(&root, &p).unwrap();
-        assert_eq!(plan(&root, "spec-kit", &s, &a, "", None).dir, "specs/005-listado-de-pedidos");
+        assert_eq!(plan(&root, "spec-kit", &s, &a, "", None).dir, "specs/005-order-list");
     }
 
     #[test]
     fn export_gsd_layout() {
         let (s, a) = fixture();
         let root = tmp();
-        std::fs::create_dir_all(root.join(".planning/phases/03-pedidos")).unwrap();
+        std::fs::create_dir_all(root.join(".planning/phases/03-orders")).unwrap();
         let p = plan(&root, "gsd", &s, &a, "", Some(3));
         assert!(p.errors.is_empty(), "{:?}", p.errors);
-        assert_eq!(p.files[0].path, ".planning/phases/03-pedidos/03-SPEC.md");
+        assert_eq!(p.files[0].path, ".planning/phases/03-orders/03-SPEC.md");
         let b = &p.files[0].body;
-        for h in ["## Goal", "## Requirements", "## Boundaries", "**Out of scope:**\n- Exportar a CSV.", "## Constraints", "R-0001-1 MUST NOT usar offset. (ADR-0001", "## Acceptance Criteria", "- [ ] Next page: recibe 10 pedidos", "- [ ] `npm test` exits 0"] {
+        for h in ["## Goal", "## Requirements", "## Boundaries", "**Out of scope:**\n- Export to CSV.", "## Constraints", "R-0001-1 MUST NOT use offset. (ADR-0001", "## Acceptance Criteria", "- [ ] Next page: they get 10 orders", "- [ ] `npm test` exits 0"] {
             assert!(b.contains(h), "missing {h}");
         }
         let p = plan(&root, "gsd", &s, &a, "", None);
-        assert_eq!(p.dir, ".planning/phases/04-listado-de-pedidos");
+        assert_eq!(p.dir, ".planning/phases/04-order-list");
         assert!(!p.warnings.is_empty());
     }
 
@@ -671,7 +671,7 @@ mod tests {
         write(&root, &p).unwrap();
         assert!(conflicts(&root, &p, &s.id, false)[0].contains("--force"));
         assert!(conflicts(&root, &p, &s.id, true).is_empty());
-        std::fs::write(root.join(&p.files[0].path), "mío").unwrap();
-        assert!(conflicts(&root, &p, &s.id, true)[0].contains("no lo generó conclave"));
+        std::fs::write(root.join(&p.files[0].path), "mine").unwrap();
+        assert!(conflicts(&root, &p, &s.id, true)[0].contains("not generated by conclave"));
     }
 }

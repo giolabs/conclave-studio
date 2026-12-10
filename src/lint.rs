@@ -38,72 +38,72 @@ fn is_final(kind: Kind, status: &str) -> bool {
 pub fn check(d: &Doc) -> Report {
     let mut r = Report { path: d.path.clone(), id: d.id.clone(), kind: d.kind, status: d.status.clone(), ..Default::default() };
     let Some(kind) = d.kind else {
-        r.errors.push("falta `kind: adr|spec|sprint` en el frontmatter".into());
+        r.errors.push("missing `kind: adr|spec|sprint` in the frontmatter".into());
         return r;
     };
     if d.id.is_none() {
-        r.errors.push("falta `id` en el frontmatter".into());
+        r.errors.push("missing `id` in the frontmatter".into());
     }
     match d.status.as_deref() {
-        None => r.errors.push("falta `status` en el frontmatter".into()),
+        None => r.errors.push("missing `status` in the frontmatter".into()),
         Some(s) if !valid_statuses(kind).contains(&s) => {
-            r.errors.push(format!("status `{s}` inválido; usá uno de: {}", valid_statuses(kind).join(", ")))
+            r.errors.push(format!("invalid status `{s}`; use one of: {}", valid_statuses(kind).join(", ")))
         }
         _ => {}
     }
     if d.title.is_none() {
-        r.errors.push("falta el título (`# ID: título`)".into());
+        r.errors.push("missing title (`# ID: title`)".into());
     }
     for s in required_sections(kind) {
         if !d.headings.iter().any(|h| h.eq_ignore_ascii_case(s)) {
-            r.errors.push(format!("falta la sección `## {s}`"));
+            r.errors.push(format!("missing section `## {s}`"));
         }
     }
     match kind {
         Kind::Adr => {
             if d.fm("version").is_none() {
-                r.errors.push("falta `version` (semver) en el frontmatter".into());
+                r.errors.push("missing `version` (semver) in the frontmatter".into());
             }
             if d.rules.is_empty() {
-                r.errors.push("`## Rules` no tiene reglas".into());
+                r.errors.push("`## Rules` has no rules".into());
             }
             for rule in &d.rules {
                 if !["MUST", "SHOULD", "MAY"].iter().any(|k| rule.contains(k)) {
-                    r.errors.push(format!("regla sin MUST/MUST NOT/SHOULD: `{rule}`"));
+                    r.errors.push(format!("rule without MUST/MUST NOT/SHOULD: `{rule}`"));
                 }
             }
             if d.verify.is_empty() {
-                r.errors.push("`## Verify` no tiene comandos en un bloque de código".into());
+                r.errors.push("`## Verify` has no commands in a code block".into());
             }
             if d.fm("applies_to").is_none() {
-                r.blockers.push("`applies_to` vacío: el agente no sabe a qué archivos aplica".into());
+                r.blockers.push("empty `applies_to`: the agent does not know which files it applies to".into());
             }
         }
         Kind::Spec => {
             match d.fm("type") {
                 Some("feature") | Some("bug") => {}
-                _ => r.errors.push("`type` debe ser feature o bug".into()),
+                _ => r.errors.push("`type` must be feature or bug".into()),
             }
             if !d.text.contains("### Requirement:") {
-                r.errors.push("`## Requirements` necesita al menos un `### Requirement:`".into());
+                r.errors.push("`## Requirements` needs at least one `### Requirement:`".into());
             }
             if !d.text.contains("#### Scenario:") {
-                r.errors.push("cada requisito necesita al menos un `#### Scenario:`".into());
+                r.errors.push("every requirement needs at least one `#### Scenario:`".into());
             }
         }
         Kind::Sprint => {}
     }
     for q in &d.open_questions {
-        r.blockers.push(format!("pregunta abierta: {q}"));
+        r.blockers.push(format!("open question: {q}"));
     }
     for a in &d.assumptions {
-        r.blockers.push(format!("supuesto sin resolver: {a}"));
+        r.blockers.push(format!("unresolved assumption: {a}"));
     }
     if let Some(s) = d.status.as_deref()
         && is_final(kind, s)
         && !r.blockers.is_empty()
     {
-        r.errors.push(format!("está en `{s}` pero tiene {} zona(s) gris(es)", r.blockers.len()));
+        r.errors.push(format!("is `{s}` but has {} grey zone(s)", r.blockers.len()));
     }
     r
 }
@@ -132,14 +132,14 @@ mod tests {
     fn accepted_with_grey_zones_is_an_error() {
         let raw = fresh(Kind::Adr).replace("status: proposed", "status: accepted");
         let r = check(&parse("x.md", &raw));
-        assert!(r.errors.iter().any(|e| e.contains("zona")));
+        assert!(r.errors.iter().any(|e| e.contains("grey zone")));
     }
 
     #[test]
     fn rule_without_keyword_is_an_error() {
         let raw = fresh(Kind::Adr).replace("- R-0001-1 MUST [?]", "- usar cosas lindas");
         let r = check(&parse("x.md", &raw));
-        assert!(r.errors.iter().any(|e| e.contains("regla sin")));
+        assert!(r.errors.iter().any(|e| e.contains("rule without")));
     }
 
     #[test]

@@ -50,10 +50,10 @@ impl Wizard {
         let cfg = Config::defaults(&det.framework, det.stack.clone());
         let fw = if det.framework == "multiple" { "none" } else { det.framework.as_str() };
         let sources = opts(&[
-            ("docs", "Docs oficiales versionadas", "Context7"),
-            ("web", "Búsqueda web", ""),
-            ("repo", "El repo", "código, lockfiles, git log"),
-            ("github", "GitHub issues y PRs", ""),
+            ("docs", "Versioned official docs", "Context7"),
+            ("web", "Web search", ""),
+            ("repo", "The repo", "code, lockfiles, git log"),
+            ("github", "GitHub issues and PRs", ""),
             ("tracker", "Jira / Linear", ""),
         ]);
         let on = sources.iter().map(|s| cfg.sources.contains(&s.0)).collect();
@@ -61,25 +61,25 @@ impl Wizard {
             Question {
                 key: "framework",
                 title: "Framework SDD",
-                help: "Dónde viven las specs. Si ya usás uno, conclave escribe en su carpeta.",
-                field: select(&[("none", "Ninguno", "docs/adr, docs/specs"), ("openspec", "OpenSpec", "openspec/"), ("spec-kit", "GitHub Spec Kit", ".specify/"), ("gsd", "GSD", ".planning/")], fw),
+                help: "Where specs live. If you already use one, conclave writes into its folder.",
+                field: select(&[("none", "None", "docs/adr, docs/specs"), ("openspec", "OpenSpec", "openspec/"), ("spec-kit", "GitHub Spec Kit", ".specify/"), ("gsd", "GSD", ".planning/")], fw),
             },
             Question {
                 key: "lang",
-                title: "Idioma",
-                help: "Idioma de la prosa. Los encabezados quedan en inglés para que las herramientas SDD los lean.",
-                field: select(&[("es", "Español", "recomendado"), ("en", "English", "")], &cfg.lang),
+                title: "Language",
+                help: "Prose language. Headings stay in English so SDD tools can parse them.",
+                field: select(&[("en", "English", "default"), ("es", "Español", "Spanish")], &cfg.lang),
             },
             Question {
                 key: "team_mode",
-                title: "Equipo",
-                help: "En modo equipo, el Team Leader acepta con `conclave accept`; el resto propone.",
-                field: select(&[("solo", "Solo yo", ""), ("team", "Un equipo", "deciders y aprobación por PR")], &cfg.team_mode),
+                title: "Team",
+                help: "In team mode, the Team Leader accepts with `conclave accept`; everyone else proposes.",
+                field: select(&[("solo", "Just me", ""), ("team", "A team", "deciders and approval via PR")], &cfg.team_mode),
             },
-            Question { key: "adr_dir", title: "Carpeta de ADRs", help: "Relativa a la raíz del repo.", field: Field::Text(cfg.adr_dir.clone()) },
-            Question { key: "spec_dir", title: "Carpeta de specs", help: "Relativa a la raíz del repo.", field: Field::Text(cfg.spec_dir.clone()) },
-            Question { key: "sprint_dir", title: "Carpeta de sprints", help: "Relativa a la raíz del repo.", field: Field::Text(cfg.sprint_dir.clone()) },
-            Question { key: "sources", title: "Fuentes de investigación", help: "Qué puede usar Claude para investigar. Espacio marca o desmarca.", field: Field::Multi(sources, 0, on) },
+            Question { key: "adr_dir", title: "ADR folder", help: "Relative to the repo root.", field: Field::Text(cfg.adr_dir.clone()) },
+            Question { key: "spec_dir", title: "Spec folder", help: "Relative to the repo root.", field: Field::Text(cfg.spec_dir.clone()) },
+            Question { key: "sprint_dir", title: "Sprint folder", help: "Relative to the repo root.", field: Field::Text(cfg.sprint_dir.clone()) },
+            Question { key: "sources", title: "Research sources", help: "What Claude may use for research. Space toggles.", field: Field::Multi(sources, 0, on) },
         ];
         Wizard { markdown: crate::index::markdown_files(root).len(), det, steps, cur: 0, cfg }
     }

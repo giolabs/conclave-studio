@@ -1,16 +1,16 @@
 ---
 name: init
-description: Configura conclave en el repo actual (detecta stack, framework SDD y CLAUDE.md, arma la memoria local). Usar cuando el usuario dice "/conclave-sdd:init", "configurá conclave", o cuando otro comando de conclave falla porque falta .conclave/config.toml.
+description: Set up conclave in the current repo (detect stack, SDD framework and CLAUDE.md, build the local memory). Use when the user says "/conclave-sdd:init", "set up conclave" (also in Spanish: "configurá conclave"), or when another conclave command fails because .conclave/config.toml is missing.
 ---
 
-# Configurar conclave
+# Set up conclave
 
-1. Corré `conclave --json init --yes` (sin terminal interactiva no hay wizard).
-   - Si responde que ya existe config, mostrá `.conclave/config.toml` y preguntá si quiere rehacerlo (`--force`). No lo rehagas sin un sí.
-2. Mostrale al usuario lo detectado en una tabla corta: framework, stack, harness (`CLAUDE.md`, `.claude/rules`), carpetas de ADR/spec/sprint, idioma, fuentes.
-3. Preguntá con AskUserQuestion, en UNA tanda, solo lo que no se pudo detectar o que conviene confirmar:
-   - idioma de la prosa (es / en), modo (solo / team), carpetas de docs (default o las del framework SDD), fuentes de investigación.
-4. Si cambia algo, editá `.conclave/config.toml` a mano (es TOML simple) y corré `conclave scan`.
-5. Cerrá diciéndole que en su terminal puede correr `conclave init` (wizard), `conclave learn` (tutorial) y `conclave tui` en un panel al costado (tablero en vivo donde resuelve las zonas grises).
+1. Run `conclave --json init --yes` (without an interactive terminal there is no wizard).
+   - If it answers that a config already exists, show `.conclave/config.toml` and ask whether to redo it (`--force`). Do not redo it without a yes.
+2. Show the user what was detected in a short table: framework, stack, harness (`CLAUDE.md`, `.claude/rules`), ADR/spec/sprint folders, language, sources.
+3. Ask with AskUserQuestion, in ONE batch, only what could not be detected or is worth confirming:
+   - prose language (en / es), mode (solo / team), doc folders (default or the SDD framework's), research sources.
+4. If something changes, edit `.conclave/config.toml` by hand (it is plain TOML) and run `conclave scan`.
+5. Close by telling them that in their terminal they can run `conclave init` (wizard), `conclave learn` (tutorial) and `conclave tui` in a side pane (live dashboard where they resolve grey zones).
 
-No crees ADRs ni specs en este paso.
+Do not create ADRs or specs in this step.

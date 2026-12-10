@@ -22,14 +22,14 @@ use std::process::ExitCode;
 #[command(
     name = "conclave",
     version,
-    about = "ADR y specs sin zonas grises, para Claude Code y para vos.",
-    long_about = "conclave arma una memoria local de los markdown del repo, crea ADRs y specs \
-desde templates versionables, detecta zonas grises (preguntas abiertas y supuestos [?]) y \
-corre los comandos Verify de los ADRs aceptados.\n\nEmpezá con `conclave init` y después `conclave learn`.",
-    after_help = "Ejemplos:\n  conclave init\n  conclave new adr \"Paginación por cursor\"\n  conclave new spec \"Listado de pedidos\" --type feature\n  conclave lint --strict\n  conclave context src/api/orders.ts\n  conclave accept ADR-0001\n  conclave check"
+    about = "ADRs and specs with no grey zones, for Claude Code and for you.",
+    long_about = "conclave builds a local memory of the repo's markdown, creates ADRs and specs \
+from versionable templates, detects grey zones (open questions and [?] assumptions) and \
+runs the Verify commands of accepted ADRs.\n\nStart with `conclave init` and then `conclave learn`.",
+    after_help = "Examples:\n  conclave init\n  conclave new adr \"Cursor pagination\"\n  conclave new spec \"Order list\" --type feature\n  conclave lint --strict\n  conclave context src/api/orders.ts\n  conclave accept ADR-0001\n  conclave check"
 )]
 struct Cli {
-    /// Salida JSON (la usa el agente).
+    /// JSON output (used by the agent).
     #[arg(long, global = true)]
     json: bool,
     #[command(subcommand)]
@@ -38,13 +38,13 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Cmd {
-    /// Configura el repo: detecta stack, framework SDD y harness, y arma la memoria.
-    #[command(after_help = "Ejemplos:\n  conclave init            # wizard interactivo\n  conclave init --yes      # sin preguntas, valores detectados\n  conclave init --yes --lang en --team-mode team")]
+    /// Set up the repo: detect stack, SDD framework and harness, and build the memory.
+    #[command(after_help = "Examples:\n  conclave init            # interactive wizard\n  conclave init --yes      # no questions, detected values\n  conclave init --yes --lang en --team-mode team")]
     Init {
-        /// No preguntar; usar lo detectado y los flags.
+        /// Do not ask; use the detected values and the flags.
         #[arg(long)]
         yes: bool,
-        /// Sobrescribir un config existente.
+        /// Overwrite an existing config.
         #[arg(long)]
         force: bool,
         #[arg(long)]
@@ -53,20 +53,20 @@ enum Cmd {
         #[arg(long)]
         team_mode: Option<String>,
     },
-    /// Reconstruye la memoria local (.conclave/memory.idx) desde los markdown.
+    /// Rebuild the local memory (.conclave/memory.idx) from the markdown files.
     Scan {
         #[arg(long)]
         quiet: bool,
     },
-    /// Busca en la memoria local.
-    #[command(after_help = "Ejemplo:\n  conclave search \"autenticación tokens\" --limit 5")]
+    /// Search the local memory.
+    #[command(after_help = "Example:\n  conclave search \"authentication tokens\" --limit 5")]
     Search {
         query: Vec<String>,
         #[arg(long, default_value_t = 10)]
         limit: usize,
     },
-    /// Crea un ADR, spec o sprint desde el template, con el próximo ID.
-    #[command(after_help = "Ejemplos:\n  conclave new adr \"Cache de sesiones en Redis\"\n  conclave new spec \"Login falla con mayúsculas\" --type bug\n  conclave new sprint \"Sprint 12\"")]
+    /// Create an ADR, spec or sprint from the template, with the next ID.
+    #[command(after_help = "Examples:\n  conclave new adr \"Session cache in Redis\"\n  conclave new spec \"Login fails with uppercase letters\" --type bug\n  conclave new sprint \"Sprint 12\"")]
     New {
         kind: Kind,
         title: Vec<String>,
@@ -74,51 +74,51 @@ enum Cmd {
         #[arg(long = "type", default_value = "feature")]
         spec_type: String,
     },
-    /// Valida estructura y lista zonas grises. Sin paths, revisa todos los docs.
-    #[command(after_help = "--strict falla también si quedan preguntas abiertas o supuestos [?].")]
+    /// Validate structure and list grey zones. Without paths, checks every doc.
+    #[command(after_help = "--strict also fails when open questions or [?] assumptions remain.")]
     Lint {
         paths: Vec<String>,
         #[arg(long)]
         strict: bool,
     },
-    /// Una persona acepta un ADR (o marca una spec ready / un sprint active). Requiere terminal interactiva.
+    /// A person accepts an ADR (or marks a spec ready / a sprint active). Requires an interactive terminal.
     Accept { id: String },
-    /// Corre los comandos `## Verify` de los ADRs aceptados.
+    /// Run the `## Verify` commands of accepted ADRs.
     Check {
-        /// Incluir también ADRs en proposed.
+        /// Also include proposed ADRs.
         #[arg(long)]
         all: bool,
     },
-    /// Qué ADRs gobiernan estos archivos (según applies_to) y sus reglas.
+    /// Which ADRs govern these files (by applies_to) and their rules.
     #[command(after_help = "Ejemplo:\n  conclave context src/api/orders.ts src/db/schema.ts")]
     Context { paths: Vec<String> },
-    /// Tablero: ADRs, specs y sprints con su estado y zonas grises.
+    /// Dashboard: ADRs, specs and sprints with their status and grey zones.
     Status {
-        /// Una sola línea de resumen (la usa el hook de inicio de sesión).
+        /// A single summary line (used by the session start hook).
         #[arg(long)]
         brief: bool,
     },
-    /// Exporta una spec (y los ADRs de su `adrs:`) al framework SDD del repo: OpenSpec, Spec Kit o GSD.
-    #[command(after_help = "Ejemplos:\n  conclave export SPEC-0003                 # al framework del config\n  conclave export SPEC-0003 --dry-run       # valida sin escribir\n  conclave export SPEC-0003 --to gsd --phase 4\n\nLa spec y sus ADRs no pueden tener zonas grises. Nunca pisa archivos que no generó conclave.")]
+    /// Export a spec (and the ADRs in its `adrs:`) to the repo's SDD framework: OpenSpec, Spec Kit or GSD.
+    #[command(after_help = "Examples:\n  conclave export SPEC-0003                 # to the configured framework\n  conclave export SPEC-0003 --dry-run       # validate without writing\n  conclave export SPEC-0003 --to gsd --phase 4\n\nThe spec and its ADRs cannot have grey zones. It never overwrites files that conclave did not generate.")]
     Export {
         id: String,
-        /// openspec | spec-kit | gsd. Por defecto, el `framework` del config.
+        /// openspec | spec-kit | gsd. Defaults to the config's `framework`.
         #[arg(long)]
         to: Option<String>,
-        /// Valida y muestra qué archivos escribiría, sin escribir nada.
+        /// Validate and show which files would be written, without writing anything.
         #[arg(long)]
         dry_run: bool,
-        /// Regenera un export anterior (solo archivos marcados por conclave).
+        /// Regenerate a previous export (only files marked by conclave).
         #[arg(long)]
         force: bool,
-        /// GSD: número de fase. Por defecto, la siguiente.
+        /// GSD: phase number. Defaults to the next one.
         #[arg(long)]
         phase: Option<u32>,
     },
-    /// Tutorial interactivo: cómo escribir un buen ADR y una buena spec.
+    /// Interactive tutorial: how to write a good ADR and a good spec.
     Learn,
-    /// Tablero en vivo para una terminal al costado de Claude Code: docs, zonas grises e init.
-    #[command(after_help = "Se actualiza solo cuando cambian los markdown. Pensado para un panel de tmux, la terminal del IDE o un ADE.\nSin config, arranca con el wizard de init. Requiere terminal interactiva.")]
+    /// Live dashboard for a terminal next to Claude Code: docs, grey zones and init.
+    #[command(after_help = "Refreshes on its own when the markdown files change. Meant for a tmux pane, the IDE terminal or an ADE.\nWithout a config, it starts with the init wizard. Requires an interactive terminal.")]
     Tui,
 }
 
@@ -157,7 +157,7 @@ fn run(cli: &Cli) -> Result<bool> {
             let kinds = |k| idx.of_kind(k).len();
             out(j, json!({"ok": true, "files": idx.docs.len(), "terms": idx.terms.len(), "adr": kinds(Kind::Adr), "spec": kinds(Kind::Spec), "sprint": kinds(Kind::Sprint), "index": INDEX_FILE}), || {
                 if !quiet {
-                    println!("{} {} markdown indexados ({} ADR, {} spec, {} sprint) → {}", style("✔").green(), idx.docs.len(), kinds(Kind::Adr), kinds(Kind::Spec), kinds(Kind::Sprint), INDEX_FILE);
+                    println!("{} {} markdown files indexed ({} ADR, {} spec, {} sprint) → {}", style("✔").green(), idx.docs.len(), kinds(Kind::Adr), kinds(Kind::Spec), kinds(Kind::Sprint), INDEX_FILE);
                 }
             });
             Ok(true)
@@ -165,13 +165,13 @@ fn run(cli: &Cli) -> Result<bool> {
         Cmd::Search { query, limit } => {
             let q = query.join(" ");
             if q.trim().is_empty() {
-                bail!("decime qué buscar: `conclave search \"texto\"`");
+                bail!("tell me what to search for: `conclave search \"text\"`");
             }
             let idx = Index::load_or_build(&root)?;
             let hits = idx.search(&q, *limit);
             out(j, json!({"ok": true, "query": q, "hits": hits}), || {
                 if hits.is_empty() {
-                    println!("Sin resultados para \"{q}\".");
+                    println!("No results for \"{q}\".");
                 }
                 for h in &hits {
                     println!("{} {}  {}", style(format!("{:>4}", h.score)).dim(), style(&h.path).cyan(), h.title.as_deref().unwrap_or(""));
@@ -192,7 +192,7 @@ fn run(cli: &Cli) -> Result<bool> {
         Cmd::Learn => learn(),
         Cmd::Tui => {
             if j || !interactive() {
-                bail!("`conclave tui` necesita una terminal interactiva. Abrila en otro panel (tmux, la terminal del IDE) y corré `conclave tui` ahí.");
+                bail!("`conclave tui` needs an interactive terminal. Open another pane (tmux, the IDE terminal) and run `conclave tui` there.");
             }
             tui::run(&root)
         }
@@ -210,13 +210,13 @@ fn ensure_gitignore(root: &Path) -> Result<bool> {
         return Ok(false);
     }
     let sep = if cur.is_empty() || cur.ends_with('\n') { "" } else { "\n" };
-    std::fs::write(&p, format!("{cur}{sep}# memoria local de conclave (se regenera con `conclave scan`)\n{INDEX_FILE}\n"))?;
+    std::fs::write(&p, format!("{cur}{sep}# conclave local memory (regenerate with `conclave scan`)\n{INDEX_FILE}\n"))?;
     Ok(true)
 }
 
 fn init(root: &Path, j: bool, yes: bool, force: bool, lang: Option<String>, team_mode: Option<String>) -> Result<bool> {
     if root.join(config::CONFIG_FILE).exists() && !force {
-        bail!("este repo ya tiene {} — usá `conclave init --force` para rehacerlo", config::CONFIG_FILE);
+        bail!("this repo already has {} — use `conclave init --force` to redo it", config::CONFIG_FILE);
     }
     let det = detect::run(root);
     let mut cfg = Config::defaults(&det.framework, det.stack.clone());
@@ -225,7 +225,7 @@ fn init(root: &Path, j: bool, yes: bool, force: bool, lang: Option<String>, team
     }
     if let Some(t) = team_mode {
         if t != "solo" && t != "team" {
-            bail!("--team-mode debe ser solo o team");
+            bail!("--team-mode must be solo or team");
         }
         cfg.team_mode = t;
     }
@@ -239,12 +239,13 @@ fn init(root: &Path, j: bool, yes: bool, force: bool, lang: Option<String>, team
     idx.save(root)?;
     out(j, json!({"ok": true, "config": cfg, "detected": det, "gitignore_updated": gi, "indexed_files": idx.docs.len()}), || {
         if !wizard {
-            println!("{} config escrito en {} (framework: {}, stack: {})", style("✔").green(), config::CONFIG_FILE, cfg.framework, if cfg.stack.is_empty() { "-".into() } else { cfg.stack.join(", ") });
-            println!("{} {} markdown en la memoria local", style("✔").green(), idx.docs.len());
-        } else {
-            let _ = cliclack::outro(format!("{} markdown en memoria. Seguí con {} o {}", idx.docs.len(), style("conclave learn").cyan(), style("/conclave-sdd:adr").cyan()));
+            println!("{} config written to {} (framework: {}, stack: {})", style("✔").green(), config::CONFIG_FILE, cfg.framework, if cfg.stack.is_empty() { "-".into() } else { cfg.stack.join(", ") });
+            println!("{} {} markdown files in the local memory", style("✔").green(), idx.docs.len());
         }
     });
+    if wizard {
+        cliclack::outro(format!("{} markdown files in memory. Continue with {} or {}", idx.docs.len(), style("conclave learn").cyan(), style("/conclave-sdd:adr").cyan()))?;
+    }
     Ok(true)
 }
 
@@ -253,40 +254,40 @@ fn init_wizard(root: &Path, det: &detect::Detection, cfg: &mut Config) -> Result
     let found = format!(
         "Repo: {}\nStack: {}\nFramework SDD: {}\nHarness: {}",
         root.display(),
-        if det.stack.is_empty() { "no detectado".into() } else { det.stack.join(", ") },
+        if det.stack.is_empty() { "not detected".into() } else { det.stack.join(", ") },
         det.framework,
-        if det.harness.is_empty() { "ninguno (sin CLAUDE.md)".into() } else { det.harness.join(", ") }
+        if det.harness.is_empty() { "none (no CLAUDE.md)".into() } else { det.harness.join(", ") }
     );
-    cliclack::note("Esto encontré", found)?;
+    cliclack::note("What I found", found)?;
     if det.framework == "multiple" {
-        cliclack::log::warning("Hay más de un framework SDD (openspec/, .specify/, .planning/). Elegí uno abajo.")?;
+        cliclack::log::warning("There is more than one SDD framework (openspec/, .specify/, .planning/). Pick one below.")?;
     }
-    cfg.framework = cliclack::select("Framework SDD del repo")
+    cfg.framework = cliclack::select("The repo's SDD framework")
         .initial_value(if det.framework == "multiple" { "none".to_string() } else { cfg.framework.clone() })
-        .item("none".to_string(), "Ninguno", "docs/adr, docs/specs")
+        .item("none".to_string(), "None", "docs/adr, docs/specs")
         .item("openspec".to_string(), "OpenSpec", "openspec/")
         .item("spec-kit".to_string(), "GitHub Spec Kit", ".specify/")
         .item("gsd".to_string(), "GSD", ".planning/")
         .interact()?;
-    cfg.lang = cliclack::select("Idioma de la prosa (los encabezados quedan en inglés para que las herramientas SDD los lean)")
+    cfg.lang = cliclack::select("Prose language (headings stay in English so SDD tools can parse them)")
         .initial_value(cfg.lang.clone())
-        .item("es".to_string(), "Español", "recomendado")
-        .item("en".to_string(), "English", "")
+        .item("en".to_string(), "English", "default")
+        .item("es".to_string(), "Español", "Spanish")
         .interact()?;
-    cfg.team_mode = cliclack::select("¿Quién usa conclave en este repo?")
+    cfg.team_mode = cliclack::select("Who uses conclave in this repo?")
         .initial_value(cfg.team_mode.clone())
-        .item("solo".to_string(), "Solo yo", "")
-        .item("team".to_string(), "Un equipo", "deciders y aprobación por PR")
+        .item("solo".to_string(), "Just me", "")
+        .item("team".to_string(), "A team", "deciders and approval via PR")
         .interact()?;
-    cfg.adr_dir = cliclack::input("Carpeta de ADRs").default_input(&cfg.adr_dir).interact()?;
-    cfg.spec_dir = cliclack::input("Carpeta de specs").default_input(&cfg.spec_dir).interact()?;
-    cfg.sprint_dir = cliclack::input("Carpeta de sprints").default_input(&cfg.sprint_dir).interact()?;
-    cfg.sources = cliclack::multiselect("Fuentes que el agente puede usar para investigar")
+    cfg.adr_dir = cliclack::input("ADR folder").default_input(&cfg.adr_dir).interact()?;
+    cfg.spec_dir = cliclack::input("Spec folder").default_input(&cfg.spec_dir).interact()?;
+    cfg.sprint_dir = cliclack::input("Sprint folder").default_input(&cfg.sprint_dir).interact()?;
+    cfg.sources = cliclack::multiselect("Sources the agent may use for research")
         .initial_values(cfg.sources.clone())
-        .item("docs".to_string(), "Docs oficiales versionadas", "Context7")
-        .item("web".to_string(), "Búsqueda web", "")
-        .item("repo".to_string(), "El repo", "código, lockfiles, git log")
-        .item("github".to_string(), "GitHub issues y PRs", "")
+        .item("docs".to_string(), "Versioned official docs", "Context7")
+        .item("web".to_string(), "Web search", "")
+        .item("repo".to_string(), "The repo", "code, lockfiles, git log")
+        .item("github".to_string(), "GitHub issues and PRs", "")
         .item("tracker".to_string(), "Jira / Linear", "")
         .interact()?;
     Ok(())
@@ -313,10 +314,10 @@ fn next_id(root: &Path, cfg: &Config, kind: Kind) -> (String, String) {
 fn new_doc(root: &Path, j: bool, kind: Kind, title: &str, spec_type: &str) -> Result<bool> {
     let title = title.trim();
     if title.is_empty() {
-        bail!("falta el título: `conclave new {} \"título\"`", kind.as_str());
+        bail!("missing title: `conclave new {} \"title\"`", kind.as_str());
     }
     if kind == Kind::Spec && spec_type != "feature" && spec_type != "bug" {
-        bail!("--type debe ser feature o bug");
+        bail!("--type must be feature or bug");
     }
     let cfg = Config::load(root)?;
     let (id, num) = next_id(root, &cfg, kind);
@@ -324,14 +325,14 @@ fn new_doc(root: &Path, j: bool, kind: Kind, title: &str, spec_type: &str) -> Re
     let rel = format!("{}/{}-{}.md", cfg.dir_for(kind).trim_end_matches('/'), id, slug);
     let path = root.join(&rel);
     if path.exists() {
-        bail!("{rel} ya existe");
+        bail!("{rel} already exists");
     }
     std::fs::create_dir_all(path.parent().unwrap())?;
     let body = templates::render(kind, &cfg.lang, &templates::Vars { id: &id, num: &num, title, date: &doc::today(), spec_type });
     std::fs::write(&path, body)?;
     out(j, json!({"ok": true, "id": id, "path": rel}), || {
-        println!("{} {} creado en {}", style("✔").green(), style(&id).bold(), style(&rel).cyan());
-        println!("  Completá cada {} y vaciá {} antes de aceptar. `conclave lint {}` te dice qué falta.", style("[?]").yellow(), style("## Open questions").bold(), rel);
+        println!("{} {} created at {}", style("✔").green(), style(&id).bold(), style(&rel).cyan());
+        println!("  Fill in every {} and empty {} before accepting. `conclave lint {}` tells you what is missing.", style("[?]").yellow(), style("## Open questions").bold(), rel);
     });
     Ok(true)
 }
@@ -345,7 +346,7 @@ fn docs_to_lint(root: &Path, paths: &[String]) -> Result<Vec<doc::Doc>> {
     paths
         .iter()
         .map(|p| {
-            let raw = std::fs::read_to_string(p).with_context(|| format!("no puedo leer {p}"))?;
+            let raw = std::fs::read_to_string(p).with_context(|| format!("cannot read {p}"))?;
             Ok(doc::parse(p, &raw))
         })
         .collect()
@@ -357,7 +358,7 @@ fn lint_cmd(root: &Path, j: bool, paths: &[String], strict: bool) -> Result<bool
     let ok = reports.iter().all(|r| r.ok(strict));
     out(j, json!({"ok": ok, "strict": strict, "reports": reports}), || {
         if reports.is_empty() {
-            println!("No hay ADRs, specs ni sprints todavía. Creá uno con `conclave new adr \"título\"`.");
+            println!("No ADRs, specs or sprints yet. Create one with `conclave new adr \"title\"`.");
         }
         for r in &reports {
             let mark = if !r.errors.is_empty() { style("✖").red() } else if !r.blockers.is_empty() { style("●").yellow() } else { style("✔").green() };
@@ -371,7 +372,7 @@ fn lint_cmd(root: &Path, j: bool, paths: &[String], strict: bool) -> Result<bool
         }
         if !reports.is_empty() {
             let grey: usize = reports.iter().map(|r| r.blockers.len()).sum();
-            println!("\n{} docs, {} con errores, {} zonas grises{}", reports.len(), reports.iter().filter(|r| !r.errors.is_empty()).count(), grey, if strict { " (strict)" } else { "" });
+            println!("\n{} docs, {} with errors, {} grey zones{}", reports.len(), reports.iter().filter(|r| !r.errors.is_empty()).count(), grey, if strict { " (strict)" } else { "" });
         }
     });
     Ok(ok)
@@ -381,22 +382,22 @@ fn find_by_id<'a>(idx: &'a Index, id: &str) -> Result<&'a doc::Doc> {
     idx.docs
         .values()
         .find(|d| d.id.as_deref().map(|x| x.eq_ignore_ascii_case(id)).unwrap_or(false))
-        .with_context(|| format!("no encuentro {id} en la memoria (¿corriste `conclave scan`?)"))
+        .with_context(|| format!("cannot find {id} in the memory (did you run `conclave scan`?)"))
 }
 
 fn accept(root: &Path, j: bool, id: &str) -> Result<bool> {
     let idx = Index::build(root)?;
     idx.save(root)?;
     let d = find_by_id(&idx, id)?;
-    let kind = d.kind.context("el documento no tiene `kind`")?;
+    let kind = d.kind.context("the document has no `kind`")?;
     let (from, to) = workflow::transition(kind);
     if d.status.as_deref() != Some(from) {
-        bail!("{id} está en `{}`; solo se pasa de `{from}` a `{to}`", d.status.as_deref().unwrap_or("?"));
+        bail!("{id} is `{}`; it can only move from `{from}` to `{to}`", d.status.as_deref().unwrap_or("?"));
     }
     let report = lint::check(d);
     if !report.errors.is_empty() || !report.blockers.is_empty() {
         out(j, json!({"ok": false, "id": id, "reason": "grey_zones", "report": report}), || {
-            println!("{} {id} no se puede pasar a `{to}` todavía:", style("✖").red());
+            println!("{} {id} cannot move to `{to}` yet:", style("✖").red());
             for e in report.errors.iter().chain(report.blockers.iter()) {
                 println!("    - {e}");
             }
@@ -404,13 +405,13 @@ fn accept(root: &Path, j: bool, id: &str) -> Result<bool> {
         return Ok(false);
     }
     if j || !interactive() {
-        bail!("`conclave accept` lo corre una persona en una terminal interactiva. El agente deja los docs en `{from}`; pedile al humano que corra `conclave accept {id}`.");
+        bail!("`conclave accept` is run by a person in an interactive terminal. The agent leaves docs in `{from}`; ask the human to run `conclave accept {id}`.");
     }
-    let ok = cliclack::confirm(format!("¿Pasar {id} a `{to}`? {}", if kind == Kind::Adr { "Queda en versión 1.0.0 e inmutable; para cambiar la decisión se crea un ADR nuevo." } else { "" }))
+    let ok = cliclack::confirm(format!("Move {id} to `{to}`? {}", if kind == Kind::Adr { "It becomes version 1.0.0 and immutable; to change the decision, write a new ADR." } else { "" }))
         .initial_value(false)
         .interact()?;
     if !ok {
-        println!("Sin cambios.");
+        println!("No changes.");
         return Ok(true);
     }
     workflow::promote(root, d)?;
@@ -428,7 +429,7 @@ fn check(root: &Path, j: bool, all: bool) -> Result<bool> {
             continue;
         }
         for cmd in &d.verify {
-            let o = std::process::Command::new("sh").arg("-c").arg(cmd).current_dir(root).output().with_context(|| format!("no pude ejecutar `{cmd}`"))?;
+            let o = std::process::Command::new("sh").arg("-c").arg(cmd).current_dir(root).output().with_context(|| format!("could not run `{cmd}`"))?;
             let tail = |b: &[u8]| String::from_utf8_lossy(b).lines().rev().take(10).collect::<Vec<_>>().into_iter().rev().collect::<Vec<_>>().join("\n");
             results.push(json!({"id": d.id, "path": d.path, "command": cmd, "ok": o.status.success(), "code": o.status.code(), "stdout": tail(&o.stdout), "stderr": tail(&o.stderr)}));
         }
@@ -436,7 +437,7 @@ fn check(root: &Path, j: bool, all: bool) -> Result<bool> {
     let ok = results.iter().all(|r| r["ok"] == true);
     out(j, json!({"ok": ok, "results": results}), || {
         if results.is_empty() {
-            println!("No hay ADRs {} con comandos Verify.", if all { "aceptados ni propuestos" } else { "aceptados" });
+            println!("No {} ADRs with Verify commands.", if all { "accepted or proposed" } else { "accepted" });
         }
         for r in &results {
             let mark = if r["ok"] == true { style("✔").green() } else { style("✖").red() };
@@ -455,7 +456,7 @@ fn check(root: &Path, j: bool, all: bool) -> Result<bool> {
 
 fn context(root: &Path, j: bool, paths: &[String]) -> Result<bool> {
     if paths.is_empty() {
-        bail!("pasame uno o más archivos: `conclave context src/x.ts`");
+        bail!("pass one or more files: `conclave context src/x.ts`");
     }
     let idx = Index::load_or_build(root)?;
     let rels: Vec<String> = paths
@@ -486,7 +487,7 @@ fn context(root: &Path, j: bool, paths: &[String]) -> Result<bool> {
     }
     out(j, json!({"ok": true, "files": rels, "adrs": matched}), || {
         if matched.is_empty() {
-            println!("Ningún ADR gobierna esos archivos.");
+            println!("No ADR governs those files.");
         }
         for m in &matched {
             println!("{} {} {}", style(m["id"].as_str().unwrap_or("?")).bold(), m["title"].as_str().unwrap_or(""), style(format!("[{}]", m["status"].as_str().unwrap_or(""))).dim());
@@ -511,12 +512,12 @@ fn status(root: &Path, j: bool, brief: bool) -> Result<bool> {
     if brief && !j {
         let n = |k: &str| rows.iter().filter(|r| r["kind"] == k).count();
         let grey: u64 = rows.iter().map(|r| r["grey_zones"].as_u64().unwrap_or(0)).sum();
-        println!("conclave: {} ADR, {} spec, {} sprint en este repo, {grey} zonas grises. Antes de editar archivos, `conclave --json context <archivos>` dice qué ADRs aplican.", n("adr"), n("spec"), n("sprint"));
+        println!("conclave: {} ADR, {} spec, {} sprint in this repo, {grey} grey zones. Before editing files, `conclave --json context <files>` tells which ADRs apply.", n("adr"), n("spec"), n("sprint"));
         return Ok(true);
     }
     out(j, json!({"ok": true, "docs": rows}), || {
         if rows.is_empty() {
-            println!("Todavía no hay documentos. Probá `conclave new adr \"título\"` o `conclave learn`.");
+            println!("No documents yet. Try `conclave new adr \"title\"` or `conclave learn`.");
             return;
         }
         let mut last = "";
@@ -541,16 +542,16 @@ fn export_cmd(root: &Path, j: bool, id: &str, to: Option<&str>, dry_run: bool, f
         None => Config::load(root).map(|c| c.framework).unwrap_or_else(|_| detect::framework(root)),
     };
     if !export::FRAMEWORKS.contains(&framework.as_str()) {
-        bail!("framework `{framework}`: no sé a cuál exportar. Usá --to {}", export::FRAMEWORKS.join("|"));
+        bail!("framework `{framework}`: I do not know what to export to. Use --to {}", export::FRAMEWORKS.join("|"));
     }
     if phase.is_some() && framework != "gsd" {
-        bail!("--phase solo aplica a GSD");
+        bail!("--phase only applies to GSD");
     }
     let idx = Index::build(root)?;
     idx.save(root)?;
     let d = find_by_id(&idx, id)?;
     if d.kind != Some(Kind::Spec) {
-        bail!("{id} no es una spec: se exporta una spec y viajan los ADRs de su `adrs:`");
+        bail!("{id} is not a spec: you export a spec and the ADRs in its `adrs:` travel with it");
     }
     // R-0002-1: nothing with grey zones leaves conclave.
     let mut errors = Vec::new();
@@ -559,7 +560,7 @@ fn export_cmd(root: &Path, j: bool, id: &str, to: Option<&str>, dry_run: bool, f
     for a in d.fm("adrs").unwrap_or("").split(',').map(str::trim).filter(|a| !a.is_empty()) {
         let ad = find_by_id(&idx, a)?;
         if matches!(ad.status.as_deref(), Some("superseded") | Some("rejected")) {
-            errors.push(format!("{a} está `{}`: sacalo de `adrs:` o apuntá al que lo reemplaza", ad.status.as_deref().unwrap_or("")));
+            errors.push(format!("{a} is `{}`: remove it from `adrs:` or point to the one that replaces it", ad.status.as_deref().unwrap_or("")));
         }
         sources.push(ad);
         adrs.push(export::adr_from(ad));
@@ -574,7 +575,7 @@ fn export_cmd(root: &Path, j: bool, id: &str, to: Option<&str>, dry_run: bool, f
     let capability = d.fm("capability").map(str::to_string).unwrap_or_else(|| templates::slugify(&spec.title));
     let mut plan = export::plan(root, &framework, &spec, &adrs, &capability, phase);
     if framework == "openspec" && d.fm("capability").is_none() {
-        plan.warnings.push(format!("sin `capability:` en el frontmatter uso `{capability}`; OpenSpec recomienda nombrar la capacidad, no el cambio"));
+        plan.warnings.push(format!("no `capability:` in the frontmatter, using `{capability}`; OpenSpec recommends naming the capability, not the change"));
     }
     errors.append(&mut plan.errors);
     if !dry_run {
@@ -590,19 +591,19 @@ fn export_cmd(root: &Path, j: bool, id: &str, to: Option<&str>, dry_run: bool, f
     let files = if dry_run { json!(plan.files) } else { json!(paths) };
     out(j, json!({"ok": ok, "id": id, "framework": framework, "dir": plan.dir, "written": written, "files": files, "errors": errors, "warnings": plan.warnings}), || {
         if !ok {
-            println!("{} {id} no se puede exportar a {framework}:", style("✖").red());
+            println!("{} {id} cannot be exported to {framework}:", style("✖").red());
             for e in &errors {
                 println!("    - {e}");
             }
         } else {
-            let verb = if written { "escrito" } else { "válido, sin escribir (--dry-run)" };
+            let verb = if written { "written" } else { "valid, nothing written (--dry-run)" };
             println!("{} {id} → {framework} ({verb})", style("✔").green());
             for p in &paths {
                 println!("    {}", style(p).cyan());
             }
         }
         for w in &plan.warnings {
-            println!("    {} {w}", style("aviso").yellow());
+            println!("    {} {w}", style("warning").yellow());
         }
     });
     Ok(ok)
@@ -610,12 +611,12 @@ fn export_cmd(root: &Path, j: bool, id: &str, to: Option<&str>, dry_run: bool, f
 
 fn learn() -> Result<bool> {
     let steps: &[(&str, &str)] = &[
-        ("1 · Qué es un ADR", "Un ADR registra UNA decisión de arquitectura: qué decidimos, por qué y qué reglas salen de eso.\nNo es un plan ni un diseño. Es corto (menos de 80 líneas) y una vez aceptado no se edita: si la decisión cambia, se escribe otro ADR que lo reemplaza."),
-        ("2 · Reglas y Verify", "Las reglas usan MUST / MUST NOT / SHOULD y tienen ID (R-0001-1).\nCada regla se tiene que poder comprobar. En `## Verify` va un comando que sale con 0 si se cumple, por ejemplo:\n  ! grep -rn \"offset\" src/api\n`conclave check` corre esos comandos en cada ADR aceptado."),
-        ("3 · applies_to", "En el frontmatter, `applies_to` lista los archivos que gobierna el ADR (globs).\nAsí el agente carga solo los ADRs que importan: `conclave context src/api/orders.ts` te muestra cuáles aplican."),
-        ("4 · Qué es una spec", "Una spec describe UN cambio: una feature o un bug.\nTiene el porqué de negocio, el alcance y lo que no entra, las reglas de negocio, requisitos con escenarios GIVEN/WHEN/THEN y tareas que terminan en un comando de verificación.\nLos encabezados están en inglés para que OpenSpec y Spec Kit los entiendan."),
-        ("5 · Zonas grises", "Todo lo que el agente supone se marca con [?]. Todo lo que no se sabe va en `## Open questions`.\n`conclave lint` los lista. Mientras quede alguno, el ADR no se puede aceptar ni la spec pasar a ready."),
-        ("6 · Quién decide", "El agente propone; vos decidís. Solo una persona en una terminal puede correr `conclave accept ADR-0001`.\nEn Claude Code usá /conclave-sdd:adr, /conclave-sdd:spec y /conclave-sdd:sprint para redactar en rondas cortas."),
+        ("1 · What an ADR is", "An ADR records ONE architecture decision: what we decided, why, and which rules follow from it.\nIt is not a plan or a design. It is short (under 80 lines) and once accepted it is not edited: if the decision changes, you write another ADR that supersedes it."),
+        ("2 · Rules and Verify", "Rules use MUST / MUST NOT / SHOULD and have an ID (R-0001-1).\nEvery rule must be checkable. `## Verify` holds a command that exits 0 when the rule holds, for example:\n  ! grep -rn \"offset\" src/api\n`conclave check` runs those commands for every accepted ADR."),
+        ("3 · applies_to", "In the frontmatter, `applies_to` lists the files the ADR governs (globs).\nThat way the agent only loads the ADRs that matter: `conclave context src/api/orders.ts` shows which ones apply."),
+        ("4 · What a spec is", "A spec describes ONE change: a feature or a bug.\nIt has the business why, the scope and what is out of it, business rules, requirements with GIVEN/WHEN/THEN scenarios and tasks that end in a verification command.\nHeadings are in English so OpenSpec and Spec Kit can understand them."),
+        ("5 · Grey zones", "Everything the agent assumes is marked with [?]. Everything unknown goes in `## Open questions`.\n`conclave lint` lists them. While any remain, the ADR cannot be accepted and the spec cannot move to ready."),
+        ("6 · Who decides", "The agent proposes; you decide. Only a person in a terminal can run `conclave accept ADR-0001`.\nIn Claude Code use /conclave-sdd:adr, /conclave-sdd:spec and /conclave-sdd:sprint to draft in short rounds."),
     ];
     if !interactive() {
         for (t, b) in steps {
@@ -626,11 +627,11 @@ fn learn() -> Result<bool> {
     cliclack::intro(style(" conclave learn ").on_cyan().black())?;
     for (i, (t, b)) in steps.iter().enumerate() {
         cliclack::note(t, b)?;
-        if i + 1 < steps.len() && !cliclack::confirm("¿Seguimos?").initial_value(true).interact()? {
-            cliclack::outro("Cuando quieras retomás con `conclave learn`.")?;
+        if i + 1 < steps.len() && !cliclack::confirm("Continue?").initial_value(true).interact()? {
+            cliclack::outro("Pick it up again any time with `conclave learn`.")?;
             return Ok(true);
         }
     }
-    cliclack::outro(format!("Listo. Probá {}", style("conclave new adr \"mi primera decisión\"").cyan()))?;
+    cliclack::outro(format!("Done. Try {}", style("conclave new adr \"my first decision\"").cyan()))?;
     Ok(true)
 }

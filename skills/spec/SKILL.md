@@ -1,40 +1,41 @@
 ---
 name: spec
-description: Redacta una spec de feature o de bug con reglas de negocio, requisitos y escenarios, refinada con el usuario hasta que no queden zonas grises. Usar con "/conclave-sdd:spec", "armá la spec", "especificá esta feature", "documentá este bug".
-argument-hint: "[feature o bug]"
+description: Draft a feature or bug spec with business rules, requirements and scenarios, refined with the user until no grey zones are left. Use with "/conclave-sdd:spec", "write the spec", "spec out this feature", "document this bug" (also in Spanish: "armá la spec", "documentá este bug").
+argument-hint: "[feature or bug]"
 ---
 
-# Spec en rondas cortas
+# Spec in short rounds
 
-Una spec describe UN cambio (feature o bug). La decisión de arquitectura va en un ADR, no acá.
-Si en el camino aparece una decisión sin tomar, frená y proponé `/conclave-sdd:adr` para esa decisión.
+A spec describes ONE change (feature or bug). The architecture decision goes in an ADR, not here.
+If an undecided decision shows up along the way, stop and propose `/conclave-sdd:adr` for that decision.
+Talk to the user in their language; write the document's prose in the config's `lang`.
 
-## 0. Contexto
-- `conclave --json search "<términos>"` y `conclave --json status`: ADRs aceptados que aplican, specs parecidas.
-- Para un bug: reproducilo o encontrá dónde vive (archivo, función, commit que lo introdujo con `git log -S`). Sin reproducción, eso es la primera pregunta abierta.
+## 0. Context
+- `conclave --json search "<terms>"` and `conclave --json status`: accepted ADRs that apply, similar specs.
+- For a bug: reproduce it or find where it lives (file, function, the commit that introduced it with `git log -S`). Without a reproduction, that is the first open question.
 
-## 1. Borrador
-- `conclave --json new spec "<título>" --type feature|bug` y completá el archivo.
-- Why: el problema de negocio en 2 o 3 líneas (bug: qué ve el usuario).
-- Scope y Non-goals explícitos.
-- Business rules numeradas (BR-1, BR-2) en lenguaje del dominio. Acá vale preguntar mucho: es lo que el agente menos sabe.
-- Requirements: encabezados en inglés tal cual (`### Requirement:`, `#### Scenario:`, GIVEN/WHEN/THEN), porque OpenSpec y Spec Kit los parsean. La prosa en el idioma del config.
-- Tasks: chicas, ordenadas, cada una con `→ verify: <comando>`.
-- `adrs:` en el frontmatter con los ADRs que respeta. Si una tarea viola una regla de un ADR (`conclave context`), es un error, no un detalle.
-- Lo que supongas va con `[?]`.
-- Cada pregunta abierta lleva sus opciones debajo, con este formato exacto (la TUI las lee y el usuario elige con una tecla):
+## 1. Draft
+- `conclave --json new spec "<title>" --type feature|bug` and fill in the file.
+- Why: the business problem in 2 or 3 lines (bug: what the user sees).
+- Explicit Scope and Non-goals.
+- Numbered business rules (BR-1, BR-2) in domain language. Ask a lot here: it is what the agent knows least.
+- Requirements: English headings exactly as they are (`### Requirement:`, `#### Scenario:`, GIVEN/WHEN/THEN), because OpenSpec and Spec Kit parse them. The prose follows the config's language.
+- Tasks: small, ordered, each one with `→ verify: <command>`.
+- `adrs:` in the frontmatter with the ADRs it follows. If a task breaks an ADR rule (`conclave context`), that is an error, not a detail.
+- Whatever you assume goes with `[?]`.
+- Every open question carries its options below it, in this exact format (the TUI reads them and the user picks one with a key):
   ```
-  - [ ] ¿Pregunta?
-    - a) Opción ★
-    - b) Otra opción
+  - [ ] Question?
+    - a) Option ★
+    - b) Another option
   ```
-  `★` marca tu recomendación (una sola). Al elegir, la pregunta queda `- [x] ¿Pregunta? → a) Opción`: leela así en la ronda siguiente.
+  `★` marks your recommendation (only one). After choosing, the question becomes `- [x] Question? → a) Option`: read it that way in the next round.
 
-## 2. Rondas
-1. `conclave --json lint <archivo>`.
-2. Máximo 3 preguntas de opción múltiple por ronda, priorizando reglas de negocio y alcance. Recomendá una opción.
-3. Aplicá, repetí hasta que `conclave lint --strict <archivo>` pase.
+## 2. Rounds
+1. `conclave --json lint <file>`.
+2. At most 3 multiple-choice questions per round, prioritizing business rules and scope. Recommend an option.
+3. Apply, repeat until `conclave lint --strict <file>` passes.
 
-## 3. Cierre
-"Lista para pasar a ready. En tu terminal: `conclave accept SPEC-NNNN`." No implementes en este paso salvo que te lo pidan.
-Si el repo usa OpenSpec, Spec Kit o GSD (`framework` en `.conclave/config.toml`), ofrecé `conclave --json export SPEC-NNNN --dry-run` y, si da ok, el export real.
+## 3. Wrap-up
+"Ready to move to ready. In your terminal: `conclave accept SPEC-NNNN`." Do not implement in this step unless asked.
+If the repo uses OpenSpec, Spec Kit or GSD (`framework` in `.conclave/config.toml`), offer `conclave --json export SPEC-NNNN --dry-run` and, if it is ok, the real export.

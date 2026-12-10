@@ -303,7 +303,7 @@ mod tests {
     fn fresh_templates_parse_and_carry_markers() {
         for kind in [Kind::Adr, Kind::Spec, Kind::Sprint] {
             for lang in ["es", "en"] {
-                let raw = render(kind, lang, &Vars { id: "X-0001", num: "0001", title: "Título", date: "2026-12-10", spec_type: "feature" });
+                let raw = render(kind, lang, &Vars { id: "X-0001", num: "0001", title: "Title", date: "2026-12-10", spec_type: "feature" });
                 let d = doc::parse("x.md", &raw);
                 assert_eq!(d.kind, Some(kind), "{kind:?} {lang}");
                 assert_eq!(d.id.as_deref(), Some("X-0001"));

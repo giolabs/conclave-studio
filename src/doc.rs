@@ -245,7 +245,7 @@ pub fn today() -> String {
 mod tests {
     use super::*;
 
-    const ADR: &str = "---\nkind: adr\nid: ADR-0001\nstatus: proposed  # proposed | accepted\nversion: 0.1.0\n---\n# ADR-0001: Usar X\n\n<!-- guía: [?] esto no cuenta -->\n## Decision\nUsamos X [?] falta medir.\n\n## Rules\n- MUST usar X.\n- MUST NOT usar Y.\n\n## Verify\n```bash\n# comentario\n! grep -rn Y src\n```\n\n## Open questions\n- [ ] ¿Qué pasa con Z?\n- [x] Resuelta\n";
+    const ADR: &str = "---\nkind: adr\nid: ADR-0001\nstatus: proposed  # proposed | accepted\nversion: 0.1.0\n---\n# ADR-0001: Use X\n\n<!-- guide: [?] this does not count -->\n## Decision\nWe use X [?] still needs measuring.\n\n## Rules\n- MUST use X.\n- MUST NOT use Y.\n\n## Verify\n```bash\n# comment\n! grep -rn Y src\n```\n\n## Open questions\n- [ ] What happens with Z?\n- [x] Resolved\n";
 
     #[test]
     fn parses_sections() {
@@ -253,15 +253,15 @@ mod tests {
         assert_eq!(d.kind, Some(Kind::Adr));
         assert_eq!(d.id.as_deref(), Some("ADR-0001"));
         assert_eq!(d.status.as_deref(), Some("proposed"));
-        assert_eq!(d.title.as_deref(), Some("ADR-0001: Usar X"));
+        assert_eq!(d.title.as_deref(), Some("ADR-0001: Use X"));
         assert_eq!(d.rules.len(), 2);
         assert_eq!(d.verify, vec!["! grep -rn Y src".to_string()]);
-        assert_eq!(d.open_questions, vec!["L24: ¿Qué pasa con Z?".to_string()]);
+        assert_eq!(d.open_questions, vec!["L24: What happens with Z?".to_string()]);
         assert!(d.assumptions[0].starts_with("L11:"), "{:?}", d.assumptions);
         assert_eq!(d.assumptions.len(), 1, "markers inside comments must not count");
-        let d = parse("x", "## Open questions\n- [ ] ¿A o B?\n  - a) A ★\n  - b) B\n");
+        let d = parse("x", "## Open questions\n- [ ] A or B?\n  - a) A ★\n  - b) B\n");
         assert_eq!(d.open_questions.len(), 1, "options are not questions: {:?}", d.open_questions);
-        let d = parse("x", "# t\n\nUsá `[?]` para marcar supuestos.\n");
+        let d = parse("x", "# t\n\nUse `[?]` to mark assumptions.\n");
         assert!(d.assumptions.is_empty(), "markers inside inline code must not count");
     }
 

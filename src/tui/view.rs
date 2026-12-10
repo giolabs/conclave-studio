@@ -26,18 +26,18 @@ pub fn draw(app: &App, f: &mut Frame) {
     let [top, body, foot] = Layout::vertical([Constraint::Length(3), Constraint::Min(0), Constraint::Length(1)]).areas(f.area());
     if let Some(w) = &app.wizard {
         wizard(w, f, top, body);
-        footer(f, foot, &[("↑↓", "elegir"), ("espacio", "marcar"), ("enter", "seguir"), ("esc", "atrás")], app.msg.as_ref());
+        footer(f, foot, &[("↑↓", "choose"), ("space", "toggle"), ("enter", "next"), ("esc", "back")], app.msg.as_ref());
         return;
     }
     header(app, f, top);
     match app.tab {
         Tab::Board => {
             board(app, f, body);
-            footer(f, foot, &[("↑↓", "mover"), ("enter", "zonas grises"), ("a", "aceptar"), ("e", "editar"), ("tab", "vista"), ("q", "salir")], app.msg.as_ref());
+            footer(f, foot, &[("↑↓", "move"), ("enter", "grey zones"), ("a", "accept"), ("e", "edit"), ("tab", "view"), ("q", "quit")], app.msg.as_ref());
         }
         Tab::Grey => {
             grey_zones(app, f, body);
-            footer(f, foot, &[("↑↓", "mover"), ("enter", "resolver"), ("a-z", "elegir opción"), ("e", "editar"), ("tab", "vista"), ("q", "salir")], app.msg.as_ref());
+            footer(f, foot, &[("↑↓", "move"), ("enter", "resolve"), ("a-z", "choose option"), ("e", "edit"), ("tab", "view"), ("q", "quit")], app.msg.as_ref());
         }
     }
     if let Some(m) = &app.modal {
@@ -56,7 +56,7 @@ fn header(app: &App, f: &mut Frame, area: Rect) {
         info.push(c.team_mode.clone());
     }
     let grey_total = app.grey.len();
-    let tabs = Tabs::new(vec![" 1 Tablero ".to_string(), format!(" 2 Zonas grises ({grey_total}) ")])
+    let tabs = Tabs::new(vec![" 1 Dashboard ".to_string(), format!(" 2 Grey zones ({grey_total}) ")])
         .select(if app.tab == Tab::Board { 0 } else { 1 })
         .style(Style::new().fg(DIM))
         .highlight_style(Style::new().fg(Color::Black).bg(ACCENT).bold())
@@ -88,14 +88,14 @@ fn status_color(s: &str) -> Color {
 fn board(app: &App, f: &mut Frame, area: Rect) {
     if app.rows.is_empty() {
         let text = vec![
-            Line::from("Todavía no hay ADRs, specs ni sprints.").bold(),
+            Line::from("No ADRs, specs or sprints yet.").bold(),
             Line::from(""),
-            Line::from("En Claude Code: /conclave-sdd:adr o /conclave-sdd:spec"),
-            Line::from("En la terminal: conclave new adr \"título\""),
+            Line::from("In Claude Code: /conclave-sdd:adr or /conclave-sdd:spec"),
+            Line::from("In the terminal: conclave new adr \"title\""),
             Line::from(""),
-            Line::from(Span::styled("Este tablero se actualiza solo cuando aparezcan.", Style::new().fg(DIM))),
+            Line::from(Span::styled("This dashboard updates on its own when they show up.", Style::new().fg(DIM))),
         ];
-        f.render_widget(Paragraph::new(text).block(block(" Documentos ")), area);
+        f.render_widget(Paragraph::new(text).block(block(" Documents ")), area);
         return;
     }
     let [left, right] = Layout::horizontal([Constraint::Percentage(60), Constraint::Percentage(40)]).areas(area);
@@ -115,10 +115,10 @@ fn board(app: &App, f: &mut Frame, area: Rect) {
     });
     let finals = app.rows.iter().filter(|r| matches!((r.doc.kind, r.doc.status.as_deref()), (Some(Kind::Adr), Some("accepted")) | (Some(Kind::Spec), Some("ready" | "done")))).count();
     let table = Table::new(rows, [Constraint::Length(12), Constraint::Length(10), Constraint::Length(9), Constraint::Min(10)])
-        .header(Row::new(vec!["ID", "Estado", "Grises", "Título"]).style(Style::new().fg(DIM)).bottom_margin(1))
+        .header(Row::new(vec!["ID", "Status", "Grey", "Title"]).style(Style::new().fg(DIM)).bottom_margin(1))
         .row_highlight_style(Style::new().bg(SEL))
         .highlight_symbol("▶ ")
-        .block(block(" Documentos ").title_bottom(Line::from(format!(" {} docs · {finals} aceptados/ready · {} zonas grises ", app.rows.len(), app.grey.len())).fg(DIM)));
+        .block(block(" Documents ").title_bottom(Line::from(format!(" {} docs · {finals} accepted/ready · {} grey zones ", app.rows.len(), app.grey.len())).fg(DIM)));
     let mut st = TableState::default().with_selected(Some(app.sel_doc));
     f.render_stateful_widget(table, left, &mut st);
     detail(app, f, right);
@@ -167,26 +167,26 @@ fn detail(app: &App, f: &mut Frame, area: Rect) {
     }
     let g = r.report.blockers.len();
     if g > 0 {
-        text.push(Line::from(Span::styled(format!("● {g} zona(s) gris(es) bloquean el paso a final · enter para verlas"), Style::new().fg(GREY))));
+        text.push(Line::from(Span::styled(format!("● {g} grey zone(s) block the final status · enter to see them"), Style::new().fg(GREY))));
     }
-    f.render_widget(Paragraph::new(text).wrap(Wrap { trim: true }).block(block(" Detalle ")), det);
+    f.render_widget(Paragraph::new(text).wrap(Wrap { trim: true }).block(block(" Details ")), det);
     let (clean, total) = grey::section_stats(&r.raw);
     let ratio = if total == 0 { 0.0 } else { clean as f64 / total as f64 };
     let ready = r.report.errors.is_empty() && g == 0;
     f.render_widget(
         Gauge::default()
-            .block(block(" Listo para aceptar "))
+            .block(block(" Ready to accept "))
             .gauge_style(Style::new().fg(if ready { OK } else { GREY }).bg(Color::Rgb(40, 40, 40)))
             .ratio(ratio)
-            .label(format!("{clean} de {total} secciones sin zonas grises")),
+            .label(format!("{clean} of {total} sections without grey zones")),
         gauge,
     );
 }
 
 fn grey_zones(app: &App, f: &mut Frame, area: Rect) {
     if app.grey.is_empty() {
-        let text = vec![Line::from(Span::styled("✔ Sin zonas grises.", Style::new().fg(OK).bold())), Line::from(""), Line::from("Los docs en borrador se pueden aceptar desde el tablero (tecla a).")];
-        f.render_widget(Paragraph::new(text).block(block(" Zonas grises ")), area);
+        let text = vec![Line::from(Span::styled("✔ No grey zones.", Style::new().fg(OK).bold())), Line::from(""), Line::from("Draft docs can be accepted from the dashboard (key a).")];
+        f.render_widget(Paragraph::new(text).block(block(" Grey zones ")), area);
         return;
     }
     let [left, right] = Layout::horizontal([Constraint::Percentage(42), Constraint::Percentage(58)]).areas(area);
@@ -196,8 +196,8 @@ fn grey_zones(app: &App, f: &mut Frame, area: Rect) {
         .map(|g| {
             let id = app.rows[g.row].doc.id.clone().unwrap_or_default();
             let (label, color, text) = match &g.kind {
-                GreyKind::Question(q) => (if q.options.is_empty() { "pregunta".to_string() } else { format!("pregunta · {} opciones", q.options.len()) }, ERR, q.text.clone()),
-                GreyKind::Assumption(t) => ("supuesto".to_string(), GREY, t.clone()),
+                GreyKind::Question(q) => (if q.options.is_empty() { "question".to_string() } else { format!("question · {} options", q.options.len()) }, ERR, q.text.clone()),
+                GreyKind::Assumption(t) => ("assumption".to_string(), GREY, t.clone()),
                 GreyKind::Other(t) => ("lint".to_string(), GREY, t.clone()),
             };
             ListItem::new(vec![
@@ -213,7 +213,7 @@ fn grey_zones(app: &App, f: &mut Frame, area: Rect) {
     };
     let mut st = ListState::default().with_selected(Some(app.sel_grey));
     f.render_stateful_widget(
-        List::new(items).highlight_style(Style::new().bg(SEL)).highlight_symbol("▶ ").block(block(format!(" {} zonas grises · {docs} docs ", app.grey.len()))),
+        List::new(items).highlight_style(Style::new().bg(SEL)).highlight_symbol("▶ ").block(block(format!(" {} grey zones · {docs} docs ", app.grey.len()))),
         left,
         &mut st,
     );
@@ -231,25 +231,25 @@ fn grey_zones(app: &App, f: &mut Frame, area: Rect) {
     text.push(Line::from(""));
     match &g.kind {
         GreyKind::Question(q) if !q.options.is_empty() => {
-            text.push(Line::from(Span::styled("Opciones que dejó Claude", Style::new().fg(ACCENT).bold())));
+            text.push(Line::from(Span::styled("Options left by Claude", Style::new().fg(ACCENT).bold())));
             for o in &q.options {
-                let star = if o.recommended { Span::styled("  ★ recomendada", Style::new().fg(OK)) } else { Span::raw("") };
+                let star = if o.recommended { Span::styled("  ★ recommended", Style::new().fg(OK)) } else { Span::raw("") };
                 text.push(Line::from(vec![Span::raw(format!("  {}) {}", o.key, o.text)), star]));
             }
             text.push(Line::from(""));
-            text.push(Line::from(Span::styled("Elegir una opción la escribe en el documento y tilda la pregunta.", Style::new().fg(DIM))));
+            text.push(Line::from(Span::styled("Choosing an option writes it into the document and checks the question.", Style::new().fg(DIM))));
         }
         GreyKind::Question(_) => {
-            text.push(Line::from(Span::styled("Sin opciones. Pedile a Claude que proponga opciones con el formato `  - a) ...`, o resolvela con `e`.", Style::new().fg(DIM))));
+            text.push(Line::from(Span::styled("No options. Ask Claude to propose options in the `  - a) ...` format, or resolve it with `e`.", Style::new().fg(DIM))));
         }
         GreyKind::Other(_) => {
-            text.push(Line::from(Span::styled("Se corrige editando el documento: e lo abre en esta línea.", Style::new().fg(DIM))));
+            text.push(Line::from(Span::styled("Fix it by editing the document: e opens it at this line.", Style::new().fg(DIM))));
         }
         GreyKind::Assumption(_) => {
-            text.push(Line::from(Span::styled("Supuesto del agente. enter lo confirma tal como está (quita el [?]); e lo abre para corregirlo.", Style::new().fg(DIM))));
+            text.push(Line::from(Span::styled("Agent assumption. enter confirms it as is (removes the [?]); e opens it to fix it.", Style::new().fg(DIM))));
         }
     }
-    f.render_widget(Paragraph::new(text).wrap(Wrap { trim: false }).block(block(" Contexto ")), right);
+    f.render_widget(Paragraph::new(text).wrap(Wrap { trim: false }).block(block(" Context ")), right);
 }
 
 fn centered(area: Rect, w: u16, h: u16) -> Rect {
@@ -263,8 +263,8 @@ fn modal(app: &App, m: &Modal, f: &mut Frame) {
         Modal::Confirm { text, .. } => {
             let mut l: Vec<Line> = text.lines().map(|x| Line::from(x.to_string())).collect();
             l.push(Line::from(""));
-            l.push(Line::from(vec![Span::styled(" s ", Style::new().fg(Color::Black).bg(OK)), Span::raw(" sí   "), Span::styled(" n ", Style::new().fg(Color::Black).bg(DIM)), Span::raw(" no")]));
-            (" Confirmar ", l)
+            l.push(Line::from(vec![Span::styled(" y ", Style::new().fg(Color::Black).bg(OK)), Span::raw(" yes   "), Span::styled(" n ", Style::new().fg(Color::Black).bg(DIM)), Span::raw(" no")]));
+            (" Confirm ", l)
         }
         Modal::Choose { cursor } => {
             let Some(GreyKind::Question(q)) = app.grey.get(app.sel_grey).map(|g| &g.kind) else { return };
@@ -275,8 +275,8 @@ fn modal(app: &App, m: &Modal, f: &mut Frame) {
                 l.push(Line::from(Span::styled(format!(" {}) {}{star} ", o.key, o.text), style)));
             }
             l.push(Line::from(""));
-            l.push(Line::from(Span::styled("enter elige · esc cancela", Style::new().fg(DIM))));
-            (" Resolver ", l)
+            l.push(Line::from(Span::styled("enter chooses · esc cancels", Style::new().fg(DIM))));
+            (" Resolve ", l)
         }
     };
     let area = centered(f.area(), 72, lines.len() as u16 + 4);
@@ -286,7 +286,7 @@ fn modal(app: &App, m: &Modal, f: &mut Frame) {
 
 fn wizard(w: &Wizard, f: &mut Frame, top: Rect, body: Rect) {
     f.render_widget(
-        Paragraph::new(Line::from(vec![Span::styled(" conclave init ", Style::new().fg(Color::Black).bg(ACCENT).bold()), Span::styled(format!("  paso {} de {}", w.cur + 1, w.steps.len()), Style::new().fg(DIM))])).block(block("")),
+        Paragraph::new(Line::from(vec![Span::styled(" conclave init ", Style::new().fg(Color::Black).bg(ACCENT).bold()), Span::styled(format!("  step {} of {}", w.cur + 1, w.steps.len()), Style::new().fg(DIM))])).block(block("")),
         top,
     );
     let [steps, main] = Layout::horizontal([Constraint::Length(30), Constraint::Min(0)]).areas(body);
@@ -299,18 +299,18 @@ fn wizard(w: &Wizard, f: &mut Frame, top: Rect, body: Rect) {
             Line::from(vec![Span::styled(format!(" {m} "), Style::new().fg(c)), Span::styled(s.title, Style::new().fg(c))])
         })
         .collect();
-    f.render_widget(Paragraph::new(items).block(block(" Pasos ")), steps);
+    f.render_widget(Paragraph::new(items).block(block(" Steps ")), steps);
     let [found, q] = Layout::vertical([Constraint::Length(7), Constraint::Min(0)]).areas(main);
     let or_dash = |v: &[String], none: &str| if v.is_empty() { none.to_string() } else { v.join(" · ") };
     f.render_widget(
         Paragraph::new(vec![
-            Line::from(vec![Span::styled("Stack      ", Style::new().fg(DIM)), Span::raw(or_dash(&w.det.stack, "no detectado"))]),
+            Line::from(vec![Span::styled("Stack      ", Style::new().fg(DIM)), Span::raw(or_dash(&w.det.stack, "not detected"))]),
             Line::from(vec![Span::styled("Framework  ", Style::new().fg(DIM)), Span::raw(w.det.framework.clone())]),
-            Line::from(vec![Span::styled("Harness    ", Style::new().fg(DIM)), Span::raw(or_dash(&w.det.harness, "ninguno (sin CLAUDE.md)"))]),
-            Line::from(vec![Span::styled("Markdown   ", Style::new().fg(DIM)), Span::raw(format!("{} archivos", w.markdown))]),
+            Line::from(vec![Span::styled("Harness    ", Style::new().fg(DIM)), Span::raw(or_dash(&w.det.harness, "none (no CLAUDE.md)"))]),
+            Line::from(vec![Span::styled("Markdown   ", Style::new().fg(DIM)), Span::raw(format!("{} files", w.markdown))]),
         ])
         .wrap(Wrap { trim: true })
-        .block(block(" Esto encontré ")),
+        .block(block(" What I found ")),
         found,
     );
     let s = &w.steps[w.cur];

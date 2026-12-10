@@ -1,7 +1,7 @@
 use super::*;
 use ratatui::{Terminal, backend::TestBackend};
 
-const ADR: &str = "---\nkind: adr\nid: ADR-0001\nstatus: proposed\nversion: 0.1.0\napplies_to: [\"src/**\"]\n---\n# ADR-0001: Cola de eventos\n\n## Context\n- Hecho.\n## Decision\nUsamos SQS FIFO.\n## Rules\n- R-0001-1 MUST publicar vía src/events.\n## Verify\n```bash\ntrue\n```\n## Alternatives\n- Nada: descartado.\n## Consequences\n- Malo: costo.\n## Out of scope\n- Reintentos.\n## Open questions\n- [ ] ¿FIFO o estándar?\n  - a) FIFO ★\n  - b) Estándar\n";
+const ADR: &str = "---\nkind: adr\nid: ADR-0001\nstatus: proposed\nversion: 0.1.0\napplies_to: [\"src/**\"]\n---\n# ADR-0001: Event queue\n\n## Context\n- Fact.\n## Decision\nWe use SQS FIFO.\n## Rules\n- R-0001-1 MUST publish through src/events.\n## Verify\n```bash\ntrue\n```\n## Alternatives\n- Nothing: rejected.\n## Consequences\n- Bad: cost.\n## Out of scope\n- Retries.\n## Open questions\n- [ ] FIFO or standard?\n  - a) FIFO ★\n  - b) Standard\n";
 
 struct Repo(PathBuf);
 impl Drop for Repo {
@@ -16,7 +16,7 @@ fn repo(name: &str, with_config: bool) -> Repo {
     std::fs::create_dir_all(root.join("docs/adr")).unwrap();
     std::fs::create_dir_all(root.join(".git")).unwrap();
     std::fs::write(root.join(".git/HEAD"), "ref: refs/heads/main\n").unwrap();
-    std::fs::write(root.join("docs/adr/ADR-0001-cola.md"), ADR).unwrap();
+    std::fs::write(root.join("docs/adr/ADR-0001-queue.md"), ADR).unwrap();
     if with_config {
         Config::defaults("none", vec![]).save(&root).unwrap();
     }
@@ -40,7 +40,7 @@ fn board_shows_docs_and_grey_zones() {
     let app = App::new(&r.0).unwrap();
     let s = screen(&app);
     assert!(s.contains("ADR-0001") && s.contains("proposed") && s.contains("● 1"), "{s}");
-    assert!(s.contains("Usamos SQS FIFO.") && s.contains("main"), "{s}");
+    assert!(s.contains("We use SQS FIFO.") && s.contains("main"), "{s}");
     assert!(r.0.join(config::INDEX_FILE).exists(), "reload must refresh the memory index");
 }
 
@@ -53,28 +53,28 @@ fn resolving_a_question_edits_the_markdown_and_unblocks_accept() {
 
     app.on_key(key(KeyCode::Enter)); // board → grey zones of the selected doc
     assert_eq!(app.tab, Tab::Grey);
-    assert!(screen(&app).contains("★ recomendada"));
+    assert!(screen(&app).contains("★ recommended"));
     app.on_key(key(KeyCode::Enter)); // open the picker, cursor on the recommended option
     assert!(matches!(app.modal, Some(Modal::Choose { cursor: 0 })));
     app.on_key(key(KeyCode::Down));
     app.on_key(key(KeyCode::Enter));
-    let raw = std::fs::read_to_string(r.0.join("docs/adr/ADR-0001-cola.md")).unwrap();
-    assert!(raw.ends_with("- [x] ¿FIFO o estándar? → b) Estándar\n"), "{raw}");
+    let raw = std::fs::read_to_string(r.0.join("docs/adr/ADR-0001-queue.md")).unwrap();
+    assert!(raw.ends_with("- [x] FIFO or standard? → b) Standard\n"), "{raw}");
     assert!(app.grey.is_empty());
 
     app.on_key(key(KeyCode::Char('1')));
     app.on_key(key(KeyCode::Char('a')));
     assert!(matches!(app.modal, Some(Modal::Confirm { .. })), "{:?}", app.msg);
-    app.on_key(key(KeyCode::Char('s')));
-    let raw = std::fs::read_to_string(r.0.join("docs/adr/ADR-0001-cola.md")).unwrap();
+    app.on_key(key(KeyCode::Char('s'))); // 's' (sí) still confirms, alongside 'y'
+    let raw = std::fs::read_to_string(r.0.join("docs/adr/ADR-0001-queue.md")).unwrap();
     assert!(raw.contains("status: accepted") && raw.contains("version: 1.0.0"), "{raw}");
 }
 
 #[test]
 fn assumptions_are_confirmed_after_asking() {
     let r = repo("assume", true);
-    let p = r.0.join("docs/adr/ADR-0001-cola.md");
-    std::fs::write(&p, ADR.replace("Usamos SQS FIFO.", "Usamos SQS FIFO [?] hasta 3000 msg/s.")).unwrap();
+    let p = r.0.join("docs/adr/ADR-0001-queue.md");
+    std::fs::write(&p, ADR.replace("We use SQS FIFO.", "We use SQS FIFO [?] up to 3000 msg/s.")).unwrap();
     let mut app = App::new(&r.0).unwrap();
     app.tab = Tab::Grey;
     let i = app.grey.iter().position(|g| matches!(g.kind, GreyKind::Assumption(_))).unwrap();
@@ -83,8 +83,8 @@ fn assumptions_are_confirmed_after_asking() {
     app.on_key(key(KeyCode::Char('n')));
     assert!(std::fs::read_to_string(&p).unwrap().contains("[?]"), "n must not touch the file");
     app.on_key(key(KeyCode::Enter));
-    app.on_key(key(KeyCode::Char('s')));
-    assert!(std::fs::read_to_string(&p).unwrap().contains("Usamos SQS FIFO hasta 3000 msg/s."));
+    app.on_key(key(KeyCode::Char('y')));
+    assert!(std::fs::read_to_string(&p).unwrap().contains("We use SQS FIFO up to 3000 msg/s."));
 }
 
 #[test]
@@ -92,7 +92,7 @@ fn reloads_when_files_change_on_disk() {
     let r = repo("watch", true);
     let mut app = App::new(&r.0).unwrap();
     assert!(!app.refresh_if_changed().unwrap());
-    std::fs::write(r.0.join("docs/adr/ADR-0001-cola.md"), ADR.replace("- [ ] ¿FIFO", "- [x] ¿FIFO")).unwrap();
+    std::fs::write(r.0.join("docs/adr/ADR-0001-queue.md"), ADR.replace("- [ ] FIFO", "- [x] FIFO")).unwrap();
     assert!(app.refresh_if_changed().unwrap());
     assert!(app.grey.is_empty());
     std::fs::write(r.0.join("docs/adr/ADR-0002-otro.md"), ADR.replace("ADR-0001", "ADR-0002")).unwrap();
@@ -105,9 +105,9 @@ fn wizard_runs_first_and_writes_config() {
     let r = repo("wizard", false);
     let mut app = App::new(&r.0).unwrap();
     assert!(app.wizard.is_some());
-    assert!(screen(&app).contains("paso 1 de 7"));
+    assert!(screen(&app).contains("step 1 of 7"));
     app.on_key(key(KeyCode::Enter)); // framework
-    app.on_key(key(KeyCode::Down)); // lang → en
+    app.on_key(key(KeyCode::Down)); // lang → es (Spanish prose stays supported)
     app.on_key(key(KeyCode::Enter));
     app.on_key(key(KeyCode::Enter)); // team
     for _ in 0..3 {
@@ -123,10 +123,10 @@ fn wizard_runs_first_and_writes_config() {
     app.on_key(key(KeyCode::Enter));
     assert!(app.wizard.is_none(), "{:?}", app.msg);
     let cfg = Config::load(&r.0).unwrap();
-    assert_eq!((cfg.lang.as_str(), cfg.adr_dir.as_str()), ("en", "docs/decisions"));
+    assert_eq!((cfg.lang.as_str(), cfg.adr_dir.as_str()), ("es", "docs/decisions"));
     assert!(!cfg.sources.contains(&"docs".to_string()));
     assert!(std::fs::read_to_string(r.0.join(".gitignore")).unwrap().contains(config::INDEX_FILE));
-    assert!(screen(&app).contains("Tablero"));
+    assert!(screen(&app).contains("Dashboard"));
 }
 
 #[test]
