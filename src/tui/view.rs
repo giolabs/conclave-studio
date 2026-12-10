@@ -1,7 +1,8 @@
 //! Rendering. Reads `App`, never mutates it.
 
 use super::wizard::{Field, Wizard};
-use super::{App, GreyKind, Modal, Tab, grey};
+use super::{App, GreyKind, Modal, Tab};
+use conclave::grey;
 use conclave::doc::Kind;
 use ratatui::{
     Frame,

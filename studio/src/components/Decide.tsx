@@ -1,0 +1,121 @@
+// Pieces shared by the Decision inbox and Document detail: grey-zone questions, the Verify
+// panel and the accept / request-changes bar.
+import { Check, MessageSquare, Play, ShieldCheck, Star, X } from "lucide-react";
+import { useState } from "react";
+import { useApi } from "../lib/api";
+import type { Outcome, Question } from "../lib/types";
+
+export function QuestionCard({ q, n, picked, onPick }: { q: Question; n: number; picked: string | undefined; onPick: (key: string) => void }) {
+  return (
+    <fieldset className="flex flex-col gap-2">
+      <legend className="mb-1.5 flex flex-col gap-1.5">
+        <span className="w-fit rounded bg-needs-po-soft px-1.5 py-0.5 text-[10.5px] font-semibold text-needs-po">GZ-{n}</span>
+        <span className="text-sm font-semibold text-ink">{q.text}</span>
+      </legend>
+      {q.options.length === 0 && <p className="text-xs text-ink-3">No options yet: answer it in the document, or request changes and ask the bot for options.</p>}
+      {q.options.map((o) => {
+        const on = picked === o.key;
+        return (
+          <label key={o.key} className={`flex cursor-pointer items-center gap-2.5 rounded-[10px] border px-3 py-[9px] ${on ? "border-accent bg-accent-soft" : "border-line bg-surface"}`}>
+            <input type="radio" name={`q-${q.line}`} className="sr-only" checked={on} onChange={() => onPick(o.key)} />
+            <span className={`flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-full ${on ? "bg-accent" : "border border-line-strong"}`}>{on && <span className="h-[5px] w-[5px] rounded-full bg-on-accent" />}</span>
+            <span className="flex-1 text-[12.5px] font-medium text-ink">
+              {o.key}) {o.text}
+            </span>
+            {o.recommended && (
+              <span className="flex items-center gap-1 text-[11px] font-medium text-accent-text">
+                <Star size={12} className="text-accent" /> Recommended
+              </span>
+            )}
+          </label>
+        );
+      })}
+    </fieldset>
+  );
+}
+
+export function VerifyPanel({ id, commands }: { id: string; commands: string[] }) {
+  const api = useApi();
+  const [result, setResult] = useState<Outcome[] | string | null>(null);
+  const run = () => {
+    setResult(null);
+    api.runCheck(id).then(setResult, (e: unknown) => setResult(String(e)));
+  };
+  return (
+    <section aria-label="Verify" className="flex flex-col gap-2">
+      <h3 className="text-[11px] font-semibold text-ink-3">Verify</h3>
+      {commands.length === 0 ? (
+        <p className="text-[11.5px] text-ink-3">No Verify commands.</p>
+      ) : (
+        <>
+          <div className="flex items-center gap-1.5 rounded-[9px] border border-line bg-surface px-[9px] py-[7px] font-mono text-[11px]">
+            <span className="text-ink-3">$</span>
+            <span className="flex-1 text-ink">conclave check {id}</span>
+            <button onClick={run} aria-label={`Run conclave check ${id}`} className="text-ink-2 hover:text-ink">
+              <Play size={12} />
+            </button>
+          </div>
+          {typeof result === "string" && <p className="text-[11.5px] text-bad">{result}</p>}
+          {Array.isArray(result) && (
+            <ul className="flex flex-col gap-1 text-[11.5px]">
+              {result.map((r) => (
+                <li key={r.command} className="flex items-start gap-1.5">
+                  {r.ok ? <Check size={12} className="mt-0.5 text-ok" /> : <X size={12} className="mt-0.5 text-bad" />}
+                  <span className="font-mono text-ink-2">{r.command}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </>
+      )}
+    </section>
+  );
+}
+
+interface BarProps {
+  id: string;
+  canAccept: boolean;
+  blockedBy: string | null;
+  pending: number;
+  onDone: () => void;
+  onSave?: (note: string) => Promise<void>;
+}
+
+/** Note field plus Request changes, Save answers and Accept. Accepting opens the native dialog. */
+export function DecisionBar({ id, canAccept, blockedBy, pending, onDone, onSave }: BarProps) {
+  const api = useApi();
+  const [note, setNote] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const act = (p: Promise<unknown>) =>
+    p.then(
+      () => {
+        setNote("");
+        setError(null);
+        onDone();
+      },
+      (e: unknown) => setError(String(e)),
+    );
+  return (
+    <div className="flex flex-col border-t border-line bg-toolbar">
+      <label className="mx-6 mt-3 flex h-[34px] items-center gap-2 rounded-[10px] border border-line bg-subtle px-2.5">
+        <MessageSquare size={13} className="text-ink-3" />
+        <input value={note} onChange={(e) => setNote(e.target.value)} placeholder="Add a note for the bot (needed to request changes)" className="min-w-0 flex-1 bg-transparent text-[12.5px] outline-none placeholder:text-ink-3" />
+      </label>
+      <div className="flex h-14 items-center gap-3 px-6">
+        <ShieldCheck size={14} className="text-ink-3" />
+        <span className="flex-1 text-xs text-ink-2">{error ?? blockedBy ?? "Accepting writes the new status to the repo as you. Bots cannot do this."}</span>
+        <button disabled={!note.trim()} onClick={() => act(api.requestChanges(id, note))} className="h-7 rounded-[9px] border border-line-strong bg-surface px-[11px] text-[12.5px] font-medium text-ink disabled:opacity-50">
+          Request changes
+        </button>
+        {onSave && pending > 0 && (
+          <button onClick={() => act(onSave(note))} className="h-7 rounded-[9px] border border-accent bg-accent-soft px-[11px] text-[12.5px] font-semibold text-accent-text">
+            Save {pending} answer{pending === 1 ? "" : "s"}
+          </button>
+        )}
+        <button disabled={!canAccept} onClick={() => act(api.accept(id))} className="flex h-7 items-center gap-1.5 rounded-[9px] bg-accent px-[11px] text-[12.5px] font-semibold text-on-accent disabled:opacity-50">
+          <Check size={13} /> Accept {id}
+        </button>
+      </div>
+    </div>
+  );
+}

@@ -1,10 +1,14 @@
 //! Conclave Studio desktop app (Tauri 2). Opens one repo and keeps the webview's board live.
 
 use conclave_studio::board::{self, Board};
+use conclave_studio::document::{self, DocumentView};
+use conclave_studio::inbox::{self, InboxItem};
+use conclave::verify::{self, Outcome};
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use std::time::Duration;
 use tauri::{AppHandle, Emitter, Manager, State};
+use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogKind};
 
 /// How often the board is recomputed. SPEC-0004 asks for updates within about a second.
 const POLL: Duration = Duration::from_millis(800);
@@ -37,6 +41,69 @@ fn board_snapshot(repo: State<Repo>) -> Result<Option<Board>, String> {
         Some(root) => board::snapshot(&root).map(Some).map_err(|e| format!("{e:#}")),
         None => Ok(None),
     }
+}
+
+fn root(repo: &State<Repo>) -> Result<PathBuf, String> {
+    current(repo)?.ok_or_else(|| "open a repository first".to_string())
+}
+
+fn now_ms() -> u64 {
+    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_millis() as u64)
+}
+
+fn text(e: anyhow::Error) -> String {
+    format!("{e:#}")
+}
+
+#[tauri::command]
+fn inbox_items(repo: State<Repo>) -> Result<Vec<InboxItem>, String> {
+    inbox::inbox(&root(&repo)?).map_err(text)
+}
+
+#[tauri::command]
+fn document_view(repo: State<Repo>, id: String) -> Result<DocumentView, String> {
+    document::view(&root(&repo)?, &id).map_err(text)
+}
+
+#[tauri::command]
+fn document_diff(repo: State<Repo>, path: String, commit: String) -> Result<String, String> {
+    document::diff(&root(&repo)?, &path, &commit).map_err(text)
+}
+
+#[tauri::command]
+fn answer_question(repo: State<Repo>, id: String, line: usize, key: char, note: Option<String>) -> Result<(), String> {
+    inbox::answer(&root(&repo)?, &id, line, key, note.as_deref(), now_ms()).map_err(text)
+}
+
+#[tauri::command]
+fn request_changes(repo: State<Repo>, id: String, note: String) -> Result<(), String> {
+    inbox::request_changes(&root(&repo)?, &id, &note, now_ms()).map(|_| ()).map_err(text)
+}
+
+#[tauri::command]
+fn run_check(repo: State<Repo>, id: String) -> Result<Vec<Outcome>, String> {
+    let root = root(&repo)?;
+    let idx = conclave::index::Index::build(&root).map_err(text)?;
+    verify::run(&root, inbox::find(&idx, &id).map_err(text)?).map_err(text)
+}
+
+/// Accept only after the PO confirms in a native dialog (R-0003-5). The webview can ask, but it
+/// can't skip the dialog: it is shown here, in the backend. Returns the new status, or None
+/// when the PO cancels.
+#[tauri::command]
+async fn accept(app: AppHandle, repo: State<'_, Repo>, id: String) -> Result<Option<String>, String> {
+    let root = root(&repo)?;
+    let confirmed = app
+        .dialog()
+        .message(format!("Accept {id}? It is written to the repo as your decision. An accepted ADR becomes version 1.0.0 and immutable; to change it, write a new ADR."))
+        .title(format!("Accept {id}"))
+        .kind(MessageDialogKind::Warning)
+        .buttons(MessageDialogButtons::OkCancelCustom(format!("Accept {id}"), "Cancel".into()))
+        .blocking_show();
+    if !confirmed {
+        return Ok(None);
+    }
+    inbox::accept(&root, &id, now_ms()).map(|s| Some(s.to_string())).map_err(text)
 }
 
 fn remember(app: &AppHandle, root: &Path) -> anyhow::Result<()> {
@@ -87,7 +154,18 @@ fn main() {
             std::thread::spawn(move || watch(handle));
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![repo_path, open_repo, board_snapshot])
+        .invoke_handler(tauri::generate_handler![
+            repo_path,
+            open_repo,
+            board_snapshot,
+            inbox_items,
+            document_view,
+            document_diff,
+            answer_question,
+            request_changes,
+            run_check,
+            accept
+        ])
         .run(tauri::generate_context!())
         .expect("error while running Conclave Studio");
 }

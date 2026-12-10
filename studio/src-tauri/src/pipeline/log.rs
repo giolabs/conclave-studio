@@ -19,6 +19,8 @@ pub const LOG_FILE: &str = "events.jsonl";
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum Entry {
     Handoff(Handoff),
+    /// The PO answered a grey zone in the Decision inbox. The bot gets the note next turn (BR-3).
+    Decision(Decision),
     #[serde(other)]
     Other,
 }
@@ -35,6 +37,15 @@ pub fn studio_dir(root: &Path) -> Result<PathBuf> {
     Ok(dir)
 }
 
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Decision {
+    pub artifact: String,
+    pub question: String,
+    pub option: String,
+    pub note: Option<String>,
+    pub at_ms: u64,
+}
+
 pub struct HandoffLog {
     path: PathBuf,
 }
@@ -45,27 +56,40 @@ impl HandoffLog {
     }
 
     pub fn append(&self, handoff: &Handoff) -> Result<()> {
-        let mut line = serde_json::to_string(&Entry::Handoff(handoff.clone()))?;
+        self.write(&Entry::Handoff(handoff.clone()))
+    }
+
+    pub fn append_decision(&self, decision: &Decision) -> Result<()> {
+        self.write(&Entry::Decision(decision.clone()))
+    }
+
+    fn write(&self, entry: &Entry) -> Result<()> {
+        let mut line = serde_json::to_string(entry)?;
         line.push('\n');
         let mut f = OpenOptions::new().create(true).append(true).open(&self.path).with_context(|| format!("cannot open {}", self.path.display()))?;
         f.write_all(line.as_bytes()).with_context(|| format!("cannot append to {}", self.path.display()))
     }
 
-    /// Every handoff, oldest first. A missing log is an empty one; a broken line is an error.
-    pub fn handoffs(&self) -> Result<Vec<Handoff>> {
+    /// Every entry, oldest first. A missing log is an empty one; a broken line is an error.
+    pub fn entries(&self) -> Result<Vec<Entry>> {
         let raw = match std::fs::read_to_string(&self.path) {
             Ok(raw) => raw,
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(vec![]),
             Err(e) => return Err(e).with_context(|| format!("cannot read {}", self.path.display())),
         };
-        let mut out = Vec::new();
-        for (i, line) in raw.lines().enumerate().filter(|(_, l)| !l.trim().is_empty()) {
-            let entry: Entry = serde_json::from_str(line).with_context(|| format!("{}:{}: not a log entry", self.path.display(), i + 1))?;
-            if let Entry::Handoff(h) = entry {
-                out.push(h);
-            }
-        }
-        Ok(out)
+        raw.lines()
+            .enumerate()
+            .filter(|(_, l)| !l.trim().is_empty())
+            .map(|(i, line)| serde_json::from_str(line).with_context(|| format!("{}:{}: not a log entry", self.path.display(), i + 1)))
+            .collect()
+    }
+
+    pub fn handoffs(&self) -> Result<Vec<Handoff>> {
+        Ok(self.entries()?.into_iter().filter_map(|e| if let Entry::Handoff(h) = e { Some(h) } else { None }).collect())
+    }
+
+    pub fn decisions(&self) -> Result<Vec<Decision>> {
+        Ok(self.entries()?.into_iter().filter_map(|e| if let Entry::Decision(d) = e { Some(d) } else { None }).collect())
     }
 }
 

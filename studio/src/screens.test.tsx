@@ -1,0 +1,84 @@
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { describe, expect, it } from "vitest";
+import { DocumentScreen } from "./components/DocumentScreen";
+import { InboxScreen } from "./components/InboxScreen";
+import { ApiContext } from "./lib/api";
+import { SAMPLE_NOW } from "./lib/sample";
+import { sampleApi } from "./lib/sampleApi";
+
+function withApi(ui: React.ReactNode) {
+  const api = sampleApi();
+  render(<ApiContext.Provider value={api}>{ui}</ApiContext.Provider>);
+  return api;
+}
+
+describe("Decision inbox", () => {
+  it("lists what waits for the PO with the questions and the recommended options", async () => {
+    withApi(<InboxScreen now={SAMPLE_NOW} onOpen={() => {}} />);
+    const list = await screen.findByRole("region", { name: "Needs your decision" });
+    expect(within(list).getByText("Auth with Clerk")).toBeInTheDocument();
+    expect(within(list).getByText("2 grey zones")).toBeInTheDocument();
+    expect(within(list).getByText("4m")).toBeInTheDocument();
+    expect(screen.getByText("Where does the user record of truth live?")).toBeInTheDocument();
+    expect(screen.getAllByText("Recommended")).toHaveLength(2);
+  });
+
+  it("keeps Accept disabled while grey zones are open, and saves picked options with the note", async () => {
+    const api = withApi(<InboxScreen now={SAMPLE_NOW} onOpen={() => {}} />);
+    const accept = await screen.findByRole("button", { name: /Accept ADR-0005/ });
+    expect(accept).toBeDisabled();
+    fireEvent.click(screen.getByLabelText(/Session lookup on every request/));
+    fireEvent.change(screen.getByPlaceholderText(/Add a note/), { target: { value: "Revocation matters more" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save 1 answer" }));
+    await waitFor(() => expect(api.calls).toContain("answer ADR-0005 34 b Revocation matters more"));
+    await waitFor(() => expect(screen.queryByText("Which session strategy does the API use?")).not.toBeInTheDocument());
+  });
+
+  it("needs a note to request changes", async () => {
+    const api = withApi(<InboxScreen now={SAMPLE_NOW} onOpen={() => {}} />);
+    const button = await screen.findByRole("button", { name: "Request changes" });
+    expect(button).toBeDisabled();
+    fireEvent.change(screen.getByPlaceholderText(/Add a note/), { target: { value: "Compare Auth0 pricing" } });
+    fireEvent.click(button);
+    await waitFor(() => expect(api.calls).toContain("changes ADR-0005 Compare Auth0 pricing"));
+  });
+
+  it("asks the backend to accept once every grey zone is answered", async () => {
+    const api = withApi(<InboxScreen now={SAMPLE_NOW} onOpen={() => {}} />);
+    await screen.findByText("Where does the user record of truth live?");
+    fireEvent.click(screen.getByLabelText(/Clerk is the source/));
+    fireEvent.click(screen.getByLabelText(/Short-lived JWT/));
+    fireEvent.click(screen.getByRole("button", { name: "Save 2 answers" }));
+    const accept = await screen.findByRole("button", { name: /Accept ADR-0005/ });
+    await waitFor(() => expect(accept).toBeEnabled());
+    fireEvent.click(accept);
+    await waitFor(() => expect(api.calls).toContain("accept ADR-0005"));
+    expect(await screen.findByText(/Nothing waits for you/)).toBeInTheDocument();
+  });
+});
+
+describe("Document detail", () => {
+  it("renders the markdown, shows the source and the diff", async () => {
+    const api = withApi(<DocumentScreen id="ADR-0005" />);
+    expect(await screen.findByRole("heading", { level: 1, name: "ADR-0005: Auth with Clerk" })).toBeInTheDocument();
+    expect(within(screen.getByRole("list", { name: "Status" })).getByText("proposed")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("tab", { name: "Source" }));
+    expect(screen.getByText(/kind: adr/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("tab", { name: "Diff vs a1b2c3d" }));
+    expect(await screen.findByText(/\+- \[x\] Where does the user record/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Run conclave check ADR-0005" }));
+    await waitFor(() => expect(api.calls).toContain("check ADR-0005"));
+  });
+
+  it("does not render raw HTML from a document", async () => {
+    const api = sampleApi();
+    const doc = await api.document("ADR-0005");
+    render(
+      <ApiContext.Provider value={{ ...api, document: async () => ({ ...doc, body: '# T\n\n<img src=x onerror="alert(1)">' }) }}>
+        <DocumentScreen id="ADR-0005" />
+      </ApiContext.Provider>,
+    );
+    await screen.findByRole("heading", { name: "T" });
+    expect(document.querySelector("img")).toBeNull();
+  });
+});

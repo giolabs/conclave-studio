@@ -4,13 +4,21 @@ import { ROLES, STATUS_LABELS, TEAM } from "../lib/format";
 import type { BotStatus, Role } from "../lib/types";
 import { Avatar } from "./Avatar";
 
-function NavItem({ icon, label, active, badge }: { icon: ReactNode; label: string; active?: boolean; badge?: number }) {
+export type Screen = "board" | "inbox";
+
+function NavItem({ icon, label, active, badge, onClick }: { icon: ReactNode; label: string; active?: boolean; badge?: number; onClick?: () => void }) {
   return (
-    <div className={`flex h-7 items-center gap-[7px] rounded-[9px] pr-2 pl-[25px] text-[12.5px] text-ink ${active ? "bg-hover font-medium" : ""}`}>
+    <button
+      onClick={onClick}
+      disabled={!onClick}
+      aria-current={active ? "page" : undefined}
+      title={onClick ? undefined : "Coming in a later version"}
+      className={`flex h-7 items-center gap-[7px] rounded-[9px] pr-2 pl-[25px] text-left text-[12.5px] text-ink disabled:opacity-60 ${active ? "bg-hover font-medium" : "hover:bg-hover"}`}
+    >
       <span className="text-ink-2">{icon}</span>
       <span className="flex-1">{label}</span>
       {badge ? <span className="rounded-lg bg-needs-po-soft px-1.5 py-px font-mono text-[10.5px] font-semibold text-needs-po">{badge}</span> : null}
-    </div>
+    </button>
   );
 }
 
@@ -20,7 +28,16 @@ function statusColor(status: BotStatus): string {
   return "text-ink-3";
 }
 
-export function Sidebar({ repo, path, inbox, statuses }: { repo: string; path: string; inbox: number; statuses: Partial<Record<Role, BotStatus>> }) {
+interface SidebarProps {
+  repo: string;
+  path: string;
+  inbox: number;
+  statuses: Partial<Record<Role, BotStatus>>;
+  screen: Screen | null;
+  onNavigate: (s: Screen) => void;
+}
+
+export function Sidebar({ repo, path, inbox, statuses, screen, onNavigate }: SidebarProps) {
   return (
     <aside className="flex w-60 shrink-0 flex-col border-r border-line bg-sidebar" data-tauri-drag-region>
       <div className="flex h-[52px] items-center justify-end px-[18px] text-ink-3" data-tauri-drag-region>
@@ -33,9 +50,9 @@ export function Sidebar({ repo, path, inbox, statuses }: { repo: string; path: s
           <FolderGit2 size={14} className="text-ink-2" />
           <span className="font-mono text-xs font-semibold">{repo}</span>
         </div>
-        <NavItem icon={<Kanban size={14} />} label="Team board" active />
+        <NavItem icon={<Kanban size={14} />} label="Team board" active={screen === "board"} onClick={() => onNavigate("board")} />
         <NavItem icon={<Workflow size={14} />} label="Handoff flow" />
-        <NavItem icon={<Inbox size={14} />} label="Decision inbox" badge={inbox} />
+        <NavItem icon={<Inbox size={14} />} label="Decision inbox" badge={inbox} active={screen === "inbox"} onClick={() => onNavigate("inbox")} />
         <NavItem icon={<FileText size={14} />} label="Documents" />
         <NavItem icon={<Timer size={14} />} label="Sprints" />
       </nav>
