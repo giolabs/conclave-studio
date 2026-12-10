@@ -12,7 +12,7 @@ adrs: [ADR-0001, ADR-0003]
 The conclave CLI and plugin help one person and one agent write ADRs and specs. Once several agents work at the same time (one plans, one writes the ADR, others write code), the PO loses track of who has what, what is blocked and what is waiting on them. Studio puts that team on one screen. The PO decides, and the bots do the rest.
 
 ## Scope
-- macOS app (Tauri 2, ADR-0003) for one repo at a time. Light and dark themes, accent `#FF8912`, following `conclave-studio.pen`.
+- macOS app (Tauri 2, ADR-0003) for one repo at a time. The sidebar lists the repos opened before, to switch between them or add another. Light and dark themes, accent `#FF8912`, following `conclave-studio.pen`.
 - Screens: Team board, Handoff flow, Decision inbox, Document detail, Bot detail. A setup screen replaces the design's Sign in (ADR-0003, question 3).
 - Team: the PO (human) plus six bots: PM, Tech Lead, Backend, Frontend, Designer and QA. Each bot has a role, instructions, tool policy, runtime (Claude Code or Codex) and model.
 - New document kind `idea` (`docs/ideas/IDEA-NNNN`), with template and lint. Tasks are the `## Tasks` items of a spec, shown as `SPEC-NNNN · Tn`.

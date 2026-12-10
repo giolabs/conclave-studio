@@ -15,6 +15,7 @@ pub mod impact;
 pub mod inbox;
 pub mod library;
 pub mod pipeline;
+pub mod projects;
 pub mod runner;
 pub mod setup;
 pub mod team;

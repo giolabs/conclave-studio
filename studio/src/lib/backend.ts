@@ -1,7 +1,7 @@
 // The only module that talks to the Tauri backend. In a plain browser (vite dev, tests) it
 // reports that there is no backend, and the app shows its sample board instead.
 import type { Envelope } from "./bots";
-import type { Board } from "./types";
+import type { Board, Project } from "./types";
 
 export function inTauri(): boolean {
   return typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
@@ -17,14 +17,30 @@ export async function boardSnapshot(): Promise<Board | null> {
   return invoke<Board | null>("board_snapshot");
 }
 
+/** Open a repository, or switch to it. Fails while bots run in the one that is open. */
+export async function openRepo(path: string): Promise<{ path: string; board: Board }> {
+  const { invoke } = await import("@tauri-apps/api/core");
+  const board = await invoke<Board>("open_repo", { path });
+  return { path, board };
+}
+
 /** Ask for a folder with the native picker and open it. Null when the PO cancels. */
 export async function pickRepo(): Promise<{ path: string; board: Board } | null> {
   const { open } = await import("@tauri-apps/plugin-dialog");
   const path = await open({ directory: true, title: "Open a repository" });
-  if (typeof path !== "string") return null;
+  return typeof path === "string" ? openRepo(path) : null;
+}
+
+/** The repositories opened before, most recent first. */
+export async function repoList(): Promise<Project[]> {
   const { invoke } = await import("@tauri-apps/api/core");
-  const board = await invoke<Board>("open_repo", { path });
-  return { path, board };
+  return invoke<Project[]>("repo_list");
+}
+
+/** Take a repository off the list. Its files stay as they are. */
+export async function forgetRepo(path: string): Promise<Project[]> {
+  const { invoke } = await import("@tauri-apps/api/core");
+  return invoke<Project[]>("repo_forget", { path });
 }
 
 /** Live updates: `board` when it changes, `board-error` when the repo can't be read. */

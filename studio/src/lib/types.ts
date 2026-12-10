@@ -163,3 +163,10 @@ export interface SearchHit {
   status: string | null;
   snippet: string;
 }
+
+/** A repository opened before. `exists` is false when its folder is gone. */
+export interface Project {
+  path: string;
+  name: string;
+  exists: boolean;
+}
