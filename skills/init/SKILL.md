@@ -11,6 +11,6 @@ description: Configura conclave en el repo actual (detecta stack, framework SDD 
 3. Preguntá con AskUserQuestion, en UNA tanda, solo lo que no se pudo detectar o que conviene confirmar:
    - idioma de la prosa (es / en), modo (solo / team), carpetas de docs (default o las del framework SDD), fuentes de investigación.
 4. Si cambia algo, editá `.conclave/config.toml` a mano (es TOML simple) y corré `conclave scan`.
-5. Cerrá diciéndole que en su terminal puede correr `conclave init` (wizard) y `conclave learn` (tutorial).
+5. Cerrá diciéndole que en su terminal puede correr `conclave init` (wizard), `conclave learn` (tutorial) y `conclave tui` en un panel al costado (tablero en vivo donde resuelve las zonas grises).
 
 No crees ADRs ni specs en este paso.

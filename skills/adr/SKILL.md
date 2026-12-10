@@ -28,6 +28,13 @@ Vos proponés; el usuario decide. Nunca cambies `status` a `accepted`: eso lo ha
 - Verify: comandos que salen con 0 cuando se cumplen las reglas (ej. `! grep -rn "offset" src/api`). Probalos antes de escribirlos.
 - `applies_to`: los globs más chicos que cubren la decisión.
 - Out of scope: lo que alguien podría suponer y este ADR no decide.
+- Cada pregunta abierta lleva sus opciones debajo, con este formato exacto (la TUI las lee y el usuario elige con una tecla):
+  ```
+  - [ ] ¿Pregunta?
+    - a) Opción ★
+    - b) Otra opción
+  ```
+  `★` marca tu recomendación (una sola). Al elegir, la pregunta queda `- [x] ¿Pregunta? → a) Opción`: leela así en la ronda siguiente.
 
 ## 3. Rondas
 1. `conclave --json lint <archivo>` → lista de zonas grises con número de línea.
@@ -36,4 +43,4 @@ Vos proponés; el usuario decide. Nunca cambies `status` a `accepted`: eso lo ha
 4. Repetí hasta que `conclave lint --strict <archivo>` pase.
 
 ## 4. Cierre
-Decile: "Está listo para aceptar. En tu terminal: `conclave accept ADR-NNNN`". Si quedó algo sin resolver, listalo; no lo escondas.
+Decile: "Está listo para aceptar. En tu terminal: `conclave accept ADR-NNNN` (o la tecla `a` en `conclave tui`)". Si quedó algo sin resolver, listalo; no lo escondas.
