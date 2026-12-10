@@ -2,7 +2,7 @@ import { ChevronDown, FileText, FolderGit2, GitBranch, Inbox, Kanban, PanelLeft,
 import type { ReactNode } from "react";
 import { ROLES, STATUS_LABELS, TEAM } from "../lib/format";
 import type { Bots } from "../lib/bots";
-import type { BotStatus } from "../lib/types";
+import type { BotStatus, Role } from "../lib/types";
 import { Avatar } from "./Avatar";
 
 export type Screen = "board" | "inbox" | "flow";
@@ -36,9 +36,12 @@ interface SidebarProps {
   bots: Bots;
   screen: Screen | null;
   onNavigate: (s: Screen) => void;
+  /** The bot whose detail is open. */
+  bot?: Role | null;
+  onOpenBot?: (role: Role) => void;
 }
 
-export function Sidebar({ repo, path, inbox, bots, screen, onNavigate }: SidebarProps) {
+export function Sidebar({ repo, path, inbox, bots, screen, onNavigate, bot = null, onOpenBot }: SidebarProps) {
   return (
     <aside className="flex w-60 shrink-0 flex-col border-r border-line bg-sidebar" data-tauri-drag-region>
       <div className="flex h-[52px] items-center justify-end px-[18px] text-ink-3" data-tauri-drag-region>
@@ -64,12 +67,18 @@ export function Sidebar({ repo, path, inbox, bots, screen, onNavigate }: Sidebar
           const status = live?.status ?? "idle";
           const label = role === "po" ? "Human" : (live?.action ?? STATUS_LABELS[status]);
           return (
-            <li key={role} className="flex h-8 items-center gap-[9px] rounded-[9px] px-2">
-              <Avatar role={role} status={role === "po" ? undefined : status} />
-              <span className="flex-1 text-[12.5px]">{ROLES[role].name}</span>
-              <span data-testid={`status-${role}`} className={`max-w-[110px] truncate text-[11px] ${role === "po" ? "text-ink-3" : statusColor(status)}`} title={label}>
-                {label}
-              </span>
+            <li key={role}>
+              <button
+                onClick={role === "po" || !onOpenBot ? undefined : () => onOpenBot(role)}
+                aria-current={bot === role ? "page" : undefined}
+                className={`flex h-8 w-full items-center gap-[9px] rounded-[9px] px-2 text-left ${bot === role ? "bg-hover" : role === "po" ? "cursor-default" : "hover:bg-hover"}`}
+              >
+                <Avatar role={role} status={role === "po" ? undefined : status} />
+                <span className="flex-1 text-[12.5px]">{ROLES[role].name}</span>
+                <span data-testid={`status-${role}`} className={`max-w-[110px] truncate text-[11px] ${role === "po" ? "text-ink-3" : statusColor(status)}`} title={label}>
+                  {label}
+                </span>
+              </button>
             </li>
           );
         })}

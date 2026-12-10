@@ -1,7 +1,7 @@
 // What the inbox and document screens need from the backend. `tauriApi` calls the Rust
 // commands; tests and the browser preview pass their own implementation.
 import { createContext, useContext } from "react";
-import type { DocumentView, InboxItem, Outcome } from "./types";
+import type { BotDef, DocumentView, InboxItem, Outcome, Role, Worktree } from "./types";
 
 export interface Api {
   inbox(): Promise<InboxItem[]>;
@@ -12,6 +12,16 @@ export interface Api {
   runCheck(id: string): Promise<Outcome[]>;
   /** Shows the native confirmation in the backend. Resolves to the new status, or null when cancelled. */
   accept(id: string): Promise<string | null>;
+  team(): Promise<BotDef[]>;
+  saveBot(def: BotDef): Promise<BotDef>;
+  worktrees(): Promise<Worktree[]>;
+  removeWorktree(role: Role, task: string): Promise<void>;
+  /** Hand a ready task to a coding bot: worktree, handoffs, then the run. */
+  assignTask(task: string, role: Role): Promise<void>;
+  /** Run a bot that doesn't write code on the repo, with the PO's words. */
+  runBot(role: Role, prompt: string): Promise<void>;
+  stopBot(role: Role): Promise<void>;
+  approve(role: Role, requestId: string, approve: boolean): Promise<void>;
 }
 
 async function call<T>(cmd: string, args?: Record<string, unknown>): Promise<T> {
@@ -27,6 +37,14 @@ export const tauriApi: Api = {
   requestChanges: (id, note) => call("request_changes", { id, note }),
   runCheck: (id) => call("run_check", { id }),
   accept: (id) => call("accept", { id }),
+  team: () => call("team_list"),
+  saveBot: (def) => call("team_save", { def }),
+  worktrees: () => call("worktrees"),
+  removeWorktree: (role, task) => call("worktree_remove", { role, task }),
+  assignTask: (task, role) => call("assign_task", { task, role }),
+  runBot: (role, prompt) => call("run_bot", { role, prompt }),
+  stopBot: (role) => call("stop_bot", { role }),
+  approve: (role, requestId, approve) => call("approve", { role, requestId, approve }),
 };
 
 export const ApiContext = createContext<Api>(tauriApi);

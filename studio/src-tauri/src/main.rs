@@ -4,6 +4,13 @@ use conclave_studio::board::{self, Board};
 use conclave_studio::document::{self, DocumentView};
 use conclave_studio::inbox::{self, InboxItem};
 use conclave::verify::{self, Outcome};
+use conclave_studio::dispatch;
+use conclave_studio::event::{BotEvent, Envelope};
+use conclave_studio::pipeline::Role;
+use conclave_studio::runner::{self, RunHandle};
+use conclave_studio::team::{self, BotDef};
+use conclave_studio::worktree::{self, Worktree};
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use std::time::Duration;
@@ -106,6 +113,103 @@ async fn accept(app: AppHandle, repo: State<'_, Repo>, id: String) -> Result<Opt
     inbox::accept(&root, &id, now_ms()).map(|s| Some(s.to_string())).map_err(text)
 }
 
+/// The bots running now, one run per bot at a time.
+#[derive(Default)]
+struct Runs(Mutex<HashMap<Role, RunHandle>>);
+
+fn runs_lock<'a>(runs: &'a State<'a, Runs>) -> Result<std::sync::MutexGuard<'a, HashMap<Role, RunHandle>>, String> {
+    runs.0.lock().map_err(|e| format!("run state is poisoned: {e}"))
+}
+
+#[tauri::command]
+fn team_list(repo: State<Repo>) -> Result<Vec<BotDef>, String> {
+    team::load_all(&root(&repo)?).map_err(text)
+}
+
+#[tauri::command]
+fn team_save(repo: State<Repo>, def: BotDef) -> Result<BotDef, String> {
+    team::save(&root(&repo)?, &def).map_err(text)
+}
+
+#[tauri::command]
+fn worktrees(repo: State<Repo>) -> Result<Vec<Worktree>, String> {
+    worktree::list(&root(&repo)?).map_err(text)
+}
+
+#[tauri::command]
+fn worktree_remove(repo: State<Repo>, role: Role, task: String) -> Result<(), String> {
+    worktree::remove(&root(&repo)?, role, &task).map_err(text)
+}
+
+/// Send every event to the webview. A coding run that ends well hands its task to QA.
+fn emitter(app: AppHandle, root: PathBuf, task: Option<String>) -> impl FnMut(Envelope) + Send + 'static {
+    move |env: Envelope| {
+        let done_ok = matches!(env.event, BotEvent::TurnCompleted { ok: true, .. });
+        let bot = env.bot.clone();
+        let mut events = vec![env];
+        if let (true, Some(task)) = (done_ok, &task)
+            && let Err(e) = dispatch::finished(&root, task, now_ms())
+        {
+            events.push(Envelope::new(&bot, BotEvent::Warning { message: format!("{task} stays where it is: {e:#}") }));
+        }
+        for env in events {
+            if let Err(e) = app.emit("bot-event", &env) {
+                eprintln!("conclave-studio: cannot deliver a bot event, the window is gone: {e}");
+            }
+        }
+    }
+}
+
+fn launch(app: AppHandle, runs: &State<Runs>, root: PathBuf, def: &BotDef, cwd: &Path, prompt: &str, task: Option<String>) -> Result<(), String> {
+    let mut live = runs_lock(runs)?;
+    live.retain(|_, run| !run.is_finished());
+    if live.contains_key(&def.role) {
+        return Err(format!("{} is already running; stop it first", team::key(def.role)));
+    }
+    let run = runner::start(runner::spec_for(def, cwd, prompt), emitter(app, root, task));
+    live.insert(def.role, run);
+    Ok(())
+}
+
+/// The PO hands a ready task to a coding bot: worktree, handoffs, then the run (BR-4).
+#[tauri::command]
+fn assign_task(app: AppHandle, repo: State<Repo>, runs: State<Runs>, task: String, role: Role) -> Result<(), String> {
+    let root = root(&repo)?;
+    let def = team::load(&root, role).map_err(text)?;
+    let prompt = dispatch::task_prompt(&root, &task).map_err(text)?;
+    if runs_lock(&runs)?.get(&role).is_some_and(|r| !r.is_finished()) {
+        return Err(format!("{} is already running; stop it first", team::key(role)));
+    }
+    let wt = dispatch::assign(&root, &task, role, now_ms()).map_err(text)?;
+    launch(app, &runs, root, &def, Path::new(&wt.path), &prompt, Some(task))
+}
+
+/// Run a bot on the repo itself with the PO's words (the PM writing an idea, the Tech Lead
+/// revising an ADR). Bots that write code only run through `assign_task` (R-0003-7).
+#[tauri::command]
+fn run_bot(app: AppHandle, repo: State<Repo>, runs: State<Runs>, role: Role, prompt: String) -> Result<(), String> {
+    if role.implements_tasks() || role == Role::Po {
+        return Err(format!("{} works on tasks: assign it one from the board", team::key(role)));
+    }
+    let root = root(&repo)?;
+    let def = team::load(&root, role).map_err(text)?;
+    launch(app, &runs, root.clone(), &def, &root, &prompt, None)
+}
+
+#[tauri::command]
+fn stop_bot(runs: State<Runs>, role: Role) -> Result<(), String> {
+    let live = runs_lock(&runs)?;
+    let run = live.get(&role).ok_or_else(|| format!("{} is not running", team::key(role)))?;
+    run.stop().map_err(text)
+}
+
+#[tauri::command]
+fn approve(runs: State<Runs>, role: Role, request_id: String, approve: bool) -> Result<(), String> {
+    let live = runs_lock(&runs)?;
+    let run = live.get(&role).ok_or_else(|| format!("{} is not running", team::key(role)))?;
+    run.approve(&request_id, approve).map_err(text)
+}
+
 fn remember(app: &AppHandle, root: &Path) -> anyhow::Result<()> {
     let dir = app.path().app_data_dir()?;
     std::fs::create_dir_all(&dir)?;
@@ -148,6 +252,7 @@ fn main() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .manage(Repo::default())
+        .manage(Runs::default())
         .setup(|app| {
             let handle = app.handle().clone();
             *app.state::<Repo>().0.lock().map_err(|e| e.to_string())? = initial_repo(&handle);
@@ -164,7 +269,15 @@ fn main() {
             answer_question,
             request_changes,
             run_check,
-            accept
+            accept,
+            team_list,
+            team_save,
+            worktrees,
+            worktree_remove,
+            assign_task,
+            run_bot,
+            stop_bot,
+            approve
         ])
         .run(tauri::generate_context!())
         .expect("error while running Conclave Studio");

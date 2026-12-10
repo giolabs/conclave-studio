@@ -1,7 +1,7 @@
 // An in-memory backend with the design's example ADR, for the browser preview and tests.
 import type { Api } from "./api";
 import { SAMPLE_BOARD, SAMPLE_NOW } from "./sample";
-import type { DocumentView, InboxItem, Question } from "./types";
+import type { BotDef, DocumentView, InboxItem, Question, Role, Worktree } from "./types";
 
 const QUESTIONS: Question[] = [
   {
@@ -40,10 +40,34 @@ Adopt Clerk for authentication, organizations and invites.
 \`\`\`
 `;
 
+const DESCRIPTIONS: Record<Exclude<Role, "po">, string> = {
+  pm: "Turns the PO's ideas into idea documents with a clear problem and outcome.",
+  tech_lead: "Authors ADRs and specs, reviews pull requests against accepted decisions.",
+  backend: "Implements backend tasks from ready specs, one branch and one PR per task.",
+  frontend: "Implements frontend tasks from ready specs, one branch and one PR per task.",
+  designer: "Implements design tasks: tokens, components and screens from the design file.",
+  qa: "Reviews pull requests against the spec and runs `conclave check`.",
+};
+
+function sampleTeam(): BotDef[] {
+  return (Object.keys(DESCRIPTIONS) as Exclude<Role, "po">[]).map((role) => ({
+    role,
+    description: DESCRIPTIONS[role],
+    runtime: "claude",
+    model: null,
+    tools: [],
+    instructions: role === "tech_lead" ? "# Tech Lead\n\nYou author ADRs and specs with `conclave new adr` and `conclave new spec`.\n\n- Every claim carries an evidence tag: verified or assumed.\n- You propose. You never write `status: accepted`.\n" : `# ${role}\n`,
+    path: `.conclave/team/${role.replace("_", "-")}.md`,
+    customized: false,
+  }));
+}
+
 export function sampleApi(): Api & { calls: string[] } {
   const calls: string[] = [];
   let questions = [...QUESTIONS];
   let status = "proposed";
+  let team = sampleTeam();
+  let worktrees: Worktree[] = [{ role: "backend", task: "SPEC-0001 · T4", branch: "bot/backend/SPEC-0001-t4", path: "~/sample/checkout-api/.conclave/studio/worktrees/backend-SPEC-0001-t4" }];
   const card = SAMPLE_BOARD.cards.find((c) => c.id === "ADR-0005")!;
   const item = (): InboxItem => ({ card: { ...card, grey_zones: questions.length }, author: "tech_lead", questions, errors: [], verify: ['! grep -rn "jsonwebtoken" src'], since_ms: SAMPLE_NOW - 4 * 60_000 });
   const doc = (): DocumentView => ({
@@ -82,6 +106,30 @@ export function sampleApi(): Api & { calls: string[] } {
       calls.push(`accept ${id}`);
       status = "accepted";
       return status;
+    },
+    team: async () => team,
+    saveBot: async (def) => {
+      calls.push(`save ${def.role} ${def.runtime}`);
+      const saved = { ...def, customized: true };
+      team = team.map((d) => (d.role === def.role ? saved : d));
+      return saved;
+    },
+    worktrees: async () => worktrees,
+    removeWorktree: async (role, task) => {
+      calls.push(`remove ${role} ${task}`);
+      worktrees = worktrees.filter((w) => !(w.role === role && w.task === task));
+    },
+    assignTask: async (task, role) => {
+      calls.push(`assign ${task} ${role}`);
+    },
+    runBot: async (role, prompt) => {
+      calls.push(`run ${role} ${prompt}`);
+    },
+    stopBot: async (role) => {
+      calls.push(`stop ${role}`);
+    },
+    approve: async (role, requestId, ok) => {
+      calls.push(`approve ${role} ${requestId} ${ok}`);
     },
   };
 }

@@ -38,11 +38,13 @@ export interface BotLive {
   streaming: string;
   /** The last complete agent message. */
   lastText: string | null;
+  /** An approval the runtime waits for, answered in Bot detail. */
+  approval: { requestId: string; action: string } | null;
 }
 
 export type Bots = Partial<Record<Role, BotLive>>;
 
-const IDLE: BotLive = { status: "idle", action: null, streaming: "", lastText: null };
+const IDLE: BotLive = { status: "idle", action: null, streaming: "", lastText: null, approval: null };
 
 function base(path: string): string {
   return path.split("/").pop() || path;
@@ -76,11 +78,11 @@ function next(bot: BotLive, e: BotEvent): BotLive {
     case "action_started":
       return { ...bot, status: "working", action: describe(e.action) };
     case "action_finished":
-      return { ...bot, action: null };
+      return { ...bot, action: null, approval: null, status: bot.status === "waiting_for_po" ? "working" : bot.status };
     case "approval_requested":
-      return { ...bot, status: "waiting_for_po", action: `asks to ${describe(e.action)}` };
+      return { ...bot, status: "waiting_for_po", action: `asks to ${describe(e.action)}`, approval: { requestId: e.request_id, action: describe(e.action) } };
     case "turn_completed":
-      return { ...bot, status: e.ok ? "idle" : "blocked", action: e.ok ? null : e.summary, streaming: "" };
+      return { ...bot, status: e.ok ? "idle" : "blocked", action: e.ok ? null : e.summary, streaming: "", approval: null };
     case "permission_denied":
     case "warning":
       return bot;

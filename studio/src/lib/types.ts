@@ -94,3 +94,25 @@ export interface Outcome {
   stdout: string;
   stderr: string;
 }
+
+export type Runtime = "claude" | "codex";
+
+/** A bot's definition from `.conclave/team/<role>.md` (or the built-in default). */
+export interface BotDef {
+  role: Role;
+  description: string;
+  runtime: Runtime;
+  model: string | null;
+  tools: string[];
+  instructions: string;
+  path: string;
+  customized: boolean;
+}
+
+/** A coding bot's worktree for one task (R-0003-7). */
+export interface Worktree {
+  role: Role;
+  task: string;
+  branch: string;
+  path: string;
+}

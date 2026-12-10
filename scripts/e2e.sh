@@ -52,8 +52,8 @@ ADR
 "$B" accept ADR-0001 </dev/null >/dev/null 2>&1 && fail "accept without tty must fail"
 "$B" tui </dev/null >/dev/null 2>&1 && fail "tui without tty must fail"
 grep -q '^status: proposed' "$id" || fail "file changed without tty"
-"$B" --json context src/api/orders.ts | grep -q '"ADR-0001"' || fail "context must find ADR-0001"
-"$B" --json search cursor | grep -q 'ADR-0001' || fail "search must find ADR-0001"
+"$B" --json context src/api/orders.ts | grep '"ADR-0001"' >/dev/null || fail "context must find ADR-0001"
+"$B" --json search cursor | grep 'ADR-0001' >/dev/null || fail "search must find ADR-0001"
 
 sed -i.bak 's/^status: proposed/status: accepted/' "$id" && rm -f "$id.bak"
 "$B" check >/dev/null || fail "check must pass on clean code"
@@ -106,7 +106,7 @@ The system SHALL list orders by cursor.
 SPEC
 "$B" export SPEC-0001 --to openspec --dry-run >/dev/null || fail "dry-run must validate"
 [ -d openspec ] && fail "dry-run must not write"
-for fw in openspec spec-kit gsd; do "$B" --json export SPEC-0001 --to "$fw" | grep -q '"written": true' || fail "export to $fw"; done
+for fw in openspec spec-kit gsd; do "$B" --json export SPEC-0001 --to "$fw" | grep '"written": true' >/dev/null || fail "export to $fw"; done
 [ -f openspec/changes/spec-0001-order-list/specs/order-list/spec.md ] || fail "openspec layout"
 [ -f specs/001-order-list/research.md ] || fail "spec-kit layout"
 grep -q 'R-0001-1' .planning/phases/01-order-list/01-SPEC.md || fail "gsd must carry ADR rules"
@@ -130,7 +130,7 @@ grep -q 'Qué duele hoy' "$idea" || fail "lang es must use the Spanish idea temp
 "$B" lint "$idea" >/dev/null || fail "fresh idea must be structurally valid"
 "$B" lint --strict "$idea" >/dev/null && fail "fresh idea must have grey zones"
 "$B" accept IDEA-0001 </dev/null >/dev/null 2>&1 && fail "accept idea without tty must fail"
-"$B" --json status | grep -q '"kind": "idea"' || fail "status must list ideas"
+"$B" --json status | grep '"kind": "idea"' >/dev/null || fail "status must list ideas"
 "$B" init --yes --force --lang en >/dev/null || fail "init --lang en"
 idea2="$("$B" --json new idea "Dark mode" | python3 -c 'import json,sys;print(json.load(sys.stdin)["path"])')"
 grep -q 'What hurts today' "$idea2" || fail "lang en must use the English idea template"
