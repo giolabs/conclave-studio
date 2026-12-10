@@ -8,6 +8,9 @@ import { InboxScreen } from "./components/InboxScreen";
 import { OpenRepo } from "./components/OpenRepo";
 import { SetupScreen } from "./components/SetupScreen";
 import { type Screen, Sidebar } from "./components/Sidebar";
+import { DocumentsScreen } from "./components/DocumentsScreen";
+import { OPEN_SEARCH, SearchPalette } from "./components/SearchPalette";
+import { SprintsScreen } from "./components/SprintsScreen";
 import { TeamScreen } from "./components/TeamScreen";
 import { NewIdea, SearchField, Toolbar } from "./components/Toolbar";
 import { ApiContext, tauriApi } from "./lib/api";
@@ -52,6 +55,27 @@ function useRepo() {
   return { opened, error, pick };
 }
 
+/** Whether the search palette is open: ⌘K or any toolbar's search field opens it. */
+function useSearch(): [boolean, (open: boolean) => void] {
+  const [searching, setSearching] = useState(false);
+  useEffect(() => {
+    const open = () => setSearching(true);
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setSearching(true);
+      }
+    };
+    window.addEventListener(OPEN_SEARCH, open);
+    window.addEventListener("keydown", onKey);
+    return () => {
+      window.removeEventListener(OPEN_SEARCH, open);
+      window.removeEventListener("keydown", onKey);
+    };
+  }, []);
+  return [searching, setSearching];
+}
+
 type View = { screen: Screen } | { document: string } | { bot: Role };
 
 const api = backend.inTauri() ? tauriApi : sampleApi();
@@ -77,6 +101,7 @@ export default function App() {
       () => setSetup(true),
     );
   }, []);
+  const [searching, setSearching] = useSearch();
   const [now, setNow] = useState(() => (backend.inTauri() ? Date.now() : SAMPLE_NOW));
 
   useEffect(() => {
@@ -107,6 +132,7 @@ export default function App() {
             {failure}
           </p>
         )}
+        {searching && <SearchPalette onOpen={open} onClose={() => setSearching(false)} />}
         <Sidebar
           repo={repo}
           path={opened.path}
@@ -125,6 +151,10 @@ export default function App() {
           <DocumentScreen key={view.document} id={view.document} />
         ) : view.screen === "inbox" ? (
           <InboxScreen now={now} onOpen={open} bots={bots} activity={opened.board.activity} />
+        ) : view.screen === "documents" ? (
+          <DocumentsScreen onOpen={open} />
+        ) : view.screen === "sprints" ? (
+          <SprintsScreen cards={opened.board.cards} onOpen={open} />
         ) : view.screen === "team" ? (
           <TeamScreen onOpenBot={(bot) => setView({ bot })} onSetup={() => setSetup(true)} />
         ) : view.screen === "flow" ? (

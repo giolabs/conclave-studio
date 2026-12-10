@@ -126,3 +126,29 @@ export interface Worktree {
   branch: string;
   path: string;
 }
+
+/** One row of the Documents list; sprints also carry dates and the specs they name. */
+export interface DocRow {
+  id: string;
+  kind: Kind;
+  path: string;
+  title: string;
+  status: string;
+  version: string | null;
+  grey_zones: number;
+  rules: number;
+  verify: number;
+  start: string | null;
+  end: string | null;
+  specs: string[];
+}
+
+/** A full-text search result. Plain markdown (README, notes) has no id or kind. */
+export interface SearchHit {
+  id: string | null;
+  kind: Kind | null;
+  path: string;
+  title: string;
+  status: string | null;
+  snippet: string;
+}

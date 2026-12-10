@@ -2,13 +2,14 @@ import { Plus, Search } from "lucide-react";
 import type { ReactNode } from "react";
 import { primary } from "./ui";
 
+/** Opens the search palette (also on ⌘K). */
 export function SearchField() {
   return (
-    <div className="flex h-7 w-[200px] shrink-0 items-center gap-1.5 rounded-[9px] bg-hover px-2 text-[12.5px] text-ink-3">
+    <button onClick={() => window.dispatchEvent(new Event("conclave:search"))} className="flex h-7 w-[200px] shrink-0 items-center gap-1.5 rounded-[9px] bg-hover px-2 text-left text-[12.5px] text-ink-3 hover:text-ink-2">
       <Search size={13} />
       <span className="flex-1">Search</span>
       <span className="font-mono text-[10.5px]">⌘K</span>
-    </div>
+    </button>
   );
 }
 

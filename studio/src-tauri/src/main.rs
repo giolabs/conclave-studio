@@ -3,6 +3,7 @@
 use conclave_studio::board::{self, Board};
 use conclave_studio::document::{self, DocumentView};
 use conclave_studio::inbox::{self, InboxItem};
+use conclave_studio::library;
 use conclave::verify::{self, Outcome};
 use conclave_studio::bridge;
 use conclave_studio::dispatch;
@@ -77,6 +78,16 @@ fn document_view(repo: State<Repo>, id: String) -> Result<DocumentView, String> 
 #[tauri::command]
 fn document_diff(repo: State<Repo>, path: String, commit: String) -> Result<String, String> {
     document::diff(&root(&repo)?, &path, &commit).map_err(text)
+}
+
+#[tauri::command]
+fn documents(repo: State<Repo>) -> Result<Vec<library::DocRow>, String> {
+    library::documents(&root(&repo)?).map_err(text)
+}
+
+#[tauri::command]
+fn search(repo: State<Repo>, query: String) -> Result<Vec<library::SearchHit>, String> {
+    library::search(&root(&repo)?, &query, 20).map_err(text)
 }
 
 #[tauri::command]
@@ -326,6 +337,8 @@ fn main() {
             inbox_items,
             document_view,
             document_diff,
+            documents,
+            search,
             answer_question,
             request_changes,
             run_check,
