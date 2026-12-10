@@ -59,6 +59,24 @@ pub fn check(d: &Doc) -> Report {
             r.errors.push(format!("missing section `## {s}`"));
         }
     }
+    check_kind(d, kind, &mut r);
+    for q in &d.open_questions {
+        r.blockers.push(format!("open question: {q}"));
+    }
+    for a in &d.assumptions {
+        r.blockers.push(format!("unresolved assumption: {a}"));
+    }
+    if let Some(s) = d.status.as_deref()
+        && is_final(kind, s)
+        && !r.blockers.is_empty()
+    {
+        r.errors.push(format!("is `{s}` but has {} grey zone(s)", r.blockers.len()));
+    }
+    r
+}
+
+/// Checks that only apply to one kind of document.
+fn check_kind(d: &Doc, kind: Kind, r: &mut Report) {
     match kind {
         Kind::Adr => {
             if d.fm("version").is_none() {
@@ -93,19 +111,6 @@ pub fn check(d: &Doc) -> Report {
         }
         Kind::Sprint => {}
     }
-    for q in &d.open_questions {
-        r.blockers.push(format!("open question: {q}"));
-    }
-    for a in &d.assumptions {
-        r.blockers.push(format!("unresolved assumption: {a}"));
-    }
-    if let Some(s) = d.status.as_deref()
-        && is_final(kind, s)
-        && !r.blockers.is_empty()
-    {
-        r.errors.push(format!("is `{s}` but has {} grey zone(s)", r.blockers.len()));
-    }
-    r
 }
 
 #[cfg(test)]
