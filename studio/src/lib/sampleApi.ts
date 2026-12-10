@@ -141,5 +141,9 @@ export function sampleApi(): Api & { calls: string[] } {
         { runtime: "codex", installed: true, version: "codex-cli 0.175.0", logged_in: false, detail: "Not logged in", fix: "codex login" },
       ];
     },
+    setupFix: async (runtime) => {
+      calls.push(`fix ${runtime}`);
+      return runtime === "codex" ? "codex login" : null;
+    },
   };
 }

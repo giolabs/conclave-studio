@@ -226,6 +226,13 @@ async fn setup_check() -> Result<Vec<RuntimeCheck>, String> {
     Ok(setup::check_all())
 }
 
+/// Open Terminal on the runtime's install or login command. The CLI signs the user in;
+/// Studio only starts it.
+#[tauri::command]
+async fn setup_fix(runtime: team::Runtime) -> Result<Option<String>, String> {
+    setup::fix_in_terminal(runtime).map_err(text)
+}
+
 #[tauri::command]
 fn approve(runs: State<Runs>, role: Role, request_id: String, approve: bool) -> Result<(), String> {
     let live = runs_lock(&runs)?;
@@ -332,6 +339,7 @@ fn main() {
             stop_bot,
             set_paused,
             setup_check,
+            setup_fix,
             approve
         ])
         .run(tauri::generate_context!())
