@@ -1,13 +1,14 @@
 ---
 kind: adr
 id: ADR-0003
-status: proposed        # proposed | accepted | superseded | rejected — only a person accepts (`conclave accept`)
-version: 0.4.0          # semver while proposed; accepting sets 1.0.0 and freezes it
+status: accepted  # proposed | accepted | superseded | rejected — only a person accepts (`conclave accept`)
+version: 1.0.0  # semver while proposed; accepting sets 1.0.0 and freezes it
 date: 2026-12-10
 deciders: [lucasgio]
 applies_to: ["studio/**", "src/lib.rs"]
 supersedes: []
 specs: [SPEC-0004]
+accepted: 2026-12-10
 ---
 # ADR-0003: Conclave Studio is a Tauri app that links the conclave core and drives Claude Code and Codex as local subprocesses
 
