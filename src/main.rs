@@ -4,6 +4,8 @@ mod doc;
 mod index;
 mod lint;
 mod templates;
+mod tui;
+mod workflow;
 
 use anyhow::{Context, Result, bail};
 use clap::{Parser, Subcommand};
@@ -97,6 +99,9 @@ enum Cmd {
     },
     /// Tutorial interactivo: cómo escribir un buen ADR y una buena spec.
     Learn,
+    /// Tablero en vivo para una terminal al costado de Claude Code: docs, zonas grises e init.
+    #[command(after_help = "Se actualiza solo cuando cambian los markdown. Pensado para un panel de tmux, la terminal del IDE o un ADE.\nSin config, arranca con el wizard de init. Requiere terminal interactiva.")]
+    Tui,
 }
 
 fn main() -> ExitCode {
@@ -166,6 +171,12 @@ fn run(cli: &Cli) -> Result<bool> {
         Cmd::Context { paths } => context(&root, j, paths),
         Cmd::Status { brief } => status(&root, j, *brief),
         Cmd::Learn => learn(),
+        Cmd::Tui => {
+            if j || !interactive() {
+                bail!("`conclave tui` necesita una terminal interactiva. Abrila en otro panel (tmux, la terminal del IDE) y corré `conclave tui` ahí.");
+            }
+            tui::run(&root)
+        }
     }
 }
 
@@ -359,11 +370,7 @@ fn accept(root: &Path, j: bool, id: &str) -> Result<bool> {
     idx.save(root)?;
     let d = find_by_id(&idx, id)?;
     let kind = d.kind.context("el documento no tiene `kind`")?;
-    let (from, to) = match kind {
-        Kind::Adr => ("proposed", "accepted"),
-        Kind::Spec => ("draft", "ready"),
-        Kind::Sprint => ("planned", "active"),
-    };
+    let (from, to) = workflow::transition(kind);
     if d.status.as_deref() != Some(from) {
         bail!("{id} está en `{}`; solo se pasa de `{from}` a `{to}`", d.status.as_deref().unwrap_or("?"));
     }
@@ -387,14 +394,7 @@ fn accept(root: &Path, j: bool, id: &str) -> Result<bool> {
         println!("Sin cambios.");
         return Ok(true);
     }
-    let path = root.join(&d.path);
-    let raw = std::fs::read_to_string(&path)?;
-    let mut new = doc::set_frontmatter(&raw, "status", to);
-    if kind == Kind::Adr {
-        new = doc::set_frontmatter(&new, "version", "1.0.0");
-        new = doc::set_frontmatter(&new, "accepted", &doc::today());
-    }
-    std::fs::write(&path, new)?;
+    workflow::promote(root, d)?;
     println!("{} {id} → {to}", style("✔").green());
     Ok(true)
 }

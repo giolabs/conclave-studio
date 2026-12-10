@@ -77,7 +77,7 @@ pub fn strip_comments(s: &str) -> String {
 }
 
 /// Drop `inline code` spans, so a documented "`[?]`" is not taken as a marker.
-fn strip_inline_code(line: &str) -> String {
+pub fn strip_inline_code(line: &str) -> String {
     let mut out = String::new();
     for (i, part) in line.split('`').enumerate() {
         if i % 2 == 0 {
@@ -169,7 +169,8 @@ pub fn parse(path: &str, raw: &str) -> Doc {
         let bullet = t.strip_prefix("- ").or_else(|| t.strip_prefix("* "));
         if let Some(item) = bullet {
             match section.as_str() {
-                "open questions" => {
+                // Indented bullets under a question are its options (`  - a) ...`), not questions.
+                "open questions" if !line.starts_with([' ', '\t']) => {
                     let lower = item.to_ascii_lowercase();
                     if !(lower.starts_with("[x]")) {
                         doc.open_questions.push(format!("L{lineno}: {}", item.trim_start_matches("[ ]").trim()));
@@ -258,6 +259,8 @@ mod tests {
         assert_eq!(d.open_questions, vec!["L24: ¿Qué pasa con Z?".to_string()]);
         assert!(d.assumptions[0].starts_with("L11:"), "{:?}", d.assumptions);
         assert_eq!(d.assumptions.len(), 1, "markers inside comments must not count");
+        let d = parse("x", "## Open questions\n- [ ] ¿A o B?\n  - a) A ★\n  - b) B\n");
+        assert_eq!(d.open_questions.len(), 1, "options are not questions: {:?}", d.open_questions);
         let d = parse("x", "# t\n\nUsá `[?]` para marcar supuestos.\n");
         assert!(d.assumptions.is_empty(), "markers inside inline code must not count");
     }
