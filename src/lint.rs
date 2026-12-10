@@ -1,4 +1,4 @@
-//! Structural checks and "grey zone" detection for ADR, spec and sprint docs.
+//! Structural checks and "grey zone" detection for idea, ADR, spec and sprint docs.
 
 use crate::doc::{Doc, Kind};
 use crate::templates::required_sections;
@@ -24,6 +24,7 @@ impl Report {
 
 pub fn valid_statuses(kind: Kind) -> &'static [&'static str] {
     match kind {
+        Kind::Idea => &["draft", "ready", "dropped"],
         Kind::Adr => &["proposed", "accepted", "superseded", "rejected"],
         Kind::Spec => &["draft", "ready", "done"],
         Kind::Sprint => &["planned", "active", "closed"],
@@ -32,13 +33,13 @@ pub fn valid_statuses(kind: Kind) -> &'static [&'static str] {
 
 /// Statuses that promise "no grey zones left".
 fn is_final(kind: Kind, status: &str) -> bool {
-    matches!((kind, status), (Kind::Adr, "accepted") | (Kind::Spec, "ready" | "done") | (Kind::Sprint, "active" | "closed"))
+    matches!((kind, status), (Kind::Idea, "ready") | (Kind::Adr, "accepted") | (Kind::Spec, "ready" | "done") | (Kind::Sprint, "active" | "closed"))
 }
 
 pub fn check(d: &Doc) -> Report {
     let mut r = Report { path: d.path.clone(), id: d.id.clone(), kind: d.kind, status: d.status.clone(), ..Default::default() };
     let Some(kind) = d.kind else {
-        r.errors.push("missing `kind: adr|spec|sprint` in the frontmatter".into());
+        r.errors.push("missing `kind: idea|adr|spec|sprint` in the frontmatter".into());
         return r;
     };
     if d.id.is_none() {
@@ -109,7 +110,7 @@ fn check_kind(d: &Doc, kind: Kind, r: &mut Report) {
                 r.errors.push("every requirement needs at least one `#### Scenario:`".into());
             }
         }
-        Kind::Sprint => {}
+        Kind::Idea | Kind::Sprint => {}
     }
 }
 
@@ -125,7 +126,7 @@ mod tests {
 
     #[test]
     fn fresh_doc_is_valid_but_blocked() {
-        for k in [Kind::Adr, Kind::Spec, Kind::Sprint] {
+        for k in Kind::ALL {
             let r = check(&parse("x.md", &fresh(k)));
             assert!(r.errors.is_empty(), "{k:?}: {:?}", r.errors);
             assert!(!r.blockers.is_empty());
@@ -145,6 +146,27 @@ mod tests {
         let raw = fresh(Kind::Adr).replace("- R-0001-1 MUST [?]", "- usar cosas lindas");
         let r = check(&parse("x.md", &raw));
         assert!(r.errors.iter().any(|e| e.contains("rule without")));
+    }
+
+    #[test]
+    fn idea_ready_with_grey_zones_is_an_error() {
+        let raw = fresh(Kind::Idea).replace("status: draft", "status: ready");
+        let r = check(&parse("x.md", &raw));
+        assert!(r.errors.iter().any(|e| e.contains("grey zone")));
+    }
+
+    #[test]
+    fn idea_with_an_adr_status_is_an_error() {
+        let raw = fresh(Kind::Idea).replace("status: draft", "status: accepted");
+        let r = check(&parse("x.md", &raw));
+        assert!(r.errors.iter().any(|e| e.contains("invalid status")));
+    }
+
+    #[test]
+    fn idea_without_problem_is_an_error() {
+        let raw = fresh(Kind::Idea).replace("## Problem", "## Pain");
+        let r = check(&parse("x.md", &raw));
+        assert!(r.errors.iter().any(|e| e.contains("## Problem")));
     }
 
     #[test]

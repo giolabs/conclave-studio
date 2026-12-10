@@ -16,9 +16,13 @@ pub struct Config {
     pub team_mode: String,
     /// Detected SDD framework: none | openspec | spec-kit | gsd.
     pub framework: String,
+    #[serde(default = "default_idea_dir")]
+    pub idea_dir: String,
     pub adr_dir: String,
     pub spec_dir: String,
     pub sprint_dir: String,
+    #[serde(default = "default_idea_prefix")]
+    pub idea_prefix: String,
     pub adr_prefix: String,
     pub spec_prefix: String,
     pub sprint_prefix: String,
@@ -28,6 +32,15 @@ pub struct Config {
     pub stack: Vec<String>,
 }
 
+/// Configs written before the `idea` kind existed have no idea_* keys.
+fn default_idea_dir() -> String {
+    "docs/ideas".into()
+}
+
+fn default_idea_prefix() -> String {
+    "IDEA".into()
+}
+
 impl Config {
     pub fn defaults(framework: &str, stack: Vec<String>) -> Self {
         Config {
@@ -35,9 +48,11 @@ impl Config {
             lang: "en".into(),
             team_mode: "solo".into(),
             framework: framework.into(),
+            idea_dir: default_idea_dir(),
             adr_dir: "docs/adr".into(),
             spec_dir: "docs/specs".into(),
             sprint_dir: "docs/sprints".into(),
+            idea_prefix: default_idea_prefix(),
             adr_prefix: "ADR".into(),
             spec_prefix: "SPEC".into(),
             sprint_prefix: "SPRINT".into(),
@@ -65,6 +80,7 @@ impl Config {
 
     pub fn dir_for(&self, kind: crate::doc::Kind) -> &str {
         match kind {
+            crate::doc::Kind::Idea => &self.idea_dir,
             crate::doc::Kind::Adr => &self.adr_dir,
             crate::doc::Kind::Spec => &self.spec_dir,
             crate::doc::Kind::Sprint => &self.sprint_dir,
@@ -73,6 +89,7 @@ impl Config {
 
     pub fn prefix_for(&self, kind: crate::doc::Kind) -> &str {
         match kind {
+            crate::doc::Kind::Idea => &self.idea_prefix,
             crate::doc::Kind::Adr => &self.adr_prefix,
             crate::doc::Kind::Spec => &self.spec_prefix,
             crate::doc::Kind::Sprint => &self.sprint_prefix,
@@ -89,4 +106,19 @@ pub fn find_root() -> PathBuf {
         }
     }
     cwd
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::doc::Kind;
+
+    #[test]
+    fn config_without_idea_keys_gets_the_idea_defaults() {
+        let mut table = toml::Table::try_from(Config::defaults("none", vec![])).unwrap();
+        table.remove("idea_dir");
+        table.remove("idea_prefix");
+        let cfg: Config = toml::from_str(&table.to_string()).unwrap();
+        assert_eq!((cfg.dir_for(Kind::Idea), cfg.prefix_for(Kind::Idea)), ("docs/ideas", "IDEA"));
+    }
 }

@@ -58,8 +58,8 @@ enum Cmd {
         #[arg(long, default_value_t = 10)]
         limit: usize,
     },
-    /// Create an ADR, spec or sprint from the template, with the next ID.
-    #[command(after_help = "Examples:\n  conclave new adr \"Session cache in Redis\"\n  conclave new spec \"Login fails with uppercase letters\" --type bug\n  conclave new sprint \"Sprint 12\"")]
+    /// Create an idea, ADR, spec or sprint from the template, with the next ID.
+    #[command(after_help = "Examples:\n  conclave new idea \"Offline mode for the mobile app\"\n  conclave new adr \"Session cache in Redis\"\n  conclave new spec \"Login fails with uppercase letters\" --type bug\n  conclave new sprint \"Sprint 12\"")]
     New {
         kind: Kind,
         title: Vec<String>,
@@ -74,7 +74,7 @@ enum Cmd {
         #[arg(long)]
         strict: bool,
     },
-    /// A person accepts an ADR (or marks a spec ready / a sprint active). Requires an interactive terminal.
+    /// A person accepts an ADR (or marks an idea or spec ready / a sprint active). Requires an interactive terminal.
     Accept { id: String },
     /// Run the `## Verify` commands of accepted ADRs.
     Check {
@@ -148,9 +148,9 @@ fn run(cli: &Cli) -> Result<bool> {
             let idx = Index::build(&root)?;
             idx.save(&root)?;
             let kinds = |k| idx.of_kind(k).len();
-            out(j, json!({"ok": true, "files": idx.docs.len(), "terms": idx.terms.len(), "adr": kinds(Kind::Adr), "spec": kinds(Kind::Spec), "sprint": kinds(Kind::Sprint), "index": INDEX_FILE}), || {
+            out(j, json!({"ok": true, "files": idx.docs.len(), "terms": idx.terms.len(), "idea": kinds(Kind::Idea), "adr": kinds(Kind::Adr), "spec": kinds(Kind::Spec), "sprint": kinds(Kind::Sprint), "index": INDEX_FILE}), || {
                 if !quiet {
-                    println!("{} {} markdown files indexed ({} ADR, {} spec, {} sprint) → {}", style("✔").green(), idx.docs.len(), kinds(Kind::Adr), kinds(Kind::Spec), kinds(Kind::Sprint), INDEX_FILE);
+                    println!("{} {} markdown files indexed ({} idea, {} ADR, {} spec, {} sprint) → {}", style("✔").green(), idx.docs.len(), kinds(Kind::Idea), kinds(Kind::Adr), kinds(Kind::Spec), kinds(Kind::Sprint), INDEX_FILE);
                 }
             });
             Ok(true)
@@ -496,7 +496,7 @@ fn status(root: &Path, j: bool, brief: bool) -> Result<bool> {
     let idx = Index::build(root)?;
     idx.save(root)?;
     let mut rows = Vec::new();
-    for kind in [Kind::Adr, Kind::Spec, Kind::Sprint] {
+    for kind in Kind::ALL {
         for d in idx.of_kind(kind) {
             let r = lint::check(d);
             rows.push(json!({"kind": kind.as_str(), "id": d.id, "title": d.title, "status": d.status, "path": d.path, "errors": r.errors.len(), "grey_zones": r.blockers.len()}));
@@ -505,7 +505,7 @@ fn status(root: &Path, j: bool, brief: bool) -> Result<bool> {
     if brief && !j {
         let n = |k: &str| rows.iter().filter(|r| r["kind"] == k).count();
         let grey: u64 = rows.iter().map(|r| r["grey_zones"].as_u64().unwrap_or(0)).sum();
-        println!("conclave: {} ADR, {} spec, {} sprint in this repo, {grey} grey zones. Before editing files, `conclave --json context <files>` tells which ADRs apply.", n("adr"), n("spec"), n("sprint"));
+        println!("conclave: {} idea, {} ADR, {} spec, {} sprint in this repo, {grey} grey zones. Before editing files, `conclave --json context <files>` tells which ADRs apply.", n("idea"), n("adr"), n("spec"), n("sprint"));
         return Ok(true);
     }
     out(j, json!({"ok": true, "docs": rows}), || {

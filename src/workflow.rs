@@ -8,6 +8,7 @@ use std::path::Path;
 /// (from, to) status for the "a person approves this" step.
 pub fn transition(kind: Kind) -> (&'static str, &'static str) {
     match kind {
+        Kind::Idea => ("draft", "ready"),
         Kind::Adr => ("proposed", "accepted"),
         Kind::Spec => ("draft", "ready"),
         Kind::Sprint => ("planned", "active"),

@@ -113,7 +113,7 @@ fn board(app: &App, f: &mut Frame, area: Rect) {
         let title = r.doc.id.as_deref().and_then(|id| title.strip_prefix(&format!("{id}: ")).map(str::to_string)).unwrap_or(title);
         Row::new(vec![Cell::from(r.doc.id.clone().unwrap_or_else(|| "?".into())).bold(), Cell::from(st.clone()).style(Style::new().fg(status_color(&st))), flag, Cell::from(title)])
     });
-    let finals = app.rows.iter().filter(|r| matches!((r.doc.kind, r.doc.status.as_deref()), (Some(Kind::Adr), Some("accepted")) | (Some(Kind::Spec), Some("ready" | "done")))).count();
+    let finals = app.rows.iter().filter(|r| matches!((r.doc.kind, r.doc.status.as_deref()), (Some(Kind::Idea), Some("ready")) | (Some(Kind::Adr), Some("accepted")) | (Some(Kind::Spec), Some("ready" | "done")))).count();
     let table = Table::new(rows, [Constraint::Length(12), Constraint::Length(10), Constraint::Length(9), Constraint::Min(10)])
         .header(Row::new(vec!["ID", "Status", "Grey", "Title"]).style(Style::new().fg(DIM)).bottom_margin(1))
         .row_highlight_style(Style::new().bg(SEL))
@@ -155,6 +155,10 @@ fn detail(app: &App, f: &mut Frame, area: Rect) {
                 text.push(Line::from(Span::styled(a.to_string(), Style::new().fg(DIM))));
                 text.push(Line::from(""));
             }
+        }
+        Some(Kind::Idea) => {
+            sec("Problem", &mut text, 3);
+            sec("Outcome", &mut text, 3);
         }
         Some(Kind::Spec) => {
             sec("Why", &mut text, 3);
