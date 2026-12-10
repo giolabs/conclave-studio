@@ -5,5 +5,7 @@
   "description": "ADRs and specs with no grey zones: local repo memory, versionable SDD-compatible templates, refinement in short rounds and executable verification. Rust binary.",
   "author": { "name": "Giolabs" },
   "license": "MIT",
+  "homepage": "https://github.com/giolabs/conclave-sdd",
+  "repository": "https://github.com/giolabs/conclave-sdd",
   "keywords": ["adr", "spec", "sdd", "openspec", "spec-kit", "rust"]
 }
