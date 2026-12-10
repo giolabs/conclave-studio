@@ -241,10 +241,11 @@ fn init(root: &Path, j: bool, yes: bool, force: bool, lang: Option<String>, team
         if !wizard {
             println!("{} config written to {} (framework: {}, stack: {})", style("✔").green(), config::CONFIG_FILE, cfg.framework, if cfg.stack.is_empty() { "-".into() } else { cfg.stack.join(", ") });
             println!("{} {} markdown files in the local memory", style("✔").green(), idx.docs.len());
-        } else {
-            let _ = cliclack::outro(format!("{} markdown files in memory. Continue with {} or {}", idx.docs.len(), style("conclave learn").cyan(), style("/conclave-sdd:adr").cyan()));
         }
     });
+    if wizard {
+        cliclack::outro(format!("{} markdown files in memory. Continue with {} or {}", idx.docs.len(), style("conclave learn").cyan(), style("/conclave-sdd:adr").cyan()))?;
+    }
     Ok(true)
 }
 
