@@ -1,11 +1,11 @@
-import { ChevronDown, FileText, FolderGit2, GitBranch, Inbox, Kanban, PanelLeft, Pause, Play, Timer, Workflow } from "lucide-react";
+import { ChevronDown, FileText, FolderGit2, GitBranch, Inbox, Kanban, PanelLeft, Pause, Play, Settings2, Timer, Users, Workflow } from "lucide-react";
 import type { ReactNode } from "react";
 import { ROLES, TEAM } from "../lib/format";
 import { type Bots, statusLabel } from "../lib/bots";
 import type { BotStatus, Role } from "../lib/types";
 import { Avatar } from "./Avatar";
 
-export type Screen = "board" | "inbox" | "flow";
+export type Screen = "board" | "inbox" | "flow" | "team";
 
 function NavItem({ icon, label, active, badge, onClick }: { icon: ReactNode; label: string; active?: boolean; badge?: number; onClick?: () => void }) {
   return (
@@ -42,9 +42,11 @@ interface SidebarProps {
   onOpenBot?: (role: Role) => void;
   /** Pause or resume every running bot. */
   onPauseAll?: (paused: boolean) => void;
+  /** Opens the runtimes screen (sign in to claude and codex). */
+  onSetup?: () => void;
 }
 
-export function Sidebar({ repo, path, inbox, bots, screen, onNavigate, bot = null, onOpenBot, onPauseAll }: SidebarProps) {
+export function Sidebar({ repo, path, inbox, bots, screen, onNavigate, bot = null, onOpenBot, onPauseAll, onSetup }: SidebarProps) {
   const live = Object.values(bots);
   const active = live.filter((b) => b && ["thinking", "working", "waiting_for_po"].includes(b.status)).length;
   const paused = live.filter((b) => b?.status === "paused").length;
@@ -65,6 +67,7 @@ export function Sidebar({ repo, path, inbox, bots, screen, onNavigate, bot = nul
         <NavItem icon={<Inbox size={14} />} label="Decision inbox" badge={inbox} active={screen === "inbox"} onClick={() => onNavigate("inbox")} />
         <NavItem icon={<FileText size={14} />} label="Documents" />
         <NavItem icon={<Timer size={14} />} label="Sprints" />
+        <NavItem icon={<Users size={14} />} label="Team settings" active={screen === "team"} onClick={() => onNavigate("team")} />
       </nav>
       <div className="flex items-center px-4 pt-[22px] pb-1.5 text-[11px] font-semibold text-ink-3">
         <span className="flex-1">Team</span>
@@ -99,7 +102,12 @@ export function Sidebar({ repo, path, inbox, bots, screen, onNavigate, bot = nul
       <div className="flex-1" />
       <div className="flex items-center gap-1.5 border-t border-line px-4 py-2.5 text-[11px]">
         <GitBranch size={12} className="text-ink-3" />
-        <span className="truncate font-mono text-ink-2" title={path}>{path}</span>
+        <span className="min-w-0 flex-1 truncate font-mono text-ink-2" title={path}>{path}</span>
+        {onSetup && (
+          <button onClick={onSetup} aria-label="Runtimes and sign-in" title="Runtimes and sign-in" className="rounded p-0.5 text-ink-3 hover:bg-hover hover:text-ink">
+            <Settings2 size={13} />
+          </button>
+        )}
       </div>
     </aside>
   );

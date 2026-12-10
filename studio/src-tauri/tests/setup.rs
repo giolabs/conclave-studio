@@ -55,3 +55,15 @@ fn setup_reads_codex_login_from_its_exit_code() {
     assert_eq!(out.fix.as_deref(), Some("codex login"));
     assert!(check(Runtime::Codex, "codex-in", "echo 'Logged in using ChatGPT'; exit 0").ready());
 }
+
+#[test]
+fn setup_writes_a_terminal_script_only_the_user_can_run() {
+    let dir = std::env::temp_dir().join(format!("conclave-setup-fix-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = conclave_studio::setup::write_fix_script(&dir, Runtime::Codex, "codex login").unwrap();
+    assert_eq!(path.file_name().unwrap(), "conclave-studio-codex.command");
+    let script = std::fs::read_to_string(&path).unwrap();
+    assert!(script.starts_with("#!/bin/zsh -l\ncodex login\n"), "{script}");
+    assert_eq!(std::fs::metadata(&path).unwrap().permissions().mode() & 0o777, 0o700);
+    std::fs::remove_dir_all(&dir).unwrap();
+}

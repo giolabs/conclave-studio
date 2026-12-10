@@ -1,7 +1,7 @@
 // What the inbox and document screens need from the backend. `tauriApi` calls the Rust
 // commands; tests and the browser preview pass their own implementation.
 import { createContext, useContext } from "react";
-import type { BotDef, DocumentView, InboxItem, Outcome, Role, RuntimeCheck, Worktree } from "./types";
+import type { BotDef, DocumentView, InboxItem, Outcome, Role, Runtime, RuntimeCheck, Worktree } from "./types";
 
 export interface Api {
   inbox(): Promise<InboxItem[]>;
@@ -26,6 +26,8 @@ export interface Api {
   setPaused(role: Role | null, paused: boolean): Promise<void>;
   /** Whether `claude` and `codex` are installed and signed in. */
   setupCheck(): Promise<RuntimeCheck[]>;
+  /** Open Terminal on the runtime's install or login command. Resolves to the command, or null when it is ready. */
+  setupFix(runtime: Runtime): Promise<string | null>;
 }
 
 async function call<T>(cmd: string, args?: Record<string, unknown>): Promise<T> {
@@ -51,6 +53,7 @@ export const tauriApi: Api = {
   approve: (role, requestId, approve) => call("approve", { role, requestId, approve }),
   setPaused: (role, paused) => call("set_paused", { role, paused }),
   setupCheck: () => call("setup_check"),
+  setupFix: (runtime) => call("setup_fix", { runtime }),
 };
 
 export const ApiContext = createContext<Api>(tauriApi);

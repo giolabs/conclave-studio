@@ -8,6 +8,7 @@ import { InboxScreen } from "./components/InboxScreen";
 import { OpenRepo } from "./components/OpenRepo";
 import { SetupScreen } from "./components/SetupScreen";
 import { type Screen, Sidebar } from "./components/Sidebar";
+import { TeamScreen } from "./components/TeamScreen";
 import { NewIdea, SearchField, Toolbar } from "./components/Toolbar";
 import { ApiContext, tauriApi } from "./lib/api";
 import * as backend from "./lib/backend";
@@ -116,6 +117,7 @@ export default function App() {
           bot={"bot" in view ? view.bot : null}
           onOpenBot={(bot) => setView({ bot })}
           onPauseAll={pauseAll}
+          onSetup={() => setSetup(true)}
         />
         {"bot" in view ? (
           <BotScreen key={view.bot} role={view.bot} live={bots[view.bot]} cards={opened.board.cards} activity={opened.board.activity} now={now} onSetup={() => setSetup(true)} />
@@ -123,6 +125,8 @@ export default function App() {
           <DocumentScreen key={view.document} id={view.document} />
         ) : view.screen === "inbox" ? (
           <InboxScreen now={now} onOpen={open} bots={bots} activity={opened.board.activity} />
+        ) : view.screen === "team" ? (
+          <TeamScreen onOpenBot={(bot) => setView({ bot })} onSetup={() => setSetup(true)} />
         ) : view.screen === "flow" ? (
           <FlowScreen activity={opened.board.activity} bots={bots} now={now} repo={repo} pending={inbox} onOpen={open} onInbox={() => setView({ screen: "inbox" })} onPauseAll={pauseAll} />
         ) : (
