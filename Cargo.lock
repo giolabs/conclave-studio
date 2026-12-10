@@ -297,6 +297,7 @@ dependencies = [
 name = "conclave-studio"
 version = "0.1.0"
 dependencies = [
+ "anyhow",
  "conclave",
  "serde",
  "serde_json",
