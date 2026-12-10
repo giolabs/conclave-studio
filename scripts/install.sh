@@ -21,17 +21,17 @@ if [ -n "$target" ] && command -v curl >/dev/null; then
   if curl -fsSL "$url" -o "$tmp/c.tgz" 2>/dev/null && tar -xzf "$tmp/c.tgz" -C "$tmp" && [ -f "$tmp/conclave" ]; then
     install -m 755 "$tmp/conclave" "$dest/conclave"
     rm -rf "$tmp"
-    echo "conclave $version instalado en $dest"
+    echo "conclave $version installed to $dest"
     exit 0
   fi
   rm -rf "$tmp"
 fi
 if command -v cargo >/dev/null; then
-  echo "conclave: no hay release v$version para $target; compilando desde el código…" >&2
+  echo "conclave: no v$version release for $target; building from source…" >&2
   cargo build --release --quiet --manifest-path "$root/Cargo.toml"
   install -m 755 "$root/target/release/conclave" "$dest/conclave"
-  echo "conclave compilado e instalado en $dest"
+  echo "conclave built and installed to $dest"
   exit 0
 fi
-echo "conclave: no pude instalar (sin release para este sistema y sin cargo). Instalá Rust: https://rustup.rs" >&2
+echo "conclave: could not install (no release for this system and no cargo). Install Rust: https://rustup.rs" >&2
 exit 1

@@ -32,7 +32,7 @@ impl Config {
     pub fn defaults(framework: &str, stack: Vec<String>) -> Self {
         Config {
             version: CONFIG_VERSION,
-            lang: "es".into(),
+            lang: "en".into(),
             team_mode: "solo".into(),
             framework: framework.into(),
             adr_dir: "docs/adr".into(),
@@ -49,14 +49,14 @@ impl Config {
     pub fn load(root: &Path) -> Result<Self> {
         let p = root.join(CONFIG_FILE);
         let raw = std::fs::read_to_string(&p)
-            .with_context(|| format!("no encuentro {} — corré `conclave init` primero", p.display()))?;
-        toml::from_str(&raw).with_context(|| format!("{} no es un config válido", p.display()))
+            .with_context(|| format!("cannot find {} — run `conclave init` first", p.display()))?;
+        toml::from_str(&raw).with_context(|| format!("{} is not a valid config", p.display()))
     }
 
     pub fn save(&self, root: &Path) -> Result<()> {
         std::fs::create_dir_all(root.join(DIR))?;
         let body = format!(
-            "# Configuración de conclave. Editala a mano o corré `conclave init --force`.\n{}",
+            "# conclave configuration. Edit it by hand or run `conclave init --force`.\n{}",
             toml::to_string_pretty(self)?
         );
         std::fs::write(root.join(CONFIG_FILE), body)?;

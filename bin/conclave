@@ -12,5 +12,5 @@ for d in "${dirs[@]}"; do
   [ "$d" = "$here" ] && continue
   if [ -x "$d/conclave" ] && [ "$(cd "$d" && pwd)" != "$here" ]; then exec "$d/conclave" "$@"; fi
 done
-echo "conclave: no encuentro el binario. Corré: bash \"$root/scripts/install.sh\"" >&2
+echo "conclave: cannot find the binary. Run: bash \"$root/scripts/install.sh\"" >&2
 exit 127

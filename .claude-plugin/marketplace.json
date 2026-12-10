@@ -2,6 +2,6 @@
   "name": "conclave-sdd",
   "owner": { "name": "Giolabs" },
   "plugins": [
-    { "name": "conclave-sdd", "source": "./", "description": "ADRs y specs sin zonas grises para Claude Code (binario en Rust)." }
+    { "name": "conclave-sdd", "source": "./", "description": "ADRs and specs with no grey zones for Claude Code (Rust binary)." }
   ]
 }
