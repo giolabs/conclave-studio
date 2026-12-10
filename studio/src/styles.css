@@ -51,15 +51,63 @@ body,
   margin: 0;
 }
 
+/* Solid surfaces. The .pen's translucent whites over a strong glow read as haze in the real
+   window (PO feedback on the bundled app, 2026-12-10), so the app uses opaque equivalents and
+   keeps only a faint glow. design/tokens.json stays the snapshot of the design file. */
+:root {
+  --bg-window: #f3f3f5;
+  --bg-sidebar: #ebebee;
+  --bg-toolbar: #f8f8f9;
+  --bg-subtle: #eeeef1;
+  --bg-surface: #ffffff;
+  --border: #0000001a;
+  --border-strong: #0000002e;
+  --text-tertiary: #6b6c74;
+  --glow: #4f46e50f;
+}
+:root[data-theme="dark"] {
+  --bg-window: #0e0e11;
+  --bg-sidebar: #131316;
+  --bg-toolbar: #111114;
+  --bg-subtle: #0a0a0c;
+  --bg-surface: #18181c;
+  --bg-hover: #ffffff0f;
+  --border: #ffffff17;
+  --border-strong: #ffffff2e;
+  --text-primary: #f4f4f6;
+  --text-secondary: #b9b9c2;
+  --text-tertiary: #8a8a94;
+  --ring: #18181c;
+  --chip: #1f1f24;
+  --glow: #5b5bea14;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg-window: #0e0e11;
+    --bg-sidebar: #131316;
+    --bg-toolbar: #111114;
+    --bg-subtle: #0a0a0c;
+    --bg-surface: #18181c;
+    --bg-hover: #ffffff0f;
+    --border: #ffffff17;
+    --border-strong: #ffffff2e;
+    --text-primary: #f4f4f6;
+    --text-secondary: #b9b9c2;
+    --text-tertiary: #8a8a94;
+    --ring: #18181c;
+    --chip: #1f1f24;
+    --glow: #5b5bea14;
+  }
+}
+
 body {
   font-family: "Geist Sans", system-ui, sans-serif;
   color: var(--text-primary);
   background:
-    radial-gradient(60% 50% at 70% 85%, var(--glow-3), transparent 70%),
-    radial-gradient(50% 40% at 40% 45%, var(--glow-2), transparent 70%),
-    radial-gradient(70% 60% at 50% 60%, var(--glow-1), transparent 80%),
-    var(--glow-0);
+    radial-gradient(55% 45% at 85% 100%, var(--glow), transparent 70%),
+    var(--bg-window);
   -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
   user-select: none;
 }
 
@@ -178,6 +226,21 @@ body {
   stroke-dasharray: 6 6;
   animation: flow 0.6s linear infinite;
 }
+/* The edge a working bot's task came in by keeps moving while the bot works. */
+.edge-live {
+  stroke: var(--st-blue);
+  stroke-dasharray: 3 7;
+  animation: flow 0.9s linear infinite;
+}
+@keyframes node-live {
+  50% {
+    box-shadow: 0 0 0 4px color-mix(in srgb, var(--st-blue) 22%, transparent);
+  }
+}
+.node-live {
+  border-color: var(--st-blue);
+  animation: node-live 1.6s ease-in-out infinite;
+}
 .caret::after {
   content: "▍";
   margin-left: 1px;
@@ -190,10 +253,13 @@ body {
   }
   .busy-dot,
   .edge-flow,
+  .edge-live,
+  .node-live,
   .caret::after {
     animation: none;
   }
-  .edge-flow {
+  .edge-flow,
+  .edge-live {
     stroke-dasharray: none;
   }
 }
