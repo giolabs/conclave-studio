@@ -8,7 +8,7 @@ import { InboxScreen } from "./components/InboxScreen";
 import { OpenRepo } from "./components/OpenRepo";
 import { SetupScreen } from "./components/SetupScreen";
 import { type Screen, Sidebar } from "./components/Sidebar";
-import { Toolbar } from "./components/Toolbar";
+import { NewIdea, SearchField, Toolbar } from "./components/Toolbar";
 import { ApiContext, tauriApi } from "./lib/api";
 import * as backend from "./lib/backend";
 import { type Bots, reduce } from "./lib/bots";
@@ -97,6 +97,7 @@ export default function App() {
   const repo = opened.path.split("/").filter(Boolean).pop() ?? opened.path;
   const inbox = opened.board.cards.filter((c) => c.needs_you).length + Object.values(bots).filter((b) => b?.approval).length;
   const open = (id: string) => setView({ document: id });
+  const pauseAll = (paused: boolean) => api.setPaused(null, paused).then(() => setFailure(null), (e: unknown) => setFailure(String(e)));
   return (
     <ApiContext.Provider value={api}>
       <div className="relative flex h-full">
@@ -114,26 +115,29 @@ export default function App() {
           onNavigate={(screen) => setView({ screen })}
           bot={"bot" in view ? view.bot : null}
           onOpenBot={(bot) => setView({ bot })}
-          onPauseAll={(paused) => api.setPaused(null, paused).then(() => setFailure(null), (e: unknown) => setFailure(String(e)))}
+          onPauseAll={pauseAll}
         />
         {"bot" in view ? (
           <BotScreen key={view.bot} role={view.bot} live={bots[view.bot]} cards={opened.board.cards} activity={opened.board.activity} now={now} onSetup={() => setSetup(true)} />
         ) : "document" in view ? (
           <DocumentScreen key={view.document} id={view.document} />
         ) : view.screen === "inbox" ? (
-          <InboxScreen now={now} onOpen={open} bots={bots} />
+          <InboxScreen now={now} onOpen={open} bots={bots} activity={opened.board.activity} />
         ) : view.screen === "flow" ? (
-          <FlowScreen activity={opened.board.activity} bots={bots} now={now} repo={repo} />
+          <FlowScreen activity={opened.board.activity} bots={bots} now={now} repo={repo} pending={inbox} onOpen={open} onInbox={() => setView({ screen: "inbox" })} onPauseAll={pauseAll} />
         ) : (
           <main className="flex min-w-0 flex-1 flex-col">
-            <Toolbar title="Team board" breadcrumb={repo} onNewIdea={() => document.getElementById("composer")?.focus()} />
+            <Toolbar title="Team board" breadcrumb={repo}>
+              <SearchField />
+              <NewIdea onClick={() => document.getElementById("composer")?.focus()} />
+            </Toolbar>
             {error && (
               <p role="alert" className="border-b border-line bg-bad-soft px-6 py-1.5 text-xs text-bad">
                 {error}
               </p>
             )}
             <div className="flex min-h-0 flex-1">
-              <BoardView cards={opened.board.cards} onOpen={open} />
+              <BoardView cards={opened.board.cards} onOpen={open} bots={bots} />
               <ActivityFeed activity={opened.board.activity} now={now} bots={bots} onSend={(text) => api.runBot("pm", text)} />
             </div>
           </main>

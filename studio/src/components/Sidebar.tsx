@@ -14,9 +14,9 @@ function NavItem({ icon, label, active, badge, onClick }: { icon: ReactNode; lab
       disabled={!onClick}
       aria-current={active ? "page" : undefined}
       title={onClick ? undefined : "Coming in a later version"}
-      className={`flex h-7 items-center gap-[7px] rounded-[9px] pr-2 pl-[25px] text-left text-[12.5px] text-ink disabled:opacity-60 ${active ? "bg-hover font-medium" : "hover:bg-hover"}`}
+      className={`flex h-7 items-center gap-[7px] rounded-[9px] pr-2 pl-[25px] text-left text-[12.5px] text-ink disabled:opacity-60 ${active ? "bg-accent-soft font-semibold" : "hover:bg-hover"}`}
     >
-      <span className="text-ink-2">{icon}</span>
+      <span className={active ? "text-accent" : "text-ink-2"}>{icon}</span>
       <span className="flex-1">{label}</span>
       {badge ? <span className="rounded-lg bg-needs-po-soft px-1.5 py-px font-mono text-[10.5px] font-semibold text-needs-po">{badge}</span> : null}
     </button>
@@ -25,6 +25,7 @@ function NavItem({ icon, label, active, badge, onClick }: { icon: ReactNode; lab
 
 function statusColor(status: BotStatus): string {
   if (status === "blocked") return "text-bad";
+  if (status === "thinking" || status === "working") return "text-busy";
   if (status === "waiting_for_po") return "text-needs-po";
   return "text-ink-3";
 }
@@ -83,10 +84,10 @@ export function Sidebar({ repo, path, inbox, bots, screen, onNavigate, bot = nul
               <button
                 onClick={role === "po" || !onOpenBot ? undefined : () => onOpenBot(role)}
                 aria-current={bot === role ? "page" : undefined}
-                className={`flex h-8 w-full items-center gap-[9px] rounded-[9px] px-2 text-left ${bot === role ? "bg-hover" : role === "po" ? "cursor-default" : "hover:bg-hover"}`}
+                className={`flex h-8 w-full items-center gap-[9px] rounded-[9px] px-2 text-left ${bot === role ? "bg-accent-soft" : role === "po" ? "cursor-default" : "hover:bg-hover"}`}
               >
                 <Avatar role={role} status={role === "po" ? undefined : status} />
-                <span className="flex-1 text-[12.5px]">{ROLES[role].name}</span>
+                <span className={`flex-1 text-[12.5px] ${bot === role ? "font-semibold" : ""}`}>{ROLES[role].name}</span>
                 <span data-testid={`status-${role}`} className={`max-w-[110px] truncate text-[11px] ${role === "po" ? "text-ink-3" : statusColor(status)}`} title={label}>
                   {label}
                 </span>
