@@ -3,7 +3,7 @@
 **ADRs and specs with no grey zones, for Claude Code.** A plugin with a Rust binary that:
 
 - builds a **local memory** of every markdown file in the repo (plus `CLAUDE.md` and `.claude/rules`) as a binary tree in `.conclave/memory.idx`, which never leaves your machine;
-- creates **ADRs, specs (feature or bug) and sprints** from short, versionable templates, with headings compatible with OpenSpec and Spec Kit;
+- creates **ideas, ADRs, specs (feature or bug) and sprints** from short, versionable templates, with headings compatible with OpenSpec and Spec Kit;
 - marks every assumption with `[?]` and every doubt in `## Open questions`, and **refuses to accept** a document while any remain;
 - runs the `## Verify` commands of every accepted ADR to check that the code follows its rules.
 
@@ -77,6 +77,7 @@ Bump `version` in `Cargo.toml` and `.claude-plugin/plugin.json`, merge, then pus
 ```bash
 conclave init                       # interactive wizard
 conclave learn                      # tutorial: how to write a good ADR and a good spec
+conclave new idea "Offline mode"
 conclave new adr "Cursor pagination"
 conclave lint --strict              # structure + grey zones, with line numbers
 conclave context src/api/orders.ts  # which ADRs govern this file

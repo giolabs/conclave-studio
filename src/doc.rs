@@ -4,14 +4,19 @@ use std::collections::BTreeMap;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, clap::ValueEnum)]
 #[serde(rename_all = "lowercase")]
 pub enum Kind {
+    Idea,
     Adr,
     Spec,
     Sprint,
 }
 
 impl Kind {
+    /// Every kind, in pipeline order: idea → ADR → spec → sprint.
+    pub const ALL: [Kind; 4] = [Kind::Idea, Kind::Adr, Kind::Spec, Kind::Sprint];
+
     pub fn parse(s: &str) -> Option<Kind> {
         match s.trim().to_ascii_lowercase().as_str() {
+            "idea" => Some(Kind::Idea),
             "adr" => Some(Kind::Adr),
             "spec" => Some(Kind::Spec),
             "sprint" => Some(Kind::Sprint),
@@ -20,6 +25,7 @@ impl Kind {
     }
     pub fn as_str(&self) -> &'static str {
         match self {
+            Kind::Idea => "idea",
             Kind::Adr => "adr",
             Kind::Spec => "spec",
             Kind::Sprint => "sprint",

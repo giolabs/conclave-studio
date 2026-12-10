@@ -111,4 +111,16 @@ grep -q '^lang = "en"' .conclave/config.toml || fail "default lang must be en"
 es="$("$B" --json new adr "Decisión en español" | python3 -c 'import json,sys;print(json.load(sys.stdin)["path"])')"
 grep -q 'Hecho que fuerza la decisión' "$es" || fail "lang es must use the Spanish template"
 "$B" lint "$es" >/dev/null || fail "spanish adr must be structurally valid"
+
+# idea kind: docs/ideas/IDEA-NNNN, both languages, lint and accept guard
+idea="$("$B" --json new idea "Offline mode" | python3 -c 'import json,sys;print(json.load(sys.stdin)["path"])')"
+case "$idea" in docs/ideas/IDEA-0001-offline-mode.md) ;; *) fail "idea path: $idea" ;; esac
+grep -q 'Qué duele hoy' "$idea" || fail "lang es must use the Spanish idea template"
+"$B" lint "$idea" >/dev/null || fail "fresh idea must be structurally valid"
+"$B" lint --strict "$idea" >/dev/null && fail "fresh idea must have grey zones"
+"$B" accept IDEA-0001 </dev/null >/dev/null 2>&1 && fail "accept idea without tty must fail"
+"$B" --json status | grep -q '"kind": "idea"' || fail "status must list ideas"
+"$B" init --yes --force --lang en >/dev/null || fail "init --lang en"
+idea2="$("$B" --json new idea "Dark mode" | python3 -c 'import json,sys;print(json.load(sys.stdin)["path"])')"
+grep -q 'What hurts today' "$idea2" || fail "lang en must use the English idea template"
 echo "e2e OK"

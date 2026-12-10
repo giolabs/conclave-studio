@@ -136,7 +136,7 @@ impl App {
             idx.save(&self.root)?;
         }
         let mut rows = Vec::new();
-        for kind in [Kind::Adr, Kind::Spec, Kind::Sprint] {
+        for kind in Kind::ALL {
             for d in idx.of_kind(kind) {
                 let raw = std::fs::read_to_string(self.root.join(&d.path)).unwrap_or_default();
                 rows.push(DocRow { report: lint::check(d), doc: d.clone(), raw });

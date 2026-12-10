@@ -238,6 +238,60 @@ capacity: "[?]"
 - [ ] [?]
 "#;
 
+const IDEA_ES: &str = r#"---
+kind: idea
+id: {{id}}
+status: draft           # draft | ready | dropped
+created: {{date}}
+---
+# {{id}}: {{title}}
+
+## Problem
+<!-- Qué duele hoy y a quién. Sin soluciones todavía. -->
+[?]
+
+## Users
+<!-- Quién lo usa y en qué momento. -->
+- [?]
+
+## Outcome
+<!-- Cómo sabremos que funcionó: un resultado observable. -->
+[?]
+
+## Out of scope
+- [?]
+
+## Open questions
+- [ ] [?]
+"#;
+
+const IDEA_EN: &str = r#"---
+kind: idea
+id: {{id}}
+status: draft           # draft | ready | dropped
+created: {{date}}
+---
+# {{id}}: {{title}}
+
+## Problem
+<!-- What hurts today, and for whom. No solutions yet. -->
+[?]
+
+## Users
+<!-- Who uses it, and when. -->
+- [?]
+
+## Outcome
+<!-- How we will know it worked: one observable result. -->
+[?]
+
+## Out of scope
+- [?]
+
+## Open questions
+- [ ] [?]
+"#;
+
 pub struct Vars<'a> {
     pub id: &'a str,
     pub num: &'a str,
@@ -249,6 +303,8 @@ pub struct Vars<'a> {
 pub fn render(kind: Kind, lang: &str, v: &Vars) -> String {
     let es = lang.starts_with("es");
     let tpl = match (kind, es) {
+        (Kind::Idea, true) => IDEA_ES,
+        (Kind::Idea, false) => IDEA_EN,
         (Kind::Adr, true) => ADR_ES,
         (Kind::Adr, false) => ADR_EN,
         (Kind::Spec, true) => SPEC_ES,
@@ -266,6 +322,7 @@ pub fn render(kind: Kind, lang: &str, v: &Vars) -> String {
 /// Sections each kind must have, in order of appearance.
 pub fn required_sections(kind: Kind) -> &'static [&'static str] {
     match kind {
+        Kind::Idea => &["Problem", "Users", "Outcome", "Out of scope", "Open questions"],
         Kind::Adr => &["Context", "Decision", "Rules", "Verify", "Alternatives", "Consequences", "Out of scope", "Open questions"],
         Kind::Spec => &["Why", "Scope", "Business rules", "Requirements", "Tasks", "Open questions"],
         Kind::Sprint => &["Goal", "Specs", "Risks", "Open questions"],
@@ -301,7 +358,7 @@ mod tests {
 
     #[test]
     fn fresh_templates_parse_and_carry_markers() {
-        for kind in [Kind::Adr, Kind::Spec, Kind::Sprint] {
+        for kind in Kind::ALL {
             for lang in ["es", "en"] {
                 let raw = render(kind, lang, &Vars { id: "X-0001", num: "0001", title: "Title", date: "2026-12-10", spec_type: "feature" });
                 let d = doc::parse("x.md", &raw);
