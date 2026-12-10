@@ -54,3 +54,6 @@ export function ago(then: number, now: number): string {
   if (s < 86400) return `${Math.floor(s / 3600)}h`;
   return `${Math.floor(s / 86400)}d`;
 }
+
+/** The bots that take a task and write code in their own worktree (BR-4). */
+export const CODERS: Role[] = ["backend", "frontend", "designer"];

@@ -114,6 +114,21 @@ body {
   background: none;
   padding: 0;
 }
+/* The same markdown in a narrow column: a bot's answer in the chat and in Bot detail. */
+.prose-bot {
+  font-size: 12.5px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.prose-bot > :last-child {
+  margin-bottom: 0;
+}
+.prose-bot h1,
+.prose-bot h2,
+.prose-bot h3 {
+  font-size: 12.5px;
+  margin: 10px 0 4px;
+}
 .prose-doc table {
   border-collapse: collapse;
   margin: 0 0 10px;
