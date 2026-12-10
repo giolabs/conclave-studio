@@ -9,11 +9,6 @@
       "file": "src/lint.rs",
       "fingerprint": "536c345cfc261537",
       "rule": "SL053"
-    },
-    {
-      "file": "src/main.rs",
-      "fingerprint": "3c071c1b4a8860c1",
-      "rule": "SL010"
     }
   ],
   "version": 1
