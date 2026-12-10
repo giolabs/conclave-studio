@@ -37,3 +37,4 @@ Si en el camino aparece una decisión sin tomar, frená y proponé `/conclave-sd
 
 ## 3. Cierre
 "Lista para pasar a ready. En tu terminal: `conclave accept SPEC-NNNN`." No implementes en este paso salvo que te lo pidan.
+Si el repo usa OpenSpec, Spec Kit o GSD (`framework` en `.conclave/config.toml`), ofrecé `conclave --json export SPEC-NNNN --dry-run` y, si da ok, el export real.
