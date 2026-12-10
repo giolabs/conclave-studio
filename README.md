@@ -44,6 +44,7 @@ conclave accept ADR-0001            # solo en terminal interactiva
 conclave check                      # corre los Verify de los ADRs aceptados
 conclave status                     # tablero
 conclave search "autenticación"
+conclave export SPEC-0003           # a OpenSpec, Spec Kit o GSD (el framework del repo)
 ```
 
 Todos los comandos aceptan `--json` (es lo que usa el agente).
@@ -57,6 +58,18 @@ Todos los comandos aceptan `--json` (es lo que usa el agente).
 | Sprint | `planned` → `active` → `closed` | `conclave accept` |
 
 Un ADR aceptado no se edita: si la decisión cambia, se escribe uno nuevo con `supersedes`.
+
+## Export a OpenSpec, Spec Kit y GSD
+
+`conclave export SPEC-NNNN` traduce una spec sin zonas grises, junto con los ADRs de su `adrs:`, al formato del framework del repo (o al de `--to`). Valida el resultado contra las reglas de ese framework y escribe todo o nada. `--dry-run` valida sin escribir.
+
+| Framework (versión verificada) | Dónde escribe | Los ADRs van a |
+|---|---|---|
+| OpenSpec 2.3.0 | `openspec/changes/spec-nnnn-<slug>/`: `proposal.md`, `tasks.md`, `.openspec.yaml`, `specs/<capability>/spec.md` | `design.md` |
+| Spec Kit 1.5.0 | `specs/NNN-<slug>/`: `spec.md`, `tasks.md` | `research.md` |
+| GSD Core 1.24.0 | `.planning/phases/NN-<slug>/NN-SPEC.md` (`--phase N` para una fase existente) | `## Constraints` |
+
+Para OpenSpec, poné `capability: <nombre-kebab>` en el frontmatter de la spec; si no, usa el slug del título. Cada archivo generado lleva la marca `conclave: SPEC-NNNN`: conclave nunca pisa un archivo sin esa marca, y para regenerar uno suyo pide `--force`. Las decisiones están en [ADR-0002](docs/adr/ADR-0002-export-a-frameworks-sdd.md).
 
 ## Configuración
 

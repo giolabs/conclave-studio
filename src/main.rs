@@ -1,6 +1,7 @@
 mod config;
 mod detect;
 mod doc;
+mod export;
 mod index;
 mod lint;
 mod templates;
@@ -95,6 +96,23 @@ enum Cmd {
         #[arg(long)]
         brief: bool,
     },
+    /// Exporta una spec (y los ADRs de su `adrs:`) al framework SDD del repo: OpenSpec, Spec Kit o GSD.
+    #[command(after_help = "Ejemplos:\n  conclave export SPEC-0003                 # al framework del config\n  conclave export SPEC-0003 --dry-run       # valida sin escribir\n  conclave export SPEC-0003 --to gsd --phase 4\n\nLa spec y sus ADRs no pueden tener zonas grises. Nunca pisa archivos que no generó conclave.")]
+    Export {
+        id: String,
+        /// openspec | spec-kit | gsd. Por defecto, el `framework` del config.
+        #[arg(long)]
+        to: Option<String>,
+        /// Valida y muestra qué archivos escribiría, sin escribir nada.
+        #[arg(long)]
+        dry_run: bool,
+        /// Regenera un export anterior (solo archivos marcados por conclave).
+        #[arg(long)]
+        force: bool,
+        /// GSD: número de fase. Por defecto, la siguiente.
+        #[arg(long)]
+        phase: Option<u32>,
+    },
     /// Tutorial interactivo: cómo escribir un buen ADR y una buena spec.
     Learn,
 }
@@ -165,6 +183,7 @@ fn run(cli: &Cli) -> Result<bool> {
         Cmd::Check { all } => check(&root, j, *all),
         Cmd::Context { paths } => context(&root, j, paths),
         Cmd::Status { brief } => status(&root, j, *brief),
+        Cmd::Export { id, to, dry_run, force, phase } => export_cmd(&root, j, id, to.as_deref(), *dry_run, *force, *phase),
         Cmd::Learn => learn(),
     }
 }
@@ -514,6 +533,79 @@ fn status(root: &Path, j: bool, brief: bool) -> Result<bool> {
         }
     });
     Ok(true)
+}
+
+fn export_cmd(root: &Path, j: bool, id: &str, to: Option<&str>, dry_run: bool, force: bool, phase: Option<u32>) -> Result<bool> {
+    let framework = match to {
+        Some(f) => f.to_string(),
+        None => Config::load(root).map(|c| c.framework).unwrap_or_else(|_| detect::framework(root)),
+    };
+    if !export::FRAMEWORKS.contains(&framework.as_str()) {
+        bail!("framework `{framework}`: no sé a cuál exportar. Usá --to {}", export::FRAMEWORKS.join("|"));
+    }
+    if phase.is_some() && framework != "gsd" {
+        bail!("--phase solo aplica a GSD");
+    }
+    let idx = Index::build(root)?;
+    idx.save(root)?;
+    let d = find_by_id(&idx, id)?;
+    if d.kind != Some(Kind::Spec) {
+        bail!("{id} no es una spec: se exporta una spec y viajan los ADRs de su `adrs:`");
+    }
+    // R-0002-1: nothing with grey zones leaves conclave.
+    let mut errors = Vec::new();
+    let mut adrs = Vec::new();
+    let mut sources = vec![d];
+    for a in d.fm("adrs").unwrap_or("").split(',').map(str::trim).filter(|a| !a.is_empty()) {
+        let ad = find_by_id(&idx, a)?;
+        if matches!(ad.status.as_deref(), Some("superseded") | Some("rejected")) {
+            errors.push(format!("{a} está `{}`: sacalo de `adrs:` o apuntá al que lo reemplaza", ad.status.as_deref().unwrap_or("")));
+        }
+        sources.push(ad);
+        adrs.push(export::adr_from(ad));
+    }
+    for s in &sources {
+        let r = lint::check(s);
+        let sid = s.id.as_deref().unwrap_or("?");
+        errors.extend(r.errors.iter().map(|e| format!("{sid}: {e}")));
+        errors.extend(r.blockers.iter().map(|b| format!("{sid}: {b}")));
+    }
+    let spec = export::spec_from(d);
+    let capability = d.fm("capability").map(str::to_string).unwrap_or_else(|| templates::slugify(&spec.title));
+    let mut plan = export::plan(root, &framework, &spec, &adrs, &capability, phase);
+    if framework == "openspec" && d.fm("capability").is_none() {
+        plan.warnings.push(format!("sin `capability:` en el frontmatter uso `{capability}`; OpenSpec recomienda nombrar la capacidad, no el cambio"));
+    }
+    errors.append(&mut plan.errors);
+    if !dry_run {
+        errors.extend(export::conflicts(root, &plan, id, force));
+    }
+    let ok = errors.is_empty();
+    // R-0002-2: all or nothing.
+    let written = ok && !dry_run;
+    if written {
+        export::write(root, &plan)?;
+    }
+    let paths: Vec<&str> = plan.files.iter().map(|f| f.path.as_str()).collect();
+    let files = if dry_run { json!(plan.files) } else { json!(paths) };
+    out(j, json!({"ok": ok, "id": id, "framework": framework, "dir": plan.dir, "written": written, "files": files, "errors": errors, "warnings": plan.warnings}), || {
+        if !ok {
+            println!("{} {id} no se puede exportar a {framework}:", style("✖").red());
+            for e in &errors {
+                println!("    - {e}");
+            }
+        } else {
+            let verb = if written { "escrito" } else { "válido, sin escribir (--dry-run)" };
+            println!("{} {id} → {framework} ({verb})", style("✔").green());
+            for p in &paths {
+                println!("    {}", style(p).cyan());
+            }
+        }
+        for w in &plan.warnings {
+            println!("    {} {w}", style("aviso").yellow());
+        }
+    });
+    Ok(ok)
 }
 
 fn learn() -> Result<bool> {
