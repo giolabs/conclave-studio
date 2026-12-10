@@ -67,9 +67,10 @@ Studio is a Tauri 2 app in `studio/`. Its Rust backend links the conclave core a
 - [ ] 2. How does a bot ask the PO before an "Asks you" action, such as `gh pr merge`?
   - a) A permission bridge: Claude gets `--permission-prompt-tool` pointing at a stdio MCP tool served by Studio, and Codex uses its native `requestApproval`. Both show up in the Decision inbox ★
   - b) No prompts in v0.2: per-role allowlists plus `--permission-prompts none`, and the PO does those actions by hand
-- [ ] 3. Is there a Sign in screen?
-  - a) No. Identity comes from `git config user.name/email`, and PRs go through the user's `gh` login. Drop the screen for v0.2 ★
-  - b) GitHub OAuth, as in the design. Studio needs an OAuth app and network access
+- [ ] 3. What replaces the Sign in screen?
+  - a) A setup screen: it checks that `claude` and `codex` are installed and logged in (Codex through app-server `account/read`), shows the login command for each one that is missing, and has a Retry button. Identity comes from `git config user.name/email`, and PRs go through the user's `gh` ★
+  - b) Nothing. Drop the screen for v0.2, and show a missing CLI as a Blocked bot
+  - c) GitHub OAuth, as in the design. Studio needs an OAuth app and network access
 - [ ] 4. Where does the code live?
   - a) Same repo: `src/lib.rs` plus `studio/` (Tauri, with a React + TypeScript + Tailwind webview) ★
   - b) A new repo `giolabs/conclave-studio` that depends on a published `conclave` crate

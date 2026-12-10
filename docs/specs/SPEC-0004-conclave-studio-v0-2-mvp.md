@@ -13,7 +13,7 @@ The conclave CLI and plugin help one person and one agent write ADRs and specs. 
 
 ## Scope
 - macOS app (Tauri 2, ADR-0003) for one repo at a time. Light and dark themes, accent `#FF8912`, following `conclave-studio.pen`.
-- Screens: Team board, Handoff flow, Decision inbox, Document detail, Bot detail. Sign in depends on ADR-0003 open question 3.
+- Screens: Team board, Handoff flow, Decision inbox, Document detail, Bot detail. What replaces Sign in depends on ADR-0003 open question 3.
 - Team: the PO (human) plus six bots: PM, Tech Lead, Backend, Frontend, Designer and QA. Each bot has a role, instructions, tool policy, runtime (Claude Code or Codex) and model.
 - Fixed pipeline: idea → (PM) → ADR → (TL, PO accepts) → spec → (TL, PO marks ready) → tasks → (BE/FE/DS) → code and PR → (QA) → review → (PO) → done.
 - Live activity feed, bot status (Idle, Thinking, Working, Blocked, Waiting for PO), handoff log, and per-run history.
@@ -21,6 +21,7 @@ The conclave CLI and plugin help one person and one agent write ADRs and specs. 
 - Document detail: rendered view, source view and diff between versions. Runs the ADR's Verify commands (`conclave check`).
 - Composer ("Tell the team what to do next…"): free text goes to the PM bot, which turns it into an idea.
 - Pause and resume one bot or all of them.
+- Live animations of the process, driven by bot events: bot activity, cards moving between stages, handoff edges, streamed text and items waiting for the PO.
 
 ### Non-goals
 - Windows and Linux.
@@ -81,6 +82,19 @@ The system SHALL update the board and bot status within about one second of a do
 - **WHEN** the PM bot resolves a `[?]` in SPEC-0004
 - **THEN** the card's grey-zone count goes down without a reload
 
+### Requirement: Animate the live process
+The system SHALL animate the UI from live `BotEvent`s (R-0003-4): the bot's avatar shows its state and current action (for example "editing auth.rs" or "running tests"), a card slides to its new column when its stage changes, the handoff edge animates in the flow graph, the feed streams agent text as it is written, and items waiting for the PO pulse in the accent color `#FF8912`. Animations SHALL follow macOS Reduce Motion.
+
+#### Scenario: A handoff happens while the PO watches
+- **GIVEN** the Handoff flow screen open and the Tech Lead bot finishing ADR-0005
+- **WHEN** the bot hands ADR-0005 to the PO
+- **THEN** the TL → PO edge animates, the ADR-0005 card slides to "Waiting for PO", and its inbox item pulses in `#FF8912`
+
+#### Scenario: Reduce Motion is on
+- **GIVEN** macOS "Reduce motion" turned on
+- **WHEN** the same handoff happens
+- **THEN** the card and the edge change state with no movement or pulse, and the feed shows the text when it is complete
+
 ## Tasks
 1. Split the crate into `src/lib.rs` and `src/main.rs`, with no change in CLI behavior → verify: `cargo test && bash scripts/e2e.sh`
 2. `BotEvent` type and Claude stream-json adapter, tested against recorded fixtures → verify: `cargo test -p conclave-studio claude_adapter`
@@ -88,8 +102,9 @@ The system SHALL update the board and bot status within about one second of a do
 4. Pipeline state machine and handoff log → verify: `cargo test -p conclave-studio pipeline`
 5. Tauri shell, design tokens from the `.pen` file, and Team board and Activity screens → verify: `cd studio && npm test && npm run build`
 6. Decision inbox, Document detail and the native accept dialog → verify: `cd studio && npm test`
-7. Bot detail, team settings and worktree manager → verify: `cargo test -p conclave-studio worktree`
-8. Signed and notarized `.dmg` from the release workflow → verify: `spctl -a -vv "Conclave Studio.app"`
+7. Live animations driven by `BotEvent`, with a Reduce Motion fallback, tested against a recorded event replay → verify: `cd studio && npm test -- animations`
+8. Bot detail, team settings and worktree manager → verify: `cargo test -p conclave-studio worktree`
+9. Signed and notarized `.dmg` from the release workflow → verify: `spctl -a -vv "Conclave Studio.app"`
 
 ## Open questions
 - [ ] 1. Which artifacts does the board show? The design uses IDEA, EP (epic) and US (user story) ids that conclave doesn't have
