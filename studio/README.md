@@ -13,3 +13,18 @@ npm test && npm run build          # webview
 npm run tauri dev                  # the app, against the repo given with --repo or picked on start
 cargo test -p conclave-studio      # backend library
 ```
+
+## Release
+
+A `v*` tag builds one universal `Conclave-Studio-<version>-universal.dmg` on macOS. It is signed with a Developer ID Application certificate, notarized and stapled, and must pass `spctl` before it is attached to the GitHub release. The job needs these repository secrets:
+
+| Secret | Value |
+| --- | --- |
+| `APPLE_CERTIFICATE` | The Developer ID Application certificate and key exported as `.p12`, in base64: `openssl base64 -A -in cert.p12` |
+| `APPLE_CERTIFICATE_PASSWORD` | The password set when exporting the `.p12` |
+| `APPLE_SIGNING_IDENTITY` | `Developer ID Application: <name> (<team id>)`, as `security find-identity -v -p codesigning` prints it |
+| `APPLE_ID` | The Apple ID email used to notarize |
+| `APPLE_PASSWORD` | An app-specific password for that Apple ID |
+| `APPLE_TEAM_ID` | The Team ID from the Apple Developer membership page |
+
+Bots run the `claude` and `codex` CLIs the user already installed and signed in to. An app opened from Finder gets a minimal `PATH`, so Studio takes the `PATH` from the user's login shell at startup.
