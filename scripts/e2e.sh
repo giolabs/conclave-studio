@@ -50,6 +50,7 @@ Cursor opaco.
 ADR
 "$B" lint --strict "$id" >/dev/null || fail "filled adr must pass strict"
 "$B" accept ADR-0001 </dev/null >/dev/null 2>&1 && fail "accept without tty must fail"
+"$B" tui </dev/null >/dev/null 2>&1 && fail "tui without tty must fail"
 grep -q '^status: proposed' "$id" || fail "file changed without tty"
 "$B" --json context src/api/orders.ts | grep -q '"ADR-0001"' || fail "context must find ADR-0001"
 "$B" --json search cursor | grep -q 'ADR-0001' || fail "search must find ADR-0001"

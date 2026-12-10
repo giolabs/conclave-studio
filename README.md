@@ -42,11 +42,31 @@ conclave lint --strict              # estructura + zonas grises, con número de 
 conclave context src/api/orders.ts  # qué ADRs gobiernan este archivo
 conclave accept ADR-0001            # solo en terminal interactiva
 conclave check                      # corre los Verify de los ADRs aceptados
-conclave status                     # tablero
+conclave status                     # resumen en texto
+conclave tui                        # tablero en vivo (ver abajo)
 conclave search "autenticación"
 ```
 
 Todos los comandos aceptan `--json` (es lo que usa el agente).
+
+## Tablero en vivo: `conclave tui`
+
+Claude Code no puede mostrar una TUI, así que el tablero corre en otra terminal al costado: un panel de tmux, la terminal del IDE o un ADE. Se actualiza solo cada vez que cambia un markdown, lo cambie Claude, vos o git.
+
+- **Tablero** (`1`): ADRs, specs y sprints con estado, zonas grises, detalle y cuánto le falta para aceptarse. `a` acepta (con confirmación), `e` abre el doc en `$EDITOR`.
+- **Zonas grises** (`2`): cada pregunta abierta y cada `[?]` con su contexto. Si Claude dejó opciones, `enter` o la letra de la opción la elige y la escribe en el documento. Un `[?]` se confirma tal cual con `enter` o se corrige con `e`.
+- **Init**: si el repo no tiene config, arranca con el wizard.
+
+Formato de las opciones (lo escriben los skills):
+
+```markdown
+## Open questions
+- [ ] ¿FIFO o estándar?
+  - a) FIFO, el orden por pedido importa ★
+  - b) Estándar, más throughput
+```
+
+Al elegir `a` queda `- [x] ¿FIFO o estándar? → a) FIFO, el orden por pedido importa`. Los markdown siguen siendo la fuente de verdad: la TUI solo los edita.
 
 ## Ciclo de vida
 

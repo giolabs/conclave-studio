@@ -22,6 +22,13 @@ Si en el camino aparece una decisión sin tomar, frená y proponé `/conclave-sd
 - Tasks: chicas, ordenadas, cada una con `→ verify: <comando>`.
 - `adrs:` en el frontmatter con los ADRs que respeta. Si una tarea viola una regla de un ADR (`conclave context`), es un error, no un detalle.
 - Lo que supongas va con `[?]`.
+- Cada pregunta abierta lleva sus opciones debajo, con este formato exacto (la TUI las lee y el usuario elige con una tecla):
+  ```
+  - [ ] ¿Pregunta?
+    - a) Opción ★
+    - b) Otra opción
+  ```
+  `★` marca tu recomendación (una sola). Al elegir, la pregunta queda `- [x] ¿Pregunta? → a) Opción`: leela así en la ronda siguiente.
 
 ## 2. Rondas
 1. `conclave --json lint <archivo>`.
