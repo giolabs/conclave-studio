@@ -1,0 +1,5 @@
+{
+  "max_score": 25,
+  "fail_on": "error",
+  "reports": { "history": false }
+}
