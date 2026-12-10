@@ -22,7 +22,7 @@ export function Avatar({ role, size = 20, status }: { role: Role; size?: number;
       {status && (
         <span
           data-testid={`dot-${role}`}
-          className="absolute -right-0.5 -bottom-0.5 h-[7px] w-[7px] rounded-full ring-[1.5px] ring-ring"
+          className={`absolute -right-0.5 -bottom-0.5 h-[7px] w-[7px] rounded-full ring-[1.5px] ring-ring ${status === "thinking" || status === "working" ? "busy-dot" : ""}`}
           style={{ background: DOT[status] }}
         />
       )}

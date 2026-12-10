@@ -2,12 +2,14 @@ import { useEffect, useState } from "react";
 import { ActivityFeed } from "./components/ActivityFeed";
 import { BoardView } from "./components/BoardView";
 import { DocumentScreen } from "./components/DocumentScreen";
+import { FlowScreen } from "./components/FlowScreen";
 import { InboxScreen } from "./components/InboxScreen";
 import { OpenRepo } from "./components/OpenRepo";
 import { type Screen, Sidebar } from "./components/Sidebar";
 import { Toolbar } from "./components/Toolbar";
 import { ApiContext, tauriApi } from "./lib/api";
 import * as backend from "./lib/backend";
+import { type Bots, reduce } from "./lib/bots";
 import { sampleApi } from "./lib/sampleApi";
 import { SAMPLE_BOARD, SAMPLE_NOW } from "./lib/sample";
 import type { Board } from "./lib/types";
@@ -54,6 +56,14 @@ const api = backend.inTauri() ? tauriApi : sampleApi();
 export default function App() {
   const { opened, error, pick } = useRepo();
   const [view, setView] = useState<View>({ screen: "board" });
+  const [bots, setBots] = useState<Bots>({});
+
+  useEffect(() => {
+    if (!backend.inTauri()) return;
+    let stop: (() => void) | undefined;
+    backend.onBotEvent((env) => setBots((b) => reduce(b, env))).then((s) => (stop = s));
+    return () => stop?.();
+  }, []);
   const [now, setNow] = useState(() => (backend.inTauri() ? Date.now() : SAMPLE_NOW));
 
   useEffect(() => {
@@ -71,11 +81,13 @@ export default function App() {
   return (
     <ApiContext.Provider value={api}>
       <div className="flex h-full">
-        <Sidebar repo={repo} path={opened.path} inbox={inbox} statuses={{}} screen={"screen" in view ? view.screen : null} onNavigate={(screen) => setView({ screen })} />
+        <Sidebar repo={repo} path={opened.path} inbox={inbox} bots={bots} screen={"screen" in view ? view.screen : null} onNavigate={(screen) => setView({ screen })} />
         {"document" in view ? (
           <DocumentScreen key={view.document} id={view.document} />
         ) : view.screen === "inbox" ? (
           <InboxScreen now={now} onOpen={open} />
+        ) : view.screen === "flow" ? (
+          <FlowScreen activity={opened.board.activity} bots={bots} now={now} repo={repo} />
         ) : (
           <main className="flex min-w-0 flex-1 flex-col">
             <Toolbar title="Team board" breadcrumb={repo} />
@@ -86,7 +98,7 @@ export default function App() {
             )}
             <div className="flex min-h-0 flex-1">
               <BoardView cards={opened.board.cards} onOpen={open} />
-              <ActivityFeed activity={opened.board.activity} now={now} />
+              <ActivityFeed activity={opened.board.activity} now={now} bots={bots} />
             </div>
           </main>
         )}

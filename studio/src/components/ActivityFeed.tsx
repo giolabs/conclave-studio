@@ -1,6 +1,8 @@
 import { CornerDownLeft } from "lucide-react";
+import type { Bots } from "../lib/bots";
 import { ROLES, activityVerb, ago } from "../lib/format";
-import type { Activity } from "../lib/types";
+import { useReducedMotion } from "../lib/motion";
+import type { Activity, Role } from "../lib/types";
 import { Avatar } from "./Avatar";
 
 function FeedItem({ item, now }: { item: Activity; now: number }) {
@@ -24,7 +26,31 @@ function FeedItem({ item, now }: { item: Activity; now: number }) {
   );
 }
 
-export function ActivityFeed({ activity, now }: { activity: Activity[]; now: number }) {
+/**
+ * What a bot is writing right now. Streams as it is written; with Reduce Motion it shows the
+ * message only once it is complete.
+ */
+function LiveItem({ role, text, streaming }: { role: Role; text: string; streaming: boolean }) {
+  return (
+    <li data-testid={`live-${role}`} className="flex gap-[9px] border-b border-line bg-accent-soft/40 px-4 py-2">
+      <Avatar role={role} status={streaming ? "thinking" : undefined} />
+      <div className="flex min-w-0 flex-1 flex-col gap-[3px]">
+        <span className="text-xs font-semibold text-ink">{ROLES[role].name}</span>
+        <p className={`text-xs whitespace-pre-wrap text-ink-2 ${streaming ? "caret" : ""}`}>{text}</p>
+      </div>
+    </li>
+  );
+}
+
+function liveItems(bots: Bots, reduced: boolean): { role: Role; text: string; streaming: boolean }[] {
+  return (Object.entries(bots) as [Role, NonNullable<Bots[Role]>][])
+    .map(([role, b]) => (b.streaming && !reduced ? { role, text: b.streaming, streaming: true } : { role, text: b.lastText ?? "", streaming: false }))
+    .filter((i) => i.text);
+}
+
+export function ActivityFeed({ activity, now, bots = {} }: { activity: Activity[]; now: number; bots?: Bots }) {
+  const reduced = useReducedMotion();
+  const live = liveItems(bots, reduced);
   return (
     <aside aria-label="Activity" className="flex w-[292px] shrink-0 flex-col border-l border-line">
       <header className="flex h-11 items-center gap-2 px-4">
@@ -32,6 +58,13 @@ export function ActivityFeed({ activity, now }: { activity: Activity[]; now: num
         <span className="h-[7px] w-[7px] rounded-full bg-ok" />
         <span className="text-[11px] text-ink-2">Live</span>
       </header>
+      {live.length > 0 && (
+        <ul aria-label="Live">
+          {live.map((i) => (
+            <LiveItem key={i.role} {...i} />
+          ))}
+        </ul>
+      )}
       {activity.length === 0 ? (
         <p className="px-4 py-6 text-xs text-ink-3">No handoffs yet. They show up here as the team works.</p>
       ) : (

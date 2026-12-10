@@ -1,10 +1,11 @@
 import { ChevronDown, FileText, FolderGit2, GitBranch, Inbox, Kanban, PanelLeft, Timer, Workflow } from "lucide-react";
 import type { ReactNode } from "react";
 import { ROLES, STATUS_LABELS, TEAM } from "../lib/format";
-import type { BotStatus, Role } from "../lib/types";
+import type { Bots } from "../lib/bots";
+import type { BotStatus } from "../lib/types";
 import { Avatar } from "./Avatar";
 
-export type Screen = "board" | "inbox";
+export type Screen = "board" | "inbox" | "flow";
 
 function NavItem({ icon, label, active, badge, onClick }: { icon: ReactNode; label: string; active?: boolean; badge?: number; onClick?: () => void }) {
   return (
@@ -32,12 +33,12 @@ interface SidebarProps {
   repo: string;
   path: string;
   inbox: number;
-  statuses: Partial<Record<Role, BotStatus>>;
+  bots: Bots;
   screen: Screen | null;
   onNavigate: (s: Screen) => void;
 }
 
-export function Sidebar({ repo, path, inbox, statuses, screen, onNavigate }: SidebarProps) {
+export function Sidebar({ repo, path, inbox, bots, screen, onNavigate }: SidebarProps) {
   return (
     <aside className="flex w-60 shrink-0 flex-col border-r border-line bg-sidebar" data-tauri-drag-region>
       <div className="flex h-[52px] items-center justify-end px-[18px] text-ink-3" data-tauri-drag-region>
@@ -51,7 +52,7 @@ export function Sidebar({ repo, path, inbox, statuses, screen, onNavigate }: Sid
           <span className="font-mono text-xs font-semibold">{repo}</span>
         </div>
         <NavItem icon={<Kanban size={14} />} label="Team board" active={screen === "board"} onClick={() => onNavigate("board")} />
-        <NavItem icon={<Workflow size={14} />} label="Handoff flow" />
+        <NavItem icon={<Workflow size={14} />} label="Handoff flow" active={screen === "flow"} onClick={() => onNavigate("flow")} />
         <NavItem icon={<Inbox size={14} />} label="Decision inbox" badge={inbox} active={screen === "inbox"} onClick={() => onNavigate("inbox")} />
         <NavItem icon={<FileText size={14} />} label="Documents" />
         <NavItem icon={<Timer size={14} />} label="Sprints" />
@@ -59,12 +60,16 @@ export function Sidebar({ repo, path, inbox, statuses, screen, onNavigate }: Sid
       <div className="px-4 pt-[22px] pb-1.5 text-[11px] font-semibold text-ink-3">Team</div>
       <ul className="flex flex-col gap-px px-2" aria-label="Team">
         {TEAM.map((role) => {
-          const status = statuses[role] ?? "idle";
+          const live = bots[role];
+          const status = live?.status ?? "idle";
+          const label = role === "po" ? "Human" : (live?.action ?? STATUS_LABELS[status]);
           return (
             <li key={role} className="flex h-8 items-center gap-[9px] rounded-[9px] px-2">
               <Avatar role={role} status={role === "po" ? undefined : status} />
               <span className="flex-1 text-[12.5px]">{ROLES[role].name}</span>
-              <span className={`text-[11px] ${role === "po" ? "text-ink-3" : statusColor(status)}`}>{role === "po" ? "Human" : STATUS_LABELS[status]}</span>
+              <span data-testid={`status-${role}`} className={`max-w-[110px] truncate text-[11px] ${role === "po" ? "text-ink-3" : statusColor(status)}`} title={label}>
+                {label}
+              </span>
             </li>
           );
         })}
