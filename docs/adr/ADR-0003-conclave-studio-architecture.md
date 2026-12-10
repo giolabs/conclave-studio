@@ -2,7 +2,7 @@
 kind: adr
 id: ADR-0003
 status: proposed        # proposed | accepted | superseded | rejected — only a person accepts (`conclave accept`)
-version: 0.3.0          # semver while proposed; accepting sets 1.0.0 and freezes it
+version: 0.4.0          # semver while proposed; accepting sets 1.0.0 and freezes it
 date: 2026-12-10
 deciders: [lucasgio]
 applies_to: ["studio/**", "src/lib.rs"]
@@ -64,10 +64,6 @@ Studio is a Tauri 2 app in `studio/`. Its Rust backend links the conclave core a
 
 ## Open questions
 - [x] 1. How do the bots authenticate with the model providers? → a) Use the login the user already has in their own `claude` and `codex` CLIs. Studio never touches credentials (PO decision, 2026-12-10)
-- [ ] 2. How does a bot ask the PO before an "Asks you" action, such as `gh pr merge`?
-  - a) A permission bridge: Claude gets `--permission-prompt-tool` pointing at a stdio MCP tool served by Studio, and Codex uses its native `requestApproval`. Both show up in the Decision inbox ★
-  - b) No prompts in v0.2: per-role allowlists plus `--permission-prompts none`, and the PO does those actions by hand
+- [x] 2. How does a bot ask the PO before an "Asks you" action, such as `gh pr merge`? → a) A permission bridge: Claude gets `--permission-prompt-tool` pointing at a stdio MCP tool served by Studio, and Codex uses its native `requestApproval`. Both show up in the Decision inbox (PO decision, 2026-12-10)
 - [x] 3. What replaces the Sign in screen? → a) A setup screen: it checks that `claude` and `codex` are installed and logged in (Codex through app-server `account/read`), shows the login command for each one that is missing, and has a Retry button. Identity comes from `git config user.name/email`, and PRs go through the user's `gh` (PO decision, 2026-12-10)
-- [ ] 4. Where does the code live?
-  - a) Same repo: `src/lib.rs` plus `studio/` (Tauri, with a React + TypeScript + Tailwind webview) ★
-  - b) A new repo `giolabs/conclave-studio` that depends on a published `conclave` crate
+- [x] 4. Where does the code live? → a) Same repo: `src/lib.rs` plus `studio/` (Tauri, with a React + TypeScript + Tailwind webview) (PO decision, 2026-12-10)

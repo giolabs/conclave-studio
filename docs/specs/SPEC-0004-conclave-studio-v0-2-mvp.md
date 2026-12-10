@@ -99,25 +99,20 @@ The system SHALL animate the UI from live `BotEvent`s (R-0003-4): the bot's avat
 ## Tasks
 1. Split the crate into `src/lib.rs` and `src/main.rs`, with no change in CLI behavior → verify: `cargo test && bash scripts/e2e.sh`
 2. `idea` kind in the core: template (en and es), `conclave new idea`, lint → verify: `cargo test idea`
-3. `BotEvent` type and Claude stream-json adapter, tested against recorded fixtures → verify: `cargo test -p conclave-studio claude_adapter`
-4. Codex app-server adapter (types generated with `codex app-server generate-json-schema`, pinned version), tested against recorded fixtures → verify: `cargo test -p conclave-studio codex_adapter`
-5. Pipeline state machine and handoff log → verify: `cargo test -p conclave-studio pipeline`
-6. Tauri shell, design tokens from the `.pen` file, and Team board and Activity screens → verify: `cd studio && npm test && npm run build`
-7. Decision inbox, Document detail and the native accept dialog → verify: `cd studio && npm test`
-8. Live animations driven by `BotEvent`, with a Reduce Motion fallback, tested against a recorded event replay → verify: `cd studio && npm test -- animations`
-9. Bot detail, team settings and worktree manager → verify: `cargo test -p conclave-studio worktree`
-10. Signed and notarized `.dmg` from the release workflow → verify: `spctl -a -vv "Conclave Studio.app"`
+3. `conclave check <ID>` runs the Verify commands of one ADR → verify: `bash scripts/e2e.sh`
+4. `BotEvent` type and Claude stream-json adapter, tested against recorded fixtures → verify: `cargo test -p conclave-studio claude_adapter`
+5. Codex app-server adapter (types generated with `codex app-server generate-json-schema`, pinned version), tested against recorded fixtures → verify: `cargo test -p conclave-studio codex_adapter`
+6. Pipeline state machine and handoff log → verify: `cargo test -p conclave-studio pipeline`
+7. Tauri shell, design tokens from the `.pen` file, and Team board and Activity screens → verify: `cd studio && npm test && npm run build`
+8. Decision inbox, Document detail and the native accept dialog → verify: `cd studio && npm test`
+9. Live animations driven by `BotEvent`, with a Reduce Motion fallback, tested against a recorded event replay → verify: `cd studio && npm test -- animations`
+10. Bot detail, team settings and worktree manager → verify: `cargo test -p conclave-studio worktree`
+11. Signed and notarized `.dmg` from the release workflow → verify: `spctl -a -vv "Conclave Studio.app"`
 
 ## Open questions
 - [x] 1. Which artifacts does the board show? The design uses IDEA, EP (epic) and US (user story) ids that conclave doesn't have → a) Add one new kind, `idea` (`docs/ideas/IDEA-NNNN`). Tasks stay as `## Tasks` items in a spec (shown as `SPEC-0003 · T2`). No epics in v0.2 (PO decision, 2026-12-10)
 - [x] 2. Who routes work between bots? → a) Studio, with a fixed state machine driven by document status. Bots never choose who goes next (PO decision, 2026-12-10)
-- [ ] 3. Where are bot definitions stored?
-  - a) `.conclave/team/<role>.md` (role, instructions, tools, runtime, model), committed. Studio renders it into `--agents` for Claude and into the thread instructions for Codex ★
-  - b) `.claude/agents/<role>.md` only, as in the design. Codex bots read the same file
-- [ ] 4. Which runtime does each bot use by default?
-  - a) Claude Code for all six. The PO can switch any bot to Codex in Bot detail ★
-  - b) Claude Code for PM, TL, DS and QA. Codex for BE and FE
+- [x] 3. Where are bot definitions stored? → a) `.conclave/team/<role>.md` (role, instructions, tools, runtime, model), committed. Studio renders it into `--agents` for Claude and into the thread instructions for Codex (PO decision, 2026-12-10)
+- [x] 4. Which runtime does each bot use by default? → a) Claude Code for all six. The PO can switch any bot to Codex in Bot detail (PO decision, 2026-12-10)
 - [x] 5. How is the app distributed? → a) Signed and notarized `.dmg` on GitHub Releases. Needs an Apple Developer ID ($99/year) (PO decision, 2026-12-10)
-- [ ] 6. The design calls `conclave verify ADR-0005`, but the CLI command is `conclave check`
-  - a) Update the design to `conclave check ADR-0005` and add an id filter to `check` ★
-  - b) Add `verify` as an alias of `check`
+- [x] 6. The design calls `conclave verify ADR-0005`, but the CLI command is `conclave check` → a) Update the design to `conclave check ADR-0005` and add an id filter to `check` (PO decision, 2026-12-10)
