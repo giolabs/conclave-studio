@@ -68,7 +68,8 @@ function Start({ role, running, tasks, onError }: { role: Role; running: boolean
   );
 }
 
-function Approval({ role, live, onError }: { role: Role; live: BotLive; onError: (e: string) => void }) {
+/** A runtime asks the PO before a tool call (Codex approvals, Claude through the bridge). */
+export function Approval({ role, live, onError }: { role: Role; live: BotLive; onError: (e: string) => void }) {
   const api = useApi();
   const [sent, setSent] = useState<string | null>(null);
   const a = live.approval;

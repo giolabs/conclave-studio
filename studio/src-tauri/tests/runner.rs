@@ -16,7 +16,7 @@ fn fixture(name: &str) -> String {
 fn fake(runtime: Runtime, script: String) -> RunSpec {
     let mut def = default_def(Role::Backend);
     def.runtime = runtime;
-    let mut spec = runner::spec_for(&def, &std::env::temp_dir(), "Implement SPEC-0003 · T2");
+    let mut spec = runner::spec_for(&def, &std::env::temp_dir(), "Implement SPEC-0003 · T2", None);
     spec.program = PathBuf::from("sh");
     spec.args = vec!["-c".into(), script];
     spec

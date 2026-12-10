@@ -4,6 +4,7 @@ use conclave_studio::board::{self, Board};
 use conclave_studio::document::{self, DocumentView};
 use conclave_studio::inbox::{self, InboxItem};
 use conclave::verify::{self, Outcome};
+use conclave_studio::bridge;
 use conclave_studio::dispatch;
 use conclave_studio::event::{BotEvent, Envelope};
 use conclave_studio::pipeline::Role;
@@ -166,7 +167,11 @@ fn launch(app: AppHandle, runs: &State<Runs>, root: PathBuf, def: &BotDef, cwd: 
     if live.contains_key(&def.role) {
         return Err(format!("{} is already running; stop it first", team::key(def.role)));
     }
-    let run = runner::start(runner::spec_for(def, cwd, prompt), emitter(app, root, task));
+    // Claude asks for permissions through Studio's own executable, started as the bridge.
+    let exe = std::env::current_exe().map_err(|e| format!("cannot find Studio's executable: {e}"))?;
+    let socket = bridge::socket_path(&root, def.role).map_err(text)?;
+    let target = runner::BridgeTarget { exe: &exe, socket };
+    let run = runner::start(runner::spec_for(def, cwd, prompt, Some(target)), emitter(app, root, task));
     live.insert(def.role, run);
     Ok(())
 }
@@ -248,7 +253,26 @@ fn watch(app: AppHandle) {
     }
 }
 
+/// `conclave-studio permission-bridge <socket>`: the MCP server a Claude run starts.
+fn permission_bridge(args: &[String]) -> ! {
+    let Some(socket) = args.get(2) else {
+        eprintln!("usage: conclave-studio {} <socket>", bridge::SUBCOMMAND);
+        std::process::exit(2);
+    };
+    match bridge::serve(Path::new(socket), std::io::stdin().lock(), std::io::stdout().lock()) {
+        Ok(()) => std::process::exit(0),
+        Err(e) => {
+            eprintln!("conclave-studio permission bridge: {e:#}");
+            std::process::exit(1);
+        }
+    }
+}
+
 fn main() {
+    let args: Vec<String> = std::env::args().collect();
+    if args.get(1).map(String::as_str) == Some(bridge::SUBCOMMAND) {
+        permission_bridge(&args);
+    }
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .manage(Repo::default())

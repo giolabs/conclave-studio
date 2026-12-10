@@ -88,3 +88,20 @@ describe("Composer", () => {
     expect(input).toHaveValue("");
   });
 });
+
+describe("Approvals in the Decision inbox", () => {
+  it("lists every bot waiting for a yes or no and passes the answer on", async () => {
+    const { InboxScreen } = await import("./components/InboxScreen");
+    const api = sampleApi();
+    const live: BotLive = { ...idle, status: "waiting_for_po", action: "asks to running tests", approval: { requestId: "p1", action: "running tests" } };
+    render(
+      <ApiContext.Provider value={api}>
+        <InboxScreen now={SAMPLE_NOW} onOpen={() => {}} bots={{ tech_lead: live }} />
+      </ApiContext.Provider>,
+    );
+    const approvals = await screen.findByRole("region", { name: "Approvals" });
+    expect(approvals).toHaveTextContent("Tech Lead bot asks to running tests");
+    fireEvent.click(screen.getByRole("button", { name: "Decline" }));
+    await waitFor(() => expect(api.calls).toContain("approve tech_lead p1 false"));
+  });
+});

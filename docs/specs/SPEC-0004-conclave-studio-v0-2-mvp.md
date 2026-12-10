@@ -107,7 +107,8 @@ The system SHALL animate the UI from live `BotEvent`s (R-0003-4): the bot's avat
 8. Decision inbox, Document detail and the native accept dialog → verify: `cd studio && npm test`
 9. Live animations driven by `BotEvent`, with a Reduce Motion fallback, tested against a recorded event replay → verify: `cd studio && npm test -- animations`
 10. Bot detail, team settings and worktree manager → verify: `cargo test -p conclave-studio worktree`
-11. Signed and notarized `.dmg` from the release workflow → verify: `spctl -a -vv "Conclave Studio.app"`
+11. Permission bridge for Claude Code runs: `--permission-prompt-tool` served by Studio's executable as an MCP server, asking Studio over a Unix socket under `.conclave/studio/` (R-0003-8), with approvals in the Decision inbox and Bot detail (PO decision, 2026-12-10) → verify: `cargo test -p conclave-studio bridge`
+12. Signed and notarized `.dmg` from the release workflow → verify: `spctl -a -vv "Conclave Studio.app"`
 
 ## Open questions
 - [x] 1. Which artifacts does the board show? The design uses IDEA, EP (epic) and US (user story) ids that conclave doesn't have → a) Add one new kind, `idea` (`docs/ideas/IDEA-NNNN`). Tasks stay as `## Tasks` items in a spec (shown as `SPEC-0003 · T2`). No epics in v0.2 (PO decision, 2026-12-10)
