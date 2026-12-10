@@ -2,7 +2,7 @@
   "name": "conclave-sdd",
   "displayName": "Conclave SDD",
   "version": "0.1.0",
-  "description": "ADRs y specs sin zonas grises: memoria local del repo, templates versionables compatibles con SDD, refinamiento en rondas cortas y verificación ejecutable. Binario en Rust.",
+  "description": "ADRs and specs with no grey zones: local repo memory, versionable SDD-compatible templates, refinement in short rounds and executable verification. Rust binary.",
   "author": { "name": "Giolabs" },
   "license": "MIT",
   "keywords": ["adr", "spec", "sdd", "openspec", "spec-kit", "rust"]

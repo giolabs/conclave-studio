@@ -1,100 +1,109 @@
 # Conclave SDD
 
-**ADRs y specs sin zonas grises, para Claude Code.** Un plugin con un binario en Rust que:
+**ADRs and specs with no grey zones, for Claude Code.** A plugin with a Rust binary that:
 
-- arma una **memoria local** de todos los markdown del repo (más `CLAUDE.md` y `.claude/rules`) en un árbol binario en `.conclave/memory.idx`, que nunca sale de tu máquina;
-- crea **ADRs, specs (feature o bug) y sprints** desde templates cortos y versionables, con encabezados compatibles con OpenSpec y Spec Kit;
-- marca cada supuesto con `[?]` y cada duda en `## Open questions`, y **no deja aceptar** un documento mientras quede alguno;
-- corre los comandos `## Verify` de cada ADR aceptado para comprobar que el código respeta sus reglas.
+- builds a **local memory** of every markdown file in the repo (plus `CLAUDE.md` and `.claude/rules`) as a binary tree in `.conclave/memory.idx`, which never leaves your machine;
+- creates **ADRs, specs (feature or bug) and sprints** from short, versionable templates, with headings compatible with OpenSpec and Spec Kit;
+- marks every assumption with `[?]` and every doubt in `## Open questions`, and **refuses to accept** a document while any remain;
+- runs the `## Verify` commands of every accepted ADR to check that the code follows its rules.
 
-El agente propone y redacta en rondas cortas; vos decidís. Solo una persona, en su terminal, puede aceptar un ADR.
+The agent proposes and drafts in short rounds; you decide. Only a person, in their terminal, can accept an ADR.
 
-## Instalación
+## Installation
 
 ```bash
-# 1. El binario (baja el release o compila con cargo si no hay release)
+# 1. The binary (downloads the release, or builds with cargo if there is no release)
 bash scripts/install.sh
 
-# 2. El plugin, desde este repo
+# 2. The plugin, from this repo
 claude plugin marketplace add giolabs/conclave-sdd
 claude plugin install conclave-sdd@conclave-sdd
 ```
 
-Para desarrollo local: `cargo build --release` y `claude --plugin-dir .`.
+For local development: `cargo build --release` and `claude --plugin-dir .`.
 
-## Uso en Claude Code
+## Usage in Claude Code
 
-| Comando | Qué hace |
+| Command | What it does |
 |---|---|
-| `/conclave-sdd:init` | Configura el repo: stack, framework SDD, harness, memoria |
-| `/conclave-sdd:adr` | Investiga y redacta un ADR con vos, hasta cero zonas grises |
-| `/conclave-sdd:spec` | Spec de feature o bug con reglas de negocio y escenarios |
-| `/conclave-sdd:sprint` | Sprint con specs `ready`, capacidad y riesgos |
-| `/conclave-sdd:check` | Revisa el diff contra las reglas de los ADRs que aplican |
+| `/conclave-sdd:init` | Sets up the repo: stack, SDD framework, harness, memory |
+| `/conclave-sdd:adr` | Researches and drafts an ADR with you, down to zero grey zones |
+| `/conclave-sdd:spec` | Feature or bug spec with business rules and scenarios |
+| `/conclave-sdd:sprint` | Sprint with `ready` specs, capacity and risks |
+| `/conclave-sdd:check` | Reviews the diff against the rules of the ADRs that apply |
 
-## Uso en la terminal
+## Usage in the terminal
 
 ```bash
-conclave init                       # wizard interactivo
-conclave learn                      # tutorial: cómo escribir un buen ADR y una buena spec
-conclave new adr "Paginación por cursor"
-conclave lint --strict              # estructura + zonas grises, con número de línea
-conclave context src/api/orders.ts  # qué ADRs gobiernan este archivo
-conclave accept ADR-0001            # solo en terminal interactiva
-conclave check                      # corre los Verify de los ADRs aceptados
-conclave status                     # resumen en texto
-conclave tui                        # tablero en vivo (ver abajo)
-conclave search "autenticación"
-conclave export SPEC-0003           # a OpenSpec, Spec Kit o GSD (el framework del repo)
+conclave init                       # interactive wizard
+conclave learn                      # tutorial: how to write a good ADR and a good spec
+conclave new adr "Cursor pagination"
+conclave lint --strict              # structure + grey zones, with line numbers
+conclave context src/api/orders.ts  # which ADRs govern this file
+conclave accept ADR-0001            # interactive terminal only
+conclave check                      # runs the Verify commands of accepted ADRs
+conclave status                     # text summary
+conclave tui                        # live dashboard (see below)
+conclave search "authentication"
+conclave export SPEC-0003           # to OpenSpec, Spec Kit or GSD (the repo's framework)
 ```
 
-Todos los comandos aceptan `--json` (es lo que usa el agente).
+Every command accepts `--json` (that is what the agent uses).
 
-## Tablero en vivo: `conclave tui`
+## Live dashboard: `conclave tui`
 
-Claude Code no puede mostrar una TUI, así que el tablero corre en otra terminal al costado: un panel de tmux, la terminal del IDE o un ADE. Se actualiza solo cada vez que cambia un markdown, lo cambie Claude, vos o git.
+Claude Code cannot display a TUI, so the dashboard runs in another terminal next to it: a tmux pane, the IDE terminal or an ADE. It refreshes on its own every time a markdown file changes, whether Claude, you or git changed it.
 
-- **Tablero** (`1`): ADRs, specs y sprints con estado, zonas grises, detalle y cuánto le falta para aceptarse. `a` acepta (con confirmación), `e` abre el doc en `$EDITOR`.
-- **Zonas grises** (`2`): cada pregunta abierta y cada `[?]` con su contexto. Si Claude dejó opciones, `enter` o la letra de la opción la elige y la escribe en el documento. Un `[?]` se confirma tal cual con `enter` o se corrige con `e`.
-- **Init**: si el repo no tiene config, arranca con el wizard.
+- **Dashboard** (`1`): ADRs, specs and sprints with status, grey zones, details and how far each one is from being accepted. `a` accepts (after confirmation), `e` opens the doc in `$EDITOR`.
+- **Grey zones** (`2`): every open question and every `[?]` with its context. If Claude left options, `enter` or the option's letter chooses one and writes it into the document. A `[?]` is confirmed as is with `enter` or fixed with `e`.
+- **Init**: if the repo has no config, it starts with the wizard.
 
-Formato de las opciones (lo escriben los skills):
+Option format (written by the skills):
 
 ```markdown
 ## Open questions
-- [ ] ¿FIFO o estándar?
-  - a) FIFO, el orden por pedido importa ★
-  - b) Estándar, más throughput
+- [ ] FIFO or standard?
+  - a) FIFO, per-order ordering matters ★
+  - b) Standard, more throughput
 ```
 
-Al elegir `a` queda `- [x] ¿FIFO o estándar? → a) FIFO, el orden por pedido importa`. Los markdown siguen siendo la fuente de verdad: la TUI solo los edita.
+Choosing `a` leaves `- [x] FIFO or standard? → a) FIFO, per-order ordering matters`. The markdown files stay the source of truth: the TUI only edits them.
 
-## Ciclo de vida
+## Lifecycle
 
-| Tipo | Estados | Pasa a final con |
+| Type | Statuses | Reaches its final status with |
 |---|---|---|
-| ADR | `proposed` → `accepted` (→ `superseded` / `rejected`) | `conclave accept`: versión 1.0.0, inmutable |
+| ADR | `proposed` → `accepted` (→ `superseded` / `rejected`) | `conclave accept`: version 1.0.0, immutable |
 | Spec | `draft` → `ready` → `done` | `conclave accept` |
 | Sprint | `planned` → `active` → `closed` | `conclave accept` |
 
-Un ADR aceptado no se edita: si la decisión cambia, se escribe uno nuevo con `supersedes`.
+An accepted ADR is not edited: if the decision changes, write a new one with `supersedes`.
 
-## Export a OpenSpec, Spec Kit y GSD
+## Export to OpenSpec, Spec Kit and GSD
 
-`conclave export SPEC-NNNN` traduce una spec sin zonas grises, junto con los ADRs de su `adrs:`, al formato del framework del repo (o al de `--to`). Valida el resultado contra las reglas de ese framework y escribe todo o nada. `--dry-run` valida sin escribir.
+`conclave export SPEC-NNNN` translates a spec with no grey zones, together with the ADRs in its `adrs:`, into the format of the repo's framework (or the one given with `--to`). It validates the result against that framework's rules and writes everything or nothing. `--dry-run` validates without writing.
 
-| Framework (versión verificada) | Dónde escribe | Los ADRs van a |
+| Framework (verified version) | Where it writes | ADRs go to |
 |---|---|---|
 | OpenSpec 2.3.0 | `openspec/changes/spec-nnnn-<slug>/`: `proposal.md`, `tasks.md`, `.openspec.yaml`, `specs/<capability>/spec.md` | `design.md` |
 | Spec Kit 1.5.0 | `specs/NNN-<slug>/`: `spec.md`, `tasks.md` | `research.md` |
-| GSD Core 1.24.0 | `.planning/phases/NN-<slug>/NN-SPEC.md` (`--phase N` para una fase existente) | `## Constraints` |
+| GSD Core 1.24.0 | `.planning/phases/NN-<slug>/NN-SPEC.md` (`--phase N` for an existing phase) | `## Constraints` |
 
-Para OpenSpec, poné `capability: <nombre-kebab>` en el frontmatter de la spec; si no, usa el slug del título. Cada archivo generado lleva la marca `conclave: SPEC-NNNN`: conclave nunca pisa un archivo sin esa marca, y para regenerar uno suyo pide `--force`. Las decisiones están en [ADR-0002](docs/adr/ADR-0002-export-a-frameworks-sdd.md).
+For OpenSpec, set `capability: <kebab-name>` in the spec's frontmatter; otherwise the title slug is used. Every generated file carries the `conclave: SPEC-NNNN` marker: conclave never overwrites a file without that marker, and regenerating one of its own requires `--force`. The decisions are in [ADR-0002](docs/adr/ADR-0002-export-to-sdd-frameworks.md).
 
-## Configuración
+## Configuration
 
-`.conclave/config.toml` (se commitea): idioma, modo solo/team, framework SDD, carpetas y prefijos, fuentes de investigación. `.conclave/memory.idx` es caché: está en `.gitignore` y se regenera con `conclave scan`.
+`.conclave/config.toml` (committed): language, solo/team mode, SDD framework, folders and prefixes, research sources. `.conclave/memory.idx` is a cache: it is gitignored and regenerated with `conclave scan`.
 
-## Decisiones de este proyecto
+### Document language
 
-Ver [docs/adr](docs/adr) y [docs/specs](docs/specs).
+Headings and frontmatter keys are always in English, so OpenSpec and Spec Kit can parse them. The prose and the guidance comments in the templates follow `lang`:
+
+- `lang = "en"` (default for new repos): English templates.
+- `lang = "es"`: Spanish templates. Existing repos with `lang = "es"` keep working unchanged.
+
+Pick it in `conclave init` or with `conclave init --yes --lang es`.
+
+## Decisions for this project
+
+See [docs/adr](docs/adr) and [docs/specs](docs/specs).

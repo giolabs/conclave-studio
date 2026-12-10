@@ -5,7 +5,7 @@ root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 B="${CONCLAVE_BIN:-$root/target/release/conclave}"
 [ -x "$B" ] || cargo build --release --quiet --manifest-path "$root/Cargo.toml"
 t="$(mktemp -d)"; trap 'rm -rf "$t"' EXIT
-cd "$t" && git init -q && mkdir -p src/api && echo '{}' > package.json && printf '# Reglas\n' > CLAUDE.md
+cd "$t" && git init -q && mkdir -p src/api && echo '{}' > package.json && printf '# Rules\n' > CLAUDE.md
 echo 'export const list = (cursor) => cursor' > src/api/orders.ts
 fail() { echo "FAIL: $*" >&2; exit 1; }
 
@@ -14,7 +14,7 @@ grep -q 'stack = \["Node.js"\]' .conclave/config.toml || fail "stack not detecte
 grep -qx '.conclave/memory.idx' .gitignore || fail "index not gitignored"
 "$B" init --yes >/dev/null 2>&1 && fail "second init must refuse"
 
-id="$("$B" --json new adr "Paginación por cursor" | python3 -c 'import json,sys;print(json.load(sys.stdin)["path"])')"
+id="$("$B" --json new adr "Cursor pagination" | python3 -c 'import json,sys;print(json.load(sys.stdin)["path"])')"
 [ -f "$id" ] || fail "adr not created"
 "$B" lint >/dev/null || fail "fresh adr must be structurally valid"
 "$B" lint --strict >/dev/null && fail "fresh adr must have grey zones"
@@ -27,26 +27,26 @@ status: proposed
 version: 0.1.0
 applies_to: ["src/api/**"]
 ---
-# ADR-0001: Paginación por cursor
+# ADR-0001: Cursor pagination
 
 ## Context
-- Hecho con fuente.
+- Fact with a source.
 ## Decision
-Cursor opaco.
+Opaque cursor.
 ## Rules
-- R-0001-1 MUST NOT usar offset en src/api.
+- R-0001-1 MUST NOT use offset in src/api.
 ## Verify
 ```bash
 ! grep -rn "offset" src/api
 ```
 ## Alternatives
-- Offset: descartado.
+- Offset: rejected.
 ## Consequences
-- Malo: no hay salto a página N.
+- Bad: no jumping to page N.
 ## Out of scope
-- Panel interno.
+- Internal dashboard.
 ## Open questions
-- [x] Resuelta.
+- [x] Resolved.
 ADR
 "$B" lint --strict "$id" >/dev/null || fail "filled adr must pass strict"
 "$B" accept ADR-0001 </dev/null >/dev/null 2>&1 && fail "accept without tty must fail"
@@ -61,7 +61,7 @@ echo 'const offset = 1' >> src/api/orders.ts
 "$B" check >/dev/null && fail "check must fail on violation"
 
 # export (ADR-0002): grey zones block, all-or-nothing, never overwrite
-sp="$("$B" --json new spec "Listado de pedidos" | python3 -c 'import json,sys;print(json.load(sys.stdin)["path"])')"
+sp="$("$B" --json new spec "Order list" | python3 -c 'import json,sys;print(json.load(sys.stdin)["path"])')"
 "$B" export SPEC-0001 >/dev/null 2>&1 && fail "export without framework must ask for --to"
 "$B" export SPEC-0001 --to gsd >/dev/null && fail "export with grey zones must fail"
 [ -d .planning ] && fail "failed export must not write"
@@ -73,22 +73,22 @@ type: feature
 status: draft
 adrs: [ADR-0001]
 ---
-# SPEC-0001: Listado de pedidos
+# SPEC-0001: Order list
 
 ## Why
-Los clientes no encuentran sus pedidos viejos y llaman a soporte para pedirlos.
+Customers cannot find their old orders and call support to ask for them.
 ## Scope
-- Listado paginado por cursor.
+- Cursor-paginated list.
 ## Business rules
-1. BR-1: Un cliente solo ve sus pedidos.
+1. BR-1: A customer only sees their own orders.
 ## Requirements
 ### Requirement: Paginated list
 The system SHALL list orders by cursor.
 
 #### Scenario: Next page
-- **GIVEN** 30 pedidos
-- **WHEN** pide la segunda página
-- **THEN** recibe 10 pedidos
+- **GIVEN** 30 orders
+- **WHEN** they ask for the second page
+- **THEN** they get 10 orders
 ## Tasks
 1. Endpoint → verify: `npm test`
 ## Open questions
@@ -96,12 +96,19 @@ SPEC
 "$B" export SPEC-0001 --to openspec --dry-run >/dev/null || fail "dry-run must validate"
 [ -d openspec ] && fail "dry-run must not write"
 for fw in openspec spec-kit gsd; do "$B" --json export SPEC-0001 --to "$fw" | grep -q '"written": true' || fail "export to $fw"; done
-[ -f openspec/changes/spec-0001-listado-de-pedidos/specs/listado-de-pedidos/spec.md ] || fail "openspec layout"
-[ -f specs/001-listado-de-pedidos/research.md ] || fail "spec-kit layout"
-grep -q 'R-0001-1' .planning/phases/01-listado-de-pedidos/01-SPEC.md || fail "gsd must carry ADR rules"
+[ -f openspec/changes/spec-0001-order-list/specs/order-list/spec.md ] || fail "openspec layout"
+[ -f specs/001-order-list/research.md ] || fail "spec-kit layout"
+grep -q 'R-0001-1' .planning/phases/01-order-list/01-SPEC.md || fail "gsd must carry ADR rules"
 "$B" export SPEC-0001 --to gsd >/dev/null && fail "re-export without --force must fail"
 "$B" export SPEC-0001 --to gsd --force >/dev/null || fail "re-export with --force"
-echo mine > specs/001-listado-de-pedidos/tasks.md
+echo mine > specs/001-order-list/tasks.md
 "$B" export SPEC-0001 --to spec-kit --force >/dev/null && fail "must not overwrite a foreign file"
-grep -qx mine specs/001-listado-de-pedidos/tasks.md || fail "foreign file changed"
+grep -qx mine specs/001-order-list/tasks.md || fail "foreign file changed"
+
+# backward compatibility: English is the default, `lang = "es"` still renders Spanish guidance
+grep -q '^lang = "en"' .conclave/config.toml || fail "default lang must be en"
+"$B" init --yes --force --lang es >/dev/null || fail "init --lang es"
+es="$("$B" --json new adr "Decisión en español" | python3 -c 'import json,sys;print(json.load(sys.stdin)["path"])')"
+grep -q 'Hecho que fuerza la decisión' "$es" || fail "lang es must use the Spanish template"
+"$B" lint "$es" >/dev/null || fail "spanish adr must be structurally valid"
 echo "e2e OK"

@@ -1,6 +1,6 @@
-# Configuración de conclave. Editala a mano o corré `conclave init --force`.
+# conclave configuration. Edit it by hand or run `conclave init --force`.
 version = 1
-lang = "es"
+lang = "en"
 team_mode = "solo"
 framework = "none"
 adr_dir = "docs/adr"

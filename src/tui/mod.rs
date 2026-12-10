@@ -159,7 +159,7 @@ impl App {
             }
         }
         for (i, r) in rows.iter().enumerate() {
-            for b in r.report.blockers.iter().filter(|b| !b.starts_with("pregunta abierta") && !b.starts_with("supuesto sin resolver")) {
+            for b in r.report.blockers.iter().filter(|b| !b.starts_with("open question") && !b.starts_with("unresolved assumption")) {
                 let key = b.trim_start_matches('`').split('`').next().unwrap_or("");
                 items.push(GreyItem { row: i, line: grey::frontmatter_line(&r.raw, key).unwrap_or(1), kind: GreyKind::Other(b.clone()) });
             }
@@ -180,7 +180,7 @@ impl App {
             return Ok(false);
         }
         self.reload()?;
-        self.msg = Some((format!("actualizado {}", clock()), false));
+        self.msg = Some((format!("updated {}", clock()), false));
         Ok(true)
     }
 
@@ -228,7 +228,7 @@ impl App {
                     crate::ensure_gitignore(&self.root)?;
                     self.wizard = None;
                     self.reload()?;
-                    self.msg = Some((format!("config escrito en {}. Creá un ADR con /conclave-sdd:adr en Claude Code.", config::CONFIG_FILE), false));
+                    self.msg = Some((format!("config written to {}. Create an ADR with /conclave-sdd:adr in Claude Code.", config::CONFIG_FILE), false));
                     Ok(Action::None)
                 }
             };
@@ -243,7 +243,7 @@ impl App {
             KeyCode::Tab | KeyCode::BackTab => self.tab = if self.tab == Tab::Board { Tab::Grey } else { Tab::Board },
             KeyCode::Char('r') => {
                 self.reload()?;
-                self.msg = Some((format!("releído {}", clock()), false));
+                self.msg = Some((format!("reloaded {}", clock()), false));
             }
             KeyCode::Down | KeyCode::Char('j') => self.step(1),
             KeyCode::Up | KeyCode::Char('k') => self.step(-1),
@@ -254,7 +254,7 @@ impl App {
                     self.sel_grey = i;
                     self.tab = Tab::Grey;
                 } else {
-                    self.msg = Some(("este documento no tiene zonas grises".into(), false));
+                    self.msg = Some(("this document has no grey zones".into(), false));
                 }
             }
             KeyCode::Enter if self.tab == Tab::Grey => self.ask_resolve(),
@@ -288,13 +288,13 @@ impl App {
         let (id, kind) = (r.doc.id.clone().unwrap_or_default(), r.doc.kind.unwrap_or(Kind::Adr));
         let (from, to) = workflow::transition(kind);
         if r.doc.status.as_deref() != Some(from) {
-            anyhow::bail!("{id} está en `{}`; solo se pasa de `{from}` a `{to}`", r.doc.status.as_deref().unwrap_or("?"));
+            anyhow::bail!("{id} is `{}`; it can only move from `{from}` to `{to}`", r.doc.status.as_deref().unwrap_or("?"));
         }
         if !r.report.errors.is_empty() || !r.report.blockers.is_empty() {
-            anyhow::bail!("{id} tiene {} error(es) y {} zona(s) gris(es): resolvelas antes (tecla 2)", r.report.errors.len(), r.report.blockers.len());
+            anyhow::bail!("{id} has {} error(s) and {} grey zone(s): resolve them first (key 2)", r.report.errors.len(), r.report.blockers.len());
         }
-        let extra = if kind == Kind::Adr { " Queda en 1.0.0 e inmutable." } else { "" };
-        self.modal = Some(Modal::Confirm { text: format!("¿Pasar {id} a `{to}`?{extra}"), then: Pending::Accept(self.sel_doc) });
+        let extra = if kind == Kind::Adr { " It becomes 1.0.0 and immutable." } else { "" };
+        self.modal = Some(Modal::Confirm { text: format!("Move {id} to `{to}`?{extra}"), then: Pending::Accept(self.sel_doc) });
         Ok(())
     }
 
@@ -302,16 +302,16 @@ impl App {
         let Some(g) = self.grey.get(self.sel_grey) else { return };
         match &g.kind {
             GreyKind::Question(q) if q.options.is_empty() => {
-                self.msg = Some(("esta pregunta no tiene opciones: pedíselas a Claude o abrila con `e`".into(), false));
+                self.msg = Some(("this question has no options: ask Claude for them or open it with `e`".into(), false));
             }
             GreyKind::Question(q) => {
                 let cursor = q.options.iter().position(|o| o.recommended).unwrap_or(0);
                 self.modal = Some(Modal::Choose { cursor });
             }
-            GreyKind::Other(_) => self.msg = Some(("esto se corrige editando el documento: tecla e".into(), false)),
+            GreyKind::Other(_) => self.msg = Some(("fix this by editing the document: key e".into(), false)),
             GreyKind::Assumption(text) => {
                 let id = self.rows[g.row].doc.id.clone().unwrap_or_default();
-                self.modal = Some(Modal::Confirm { text: format!("¿Confirmar el supuesto de {id} L{} tal como está y quitarle el [?]?\n{text}", g.line), then: Pending::ConfirmAssumption(self.sel_grey) });
+                self.modal = Some(Modal::Confirm { text: format!("Confirm the assumption in {id} L{} as is and remove its [?]?\n{text}", g.line), then: Pending::ConfirmAssumption(self.sel_grey) });
             }
         }
     }
@@ -321,7 +321,7 @@ impl App {
         let (row, line) = (g.row, g.line);
         let new = grey::choose(&self.rows[row].raw, line, key)?;
         let id = self.rows[row].doc.id.clone().unwrap_or_default();
-        self.write(row, new, format!("{id} L{line}: elegida {key})"))
+        self.write(row, new, format!("{id} L{line}: chose {key})"))
     }
 
     fn handle_modal(&mut self, modal: Modal, key: KeyEvent) -> Result<Action> {
@@ -338,10 +338,10 @@ impl App {
                         let (row, line) = (self.grey[i].row, self.grey[i].line);
                         let new = grey::confirm_assumption(&self.rows[row].raw, line)?;
                         let id = self.rows[row].doc.id.clone().unwrap_or_default();
-                        self.write(row, new, format!("{id} L{line}: supuesto confirmado"))?;
+                        self.write(row, new, format!("{id} L{line}: assumption confirmed"))?;
                     }
                 },
-                KeyCode::Char('n') | KeyCode::Esc => self.msg = Some(("sin cambios".into(), false)),
+                KeyCode::Char('n') | KeyCode::Esc => self.msg = Some(("no changes".into(), false)),
                 _ => self.modal = Some(Modal::Confirm { text, then }),
             },
             Modal::Choose { cursor } => {
@@ -376,9 +376,9 @@ fn open_editor(path: &Path, line: usize) -> Result<()> {
     if ["vi", "vim", "nvim", "nano", "emacs", "hx", "micro", "kak"].contains(&name) {
         cmd.arg(format!("+{line}"));
     }
-    let st = cmd.arg(path).status().map_err(|e| anyhow::anyhow!("no pude abrir `{editor}`: {e}"))?;
+    let st = cmd.arg(path).status().map_err(|e| anyhow::anyhow!("could not open `{editor}`: {e}"))?;
     if !st.success() {
-        anyhow::bail!("`{editor}` salió con error");
+        anyhow::bail!("`{editor}` exited with an error");
     }
     Ok(())
 }
