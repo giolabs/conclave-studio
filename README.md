@@ -83,6 +83,7 @@ conclave lint --strict              # structure + grey zones, with line numbers
 conclave context src/api/orders.ts  # which ADRs govern this file
 conclave accept ADR-0001            # interactive terminal only
 conclave check                      # runs the Verify commands of accepted ADRs
+conclave check ADR-0001             # runs the Verify commands of one ADR, whatever its status
 conclave status                     # text summary
 conclave tui                        # live dashboard (see below)
 conclave search "authentication"

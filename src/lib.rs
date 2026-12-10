@@ -9,4 +9,5 @@ pub mod export;
 pub mod index;
 pub mod lint;
 pub mod templates;
+pub mod verify;
 pub mod workflow;

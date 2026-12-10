@@ -2,7 +2,7 @@ mod tui;
 
 use anyhow::{Context, Result, bail};
 use clap::{Parser, Subcommand};
-use conclave::{config, detect, doc, export, index, lint, templates, workflow};
+use conclave::{config, detect, doc, export, index, lint, templates, verify, workflow};
 use config::{Config, INDEX_FILE};
 use console::style;
 use doc::Kind;
@@ -76,10 +76,13 @@ enum Cmd {
     },
     /// A person accepts an ADR (or marks an idea or spec ready / a sprint active). Requires an interactive terminal.
     Accept { id: String },
-    /// Run the `## Verify` commands of accepted ADRs.
+    /// Run the `## Verify` commands of accepted ADRs, or of one ADR by id.
+    #[command(after_help = "Examples:\n  conclave check              # every accepted ADR\n  conclave check --all        # accepted and proposed\n  conclave check ADR-0003     # one ADR, whatever its status")]
     Check {
+        /// Only this ADR (any status).
+        id: Option<String>,
         /// Also include proposed ADRs.
-        #[arg(long)]
+        #[arg(long, conflicts_with = "id")]
         all: bool,
     },
     /// Which ADRs govern these files (by applies_to) and their rules.
@@ -178,7 +181,7 @@ fn run(cli: &Cli) -> Result<bool> {
         Cmd::New { kind, title, spec_type } => new_doc(&root, j, *kind, &title.join(" "), spec_type),
         Cmd::Lint { paths, strict } => lint_cmd(&root, j, paths, *strict),
         Cmd::Accept { id } => accept(&root, j, id),
-        Cmd::Check { all } => check(&root, j, *all),
+        Cmd::Check { id, all } => check(&root, j, id.as_deref(), *all),
         Cmd::Context { paths } => context(&root, j, paths),
         Cmd::Status { brief } => status(&root, j, *brief),
         Cmd::Export { id, to, dry_run, force, phase } => export_cmd(&root, j, id, to.as_deref(), *dry_run, *force, *phase),
@@ -412,39 +415,38 @@ fn accept(root: &Path, j: bool, id: &str) -> Result<bool> {
     Ok(true)
 }
 
-fn check(root: &Path, j: bool, all: bool) -> Result<bool> {
+fn check(root: &Path, j: bool, id: Option<&str>, all: bool) -> Result<bool> {
     let idx = Index::build(root)?;
     idx.save(root)?;
+    let adrs = match id {
+        Some(id) => vec![find_by_id(&idx, id)?],
+        None => verify::selected(idx.of_kind(Kind::Adr), all),
+    };
     let mut results = Vec::new();
-    for d in idx.of_kind(Kind::Adr) {
-        let st = d.status.as_deref().unwrap_or("");
-        if !(st == "accepted" || (all && st == "proposed")) {
-            continue;
-        }
-        for cmd in &d.verify {
-            let o = std::process::Command::new("sh").arg("-c").arg(cmd).current_dir(root).output().with_context(|| format!("could not run `{cmd}`"))?;
-            let tail = |b: &[u8]| String::from_utf8_lossy(b).lines().rev().take(10).collect::<Vec<_>>().into_iter().rev().collect::<Vec<_>>().join("\n");
-            results.push(json!({"id": d.id, "path": d.path, "command": cmd, "ok": o.status.success(), "code": o.status.code(), "stdout": tail(&o.stdout), "stderr": tail(&o.stderr)}));
+    for d in adrs {
+        results.extend(verify::run(root, d)?);
+    }
+    let ok = results.iter().all(|r| r.ok);
+    out(j, json!({"ok": ok, "results": results}), || print_check(&results, id, all));
+    Ok(ok)
+}
+
+fn print_check(results: &[verify::Outcome], id: Option<&str>, all: bool) {
+    if results.is_empty() {
+        match id {
+            Some(id) => println!("{id} has no Verify commands."),
+            None => println!("No {} ADRs with Verify commands.", if all { "accepted or proposed" } else { "accepted" }),
         }
     }
-    let ok = results.iter().all(|r| r["ok"] == true);
-    out(j, json!({"ok": ok, "results": results}), || {
-        if results.is_empty() {
-            println!("No {} ADRs with Verify commands.", if all { "accepted or proposed" } else { "accepted" });
-        }
-        for r in &results {
-            let mark = if r["ok"] == true { style("✔").green() } else { style("✖").red() };
-            println!("{mark} {} {}", style(r["id"].as_str().unwrap_or("?")).bold(), r["command"].as_str().unwrap_or(""));
-            if r["ok"] != true {
-                for s in [r["stdout"].as_str().unwrap_or(""), r["stderr"].as_str().unwrap_or("")] {
-                    for l in s.lines() {
-                        println!("    {}", style(l).dim());
-                    }
-                }
+    for r in results {
+        let mark = if r.ok { style("✔").green() } else { style("✖").red() };
+        println!("{mark} {} {}", style(r.id.as_deref().unwrap_or("?")).bold(), r.command);
+        if !r.ok {
+            for l in r.stdout.lines().chain(r.stderr.lines()) {
+                println!("    {}", style(l).dim());
             }
         }
-    });
-    Ok(ok)
+    }
 }
 
 fn context(root: &Path, j: bool, paths: &[String]) -> Result<bool> {

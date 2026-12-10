@@ -60,6 +60,17 @@ sed -i.bak 's/^status: proposed/status: accepted/' "$id" && rm -f "$id.bak"
 echo 'const offset = 1' >> src/api/orders.ts
 "$B" check >/dev/null && fail "check must fail on violation"
 
+# check <ID> (SPEC-0004 task 3): one ADR, whatever its status
+one="$("$B" --json check adr-0001 || true)"
+grep -q '"code": 1' <<<"$one" || fail "check ADR-0001 must report the failing command"
+sed -i.bak 's/^status: accepted/status: proposed/' "$id" && rm -f "$id.bak"
+"$B" check >/dev/null || fail "check without id must skip proposed ADRs"
+"$B" check ADR-0001 >/dev/null && fail "check ADR-0001 must run a proposed ADR"
+code=0; "$B" check ADR-0099 >/dev/null 2>&1 || code=$?
+[ "$code" -eq 2 ] || fail "check of an unknown id must be an error, got $code"
+"$B" check ADR-0001 --all >/dev/null 2>&1 && fail "check <ID> --all must be refused"
+sed -i.bak 's/^status: proposed/status: accepted/' "$id" && rm -f "$id.bak"
+
 # export (ADR-0002): grey zones block, all-or-nothing, never overwrite
 sp="$("$B" --json new spec "Order list" | python3 -c 'import json,sys;print(json.load(sys.stdin)["path"])')"
 "$B" export SPEC-0001 >/dev/null 2>&1 && fail "export without framework must ask for --to"
