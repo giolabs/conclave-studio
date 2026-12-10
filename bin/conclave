@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+# Wrapper that Claude Code puts on the Bash tool's PATH. Finds the real conclave
+# binary (built from source, installed by scripts/install.sh, or elsewhere on PATH).
+set -euo pipefail
+here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+root="$(dirname "$here")"
+for cand in "$root/target/release/conclave" "${CONCLAVE_HOME:-$HOME/.local/share/conclave}/bin/conclave"; do
+  if [ -x "$cand" ]; then exec "$cand" "$@"; fi
+done
+IFS=: read -r -a dirs <<< "${PATH:-}"
+for d in "${dirs[@]}"; do
+  [ "$d" = "$here" ] && continue
+  if [ -x "$d/conclave" ] && [ "$(cd "$d" && pwd)" != "$here" ]; then exec "$d/conclave" "$@"; fi
+done
+echo "conclave: no encuentro el binario. Corré: bash \"$root/scripts/install.sh\"" >&2
+exit 127
