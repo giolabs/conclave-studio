@@ -6,6 +6,7 @@ import { DocumentScreen } from "./components/DocumentScreen";
 import { FlowScreen } from "./components/FlowScreen";
 import { InboxScreen } from "./components/InboxScreen";
 import { OpenRepo } from "./components/OpenRepo";
+import { SetupScreen } from "./components/SetupScreen";
 import { type Screen, Sidebar } from "./components/Sidebar";
 import { Toolbar } from "./components/Toolbar";
 import { ApiContext, tauriApi } from "./lib/api";
@@ -65,6 +66,16 @@ export default function App() {
     backend.onBotEvent((env) => setBots((b) => reduce(b, env))).then((s) => (stop = s));
     return () => stop?.();
   }, []);
+  // The setup screen opens on start when no runtime is ready, and from a blocked bot.
+  const [setup, setSetup] = useState(false);
+  const [failure, setFailure] = useState<string | null>(null);
+  useEffect(() => {
+    if (!backend.inTauri()) return;
+    api.setupCheck().then(
+      (checks) => setSetup(!checks.some((c) => c.installed && c.logged_in)),
+      () => setSetup(true),
+    );
+  }, []);
   const [now, setNow] = useState(() => (backend.inTauri() ? Date.now() : SAMPLE_NOW));
 
   useEffect(() => {
@@ -73,6 +84,13 @@ export default function App() {
     return () => clearInterval(t);
   }, []);
 
+  if (setup) {
+    return (
+      <ApiContext.Provider value={api}>
+        <SetupScreen onContinue={() => setSetup(false)} />
+      </ApiContext.Provider>
+    );
+  }
   if (opened === undefined) return null;
   if (opened === null) return <OpenRepo onOpen={pick} error={error} />;
 
@@ -81,7 +99,12 @@ export default function App() {
   const open = (id: string) => setView({ document: id });
   return (
     <ApiContext.Provider value={api}>
-      <div className="flex h-full">
+      <div className="relative flex h-full">
+        {failure && (
+          <p role="alert" onClick={() => setFailure(null)} className="absolute top-2 left-1/2 z-10 -translate-x-1/2 cursor-pointer rounded-[9px] border border-bad bg-surface px-3 py-1.5 text-xs text-bad">
+            {failure}
+          </p>
+        )}
         <Sidebar
           repo={repo}
           path={opened.path}
@@ -91,9 +114,10 @@ export default function App() {
           onNavigate={(screen) => setView({ screen })}
           bot={"bot" in view ? view.bot : null}
           onOpenBot={(bot) => setView({ bot })}
+          onPauseAll={(paused) => api.setPaused(null, paused).then(() => setFailure(null), (e: unknown) => setFailure(String(e)))}
         />
         {"bot" in view ? (
-          <BotScreen key={view.bot} role={view.bot} live={bots[view.bot]} cards={opened.board.cards} activity={opened.board.activity} now={now} />
+          <BotScreen key={view.bot} role={view.bot} live={bots[view.bot]} cards={opened.board.cards} activity={opened.board.activity} now={now} onSetup={() => setSetup(true)} />
         ) : "document" in view ? (
           <DocumentScreen key={view.document} id={view.document} />
         ) : view.screen === "inbox" ? (

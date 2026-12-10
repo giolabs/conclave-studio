@@ -1,6 +1,6 @@
 [
   {
-    "v": 1,
+    "v": 2,
     "bot": "tech_lead",
     "event": {
       "type": "session_started",
@@ -9,14 +9,14 @@
     }
   },
   {
-    "v": 1,
+    "v": 2,
     "bot": "tech_lead",
     "event": {
       "type": "thinking"
     }
   },
   {
-    "v": 1,
+    "v": 2,
     "bot": "tech_lead",
     "event": {
       "type": "text_delta",
@@ -24,7 +24,7 @@
     }
   },
   {
-    "v": 1,
+    "v": 2,
     "bot": "tech_lead",
     "event": {
       "type": "text_delta",
@@ -32,7 +32,7 @@
     }
   },
   {
-    "v": 1,
+    "v": 2,
     "bot": "tech_lead",
     "event": {
       "type": "text",
@@ -40,7 +40,7 @@
     }
   },
   {
-    "v": 1,
+    "v": 2,
     "bot": "tech_lead",
     "event": {
       "type": "action_started",
@@ -52,7 +52,7 @@
     }
   },
   {
-    "v": 1,
+    "v": 2,
     "bot": "tech_lead",
     "event": {
       "type": "action_finished",
@@ -62,7 +62,7 @@
     }
   },
   {
-    "v": 1,
+    "v": 2,
     "bot": "tech_lead",
     "event": {
       "type": "action_started",
@@ -74,7 +74,7 @@
     }
   },
   {
-    "v": 1,
+    "v": 2,
     "bot": "tech_lead",
     "event": {
       "type": "action_finished",
@@ -84,7 +84,7 @@
     }
   },
   {
-    "v": 1,
+    "v": 2,
     "bot": "tech_lead",
     "event": {
       "type": "text",
@@ -92,7 +92,7 @@
     }
   },
   {
-    "v": 1,
+    "v": 2,
     "bot": "tech_lead",
     "event": {
       "type": "turn_completed",
@@ -103,7 +103,7 @@
     }
   },
   {
-    "v": 1,
+    "v": 2,
     "bot": "backend",
     "event": {
       "type": "session_started",
@@ -112,14 +112,14 @@
     }
   },
   {
-    "v": 1,
+    "v": 2,
     "bot": "backend",
     "event": {
       "type": "thinking"
     }
   },
   {
-    "v": 1,
+    "v": 2,
     "bot": "backend",
     "event": {
       "type": "text_delta",
@@ -127,7 +127,7 @@
     }
   },
   {
-    "v": 1,
+    "v": 2,
     "bot": "backend",
     "event": {
       "type": "text_delta",
@@ -135,7 +135,7 @@
     }
   },
   {
-    "v": 1,
+    "v": 2,
     "bot": "backend",
     "event": {
       "type": "text",
@@ -143,7 +143,7 @@
     }
   },
   {
-    "v": 1,
+    "v": 2,
     "bot": "backend",
     "event": {
       "type": "action_started",
@@ -155,7 +155,7 @@
     }
   },
   {
-    "v": 1,
+    "v": 2,
     "bot": "backend",
     "event": {
       "type": "approval_requested",
@@ -168,7 +168,7 @@
     }
   },
   {
-    "v": 1,
+    "v": 2,
     "bot": "backend",
     "event": {
       "type": "action_finished",
@@ -178,7 +178,7 @@
     }
   },
   {
-    "v": 1,
+    "v": 2,
     "bot": "backend",
     "event": {
       "type": "action_started",
@@ -190,7 +190,7 @@
     }
   },
   {
-    "v": 1,
+    "v": 2,
     "bot": "backend",
     "event": {
       "type": "action_finished",
@@ -200,7 +200,7 @@
     }
   },
   {
-    "v": 1,
+    "v": 2,
     "bot": "backend",
     "event": {
       "type": "action_started",
@@ -212,7 +212,7 @@
     }
   },
   {
-    "v": 1,
+    "v": 2,
     "bot": "backend",
     "event": {
       "type": "action_finished",
@@ -222,7 +222,7 @@
     }
   },
   {
-    "v": 1,
+    "v": 2,
     "bot": "backend",
     "event": {
       "type": "text",
@@ -230,7 +230,7 @@
     }
   },
   {
-    "v": 1,
+    "v": 2,
     "bot": "backend",
     "event": {
       "type": "turn_completed",

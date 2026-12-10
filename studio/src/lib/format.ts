@@ -33,6 +33,7 @@ export const STATUS_LABELS: Record<BotStatus, string> = {
   idle: "Idle",
   thinking: "Thinking",
   working: "Working",
+  paused: "Paused",
   blocked: "Blocked",
   waiting_for_po: "Waiting for PO",
 };

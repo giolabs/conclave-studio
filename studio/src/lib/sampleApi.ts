@@ -131,5 +131,15 @@ export function sampleApi(): Api & { calls: string[] } {
     approve: async (role, requestId, ok) => {
       calls.push(`approve ${role} ${requestId} ${ok}`);
     },
+    setPaused: async (role, paused) => {
+      calls.push(`${paused ? "pause" : "resume"} ${role ?? "all"}`);
+    },
+    setupCheck: async () => {
+      calls.push("setup");
+      return [
+        { runtime: "claude", installed: true, version: "2.1.320 (Claude Code)", logged_in: true, detail: null, fix: null },
+        { runtime: "codex", installed: true, version: "codex-cli 0.175.0", logged_in: false, detail: "Not logged in", fix: "codex login" },
+      ];
+    },
   };
 }

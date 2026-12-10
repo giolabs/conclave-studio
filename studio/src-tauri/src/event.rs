@@ -3,8 +3,9 @@
 
 use serde::{Deserialize, Serialize};
 
-/// Bump when a variant or field changes meaning. Readers skip envelopes with a newer version.
-pub const BOT_EVENT_VERSION: u32 = 1;
+/// Bump when a variant is added, or a variant or field changes meaning. Readers skip envelopes
+/// with a newer version. v2 added `Paused` and `Resumed`.
+pub const BOT_EVENT_VERSION: u32 = 2;
 
 /// What a bot run reports, whatever runtime it runs on.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -28,6 +29,10 @@ pub enum BotEvent {
     PermissionDenied { tool: String, detail: String },
     /// The turn ended. `ok` is false when the runtime reported an error.
     TurnCompleted { ok: bool, summary: String, duration_ms: Option<u64>, cost_usd: Option<f64> },
+    /// The PO paused the run: its processes are suspended, nothing is lost.
+    Paused,
+    /// The PO resumed a paused run.
+    Resumed,
     /// Output the adapter does not understand. Studio warns instead of crashing (ADR-0003).
     Warning { message: String },
 }

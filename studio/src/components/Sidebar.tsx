@@ -1,7 +1,7 @@
-import { ChevronDown, FileText, FolderGit2, GitBranch, Inbox, Kanban, PanelLeft, Timer, Workflow } from "lucide-react";
+import { ChevronDown, FileText, FolderGit2, GitBranch, Inbox, Kanban, PanelLeft, Pause, Play, Timer, Workflow } from "lucide-react";
 import type { ReactNode } from "react";
-import { ROLES, STATUS_LABELS, TEAM } from "../lib/format";
-import type { Bots } from "../lib/bots";
+import { ROLES, TEAM } from "../lib/format";
+import { type Bots, statusLabel } from "../lib/bots";
 import type { BotStatus, Role } from "../lib/types";
 import { Avatar } from "./Avatar";
 
@@ -39,9 +39,14 @@ interface SidebarProps {
   /** The bot whose detail is open. */
   bot?: Role | null;
   onOpenBot?: (role: Role) => void;
+  /** Pause or resume every running bot. */
+  onPauseAll?: (paused: boolean) => void;
 }
 
-export function Sidebar({ repo, path, inbox, bots, screen, onNavigate, bot = null, onOpenBot }: SidebarProps) {
+export function Sidebar({ repo, path, inbox, bots, screen, onNavigate, bot = null, onOpenBot, onPauseAll }: SidebarProps) {
+  const live = Object.values(bots);
+  const active = live.filter((b) => b && ["thinking", "working", "waiting_for_po"].includes(b.status)).length;
+  const paused = live.filter((b) => b?.status === "paused").length;
   return (
     <aside className="flex w-60 shrink-0 flex-col border-r border-line bg-sidebar" data-tauri-drag-region>
       <div className="flex h-[52px] items-center justify-end px-[18px] text-ink-3" data-tauri-drag-region>
@@ -60,12 +65,19 @@ export function Sidebar({ repo, path, inbox, bots, screen, onNavigate, bot = nul
         <NavItem icon={<FileText size={14} />} label="Documents" />
         <NavItem icon={<Timer size={14} />} label="Sprints" />
       </nav>
-      <div className="px-4 pt-[22px] pb-1.5 text-[11px] font-semibold text-ink-3">Team</div>
+      <div className="flex items-center px-4 pt-[22px] pb-1.5 text-[11px] font-semibold text-ink-3">
+        <span className="flex-1">Team</span>
+        {onPauseAll && active + paused > 0 && (
+          <button onClick={() => onPauseAll(active > 0)} className="flex items-center gap-1 rounded px-1 font-medium text-ink-2 hover:bg-hover hover:text-ink">
+            {active > 0 ? <Pause size={10} /> : <Play size={10} />} {active > 0 ? "Pause all" : "Resume all"}
+          </button>
+        )}
+      </div>
       <ul className="flex flex-col gap-px px-2" aria-label="Team">
         {TEAM.map((role) => {
           const live = bots[role];
           const status = live?.status ?? "idle";
-          const label = role === "po" ? "Human" : (live?.action ?? STATUS_LABELS[status]);
+          const label = role === "po" ? "Human" : statusLabel(live);
           return (
             <li key={role}>
               <button

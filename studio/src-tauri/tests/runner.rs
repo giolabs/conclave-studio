@@ -100,3 +100,30 @@ fn runner_stop_ends_the_run_as_failed() {
     let events: Vec<BotEvent> = rx.iter().map(|e| e.event).collect();
     assert_eq!(completed(&events), [(false, "stopped by the PO".to_string())]);
 }
+
+/// The fake prints a line every 50 ms; paused, it prints nothing.
+#[test]
+fn runner_pause_suspends_the_processes_and_resume_continues() {
+    let (tx, rx) = channel::<Envelope>();
+    let script = "i=0; while [ $i -lt 400 ]; do echo \"{\\\"type\\\":\\\"tick\\\"}\"; i=$((i+1)); sleep 0.05; done";
+    let run = runner::start(fake(Runtime::Claude, script.into()), move |e| tx.send(e).expect("test receiver alive"));
+    rx.recv_timeout(Duration::from_secs(5)).expect("the fake is printing");
+
+    run.pause().unwrap();
+    let until_paused: Vec<BotEvent> = rx.iter().map(|e| e.event).take_while(|e| *e != BotEvent::Paused).collect();
+    assert!(until_paused.iter().all(|e| matches!(e, BotEvent::Warning { .. })));
+    // A line already in the pipe may still arrive; after that, silence.
+    std::thread::sleep(Duration::from_millis(200));
+    while rx.try_recv().is_ok() {}
+    assert!(rx.recv_timeout(Duration::from_millis(400)).is_err(), "a paused run must not print");
+
+    run.resume().unwrap();
+    assert_eq!(rx.recv_timeout(Duration::from_secs(5)).unwrap().event, BotEvent::Resumed);
+    rx.recv_timeout(Duration::from_secs(5)).expect("the fake prints again");
+
+    run.pause().unwrap();
+    run.stop().unwrap();
+    run.join();
+    let rest: Vec<BotEvent> = rx.iter().map(|e| e.event).collect();
+    assert_eq!(completed(&rest), [(false, "stopped by the PO".to_string())]);
+}

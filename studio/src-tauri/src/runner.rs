@@ -77,6 +77,8 @@ enum Input {
     Eof,
     Approve { request_id: String, approve: bool },
     Asked(Asked),
+    Pause,
+    Resume,
     Stop,
 }
 
@@ -90,6 +92,15 @@ impl RunHandle {
     /// Pass the PO's decision on an approval request to the runtime.
     pub fn approve(&self, request_id: &str, approve: bool) -> Result<()> {
         self.tx.send(Input::Approve { request_id: request_id.to_string(), approve }).context("the run has ended")
+    }
+
+    /// Suspend the run's processes until [`RunHandle::resume`]. Nothing is lost.
+    pub fn pause(&self) -> Result<()> {
+        self.tx.send(Input::Pause).context("the run has ended")
+    }
+
+    pub fn resume(&self) -> Result<()> {
+        self.tx.send(Input::Resume).context("the run has ended")
     }
 
     /// Stop the run. It ends with a failed `TurnCompleted` saying it was stopped.
@@ -125,11 +136,14 @@ struct Run<F> {
     thread_id: Option<String>,
     /// Claude permission requests waiting for the PO, by request id.
     pending: HashMap<String, Sender<bool>>,
+    /// The CLI's process id, which is also its process group.
+    pid: Option<u32>,
+    paused: bool,
 }
 
 impl<F: FnMut(Envelope)> Run<F> {
     fn new(spec: RunSpec, emit: F) -> Self {
-        Run { spec, emit, completed: false, codex: CodexAdapter::new(), thread_id: None, pending: HashMap::new() }
+        Run { spec, emit, completed: false, codex: CodexAdapter::new(), thread_id: None, pending: HashMap::new(), pid: None, paused: false }
     }
 
     fn send(&mut self, event: BotEvent) {
@@ -154,17 +168,19 @@ impl<F: FnMut(Envelope)> Run<F> {
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => return self.fail(format!("{name} CLI not found")),
             Err(e) => return self.fail(format!("cannot start {name}: {e}")),
         };
+        self.pid = Some(child.id());
         let stderr = read_stderr(&mut child);
         read_stdout(&mut child, lines);
         let mut stdin = child.stdin.take();
         let outcome = self.pump(&mut stdin, &rx);
         drop(stdin);
         if outcome.is_err() || !self.completed {
-            // Kill only a child that may still be running; an exited one has nothing to stop.
-            if let Err(e) = child.kill()
-                && e.kind() != std::io::ErrorKind::InvalidInput
+            // The whole group, so tools the CLI started go with it. A group that already
+            // exited has nothing to stop, and `kill` then fails with "no such process".
+            if let Err(e) = signal_group(child.id(), "KILL")
+                && matches!(child.try_wait(), Ok(None))
             {
-                self.send(BotEvent::Warning { message: format!("cannot stop {name}: {e}") });
+                self.send(BotEvent::Warning { message: format!("cannot stop {name}: {e:#}") });
             }
         }
         let status = child.wait();
@@ -198,6 +214,8 @@ impl<F: FnMut(Envelope)> Run<F> {
                 Input::Line(line) => self.line(&line, stdin)?,
                 Input::Approve { request_id, approve } => self.answer(stdin, &request_id, approve)?,
                 Input::Asked(asked) => self.asked(asked),
+                Input::Pause => self.set_paused(true)?,
+                Input::Resume => self.set_paused(false)?,
                 Input::Stop => bail!("stopped by the PO"),
                 Input::Eof => return Ok(()),
             }
@@ -205,6 +223,18 @@ impl<F: FnMut(Envelope)> Run<F> {
                 *stdin = None;
             }
         }
+        Ok(())
+    }
+
+    /// Suspend or continue every process of the run (SIGSTOP / SIGCONT to its group).
+    fn set_paused(&mut self, paused: bool) -> Result<()> {
+        let Some(pid) = self.pid else { return Ok(()) };
+        if self.paused == paused {
+            return Ok(());
+        }
+        signal_group(pid, if paused { "STOP" } else { "CONT" })?;
+        self.paused = paused;
+        self.send(if paused { BotEvent::Paused } else { BotEvent::Resumed });
         Ok(())
     }
 
@@ -328,12 +358,29 @@ pub fn login_shell_path(shell: &str) -> Result<String> {
     Ok(path.trim().to_string())
 }
 
-fn spawn(spec: &RunSpec) -> std::io::Result<Child> {
-    let mut cmd = Command::new(&spec.program);
+/// A command that finds `program` the way bot runs do (the login shell's PATH when set).
+pub fn command(program: &Path) -> Command {
+    let mut cmd = Command::new(program);
     if let Some(path) = SEARCH_PATH.get() {
         cmd.env("PATH", path);
     }
+    cmd
+}
+
+fn spawn(spec: &RunSpec) -> std::io::Result<Child> {
+    let mut cmd = command(&spec.program);
+    // Its own process group, so pause and stop reach the tools the CLI starts.
+    std::os::unix::process::CommandExt::process_group(&mut cmd, 0);
     cmd.args(&spec.args).current_dir(&spec.cwd).stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped()).spawn()
+}
+
+/// Send `signal` to the process group led by `pid`, with the system's `kill`.
+fn signal_group(pid: u32, signal: &str) -> Result<()> {
+    let out = Command::new("kill").args([format!("-{signal}"), "--".to_string(), format!("-{pid}")]).output().context("run kill")?;
+    if !out.status.success() {
+        bail!("kill -{signal}: {}", String::from_utf8_lossy(&out.stderr).trim());
+    }
+    Ok(())
 }
 
 fn write_line(stdin: &mut Option<ChildStdin>, line: &str) -> Result<()> {

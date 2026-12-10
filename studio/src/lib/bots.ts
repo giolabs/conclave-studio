@@ -1,5 +1,6 @@
 // Live bot state from the `BotEvent` stream (R-0003-4). The UI never knows which runtime
 // produced an event: it reads the same envelope for Claude Code and Codex.
+import { STATUS_LABELS } from "./format";
 import type { BotStatus, Role } from "./types";
 
 export type Action =
@@ -19,10 +20,12 @@ export type BotEvent =
   | { type: "approval_requested"; request_id: string; action: Action; reason: string | null }
   | { type: "permission_denied"; tool: string; detail: string }
   | { type: "turn_completed"; ok: boolean; summary: string; duration_ms: number | null; cost_usd: number | null }
+  | { type: "paused" }
+  | { type: "resumed" }
   | { type: "warning"; message: string };
 
 /** Must match BOT_EVENT_VERSION in studio/src-tauri/src/event.rs. */
-export const BOT_EVENT_VERSION = 1;
+export const BOT_EVENT_VERSION = 2;
 
 export interface Envelope {
   v: number;
@@ -40,6 +43,8 @@ export interface BotLive {
   lastText: string | null;
   /** An approval the runtime waits for, answered in Bot detail. */
   approval: { requestId: string; action: string } | null;
+  /** While paused: the status to go back to on resume. */
+  before?: BotStatus;
 }
 
 export type Bots = Partial<Record<Role, BotLive>>;
@@ -83,6 +88,10 @@ function next(bot: BotLive, e: BotEvent): BotLive {
       return { ...bot, status: "waiting_for_po", action: `asks to ${describe(e.action)}`, approval: { requestId: e.request_id, action: describe(e.action) } };
     case "turn_completed":
       return { ...bot, status: e.ok ? "idle" : "blocked", action: e.ok ? null : e.summary, streaming: "", approval: null };
+    case "paused":
+      return bot.status === "paused" ? bot : { ...bot, status: "paused", before: bot.status };
+    case "resumed":
+      return { ...bot, status: bot.before ?? "working", before: undefined };
     case "permission_denied":
     case "warning":
       return bot;
@@ -97,4 +106,10 @@ export function reduce(bots: Bots, env: Envelope): Bots {
 
 export function statuses(bots: Bots): Partial<Record<Role, BotStatus>> {
   return Object.fromEntries(Object.entries(bots).map(([role, b]) => [role, b.status]));
+}
+
+/** What the UI says next to a bot: its action, or its status when there is none or it is paused. */
+export function statusLabel(live: BotLive | undefined): string {
+  if (!live) return STATUS_LABELS.idle;
+  return live.status === "paused" ? STATUS_LABELS.paused : (live.action ?? STATUS_LABELS[live.status]);
 }

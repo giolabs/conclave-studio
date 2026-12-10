@@ -4,6 +4,7 @@ import type { Role } from "../lib/types";
 const DOT: Record<string, string> = {
   thinking: "var(--st-blue)",
   working: "var(--st-blue)",
+  paused: "var(--st-idle)",
   blocked: "var(--st-red)",
   waiting_for_po: "var(--st-needs-po)",
   idle: "var(--st-idle)",

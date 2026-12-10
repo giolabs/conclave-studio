@@ -14,5 +14,6 @@ pub mod event;
 pub mod inbox;
 pub mod pipeline;
 pub mod runner;
+pub mod setup;
 pub mod team;
 pub mod worktree;

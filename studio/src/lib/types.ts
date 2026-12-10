@@ -37,7 +37,7 @@ export interface Board {
 }
 
 /** What a bot is doing, shown next to its avatar. Filled by bot runs (SPEC-0004 task 10). */
-export type BotStatus = "idle" | "thinking" | "working" | "blocked" | "waiting_for_po";
+export type BotStatus = "idle" | "thinking" | "working" | "paused" | "blocked" | "waiting_for_po";
 
 export interface Opt {
   key: string;
@@ -107,6 +107,16 @@ export interface BotDef {
   instructions: string;
   path: string;
   customized: boolean;
+}
+
+/** Whether a runtime's CLI is installed and signed in (the setup screen). */
+export interface RuntimeCheck {
+  runtime: Runtime;
+  installed: boolean;
+  version: string | null;
+  logged_in: boolean;
+  detail: string | null;
+  fix: string | null;
 }
 
 /** A coding bot's worktree for one task (R-0003-7). */
