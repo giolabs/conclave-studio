@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { ActivityFeed } from "./components/ActivityFeed";
 import { BoardView } from "./components/BoardView";
+import { BotScreen } from "./components/BotScreen";
 import { DocumentScreen } from "./components/DocumentScreen";
 import { FlowScreen } from "./components/FlowScreen";
 import { InboxScreen } from "./components/InboxScreen";
@@ -12,7 +13,7 @@ import * as backend from "./lib/backend";
 import { type Bots, reduce } from "./lib/bots";
 import { sampleApi } from "./lib/sampleApi";
 import { SAMPLE_BOARD, SAMPLE_NOW } from "./lib/sample";
-import type { Board } from "./lib/types";
+import type { Board, Role } from "./lib/types";
 
 interface Opened {
   path: string;
@@ -49,7 +50,7 @@ function useRepo() {
   return { opened, error, pick };
 }
 
-type View = { screen: Screen } | { document: string };
+type View = { screen: Screen } | { document: string } | { bot: Role };
 
 const api = backend.inTauri() ? tauriApi : sampleApi();
 
@@ -81,8 +82,19 @@ export default function App() {
   return (
     <ApiContext.Provider value={api}>
       <div className="flex h-full">
-        <Sidebar repo={repo} path={opened.path} inbox={inbox} bots={bots} screen={"screen" in view ? view.screen : null} onNavigate={(screen) => setView({ screen })} />
-        {"document" in view ? (
+        <Sidebar
+          repo={repo}
+          path={opened.path}
+          inbox={inbox}
+          bots={bots}
+          screen={"screen" in view ? view.screen : null}
+          onNavigate={(screen) => setView({ screen })}
+          bot={"bot" in view ? view.bot : null}
+          onOpenBot={(bot) => setView({ bot })}
+        />
+        {"bot" in view ? (
+          <BotScreen key={view.bot} role={view.bot} live={bots[view.bot]} cards={opened.board.cards} activity={opened.board.activity} now={now} />
+        ) : "document" in view ? (
           <DocumentScreen key={view.document} id={view.document} />
         ) : view.screen === "inbox" ? (
           <InboxScreen now={now} onOpen={open} />
@@ -90,7 +102,7 @@ export default function App() {
           <FlowScreen activity={opened.board.activity} bots={bots} now={now} repo={repo} />
         ) : (
           <main className="flex min-w-0 flex-1 flex-col">
-            <Toolbar title="Team board" breadcrumb={repo} />
+            <Toolbar title="Team board" breadcrumb={repo} onNewIdea={() => document.getElementById("composer")?.focus()} />
             {error && (
               <p role="alert" className="border-b border-line bg-bad-soft px-6 py-1.5 text-xs text-bad">
                 {error}
@@ -98,7 +110,7 @@ export default function App() {
             )}
             <div className="flex min-h-0 flex-1">
               <BoardView cards={opened.board.cards} onOpen={open} />
-              <ActivityFeed activity={opened.board.activity} now={now} bots={bots} />
+              <ActivityFeed activity={opened.board.activity} now={now} bots={bots} onSend={(text) => api.runBot("pm", text)} />
             </div>
           </main>
         )}

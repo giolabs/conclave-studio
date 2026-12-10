@@ -1,6 +1,6 @@
 import { Plus, Search } from "lucide-react";
 
-export function Toolbar({ title, breadcrumb }: { title: string; breadcrumb: string }) {
+export function Toolbar({ title, breadcrumb, onNewIdea }: { title: string; breadcrumb: string; onNewIdea?: () => void }) {
   return (
     <header className="flex h-[52px] shrink-0 items-center gap-2.5 border-b border-line bg-toolbar px-6" data-tauri-drag-region>
       <h1 className="text-sm font-semibold text-ink">{title}</h1>
@@ -12,7 +12,7 @@ export function Toolbar({ title, breadcrumb }: { title: string; breadcrumb: stri
           <span className="flex-1">Search</span>
           <span className="text-[10.5px]">⌘K</span>
         </div>
-        <button disabled className="flex h-7 items-center gap-1.5 rounded-[9px] bg-accent px-[11px] text-[12.5px] font-semibold text-on-accent disabled:opacity-60" title="The PM bot writes ideas once bot runs land">
+        <button onClick={onNewIdea} disabled={!onNewIdea} className="flex h-7 items-center gap-1.5 rounded-[9px] bg-accent px-[11px] text-[12.5px] font-semibold text-on-accent disabled:opacity-60" title="Tell the PM bot your idea">
           <Plus size={13} />
           New idea
         </button>

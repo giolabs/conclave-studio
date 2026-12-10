@@ -1,4 +1,5 @@
 import { CornerDownLeft } from "lucide-react";
+import { useState } from "react";
 import type { Bots } from "../lib/bots";
 import { ROLES, activityVerb, ago } from "../lib/format";
 import { useReducedMotion } from "../lib/motion";
@@ -48,7 +49,36 @@ function liveItems(bots: Bots, reduced: boolean): { role: Role; text: string; st
     .filter((i) => i.text);
 }
 
-export function ActivityFeed({ activity, now, bots = {} }: { activity: Activity[]; now: number; bots?: Bots }) {
+/** The PO's words to the PM bot, which writes them up as an idea. */
+function Composer({ onSend }: { onSend?: (text: string) => Promise<void> }) {
+  const [text, setText] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const send = () => {
+    const t = text.trim();
+    if (!t || !onSend) return;
+    onSend(t).then(() => setText(""), (e: unknown) => setError(String(e)));
+  };
+  return (
+    <div className="border-t border-line px-4 py-3">
+      {error && <p role="alert" className="pb-1.5 text-[11px] text-bad">{error}</p>}
+      <label className="flex h-8 items-center gap-2 rounded-[10px] border border-line bg-subtle px-2.5 text-[12.5px] text-ink-3 focus-within:border-accent">
+        <input
+          id="composer"
+          aria-label="Message to the PM bot"
+          disabled={!onSend}
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+          onKeyDown={(e) => e.key === "Enter" && send()}
+          className="min-w-0 flex-1 bg-transparent text-ink outline-none placeholder:text-ink-3"
+          placeholder="Tell the team what to do next…"
+        />
+        <CornerDownLeft size={13} />
+      </label>
+    </div>
+  );
+}
+
+export function ActivityFeed({ activity, now, bots = {}, onSend }: { activity: Activity[]; now: number; bots?: Bots; onSend?: (text: string) => Promise<void> }) {
   const reduced = useReducedMotion();
   const live = liveItems(bots, reduced);
   return (
@@ -75,12 +105,7 @@ export function ActivityFeed({ activity, now, bots = {} }: { activity: Activity[
         </ul>
       )}
       <div className="flex-1" />
-      <div className="border-t border-line px-4 py-3">
-        <label className="flex h-8 items-center gap-2 rounded-[10px] border border-line bg-subtle px-2.5 text-[12.5px] text-ink-3" title="The PM bot takes requests once bot runs land">
-          <input disabled className="min-w-0 flex-1 bg-transparent outline-none placeholder:text-ink-3" placeholder="Tell the team what to do next…" />
-          <CornerDownLeft size={13} />
-        </label>
-      </div>
+      <Composer onSend={onSend} />
     </aside>
   );
 }

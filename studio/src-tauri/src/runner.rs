@@ -1,0 +1,313 @@
+//! Bot runs: one child process of the user's own agent CLI per run (ADR-0003), its stdout
+//! mapped into `BotEvent` envelopes by the runtime's adapter.
+//!
+//! A run is one turn. It ends with exactly one `TurnCompleted`: the runtime's own, or one with
+//! `ok: false` and the reason when the CLI is missing, exits early or is stopped (BR-6).
+
+use crate::claude_adapter;
+use crate::codex_adapter::{self, CodexAdapter};
+use crate::event::{Action, BotEvent, Envelope};
+use crate::pipeline::Role;
+use crate::team::{self, BotDef, Runtime};
+use anyhow::{Context, Result, bail};
+use serde_json::{Value, json};
+use std::io::{BufRead, BufReader, Read, Write};
+use std::path::{Path, PathBuf};
+use std::process::{Child, ChildStdin, Command, Stdio};
+use std::sync::mpsc::{Receiver, Sender, channel};
+use std::thread::JoinHandle;
+
+/// Bytes of stderr kept for the failure message.
+const STDERR_TAIL: usize = 600;
+
+/// How long a finished run waits for the rest of stderr.
+const STDERR_WAIT: std::time::Duration = std::time::Duration::from_secs(1);
+
+/// Everything needed to start one run.
+#[derive(Debug, Clone)]
+pub struct RunSpec {
+    pub bot: Role,
+    pub runtime: Runtime,
+    pub program: PathBuf,
+    pub args: Vec<String>,
+    pub cwd: PathBuf,
+    pub prompt: String,
+    /// `thread/start` params for Codex.
+    pub thread: Value,
+}
+
+/// The run for a bot's definition in `cwd` (its worktree when it writes code).
+pub fn spec_for(def: &BotDef, cwd: &Path, prompt: &str) -> RunSpec {
+    let mut args: Vec<String> = match def.runtime {
+        Runtime::Claude => claude_adapter::ARGS.iter().map(|s| s.to_string()).collect(),
+        Runtime::Codex => codex_adapter::ARGS.iter().map(|s| s.to_string()).collect(),
+    };
+    if def.runtime == Runtime::Claude {
+        args.extend(team::claude_args(def));
+    }
+    RunSpec {
+        bot: def.role,
+        runtime: def.runtime,
+        program: PathBuf::from(def.runtime.program()),
+        args,
+        cwd: cwd.to_path_buf(),
+        prompt: prompt.to_string(),
+        thread: team::codex_thread_params(def, &cwd.to_string_lossy()),
+    }
+}
+
+enum Input {
+    Line(String),
+    Eof,
+    Approve { request_id: String, approve: bool },
+    Stop,
+}
+
+/// A running bot. Dropping the handle does not stop the run; call [`RunHandle::stop`].
+pub struct RunHandle {
+    tx: Sender<Input>,
+    thread: JoinHandle<()>,
+}
+
+impl RunHandle {
+    /// Pass the PO's decision on an approval request to the runtime.
+    pub fn approve(&self, request_id: &str, approve: bool) -> Result<()> {
+        self.tx.send(Input::Approve { request_id: request_id.to_string(), approve }).context("the run has ended")
+    }
+
+    /// Stop the run. It ends with a failed `TurnCompleted` saying it was stopped.
+    pub fn stop(&self) -> Result<()> {
+        self.tx.send(Input::Stop).context("the run has ended")
+    }
+
+    pub fn is_finished(&self) -> bool {
+        self.thread.is_finished()
+    }
+
+    /// Wait until the run has ended and its last event was emitted.
+    pub fn join(self) {
+        if let Err(panic) = self.thread.join() {
+            std::panic::resume_unwind(panic);
+        }
+    }
+}
+
+/// Start a run on its own thread. Every event goes to `emit`, wrapped for `spec.bot`.
+pub fn start(spec: RunSpec, emit: impl FnMut(Envelope) + Send + 'static) -> RunHandle {
+    let (tx, rx) = channel();
+    let lines = tx.clone();
+    let thread = std::thread::spawn(move || Run::new(spec, emit).drive(lines, rx));
+    RunHandle { tx, thread }
+}
+
+struct Run<F> {
+    spec: RunSpec,
+    emit: F,
+    completed: bool,
+    codex: CodexAdapter,
+    thread_id: Option<String>,
+}
+
+impl<F: FnMut(Envelope)> Run<F> {
+    fn new(spec: RunSpec, emit: F) -> Self {
+        Run { spec, emit, completed: false, codex: CodexAdapter::new(), thread_id: None }
+    }
+
+    fn send(&mut self, event: BotEvent) {
+        self.completed |= matches!(event, BotEvent::TurnCompleted { .. });
+        (self.emit)(Envelope::new(&team::key(self.spec.bot), event));
+    }
+
+    fn fail(&mut self, summary: String) {
+        if !self.completed {
+            self.send(BotEvent::TurnCompleted { ok: false, summary, duration_ms: None, cost_usd: None });
+        }
+    }
+
+    fn drive(mut self, lines: Sender<Input>, rx: Receiver<Input>) {
+        let name = self.spec.program.display().to_string();
+        let mut child = match spawn(&self.spec) {
+            Ok(child) => child,
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => return self.fail(format!("{name} CLI not found")),
+            Err(e) => return self.fail(format!("cannot start {name}: {e}")),
+        };
+        let stderr = read_stderr(&mut child);
+        read_stdout(&mut child, lines);
+        let mut stdin = child.stdin.take();
+        let outcome = self.pump(&mut stdin, &rx);
+        drop(stdin);
+        if outcome.is_err() || !self.completed {
+            // Kill only a child that may still be running; an exited one has nothing to stop.
+            if let Err(e) = child.kill()
+                && e.kind() != std::io::ErrorKind::InvalidInput
+            {
+                self.send(BotEvent::Warning { message: format!("cannot stop {name}: {e}") });
+            }
+        }
+        let status = child.wait();
+        // A grandchild may keep stderr open after the CLI is gone: don't wait for it forever.
+        let err = stderr.recv_timeout(STDERR_WAIT).unwrap_or_default();
+        match (outcome, status) {
+            (Err(e), _) => self.fail(format!("{e:#}{}", tail_note(&err))),
+            (Ok(()), Ok(s)) => self.fail(format!("{name} exited ({s}) before the turn completed{}", tail_note(&err))),
+            (Ok(()), Err(e)) => self.fail(format!("{name}: {e}")),
+        }
+    }
+
+    /// Feed the runtime and map its output until the turn completes or the output ends.
+    fn pump(&mut self, stdin: &mut Option<ChildStdin>, rx: &Receiver<Input>) -> Result<()> {
+        self.begin(stdin)?;
+        for input in rx {
+            match input {
+                Input::Line(line) => self.line(&line, stdin)?,
+                Input::Approve { request_id, approve } => self.answer(stdin, &request_id, approve)?,
+                Input::Stop => bail!("stopped by the PO"),
+                Input::Eof => return Ok(()),
+            }
+            if self.completed {
+                *stdin = None;
+            }
+        }
+        Ok(())
+    }
+
+    fn begin(&mut self, stdin: &mut Option<ChildStdin>) -> Result<()> {
+        match self.spec.runtime {
+            Runtime::Claude => {
+                write_line(stdin, &claude_adapter::user_message(&self.spec.prompt))?;
+                // One turn per run: closing stdin lets `claude -p` exit after its result.
+                *stdin = None;
+                Ok(())
+            }
+            Runtime::Codex => write_line(stdin, &codex_adapter::initialize(1, env!("CARGO_PKG_VERSION"))),
+        }
+    }
+
+    fn line(&mut self, line: &str, stdin: &mut Option<ChildStdin>) -> Result<()> {
+        let events = match self.spec.runtime {
+            Runtime::Claude => claude_adapter::map_line(line),
+            Runtime::Codex => {
+                self.handshake(line, stdin)?;
+                self.codex.map_line(line)
+            }
+        };
+        for event in events {
+            self.event(event, stdin)?;
+        }
+        Ok(())
+    }
+
+    /// Codex: `initialize` → `initialized` + `thread/start` → `turn/start` with the prompt.
+    fn handshake(&mut self, line: &str, stdin: &mut Option<ChildStdin>) -> Result<()> {
+        let Ok(msg) = serde_json::from_str::<Value>(line) else { return Ok(()) };
+        if msg.get("method").is_some() {
+            return Ok(());
+        }
+        if let Some(err) = msg.get("error") {
+            bail!("codex refused request {}: {}", msg["id"], err["message"].as_str().unwrap_or("unknown error"));
+        }
+        match msg["id"].as_u64() {
+            Some(1) => {
+                write_line(stdin, &codex_adapter::initialized())?;
+                write_line(stdin, &json!({"id": 2, "method": "thread/start", "params": self.spec.thread}).to_string())
+            }
+            Some(2) => {
+                let id = msg["result"]["thread"]["id"].as_str().context("thread/start answered without a thread id")?.to_string();
+                write_line(stdin, &codex_adapter::turn_start(3, &id, &self.spec.prompt))?;
+                self.thread_id = Some(id);
+                Ok(())
+            }
+            _ => Ok(()),
+        }
+    }
+
+    /// Emit one event. A request to run `conclave accept` is declined at once (BR-1).
+    fn event(&mut self, event: BotEvent, stdin: &mut Option<ChildStdin>) -> Result<()> {
+        if let BotEvent::ApprovalRequested { request_id, action: Action::Command { command }, .. } = &event
+            && is_accept(command)
+        {
+            write_line(stdin, &codex_adapter::approval_response(request_id, false))?;
+            self.send(BotEvent::PermissionDenied { tool: "conclave accept".into(), detail: format!("only the PO accepts: `{command}` was declined") });
+            return Ok(());
+        }
+        self.send(event);
+        Ok(())
+    }
+
+    fn answer(&mut self, stdin: &mut Option<ChildStdin>, request_id: &str, approve: bool) -> Result<()> {
+        if self.spec.runtime == Runtime::Claude {
+            self.send(BotEvent::Warning { message: "Claude Code runs don't take approvals from Studio".into() });
+            return Ok(());
+        }
+        write_line(stdin, &codex_adapter::approval_response(request_id, approve))
+    }
+}
+
+/// True for `conclave accept ...`, also behind a path or a shell (`bash -lc "conclave accept"`).
+fn is_accept(command: &str) -> bool {
+    let words: Vec<&str> = command.split(|c: char| c.is_whitespace() || c == '"' || c == '\'').filter(|w| !w.is_empty()).collect();
+    words.windows(2).any(|w| (w[0] == "conclave" || w[0].ends_with("/conclave")) && w[1] == "accept")
+}
+
+fn tail_note(stderr: &str) -> String {
+    let t = stderr.trim();
+    if t.is_empty() { String::new() } else { format!(": {t}") }
+}
+
+fn spawn(spec: &RunSpec) -> std::io::Result<Child> {
+    Command::new(&spec.program).args(&spec.args).current_dir(&spec.cwd).stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped()).spawn()
+}
+
+fn write_line(stdin: &mut Option<ChildStdin>, line: &str) -> Result<()> {
+    let pipe = stdin.as_mut().context("the runtime's stdin is already closed")?;
+    writeln!(pipe, "{line}").and_then(|_| pipe.flush()).context("write to the runtime")
+}
+
+fn read_stdout(child: &mut Child, tx: Sender<Input>) {
+    let Some(out) = child.stdout.take() else { return };
+    std::thread::spawn(move || {
+        for line in BufReader::new(out).lines() {
+            let input = match line {
+                Ok(l) => Input::Line(l),
+                Err(e) => Input::Line(json!({"type": "studio_read_error", "message": e.to_string()}).to_string()),
+            };
+            if tx.send(input).is_err() {
+                return;
+            }
+        }
+        // The run may have ended already; then nobody waits for EOF.
+        let _ignored_when_run_ended = tx.send(Input::Eof);
+    });
+}
+
+fn read_stderr(child: &mut Child) -> Receiver<String> {
+    let err = child.stderr.take();
+    let (tx, rx) = channel();
+    std::thread::spawn(move || {
+        let mut text = String::new();
+        if let Some(mut e) = err
+            && let Err(io) = e.read_to_string(&mut text)
+        {
+            text.push_str(&format!("\n(stderr unreadable: {io})"));
+        }
+        let start = text.len().saturating_sub(STDERR_TAIL);
+        let start = (start..text.len()).find(|i| text.is_char_boundary(*i)).unwrap_or(text.len());
+        // Nobody listens once the run gave up waiting; the tail is then not needed.
+        let _unused_after_timeout = tx.send(text[start..].to_string());
+    });
+    rx
+}
+
+#[cfg(test)]
+mod tests {
+    use super::is_accept;
+
+    #[test]
+    fn runner_spots_conclave_accept_in_any_shell_form() {
+        assert!(is_accept("conclave accept ADR-0005"));
+        assert!(is_accept("bash -lc \"conclave accept ADR-0005\""));
+        assert!(is_accept("/usr/local/bin/conclave accept SPEC-0001"));
+        assert!(!is_accept("conclave check ADR-0005"));
+        assert!(!is_accept("echo accept"));
+    }
+}
