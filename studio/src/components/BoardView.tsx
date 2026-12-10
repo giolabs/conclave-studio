@@ -6,7 +6,7 @@ import type { BoardCard, Stage } from "../lib/types";
 import { STAGES } from "../lib/types";
 import { Avatar } from "./Avatar";
 import type { Bots } from "../lib/bots";
-import type { BotStatus } from "../lib/types";
+import type { BotStatus, DocRow } from "../lib/types";
 import { Pill } from "./ui";
 
 
@@ -82,7 +82,27 @@ function Column({ stage, cards, onOpen, reduced, bots }: { stage: Stage; cards: 
 }
 
 /** The row above the columns: how much is done, and what needs attention. */
-export function Summary({ cards, bots = {} }: { cards: BoardCard[]; bots?: Bots }) {
+const DAY_MS = 86_400_000;
+
+/** "Day 4 of 12" for a sprint with both dates, counting the first and the last day. */
+export function sprintDay(sprint: DocRow, now: number): string | null {
+  const start = Date.parse(sprint.start ?? "");
+  const end = Date.parse(sprint.end ?? "");
+  if (Number.isNaN(start) || Number.isNaN(end) || end < start) return null;
+  const total = Math.round((end - start) / DAY_MS) + 1;
+  const day = Math.min(total, Math.max(1, Math.floor((now - start) / DAY_MS) + 1));
+  return `Day ${day} of ${total}`;
+}
+
+interface SummaryProps {
+  cards: BoardCard[];
+  bots?: Bots;
+  /** The active sprint, named on the left when there is one. */
+  sprint?: DocRow;
+  now?: number;
+}
+
+export function Summary({ cards, bots = {}, sprint, now = Date.now() }: SummaryProps) {
   const needYou = cards.filter((c) => c.needs_you).length;
   const inProgress = cards.filter((c) => c.stage === "code" || c.stage === "review").length;
   const blocked = Object.values(bots).filter((b) => b?.status === "blocked").length;
@@ -90,7 +110,9 @@ export function Summary({ cards, bots = {} }: { cards: BoardCard[]; bots?: Bots 
   const share = cards.length ? Math.round((done / cards.length) * 100) : 0;
   return (
     <div className="flex h-11 shrink-0 items-center gap-2.5 px-6 text-xs">
-      <span className="font-semibold text-ink">{cards.length} cards</span>
+      {sprint && <span className="font-semibold text-ink">{sprint.title}</span>}
+      {sprint && sprintDay(sprint, now) && <span className="text-ink-2">{sprintDay(sprint, now)}</span>}
+      <span className={sprint ? "text-ink-2" : "font-semibold text-ink"}>{cards.length} cards</span>
       <span className="text-ink-2">{done} done</span>
       <span role="progressbar" aria-label="Done" aria-valuenow={share} aria-valuemin={0} aria-valuemax={100} className="h-1 w-[120px] overflow-hidden rounded-full bg-hover">
         <span className="block h-full rounded-full bg-accent" style={{ width: `${share}%` }} />
@@ -103,15 +125,63 @@ export function Summary({ cards, bots = {} }: { cards: BoardCard[]; bots?: Bots 
   );
 }
 
-export function BoardView({ cards, onOpen, bots = {} }: { cards: BoardCard[]; onOpen?: (id: string) => void; bots?: Bots }) {
+/** The same cards as one table, for when the PO wants to scan instead of see the flow. */
+function ListView({ cards, onOpen }: { cards: BoardCard[]; onOpen?: (id: string) => void }) {
+  const th = "h-[34px] font-semibold";
+  return (
+    <div className="min-h-0 flex-1 overflow-y-auto border-t border-line">
+      <table aria-label="Cards" className="w-full table-fixed text-left text-xs">
+        <thead className="sticky top-0 border-b border-line bg-toolbar text-[11px] text-ink-3 backdrop-blur">
+          <tr>
+            <th className={`${th} w-[150px] pl-6`}>ID</th>
+            <th className={th}>Title</th>
+            <th className={`${th} w-[90px]`}>Stage</th>
+            <th className={`${th} w-[160px]`}>Owner</th>
+            <th className={`${th} w-[140px] pr-6`}>Status</th>
+          </tr>
+        </thead>
+        <tbody>
+          {cards.map((c) => {
+            const open = onOpen && c.status !== null ? () => onOpen(c.id) : undefined;
+            return (
+              <tr key={c.id} onClick={open} className={`h-9 border-b border-line ${open ? "cursor-pointer hover:bg-hover" : ""}`}>
+                <td className="pl-6 font-mono text-[11px] font-semibold text-ink">{c.id}</td>
+                <td className="truncate pr-3 text-[12.5px] font-medium text-ink">{c.title}</td>
+                <td className="text-ink-2">{STAGE_LABELS[c.stage]}</td>
+                <td>
+                  <span className="flex items-center gap-1.5 text-ink-2">
+                    <Avatar role={owner(c)} size={16} /> {ROLES[owner(c)].name}
+                  </span>
+                </td>
+                <td className="pr-6">{c.needs_you ? <Pill tone="needs-po">Needs you</Pill> : <span className="inline-block text-ink-2 first-letter:uppercase">{cardStatus(c)}</span>}</td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+interface BoardProps {
+  cards: BoardCard[];
+  onOpen?: (id: string) => void;
+  bots?: Bots;
+  layout?: "board" | "list";
+  sprint?: DocRow;
+  now?: number;
+}
+
+export function BoardView({ cards, onOpen, bots = {}, layout = "board", sprint, now }: BoardProps) {
   const reduced = useReducedMotion();
   const columns = useRef<HTMLDivElement>(null);
   // Slide a card to its new column when its stage changes.
   useFlip(columns, reduced, [cards.map((c) => `${c.id}:${c.stage}`).join("|")]);
   return (
     <div className="flex min-w-0 flex-1 flex-col">
-      <Summary cards={cards} bots={bots} />
-      <div ref={columns} className="flex min-h-0 flex-1 gap-2 px-6 pb-6">
+      <Summary cards={cards} bots={bots} sprint={sprint} now={now} />
+      {layout === "list" && <ListView cards={cards} onOpen={onOpen} />}
+      <div ref={columns} className={`min-h-0 flex-1 gap-2 px-6 pb-6 ${layout === "list" ? "hidden" : "flex"}`}>
         {STAGES.map((s) => (
           <Column key={s} stage={s} cards={cards.filter((c) => c.stage === s)} onOpen={onOpen} reduced={reduced} bots={bots} />
         ))}

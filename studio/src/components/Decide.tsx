@@ -1,9 +1,9 @@
 // Pieces shared by the Decision inbox and Document detail: grey-zone questions, the Verify
 // panel and the accept / request-changes bar.
-import { Check, MessageSquare, Play, ShieldCheck, Star, X } from "lucide-react";
+import { Archive, Check, LockOpen, MessageSquare, Play, RefreshCw, ShieldCheck, Star, TriangleAlert, X } from "lucide-react";
 import { useState } from "react";
 import { useApi } from "../lib/api";
-import type { Outcome, Question } from "../lib/types";
+import type { Impact, Outcome, Question } from "../lib/types";
 
 export function QuestionCard({ q, n, picked, onPick }: { q: Question; n: number; picked: string | undefined; onPick: (key: string) => void }) {
   return (
@@ -31,6 +31,51 @@ export function QuestionCard({ q, n, picked, onPick }: { q: Question; n: number;
         );
       })}
     </fieldset>
+  );
+}
+
+const EFFECT_ICONS = { status: RefreshCw, unblocks: LockOpen, replaces: Archive, warning: TriangleAlert };
+
+/** "If you accept": what the repo says accepting this document changes. */
+export function ImpactPanel({ impact }: { impact: Impact[] }) {
+  if (impact.length === 0) return null;
+  return (
+    <section aria-label="If you accept" className="flex flex-col gap-2">
+      <h3 className="text-[11px] font-semibold text-ink-3">If you accept</h3>
+      <ul className="flex flex-col gap-2">
+        {impact.map((i) => {
+          const Icon = EFFECT_ICONS[i.effect];
+          return (
+            <li key={`${i.id}-${i.effect}-${i.note}`} className="flex gap-2">
+              <Icon size={13} className={`mt-px shrink-0 ${i.effect === "warning" ? "text-needs-po" : "text-ink-3"}`} />
+              <span className="flex min-w-0 flex-col gap-px">
+                <span className="font-mono text-[11px] font-semibold text-ink">{i.id}</span>
+                <span className="text-[11.5px] leading-[1.35] text-ink-2">{i.note}</span>
+              </span>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
+}
+
+/** How much of the document has no grey zone left, as the design's two-part bar. */
+export function ReadyPanel({ clear, total }: { clear: number; total: number }) {
+  if (total === 0) return null;
+  const open = total - clear;
+  return (
+    <section aria-label="Ready to accept" className="flex flex-col gap-2">
+      <h3 className="text-[11px] font-semibold text-ink-3">Ready to accept</h3>
+      <div role="progressbar" aria-label="Sections without grey zones" aria-valuenow={clear} aria-valuemin={0} aria-valuemax={total} className="flex h-1.5 gap-0.5">
+        {clear > 0 && <span className="rounded-full bg-ok" style={{ flex: clear }} />}
+        {open > 0 && <span className="rounded-full bg-idle" style={{ flex: open }} />}
+      </div>
+      <p className="flex gap-2.5 text-[11.5px]">
+        <span className="text-ok">{`${clear} section${clear === 1 ? "" : "s"} clear`}</span>
+        {open > 0 && <span className="text-ink-2">{`${open} with grey zones`}</span>}
+      </p>
+    </section>
   );
 }
 

@@ -1,7 +1,7 @@
 // An in-memory backend with the design's example ADR, for the browser preview and tests.
 import type { Api } from "./api";
 import { SAMPLE_BOARD, SAMPLE_NOW } from "./sample";
-import type { BotDef, DocRow, DocumentView, InboxItem, Kind, Question, Role, Worktree } from "./types";
+import type { BotDef, DocRow, DocumentView, Impact, InboxItem, Kind, Question, Role, Worktree } from "./types";
 
 const QUESTIONS: Question[] = [
   {
@@ -84,7 +84,15 @@ export function sampleApi(): Api & { calls: string[] } {
   let team = sampleTeam();
   let worktrees: Worktree[] = [{ role: "backend", task: "SPEC-0001 · T4", branch: "bot/backend/SPEC-0001-t4", path: "~/sample/checkout-api/.conclave/studio/worktrees/backend-SPEC-0001-t4" }];
   const card = SAMPLE_BOARD.cards.find((c) => c.id === "ADR-0005")!;
-  const item = (): InboxItem => ({ card: { ...card, grey_zones: questions.length }, author: "tech_lead", questions, errors: [], verify: ['! grep -rn "jsonwebtoken" src'], since_ms: SAMPLE_NOW - 4 * 60_000 });
+  const impact = (): Impact[] =>
+    status !== "proposed"
+      ? []
+      : [
+          { id: "ADR-0005", effect: "status", note: "becomes accepted at version 1.0.0" },
+          { id: "SPEC-0003", effect: "unblocks", note: "builds on this decision" },
+          { id: "ADR-0002", effect: "replaces", note: "is replaced by this one: mark it superseded" },
+        ];
+  const item = (): InboxItem => ({ card: { ...card, grey_zones: questions.length }, author: "tech_lead", questions, errors: [], verify: ['! grep -rn "jsonwebtoken" src'], since_ms: SAMPLE_NOW - 4 * 60_000, impact: impact(), sections: [4 - Math.min(questions.length, 1), 4] });
   const doc = (): DocumentView => ({
     id: "ADR-0005",
     kind: "adr",
@@ -100,6 +108,7 @@ export function sampleApi(): Api & { calls: string[] } {
     errors: [],
     grey_zones: questions.length,
     versions: [{ commit: "a1b2c3d", date: "2026-12-10", subject: "Propose ADR-0005" }],
+    impact: impact(),
   });
   return {
     calls,
