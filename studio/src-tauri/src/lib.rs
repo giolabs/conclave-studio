@@ -4,4 +4,6 @@
 //! knows which runtime produced an event (R-0003-4).
 
 pub mod claude_adapter;
+pub mod codex_adapter;
+pub mod codex_protocol;
 pub mod event;
