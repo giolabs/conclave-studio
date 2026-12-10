@@ -536,7 +536,8 @@ fn status(root: &Path, j: bool, brief: bool) -> Result<bool> {
     Ok(true)
 }
 
-fn export_cmd(root: &Path, j: bool, id: &str, to: Option<&str>, dry_run: bool, force: bool, phase: Option<u32>) -> Result<bool> {
+/// The framework to export to: `--to`, else the configured one, else the detected one.
+fn export_framework(root: &Path, to: Option<&str>, phase: Option<u32>) -> Result<String> {
     let framework = match to {
         Some(f) => f.to_string(),
         None => Config::load(root).map(|c| c.framework).unwrap_or_else(|_| detect::framework(root)),
@@ -547,18 +548,16 @@ fn export_cmd(root: &Path, j: bool, id: &str, to: Option<&str>, dry_run: bool, f
     if phase.is_some() && framework != "gsd" {
         bail!("--phase only applies to GSD");
     }
-    let idx = Index::build(root)?;
-    idx.save(root)?;
-    let d = find_by_id(&idx, id)?;
-    if d.kind != Some(Kind::Spec) {
-        bail!("{id} is not a spec: you export a spec and the ADRs in its `adrs:` travel with it");
-    }
-    // R-0002-1: nothing with grey zones leaves conclave.
+    Ok(framework)
+}
+
+/// R-0002-1: nothing with grey zones leaves conclave. Returns the lint errors of the spec and its ADRs, and the ADRs.
+fn export_sources(idx: &Index, d: &doc::Doc) -> Result<(Vec<String>, Vec<export::Adr>)> {
     let mut errors = Vec::new();
     let mut adrs = Vec::new();
     let mut sources = vec![d];
     for a in d.fm("adrs").unwrap_or("").split(',').map(str::trim).filter(|a| !a.is_empty()) {
-        let ad = find_by_id(&idx, a)?;
+        let ad = find_by_id(idx, a)?;
         if matches!(ad.status.as_deref(), Some("superseded") | Some("rejected")) {
             errors.push(format!("{a} is `{}`: remove it from `adrs:` or point to the one that replaces it", ad.status.as_deref().unwrap_or("")));
         }
@@ -571,6 +570,18 @@ fn export_cmd(root: &Path, j: bool, id: &str, to: Option<&str>, dry_run: bool, f
         errors.extend(r.errors.iter().map(|e| format!("{sid}: {e}")));
         errors.extend(r.blockers.iter().map(|b| format!("{sid}: {b}")));
     }
+    Ok((errors, adrs))
+}
+
+fn export_cmd(root: &Path, j: bool, id: &str, to: Option<&str>, dry_run: bool, force: bool, phase: Option<u32>) -> Result<bool> {
+    let framework = export_framework(root, to, phase)?;
+    let idx = Index::build(root)?;
+    idx.save(root)?;
+    let d = find_by_id(&idx, id)?;
+    if d.kind != Some(Kind::Spec) {
+        bail!("{id} is not a spec: you export a spec and the ADRs in its `adrs:` travel with it");
+    }
+    let (mut errors, adrs) = export_sources(&idx, d)?;
     let spec = export::spec_from(d);
     let capability = d.fm("capability").map(str::to_string).unwrap_or_else(|| templates::slugify(&spec.title));
     let mut plan = export::plan(root, &framework, &spec, &adrs, &capability, phase);

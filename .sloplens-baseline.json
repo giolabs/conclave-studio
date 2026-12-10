@@ -1,15 +1,4 @@
 {
-  "findings": [
-    {
-      "file": "src/doc.rs",
-      "fingerprint": "95a7fe6e37c0eb13",
-      "rule": "SL053"
-    },
-    {
-      "file": "src/lint.rs",
-      "fingerprint": "536c345cfc261537",
-      "rule": "SL053"
-    }
-  ],
+  "findings": [],
   "version": 1
 }
