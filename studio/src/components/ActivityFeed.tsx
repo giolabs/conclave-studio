@@ -1,4 +1,4 @@
-import { CornerDownLeft } from "lucide-react";
+import { ChevronDown, CornerDownLeft } from "lucide-react";
 import { useState } from "react";
 import type { Bots } from "../lib/bots";
 import { ROLES, activityVerb, ago } from "../lib/format";
@@ -59,7 +59,7 @@ function Composer({ onSend }: { onSend?: (text: string) => Promise<void> }) {
     onSend(t).then(() => setText(""), (e: unknown) => setError(String(e)));
   };
   return (
-    <div className="border-t border-line px-4 py-3">
+    <div className="mt-auto border-t border-line px-4 py-3">
       {error && <p role="alert" className="pb-1.5 text-[11px] text-bad">{error}</p>}
       <label className="flex h-8 items-center gap-2 rounded-[10px] border border-line bg-subtle px-2.5 text-[12.5px] text-ink-3 focus-within:border-accent">
         <input
@@ -78,9 +78,14 @@ function Composer({ onSend }: { onSend?: (text: string) => Promise<void> }) {
   );
 }
 
+/** How many handoffs the feed shows before "Show earlier events". */
+const RECENT = 8;
+
 export function ActivityFeed({ activity, now, bots = {}, onSend }: { activity: Activity[]; now: number; bots?: Bots; onSend?: (text: string) => Promise<void> }) {
   const reduced = useReducedMotion();
   const live = liveItems(bots, reduced);
+  const [all, setAll] = useState(false);
+  const shown = all ? activity : activity.slice(0, RECENT);
   return (
     <aside aria-label="Activity" className="flex w-[292px] shrink-0 flex-col border-l border-line">
       <header className="flex h-11 items-center gap-2 px-4">
@@ -98,13 +103,17 @@ export function ActivityFeed({ activity, now, bots = {}, onSend }: { activity: A
       {activity.length === 0 ? (
         <p className="px-4 py-6 text-xs text-ink-3">No handoffs yet. They show up here as the team works.</p>
       ) : (
-        <ul className="min-h-0 flex-1 overflow-y-auto">
-          {activity.map((a) => (
+        <ul className="min-h-0 overflow-y-auto">
+          {shown.map((a) => (
             <FeedItem key={`${a.handoff.artifact}-${a.handoff.at_ms}`} item={a} now={now} />
           ))}
         </ul>
       )}
-      <div className="flex-1" />
+      {shown.length < activity.length && (
+        <button onClick={() => setAll(true)} className="flex items-center gap-1.5 px-4 py-2.5 text-[11.5px] font-medium text-ink-2 hover:text-ink">
+          <ChevronDown size={12} /> Show {activity.length - shown.length} earlier events
+        </button>
+      )}
       <Composer onSend={onSend} />
     </aside>
   );

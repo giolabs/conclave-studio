@@ -4,6 +4,8 @@ import Markdown from "react-markdown";
 import { ACCEPTABLE_FROM, useApi } from "../lib/api";
 import type { DocumentView } from "../lib/types";
 import { DecisionBar, VerifyPanel } from "./Decide";
+import { Toolbar } from "./Toolbar";
+import { Pill, Segmented } from "./ui";
 
 type Mode = "rendered" | "source" | "diff";
 
@@ -13,24 +15,30 @@ function Steps({ doc }: { doc: DocumentView }) {
       {doc.steps.map((s, i) => (
         <li key={s} className="flex items-center gap-1.5 capitalize">
           {i > 0 && <ChevronRight size={11} className="text-ink-3" />}
-          {s === doc.status ? <span className="rounded bg-needs-po-soft px-1.5 py-0.5 text-[10.5px] font-semibold text-needs-po">{s}</span> : <span className="text-ink-3">{s}</span>}
+          {s === doc.status ? <Pill tone={ACCEPTABLE_FROM[doc.kind] === s ? "needs-po" : s === "accepted" ? "ok" : "idle"}>{s}</Pill> : <span className="text-ink-3">{s}</span>}
         </li>
       ))}
     </ol>
   );
 }
 
-function Segments({ mode, setMode, diffLabel }: { mode: Mode; setMode: (m: Mode) => void; diffLabel: string | null }) {
-  const options: [Mode, string][] = [["rendered", "Rendered"], ["source", "Source"]];
-  if (diffLabel) options.push(["diff", diffLabel]);
+function slug(heading: string): string {
+  return `h-${heading.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`;
+}
+
+/** The document's second-level headings, as the "On this page" list. */
+function Outline({ body }: { body: string }) {
+  const headings = [...body.matchAll(/^## +(.+)$/gm)].map((m) => m[1].trim());
+  if (headings.length === 0) return null;
   return (
-    <div role="tablist" className="flex rounded-[10px] bg-hover p-0.5">
-      {options.map(([m, label]) => (
-        <button key={m} role="tab" aria-selected={mode === m} onClick={() => setMode(m)} className={`h-6 rounded-[7px] px-2.5 text-xs ${mode === m ? "bg-surface font-semibold text-ink" : "text-ink-2"}`}>
-          {label}
+    <nav aria-label="On this page" className="flex flex-col gap-2">
+      <h3 className="text-[11px] font-semibold text-ink-3">On this page</h3>
+      {headings.map((h) => (
+        <button key={h} onClick={() => document.getElementById(slug(h))?.scrollIntoView({ block: "start" })} className="truncate text-left text-xs text-ink-2 hover:text-ink">
+          {h}
         </button>
       ))}
-    </div>
+    </nav>
   );
 }
 
@@ -53,7 +61,7 @@ function Body({ doc, mode, diff }: { doc: DocumentView; mode: Mode; diff: string
   // react-markdown renders no raw HTML, so a document can't inject script into the webview.
   return (
     <div className="prose-doc">
-      <Markdown>{doc.body}</Markdown>
+      <Markdown components={{ h2: ({ children }) => <h2 id={slug(String(children))}>{children}</h2> }}>{doc.body}</Markdown>
     </div>
   );
 }
@@ -79,24 +87,26 @@ export function DocumentScreen({ id }: { id: string }) {
   if (!doc) return null;
   const acceptable = ACCEPTABLE_FROM[doc.kind] === doc.status;
   const blockedBy = doc.errors[0] ?? (doc.grey_zones > 0 ? `${doc.grey_zones} grey zone(s) left: answer them in the Decision inbox first.` : null);
+  const modes: [Mode, string][] = [["rendered", "Rendered"], ["source", "Source"]];
+  if (base) modes.push(["diff", `Diff vs ${base.commit}`]);
   return (
     <main className="flex min-w-0 flex-1 flex-col">
-      <header className="flex h-[52px] shrink-0 items-center gap-2.5 border-b border-line bg-toolbar px-6" data-tauri-drag-region>
-        <h1 className="text-sm font-semibold">{doc.id}</h1>
-        <span className="font-mono text-[11px] text-ink-3">{doc.path}</span>
-        <span className="flex-1" data-tauri-drag-region />
-        <Segments mode={mode} setMode={setMode} diffLabel={base ? `Diff vs ${base.commit}` : null} />
-      </header>
-      <div className="flex h-11 items-center gap-3.5 px-6 text-xs">
+      <Toolbar title={doc.id} breadcrumb={doc.path}>
+        <Segmented label="View" value={mode} onChange={setMode} options={modes} />
+      </Toolbar>
+      <div className="flex h-11 shrink-0 items-center gap-3.5 border-b border-line px-6 text-xs">
         <Steps doc={doc} />
         {doc.version && <span className="font-mono text-[11px] font-semibold">v{doc.version}</span>}
         {base && <span className="text-ink-3">Last commit {base.date}</span>}
+        <span className="flex-1" />
+        {doc.grey_zones > 0 && <Pill tone="needs-po">{`${doc.grey_zones} grey zone${doc.grey_zones === 1 ? "" : "s"}`}</Pill>}
       </div>
-      <div className="flex min-h-0 flex-1 gap-8 overflow-y-auto px-6 py-5">
-        <article className="max-w-[720px] flex-1">
+      <div className="flex min-h-0 flex-1 gap-8 overflow-y-auto px-6 py-[22px]">
+        <article className="max-w-[720px] min-w-0 flex-1">
           <Body doc={doc} mode={mode} diff={diff} />
         </article>
-        <aside className="w-[220px] shrink-0">
+        <aside className="sticky top-0 flex w-[220px] shrink-0 flex-col gap-[18px] self-start">
+          {mode === "rendered" && <Outline body={doc.body} />}
           <VerifyPanel id={doc.id} commands={doc.verify} />
         </aside>
       </div>

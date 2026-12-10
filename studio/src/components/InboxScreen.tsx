@@ -1,34 +1,45 @@
-import { ArrowUpRight } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import { ArrowUpRight, CircleAlert } from "lucide-react";
+import { type ReactNode, useCallback, useEffect, useState } from "react";
 import { useApi } from "../lib/api";
-import { ROLES, ago } from "../lib/format";
-import type { InboxItem } from "../lib/types";
-import { Avatar } from "./Avatar";
 import type { Bots } from "../lib/bots";
-import type { Role } from "../lib/types";
+import { ROLES, ago } from "../lib/format";
+import type { Activity, InboxItem, Role } from "../lib/types";
+import { Avatar } from "./Avatar";
 import { Approval } from "./BotScreen";
 import { DecisionBar, QuestionCard, VerifyPanel } from "./Decide";
-import { Toolbar } from "./Toolbar";
+import { SearchField, Toolbar } from "./Toolbar";
+import { Pill, Segmented } from "./ui";
 
 function greyLabel(n: number): string {
   return `${n} grey zone${n === 1 ? "" : "s"}`;
 }
 
-function ListItem({ item, selected, now, onSelect }: { item: InboxItem; selected: boolean; now: number; onSelect: () => void }) {
+interface RowProps {
+  id: string;
+  title: string;
+  when: string | null;
+  who: Role;
+  selected?: boolean;
+  onSelect?: () => void;
+  children?: ReactNode;
+}
+
+/** One entry of the inbox list: id and age, title, then who it involves and a pill. */
+function Row({ id, title, when, who, selected = false, onSelect, children }: RowProps) {
   return (
     <li>
-      <button onClick={onSelect} aria-current={selected} className={`flex w-full border-b border-line text-left ${selected ? "bg-accent-soft" : ""}`}>
+      <button onClick={onSelect} disabled={!onSelect} aria-current={selected} className={`flex w-full border-b border-line text-left ${selected ? "bg-accent-soft" : onSelect ? "hover:bg-hover" : ""}`}>
         <span className={`w-[3px] self-stretch ${selected ? "bg-accent" : ""}`} />
-        <span className="flex flex-1 flex-col gap-[5px] py-2.5 pr-4 pl-[13px]">
-          <span className="flex text-[11px] font-semibold text-ink">
-            <span className="flex-1">{item.card.id}</span>
-            {item.since_ms !== null && <span className="text-[10.5px] font-normal text-ink-3">{ago(item.since_ms, now)}</span>}
+        <span className="flex min-w-0 flex-1 flex-col gap-[5px] py-2.5 pr-4 pl-[13px]">
+          <span className="flex font-mono text-[11px] font-semibold text-ink">
+            <span className="flex-1">{id}</span>
+            {when && <span className="text-[10.5px] font-normal text-ink-3">{when}</span>}
           </span>
-          <span className="text-[13px] font-medium text-ink">{item.card.title}</span>
+          <span className="truncate text-[13px] font-medium text-ink">{title}</span>
           <span className="flex items-center gap-1.5 text-[11.5px] text-ink-2">
-            <Avatar role={item.author} size={16} />
-            <span className="flex-1">{ROLES[item.author].name}</span>
-            {item.card.grey_zones > 0 && <span className="rounded bg-needs-po-soft px-1.5 py-0.5 text-[10.5px] font-semibold text-needs-po">{greyLabel(item.card.grey_zones)}</span>}
+            <Avatar role={who} size={16} />
+            <span className="flex-1">{ROLES[who].name}</span>
+            {children}
           </span>
         </span>
       </button>
@@ -36,11 +47,39 @@ function ListItem({ item, selected, now, onSelect }: { item: InboxItem; selected
   );
 }
 
-function Detail({ item, onOpen, onDone }: { item: InboxItem; onOpen: (id: string) => void; onDone: () => void }) {
+function ListItem({ item, selected, now, onSelect }: { item: InboxItem; selected: boolean; now: number; onSelect: () => void }) {
+  return (
+    <Row id={item.card.id} title={item.card.title} when={item.since_ms === null ? null : ago(item.since_ms, now)} who={item.author} selected={selected} onSelect={onSelect}>
+      {item.card.grey_zones > 0 && <Pill tone="needs-po">{greyLabel(item.card.grey_zones)}</Pill>}
+    </Row>
+  );
+}
+
+/** What the PO already decided, read from the handoff log: approvals and change requests. */
+function Decided({ activity, now, onOpen }: { activity: Activity[]; now: number; onOpen: (id: string) => void }) {
+  const mine = activity.filter((a) => a.handoff.from === "po" && (a.handoff.stage === "done" || a.handoff.note));
+  if (mine.length === 0) return <p className="px-4 py-6 text-xs text-ink-3">No decisions yet. What you accept or send back shows up here.</p>;
+  return (
+    <ul>
+      {mine.map((a) => {
+        const h = a.handoff;
+        const isDocument = !h.artifact.includes(" · ");
+        return (
+          <Row key={`${h.artifact}-${h.at_ms}`} id={h.artifact} title={a.title} when={ago(h.at_ms, now)} who={h.to} onSelect={isDocument ? () => onOpen(h.artifact) : undefined}>
+            {h.stage === "done" ? <Pill tone="ok">Accepted</Pill> : <Pill tone="idle">Changes requested</Pill>}
+          </Row>
+        );
+      })}
+    </ul>
+  );
+}
+
+function Detail({ item, now, onOpen, onDone }: { item: InboxItem; now: number; onOpen: (id: string) => void; onDone: () => void }) {
   const api = useApi();
   const [picked, setPicked] = useState<Record<number, string>>({});
   const isTask = item.card.status === null;
   const blockedBy = item.errors[0] ?? (item.card.grey_zones > 0 ? `Answer the ${greyLabel(item.card.grey_zones)} before accepting.` : null);
+  const since = item.since_ms === null || ago(item.since_ms, now) === "now" ? "" : ` ${ago(item.since_ms, now)} ago`;
   const save = async (note: string) => {
     for (const q of item.questions) {
       const key = picked[q.line];
@@ -53,8 +92,12 @@ function Detail({ item, onOpen, onDone }: { item: InboxItem; onOpen: (id: string
         <div className="flex max-w-[682px] flex-1 flex-col gap-6 px-6 py-5">
           <header className="flex flex-col gap-2">
             <div className="flex items-center gap-2 text-xs">
-              <span className="font-semibold">{item.card.id}</span>
-              {item.card.status && <span className="rounded bg-needs-po-soft px-1.5 py-0.5 text-[10.5px] font-semibold text-needs-po capitalize">{item.card.status}</span>}
+              <span className="font-mono font-semibold">{item.card.id}</span>
+              {item.card.status && (
+                <Pill tone="needs-po">
+                  <span className="capitalize">{item.card.status}</span>
+                </Pill>
+              )}
               <span className="flex-1" />
               {!isTask && (
                 <button onClick={() => onOpen(item.card.id)} className="flex items-center gap-1 text-ink-2 hover:text-ink">
@@ -62,9 +105,9 @@ function Detail({ item, onOpen, onDone }: { item: InboxItem; onOpen: (id: string
                 </button>
               )}
             </div>
-            <h2 className="text-[22px] font-semibold">{item.card.title}</h2>
+            <h2 className="text-[22px] leading-tight font-semibold tracking-[-0.3px]">{item.card.title}</h2>
             <p className="flex items-center gap-[7px] text-xs text-ink-2">
-              <Avatar role={item.author} size={18} /> {ROLES[item.author].name} handed this to you
+              <Avatar role={item.author} size={18} /> {ROLES[item.author].name} handed this to you{since}
             </p>
           </header>
           {!isTask && (
@@ -78,7 +121,17 @@ function Detail({ item, onOpen, onDone }: { item: InboxItem; onOpen: (id: string
           ))}
         </div>
         {!isTask && (
-          <aside className="w-[260px] shrink-0 border-l border-line bg-subtle px-4 py-5">
+          <aside className="flex w-[260px] shrink-0 flex-col gap-[18px] border-l border-line bg-subtle px-4 py-5">
+            {item.errors.length > 0 && (
+              <section aria-label="Before you accept" className="flex flex-col gap-2">
+                <h3 className="text-[11px] font-semibold text-ink-3">Before you accept</h3>
+                {item.errors.map((e) => (
+                  <p key={e} className="flex gap-2 text-[11.5px] leading-[1.35] text-ink-2">
+                    <CircleAlert size={13} className="mt-px shrink-0 text-bad" /> {e}
+                  </p>
+                ))}
+              </section>
+            )}
             <VerifyPanel id={item.card.id} commands={item.verify} />
           </aside>
         )}
@@ -101,10 +154,13 @@ function Approvals({ bots, onError }: { bots: Bots; onError: (e: string) => void
   );
 }
 
-export function InboxScreen({ now, onOpen, bots = {} }: { now: number; onOpen: (id: string) => void; bots?: Bots }) {
+type Tab = "pending" | "decided";
+
+export function InboxScreen({ now, onOpen, bots = {}, activity = [] }: { now: number; onOpen: (id: string) => void; bots?: Bots; activity?: Activity[] }) {
   const api = useApi();
   const [items, setItems] = useState<InboxItem[] | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
+  const [tab, setTab] = useState<Tab>("pending");
   const [error, setError] = useState<string | null>(null);
   const load = useCallback(() => {
     api.inbox().then(setItems, (e: unknown) => setError(String(e)));
@@ -113,22 +169,29 @@ export function InboxScreen({ now, onOpen, bots = {} }: { now: number; onOpen: (
   const current = items?.find((i) => i.card.id === selected) ?? items?.[0];
   return (
     <main className="flex min-w-0 flex-1 flex-col">
-      <Toolbar title="Decision inbox" breadcrumb={`${items?.length ?? 0} pending · only you can accept`} />
+      <Toolbar title="Decision inbox" breadcrumb={`${items?.length ?? 0} pending · only you can accept`}>
+        <Segmented label="Decisions" value={tab} onChange={setTab} options={[["pending", "Pending"], ["decided", "Decided"]]} />
+        <SearchField />
+      </Toolbar>
       {error && <p role="alert" className="bg-bad-soft px-6 py-1.5 text-xs text-bad">{error}</p>}
       <Approvals bots={bots} onError={setError} />
       <div className="flex min-h-0 flex-1">
-        <section aria-label="Needs your decision" className="w-[330px] shrink-0 overflow-y-auto border-r border-line">
-          <h2 className="flex gap-1.5 px-4 pt-3.5 pb-1.5 text-[11px] font-semibold text-ink-3">
-            Needs your decision <span className="font-normal">{items?.length ?? 0}</span>
+        <section aria-label={tab === "pending" ? "Needs your decision" : "Decided"} className="w-[330px] shrink-0 overflow-y-auto border-r border-line">
+          <h2 className="flex items-center gap-1.5 px-4 pt-3.5 pb-1.5 text-[11px] font-semibold text-ink-3">
+            {tab === "pending" ? "Needs your decision" : "Decided"} {tab === "pending" && <span className="font-mono text-[10.5px] font-normal">{items?.length ?? 0}</span>}
           </h2>
-          <ul>
-            {items?.map((i) => (
-              <ListItem key={i.card.id} item={i} now={now} selected={i === current} onSelect={() => setSelected(i.card.id)} />
-            ))}
-          </ul>
-          {items?.length === 0 && <p className="px-4 py-6 text-xs text-ink-3">Nothing waits for you. Bots hand you work here when it needs a decision.</p>}
+          {tab === "decided" ? (
+            <Decided activity={activity} now={now} onOpen={onOpen} />
+          ) : (
+            <ul>
+              {items?.map((i) => (
+                <ListItem key={i.card.id} item={i} now={now} selected={i === current} onSelect={() => setSelected(i.card.id)} />
+              ))}
+            </ul>
+          )}
+          {tab === "pending" && items?.length === 0 && <p className="px-4 py-6 text-xs text-ink-3">Nothing waits for you. Bots hand you work here when it needs a decision.</p>}
         </section>
-        {current && <Detail key={current.card.id} item={current} onOpen={onOpen} onDone={load} />}
+        {current && <Detail key={current.card.id} item={current} now={now} onOpen={onOpen} onDone={load} />}
       </div>
     </main>
   );

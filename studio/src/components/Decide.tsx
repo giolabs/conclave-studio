@@ -9,16 +9,16 @@ export function QuestionCard({ q, n, picked, onPick }: { q: Question; n: number;
   return (
     <fieldset className="flex flex-col gap-2">
       <legend className="mb-1.5 flex flex-col gap-1.5">
-        <span className="w-fit rounded bg-needs-po-soft px-1.5 py-0.5 text-[10.5px] font-semibold text-needs-po">GZ-{n}</span>
+        <span className="w-fit rounded bg-needs-po-soft px-1.5 py-0.5 font-mono text-[10.5px] font-semibold text-needs-po">GZ-{n}</span>
         <span className="text-sm font-semibold text-ink">{q.text}</span>
       </legend>
       {q.options.length === 0 && <p className="text-xs text-ink-3">No options yet: answer it in the document, or request changes and ask the bot for options.</p>}
       {q.options.map((o) => {
         const on = picked === o.key;
         return (
-          <label key={o.key} className={`flex cursor-pointer items-center gap-2.5 rounded-[10px] border px-3 py-[9px] ${on ? "border-accent bg-accent-soft" : "border-line bg-surface"}`}>
+          <label key={o.key} className={`flex cursor-pointer items-center gap-2.5 rounded-[10px] border px-3 py-[9px] ${on ? "border-accent bg-accent-soft shadow-[inset_0_0_0_0.5px_var(--accent)]" : "border-line bg-surface hover:border-line-strong"}`}>
             <input type="radio" name={`q-${q.line}`} className="sr-only" checked={on} onChange={() => onPick(o.key)} />
-            <span className={`flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-full ${on ? "bg-accent" : "border border-line-strong"}`}>{on && <span className="h-[5px] w-[5px] rounded-full bg-on-accent" />}</span>
+            <span className={`flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-full ${on ? "bg-accent" : "border-[1.5px] border-line-strong"}`}>{on && <span className="h-[5px] w-[5px] rounded-full bg-on-accent" />}</span>
             <span className="flex-1 text-[12.5px] font-medium text-ink">
               {o.key}) {o.text}
             </span>
