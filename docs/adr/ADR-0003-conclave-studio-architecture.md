@@ -2,7 +2,7 @@
 kind: adr
 id: ADR-0003
 status: proposed        # proposed | accepted | superseded | rejected — only a person accepts (`conclave accept`)
-version: 0.1.0          # semver while proposed; accepting sets 1.0.0 and freezes it
+version: 0.2.0          # semver while proposed; accepting sets 1.0.0 and freezes it
 date: 2026-12-10
 deciders: [lucasgio]
 applies_to: ["studio/**", "src/lib.rs"]
@@ -19,7 +19,7 @@ specs: [SPEC-0004]
 - `claude -p` supports `--input-format stream-json`, `--output-format stream-json --verbose`, `--resume <session_id>`, `--allowedTools`, `--permission-mode`, `--permission-prompt-tool`, `--agents` and `--plugin-dir`. Subagent messages carry `parent_tool_use_id` (code.claude.com/docs/en/headless, read 2026-12-10).
 - `codex app-server` is the interface Codex uses for rich clients like the VS Code extension. It speaks JSON-RPC over stdio JSONL, with threads, turns and items, `item/started` and `item/completed` events, and server-initiated `item/commandExecution/requestApproval` and `item/fileChange/requestApproval`. Its types come from `codex app-server generate-json-schema`, tied to the Codex version. The WebSocket transport is experimental (learn.chatgpt.com/docs/app-server, read 2026-12-10).
 - Tauri 2 (2.12.x) bundles extra binaries with `bundle.externalBin` and spawns them with `tauri_plugin_shell` (v2.tauri.app/develop/sidecar, read 2026-12-10).
-- Anthropic does not allow third-party developers to offer claude.ai login or its rate limits in their products without approval. OpenAI says app-server authentication "has never been permitted for commercial or hosted services". See open question 1.
+- Anthropic does not allow third-party developers to offer claude.ai login or its rate limits in their products without approval. OpenAI says app-server authentication "has never been permitted for commercial or hosted services". Open question 1 settles how Studio handles this.
 
 ## Decision
 Studio is a Tauri 2 app in `studio/`. Its Rust backend links the conclave core as a library, so documents are read, linted and changed by the same code the CLI uses. Each bot run is a child process of the user's installed agent CLI: `claude -p` in stream-json mode for Claude Code, and `codex app-server` over stdio for Codex. The backend turns both event streams into one internal event type that drives the board, the handoff log and bot status. Markdown files stay the source of truth. Studio keeps only disposable runtime state.
@@ -55,6 +55,7 @@ Studio is a Tauri 2 app in `studio/`. Its Rust backend links the conclave core a
 - Bad: the stream-json and app-server schemas change between CLI releases. Studio pins tested versions and warns on unknown events instead of crashing.
 - Bad: the core has to be split into lib and bin before any Studio code (SPEC-0004, task 1).
 - Bad: macOS distribution needs signing and notarization (SPEC-0004, open question).
+- Bad: bots use the login of the user's own CLIs. Both providers restrict subscription login in third-party products, so the README must say Studio is a local tool that runs the user's own CLIs, and must link each provider's policy.
 
 ## Out of scope
 - Windows and Linux builds (Tauri allows them later; v0.2 is macOS only).
@@ -62,10 +63,7 @@ Studio is a Tauri 2 app in `studio/`. Its Rust backend links the conclave core a
 - A hosted or multi-user Studio. Everything runs on the PO's Mac.
 
 ## Open questions
-- [ ] 1. How do the bots authenticate with the model providers?
-  - a) Use the login the user already has in their own `claude` and `codex` CLIs. Studio never touches credentials. Risk: this may count as offering a subscription login in a third-party product
-  - b) Only API keys (`ANTHROPIC_API_KEY`, OpenAI key) kept in the macOS Keychain and passed to each child process. This follows both providers' documented rules ★
-  - c) Both, and the user picks in settings
+- [x] 1. How do the bots authenticate with the model providers? → a) Use the login the user already has in their own `claude` and `codex` CLIs. Studio never touches credentials (PO decision, 2026-12-10)
 - [ ] 2. How does a bot ask the PO before an "Asks you" action, such as `gh pr merge`?
   - a) A permission bridge: Claude gets `--permission-prompt-tool` pointing at a stdio MCP tool served by Studio, and Codex uses its native `requestApproval`. Both show up in the Decision inbox ★
   - b) No prompts in v0.2: per-role allowlists plus `--permission-prompts none`, and the PO does those actions by hand
