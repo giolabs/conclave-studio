@@ -1,13 +1,13 @@
 import { ArrowRight, ArrowUpRight, Pause } from "lucide-react";
 import { useState } from "react";
-import { type Bots, statusLabel } from "../lib/bots";
+import { type BotLive, type Bots, statusLabel } from "../lib/bots";
 import { type HandoffState, STATE_COLORS, STATE_LABELS, STATE_TONES, handoffKey, handoffState, logLabel } from "../lib/flow";
 import { ROLES, STAGE_LABELS, activityVerb, ago } from "../lib/format";
 import { useFlash, useReducedMotion } from "../lib/motion";
 import type { Activity, BotStatus, Role } from "../lib/types";
 import { Avatar } from "./Avatar";
 import { Toolbar } from "./Toolbar";
-import { Pill, Segmented, button, primary } from "./ui";
+import { BotText, Pill, Segmented, button, primary } from "./ui";
 
 // Node positions from the Handoff flow frame of conclave-studio.pen (972 × 460 graph area).
 const NODE_W = 156;
@@ -123,15 +123,17 @@ interface EdgeProps {
   activity: Activity[];
   bots: Bots;
   flowing: boolean;
+  /** The bot at the end of this edge is working on what came in by it. */
+  live?: boolean;
   /** Draw the artifact chip instead of the line, so chips end up above the nodes. */
   chip?: boolean;
 }
 
-function Edge({ from, to, activity, bots, flowing, chip = false }: EdgeProps) {
+function Edge({ from, to, activity, bots, flowing, live = false, chip = false }: EdgeProps) {
   const last = activity.find((a) => a.handoff.from === from && a.handoff.to === to);
   const tone = last ? handoffState(last, activity, bots) : "queued";
   const isLatest = last !== undefined && last === activity[0];
-  const state = isLatest ? (flowing ? "flowing" : "active") : "idle";
+  const state = isLatest && flowing ? "flowing" : live ? "live" : isLatest ? "active" : "idle";
   const { points, label } = route(from, to);
   const [a, b, c, end] = points;
   if (chip) return last && tone !== "queued" ? <EdgeLabel at={pointAt(points, label)} text={last.handoff.artifact} state={tone} /> : null;
@@ -144,15 +146,27 @@ function Edge({ from, to, activity, bots, flowing, chip = false }: EdgeProps) {
         data-tone={tone}
         d={d}
         fill="none"
-        strokeWidth={tone === "queued" ? 1.25 : 2}
+        strokeWidth={tone === "queued" && state !== "live" ? 1.25 : 2}
         stroke={STATE_COLORS[tone]}
         strokeLinecap="round"
-        className={state === "flowing" ? "edge-flow" : ""}
+        className={state === "flowing" ? "edge-flow" : state === "live" ? "edge-live" : ""}
       />
       {/* The port where the handoff lands, which also tells the direction. */}
       <circle cx={end[0]} cy={end[1]} r={tone === "queued" ? 2.5 : 3.5} fill={STATE_COLORS[tone]} />
     </g>
   );
+}
+
+const isBusy = (live: BotLive | undefined) => live?.status === "thinking" || live?.status === "working";
+
+/** The handoff each working bot is on: the newest one that reached it. */
+function liveWork(activity: Activity[], bots: Bots): Partial<Record<Role, Activity>> {
+  const work: Partial<Record<Role, Activity>> = {};
+  for (const role of Object.keys(bots) as Role[]) {
+    const current = isBusy(bots[role]) ? activity.find((a) => a.handoff.to === role) : undefined;
+    if (current) work[role] = current;
+  }
+  return work;
 }
 
 function nodeTone(status: BotStatus): { border: string; text: string } {
@@ -169,7 +183,7 @@ function Node({ role, bots, pending }: { role: Role; bots: Bots; pending: number
   const label = role !== "po" ? statusLabel(live) : pending ? `${pending} decision${pending === 1 ? "" : "s"} pending` : "Human";
   return (
     <foreignObject x={x} y={y} width={NODE_W} height={NODE_H}>
-      <div className={`flex h-full items-center gap-2 rounded-xl border bg-surface px-2 ${tone.border} ${role === "po" && pending ? "needs-po" : ""}`}>
+      <div className={`flex h-full items-center gap-2 rounded-xl border bg-surface px-2 ${tone.border} ${role === "po" && pending ? "needs-po" : ""} ${isBusy(live) ? "node-live" : ""}`} data-live={isBusy(live) || undefined} data-testid={`node-${role}`}>
         <Avatar role={role} size={28} status={role === "po" ? undefined : (live?.status ?? "idle")} />
         <div className="flex min-w-0 flex-col gap-px">
           <span className="text-xs font-semibold text-ink">{ROLES[role].name}</span>
@@ -202,10 +216,12 @@ function Graph({ activity, bots, pending }: { activity: Activity[]; bots: Bots; 
   // The newest handoff's edge flows for a moment when it happens; with Reduce Motion it is
   // only highlighted.
   const flashing = useFlash(key, FLASH_MS);
+  const work = liveWork(activity, bots);
+  const isLive = (from: Role, to: Role) => work[to]?.handoff.from === from && from !== to;
   return (
     <svg viewBox="0 0 972 460" className="h-[460px] w-full shrink-0 bg-subtle" role="img" aria-label="Handoff graph">
       {EDGES.map(([from, to]) => (
-        <Edge key={`${from}-${to}`} from={from} to={to} activity={activity} bots={bots} flowing={flashing && !reduced} />
+        <Edge key={`${from}-${to}`} from={from} to={to} activity={activity} bots={bots} flowing={flashing && !reduced} live={isLive(from, to)} />
       ))}
       {(Object.keys(NODES) as Role[]).map((role) => (
         <Node key={role} role={role} bots={bots} pending={pending} />
@@ -276,6 +292,41 @@ function Fact({ label, children }: { label: string; children: string }) {
   );
 }
 
+const SHOWN: BotStatus[] = ["thinking", "working", "waiting_for_po", "blocked", "paused"];
+const TAIL = 280;
+
+/** What the team is doing right now, from the bot events: who works, on what, and its words as they come. */
+function LiveNow({ activity, bots }: { activity: Activity[]; bots: Bots }) {
+  const rows = (Object.entries(bots) as [Role, BotLive][]).filter(([, b]) => SHOWN.includes(b.status));
+  return (
+    <section aria-label="Live now" className="flex flex-col gap-3 border-b border-line px-4 py-4">
+      <h2 className="flex items-center gap-1.5 text-[11px] font-semibold text-ink-3">
+        <span className={`h-1.5 w-1.5 rounded-full ${rows.length ? "busy-dot bg-busy" : "bg-idle"}`} /> Live now
+      </h2>
+      {rows.length === 0 && <p className="text-xs leading-[1.45] text-ink-3">Nobody is working. Send an idea or assign a task and you will see it move here.</p>}
+      {rows.map(([role, b]) => {
+        const task = activity.find((a) => a.handoff.to === role);
+        const words = b.streaming || b.lastText || "";
+        return (
+          <div key={role} data-testid={`live-${role}`} className="flex flex-col gap-1.5">
+            <div className="flex items-center gap-2 text-xs">
+              <Avatar role={role} size={22} status={b.status} />
+              <span className="font-medium text-ink">{ROLES[role].name}</span>
+              <span className={`min-w-0 flex-1 truncate text-right text-[11px] ${nodeTone(b.status).text}`}>{statusLabel(b)}</span>
+            </div>
+            {task && isBusy(b) && (
+              <p className="truncate text-[11px] text-ink-2">
+                <span className="font-mono font-semibold text-ink">{task.handoff.artifact}</span> {task.title}
+              </p>
+            )}
+            {words && <BotText text={words.length > TAIL ? `…${words.slice(-TAIL)}` : words} className={`rounded-[9px] border border-line bg-subtle px-2.5 py-2 text-ink-2 ${b.streaming ? "caret" : ""}`} />}
+          </div>
+        );
+      })}
+    </section>
+  );
+}
+
 interface InspectorProps {
   item: Activity | undefined;
   state: HandoffState | undefined;
@@ -287,13 +338,13 @@ interface InspectorProps {
 /** The right rail: everything Studio knows about the handoff picked in the log. */
 function Inspector({ item, state, now, onOpen, onInbox }: InspectorProps) {
   if (!item || !state) {
-    return <aside aria-label="Selected handoff" className="w-[300px] shrink-0 border-l border-line px-4 py-4 text-xs text-ink-3">Pick a handoff in the log to see its details.</aside>;
+    return <section aria-label="Selected handoff" className="px-4 py-4 text-xs text-ink-3">Pick a handoff in the log to see its details.</section>;
   }
   const h = item.handoff;
   // Tasks ("SPEC-0002 · T1") have no document of their own.
   const isDocument = !h.artifact.includes(" · ");
   return (
-    <aside aria-label="Selected handoff" className="flex w-[300px] shrink-0 flex-col gap-3.5 overflow-y-auto border-l border-line px-4 py-4">
+    <section aria-label="Selected handoff" className="flex flex-col gap-3.5 px-4 py-4">
       <h2 className="text-[11px] font-semibold text-ink-3">Selected handoff</h2>
       <div className="flex items-center gap-2 text-xs font-medium text-ink">
         <Avatar role={h.from} size={22} /> {ROLES[h.from].name} <ArrowRight size={12} className="text-ink-3" /> <Avatar role={h.to} size={22} /> {ROLES[h.to].name}
@@ -323,7 +374,7 @@ function Inspector({ item, state, now, onOpen, onInbox }: InspectorProps) {
           </button>
         )}
       </div>
-    </aside>
+    </section>
   );
 }
 
@@ -346,10 +397,12 @@ export function FlowScreen({ activity, bots, now, repo, pending = 0, onOpen, onI
   const [picked, setPicked] = useState<string | null>(null);
   const rows = range === "day" ? activity.filter((a) => now - a.handoff.at_ms < DAY_MS) : activity;
   const selected = rows.find((a) => handoffKey(a) === picked) ?? rows[0];
+  const working = Object.values(bots).filter(isBusy).length;
   const running = Object.values(bots).some((b) => b && ["thinking", "working", "waiting_for_po"].includes(b.status));
   return (
     <main className="flex min-w-0 flex-1 flex-col">
       <Toolbar title="Handoff flow" breadcrumb={repo}>
+        <Pill tone={working ? "busy" : "idle"}>{working ? `Live · ${working} working` : "Live · idle"}</Pill>
         <Segmented label="Range" value={range} onChange={setRange} options={[["all", "All"], ["day", "Last 24h"]]} />
         {onPauseAll && (
           <button className={button} disabled={!running} onClick={() => onPauseAll(true)}>
@@ -364,7 +417,10 @@ export function FlowScreen({ activity, bots, now, repo, pending = 0, onOpen, onI
             {rows.length === 0 ? <p className="px-6 py-6 text-xs text-ink-3">No handoffs yet.</p> : <Log activity={rows} all={activity} bots={bots} now={now} selected={selected} onSelect={(a) => setPicked(handoffKey(a))} />}
           </div>
         </div>
-        <Inspector item={selected} state={selected && handoffState(selected, activity, bots)} now={now} onOpen={onOpen} onInbox={onInbox} />
+        <aside className="flex w-[300px] shrink-0 flex-col overflow-y-auto border-l border-line">
+          <LiveNow activity={activity} bots={bots} />
+          <Inspector item={selected} state={selected && handoffState(selected, activity, bots)} now={now} onOpen={onOpen} onInbox={onInbox} />
+        </aside>
       </div>
     </main>
   );

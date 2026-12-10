@@ -44,7 +44,7 @@ describe("handoff states", () => {
   it("shows the picked handoff in the inspector and sends the PO to the inbox", () => {
     const went: string[] = [];
     render(<FlowScreen activity={ACTIVITY} bots={{}} now={SAMPLE_NOW} repo="acme" onInbox={() => went.push("inbox")} onOpen={(id) => went.push(id)} />);
-    const inspector = screen.getByRole("complementary", { name: "Selected handoff" });
+    const inspector = screen.getByRole("region", { name: "Selected handoff" });
     expect(within(inspector).getByText("Auth with Clerk")).toBeInTheDocument();
     fireEvent.click(within(inspector).getByRole("button", { name: "Decide in inbox" }));
     fireEvent.click(screen.getByText(/ADR status badges/));
