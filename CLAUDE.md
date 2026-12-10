@@ -4,7 +4,7 @@ Claude Code plugin + `conclave` Rust binary for ADRs and specs with no grey zone
 
 - Decisions: `docs/adr/`. Before touching `src/`, `bin/`, `skills/` or `hooks/`, run `conclave context <files>` and follow the rules.
 - MVP scope: `docs/specs/SPEC-0001-conclave-sdd-mvp.md`.
-- Verify a change: `cargo clippy --all-targets -- -D warnings && cargo test && bash scripts/e2e.sh && conclave check --all`.
+- Verify a change: `cargo clippy --all-targets -- -D warnings && cargo test && bash scripts/e2e.sh && bash scripts/install-test.sh && conclave check --all`.
 - Everything in the repo is in English: code, comments, CLI messages, docs, commits and PRs. Spanish is only a supported document language (`lang = "es"` templates), and it must keep working.
 - Template headings stay in English (OpenSpec/Spec Kit parse them).
 - No network dependencies in the binary (ADR-0001, R-0001-4).

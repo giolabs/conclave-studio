@@ -11,16 +11,56 @@ The agent proposes and drafts in short rounds; you decide. Only a person, in the
 
 ## Installation
 
-```bash
-# 1. The binary (downloads the release, or builds with cargo if there is no release)
-bash scripts/install.sh
+macOS (Apple Silicon and Intel) and Linux (x86_64 and arm64). Windows is not supported yet.
 
-# 2. The plugin, from this repo
-claude plugin marketplace add giolabs/conclave-sdd
-claude plugin install conclave-sdd@conclave-sdd
+### In Claude Code (recommended)
+
+Inside Claude Code:
+
+```
+/plugin marketplace add giolabs/conclave-sdd
+/plugin install conclave-sdd@giolabs
 ```
 
-For local development: `cargo build --release` and `claude --plugin-dir .`.
+Or from your shell:
+
+```bash
+claude plugin marketplace add giolabs/conclave-sdd
+claude plugin install conclave-sdd@giolabs
+```
+
+The first session after installing downloads the `conclave` binary that matches the plugin version from GitHub Releases, checks its SHA-256, and keeps it in `~/.local/share/conclave/bin`. When the plugin updates (`/plugin marketplace update giolabs`), the next session fetches the new binary. If there is no release for your system, it builds from source with `cargo`.
+
+Inside Claude Code the skills call the binary for you. To also use `conclave` in your terminal (`conclave init`, `conclave tui`, `conclave accept`), install it on your `PATH` with one of the options below.
+
+### Terminal only
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/giolabs/conclave-sdd/main/scripts/install.sh | bash
+```
+
+Installs the latest release into `~/.local/share/conclave/bin` and links it as `~/.local/bin/conclave`. Pin a version with `CONCLAVE_VERSION=0.1.0`, or choose the link directory with `CONCLAVE_BIN_DIR`.
+
+With Rust installed you can build it instead:
+
+```bash
+cargo install --locked --git https://github.com/giolabs/conclave-sdd --tag v0.1.0
+```
+
+### Uninstall
+
+```bash
+claude plugin uninstall conclave-sdd@giolabs
+rm -rf ~/.local/share/conclave ~/.local/bin/conclave
+```
+
+### Development
+
+`cargo build --release` and `claude --plugin-dir .`. The plugin's `bin/conclave` wrapper prefers `target/release/conclave` when it exists. `bash scripts/install-test.sh` tests the installer against a local release mirror.
+
+### Releasing
+
+Bump `version` in `Cargo.toml` and `.claude-plugin/plugin.json`, merge, then push a `vX.Y.Z` tag. The release workflow checks that the tag matches both files, builds the four binaries (static musl on Linux), and publishes them with `SHA256SUMS` and `install.sh`.
 
 ## Usage in Claude Code
 
