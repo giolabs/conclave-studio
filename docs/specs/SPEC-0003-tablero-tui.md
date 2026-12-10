@@ -1,12 +1,12 @@
 ---
 kind: spec
-id: SPEC-0002
+id: SPEC-0003
 type: feature           # feature | bug
 status: draft           # draft | ready | done — no pasa a ready con preguntas abiertas o [?]
 date: 2026-12-10
 adrs: [ADR-0001]
 ---
-# SPEC-0002: Tablero TUI en vivo (`conclave tui`)
+# SPEC-0003: Tablero TUI en vivo (`conclave tui`)
 
 ## Why
 Claude Code no puede alojar una TUI (ADR-0001), y `conclave status` es una foto fija. Quien trabaja con el agente quiere ver en un panel al costado cómo avanzan los ADRs y las specs, y resolver las zonas grises sin volver al chat.
