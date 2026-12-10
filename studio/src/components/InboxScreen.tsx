@@ -2,7 +2,7 @@ import { ArrowUpRight, CircleAlert } from "lucide-react";
 import { type ReactNode, useCallback, useEffect, useState } from "react";
 import { useApi } from "../lib/api";
 import type { Bots } from "../lib/bots";
-import { ROLES, ago } from "../lib/format";
+import { CODERS, ROLES, ago } from "../lib/format";
 import type { Activity, InboxItem, Role } from "../lib/types";
 import { Avatar } from "./Avatar";
 import { Approval } from "./BotScreen";
@@ -74,10 +74,40 @@ function Decided({ activity, now, onOpen }: { activity: Activity[]; now: number;
   );
 }
 
+/** Hand a ready task to a coding bot. It starts in its own worktree (BR-4). */
+function Assign({ task, onDone }: { task: string; onDone: () => void }) {
+  const api = useApi();
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const assign = (role: Role) => {
+    setBusy(true);
+    api.assignTask(task, role).then(onDone, (e: unknown) => {
+      setError(String(e));
+      setBusy(false);
+    });
+  };
+  return (
+    <section aria-label="Assign this task" className="flex flex-col gap-3">
+      <div className="border-b border-line pb-2 text-[13px] font-semibold">Who takes it?</div>
+      <p className="text-xs text-ink-2">The bot you pick starts on this task in its own worktree and hands it to QA when it is done.</p>
+      <div className="flex gap-2">
+        {CODERS.map((role) => (
+          <button key={role} disabled={busy} onClick={() => assign(role)} className="flex h-8 items-center gap-2 rounded-[9px] border border-line bg-surface px-3 text-[12.5px] font-medium hover:bg-hover disabled:opacity-50">
+            <Avatar role={role} size={18} /> Assign to {ROLES[role].name}
+          </button>
+        ))}
+      </div>
+      {error && <p role="alert" className="text-xs text-bad">{error}</p>}
+    </section>
+  );
+}
+
 function Detail({ item, now, onOpen, onDone }: { item: InboxItem; now: number; onOpen: (id: string) => void; onDone: () => void }) {
   const api = useApi();
   const [picked, setPicked] = useState<Record<number, string>>({});
   const isTask = item.card.status === null;
+  // A task of a ready spec that nobody took yet: the decision is who implements it.
+  const unassigned = isTask && item.card.stage === "tasks";
   const blockedBy = item.errors[0] ?? (item.card.grey_zones > 0 ? `Answer the ${greyLabel(item.card.grey_zones)} before accepting.` : null);
   const since = item.since_ms === null || ago(item.since_ms, now) === "now" ? "" : ` ${ago(item.since_ms, now)} ago`;
   const save = async (note: string) => {
@@ -110,6 +140,7 @@ function Detail({ item, now, onOpen, onDone }: { item: InboxItem; now: number; o
               <Avatar role={item.author} size={18} /> {ROLES[item.author].name} handed this to you{since}
             </p>
           </header>
+          {unassigned && <Assign task={item.card.id} onDone={onDone} />}
           {!isTask && (
             <div className="flex items-center border-b border-line pb-2 text-[13px] font-semibold">
               <span className="flex-1">Grey zones</span>
@@ -138,7 +169,7 @@ function Detail({ item, now, onOpen, onDone }: { item: InboxItem; now: number; o
           </aside>
         )}
       </div>
-      <DecisionBar id={item.card.id} canAccept={!isTask && blockedBy === null} blockedBy={isTask ? "Approving reviewed tasks comes with bot runs." : blockedBy} pending={Object.keys(picked).length} onSave={save} onDone={onDone} />
+      {!unassigned && <DecisionBar id={item.card.id} canAccept={!isTask && blockedBy === null} blockedBy={isTask ? "Approving reviewed tasks comes with bot runs." : blockedBy} pending={Object.keys(picked).length} onSave={save} onDone={onDone} />}
     </div>
   );
 }

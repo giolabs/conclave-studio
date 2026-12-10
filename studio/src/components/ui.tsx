@@ -1,5 +1,6 @@
 // Small pieces every screen shares, sized after the components in conclave-studio.pen.
 import type { ReactNode } from "react";
+import Markdown from "react-markdown";
 
 export type Tone = "needs-po" | "bad" | "busy" | "ok" | "idle";
 
@@ -50,6 +51,15 @@ export function SectionHead({ title, children }: { title: string; children?: Rea
     <div className="flex items-center gap-2 border-b border-line pb-2">
       <h2 className="flex-1 text-[13px] font-semibold text-ink">{title}</h2>
       {children}
+    </div>
+  );
+}
+
+/** A bot's words, which arrive as markdown. react-markdown renders no raw HTML, so they can't inject script. */
+export function BotText({ text, className = "", testId }: { text: string; className?: string; testId?: string }) {
+  return (
+    <div data-testid={testId} className={`prose-doc prose-bot ${className}`}>
+      <Markdown>{text}</Markdown>
     </div>
   );
 }

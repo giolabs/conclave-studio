@@ -5,6 +5,7 @@ import { useState } from "react";
 import { useApi } from "../lib/api";
 import type { BotLive } from "../lib/bots";
 import { ROLES } from "../lib/format";
+import { BotText } from "./ui";
 import type { DocumentView, Role } from "../lib/types";
 import { Avatar } from "./Avatar";
 
@@ -60,7 +61,7 @@ export function AskBot({ doc, live }: { doc: DocumentView; live: BotLive | undef
         {answer && (
           <div className="flex gap-[9px]">
             <Avatar role={role} size={20} />
-            <p data-testid="bot-answer" className={`min-w-0 flex-1 text-[12.5px] leading-[1.45] whitespace-pre-wrap text-ink ${live?.streaming ? "caret" : ""}`}>{answer}</p>
+            <BotText testId="bot-answer" text={answer} className={`min-w-0 flex-1 ${live?.streaming ? "caret" : ""}`} />
           </div>
         )}
       </div>

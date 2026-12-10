@@ -2,14 +2,14 @@ import { Check, ChevronDown, GitBranch, Hand, Lock, Pause, Pencil, Play, Setting
 import { type ReactNode, useCallback, useEffect, useState } from "react";
 import { useApi } from "../lib/api";
 import { type BotLive, statusLabel } from "../lib/bots";
-import { ROLES, activityVerb, ago } from "../lib/format";
+import { CODERS, ROLES, activityVerb, ago } from "../lib/format";
 import type { Activity, BotDef, BoardCard, Role, Runtime, Worktree } from "../lib/types";
 import { Avatar } from "./Avatar";
 import { EDGES } from "./FlowScreen";
 import { Toolbar } from "./Toolbar";
-import { Pill, SectionHead, type Tone, button, primary } from "./ui";
+import { BotText, Pill, SectionHead, type Tone, button, primary } from "./ui";
 
-const CODERS: Role[] = ["backend", "frontend", "designer"];
+
 const RUNTIMES: { value: Runtime; label: string }[] = [
   { value: "claude", label: "Claude Code" },
   { value: "codex", label: "Codex" },
@@ -294,7 +294,7 @@ function Current({ role, live, running, tasks, onSetup, onError }: { role: Role;
         </div>
       )}
       {live && <Approval role={role} live={live} onError={onError} />}
-      {live?.lastText && <p className="rounded-xl border border-line bg-subtle px-3.5 py-3 text-[12.5px] leading-[1.45] whitespace-pre-wrap text-ink-2">{live.lastText}</p>}
+      {live?.lastText && <BotText text={live.lastText} className="rounded-xl border border-line bg-subtle px-3.5 py-3" />}
       {!running && <Start role={role} tasks={tasks} onError={onError} />}
     </Section>
   );
