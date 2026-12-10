@@ -13,8 +13,9 @@ The conclave CLI and plugin help one person and one agent write ADRs and specs. 
 
 ## Scope
 - macOS app (Tauri 2, ADR-0003) for one repo at a time. Light and dark themes, accent `#FF8912`, following `conclave-studio.pen`.
-- Screens: Team board, Handoff flow, Decision inbox, Document detail, Bot detail. What replaces Sign in depends on ADR-0003 open question 3.
+- Screens: Team board, Handoff flow, Decision inbox, Document detail, Bot detail. A setup screen replaces the design's Sign in (ADR-0003, question 3).
 - Team: the PO (human) plus six bots: PM, Tech Lead, Backend, Frontend, Designer and QA. Each bot has a role, instructions, tool policy, runtime (Claude Code or Codex) and model.
+- New document kind `idea` (`docs/ideas/IDEA-NNNN`), with template and lint. Tasks are the `## Tasks` items of a spec, shown as `SPEC-NNNN · Tn`.
 - Fixed pipeline: idea → (PM) → ADR → (TL, PO accepts) → spec → (TL, PO marks ready) → tasks → (BE/FE/DS) → code and PR → (QA) → review → (PO) → done.
 - Live activity feed, bot status (Idle, Thinking, Working, Blocked, Waiting for PO), handoff log, and per-run history.
 - Decision inbox: grey zones answered by choosing an option, accept and request changes, and approvals for "Asks you" actions.
@@ -97,31 +98,26 @@ The system SHALL animate the UI from live `BotEvent`s (R-0003-4): the bot's avat
 
 ## Tasks
 1. Split the crate into `src/lib.rs` and `src/main.rs`, with no change in CLI behavior → verify: `cargo test && bash scripts/e2e.sh`
-2. `BotEvent` type and Claude stream-json adapter, tested against recorded fixtures → verify: `cargo test -p conclave-studio claude_adapter`
-3. Codex app-server adapter (types generated with `codex app-server generate-json-schema`, pinned version), tested against recorded fixtures → verify: `cargo test -p conclave-studio codex_adapter`
-4. Pipeline state machine and handoff log → verify: `cargo test -p conclave-studio pipeline`
-5. Tauri shell, design tokens from the `.pen` file, and Team board and Activity screens → verify: `cd studio && npm test && npm run build`
-6. Decision inbox, Document detail and the native accept dialog → verify: `cd studio && npm test`
-7. Live animations driven by `BotEvent`, with a Reduce Motion fallback, tested against a recorded event replay → verify: `cd studio && npm test -- animations`
-8. Bot detail, team settings and worktree manager → verify: `cargo test -p conclave-studio worktree`
-9. Signed and notarized `.dmg` from the release workflow → verify: `spctl -a -vv "Conclave Studio.app"`
+2. `idea` kind in the core: template (en and es), `conclave new idea`, lint → verify: `cargo test idea`
+3. `BotEvent` type and Claude stream-json adapter, tested against recorded fixtures → verify: `cargo test -p conclave-studio claude_adapter`
+4. Codex app-server adapter (types generated with `codex app-server generate-json-schema`, pinned version), tested against recorded fixtures → verify: `cargo test -p conclave-studio codex_adapter`
+5. Pipeline state machine and handoff log → verify: `cargo test -p conclave-studio pipeline`
+6. Tauri shell, design tokens from the `.pen` file, and Team board and Activity screens → verify: `cd studio && npm test && npm run build`
+7. Decision inbox, Document detail and the native accept dialog → verify: `cd studio && npm test`
+8. Live animations driven by `BotEvent`, with a Reduce Motion fallback, tested against a recorded event replay → verify: `cd studio && npm test -- animations`
+9. Bot detail, team settings and worktree manager → verify: `cargo test -p conclave-studio worktree`
+10. Signed and notarized `.dmg` from the release workflow → verify: `spctl -a -vv "Conclave Studio.app"`
 
 ## Open questions
-- [ ] 1. Which artifacts does the board show? The design uses IDEA, EP (epic) and US (user story) ids that conclave doesn't have
-  - a) Add one new kind, `idea` (`docs/ideas/IDEA-NNNN`). Tasks stay as `## Tasks` items in a spec (shown as `SPEC-0003 · T2`). No epics in v0.2 ★
-  - b) Add `idea`, `epic` and `story` kinds with their own templates and lint
-- [ ] 2. Who routes work between bots?
-  - a) Studio, with a fixed state machine driven by document status. Bots never choose who goes next ★
-  - b) The PM bot decides each handoff with the model
+- [x] 1. Which artifacts does the board show? The design uses IDEA, EP (epic) and US (user story) ids that conclave doesn't have → a) Add one new kind, `idea` (`docs/ideas/IDEA-NNNN`). Tasks stay as `## Tasks` items in a spec (shown as `SPEC-0003 · T2`). No epics in v0.2 (PO decision, 2026-12-10)
+- [x] 2. Who routes work between bots? → a) Studio, with a fixed state machine driven by document status. Bots never choose who goes next (PO decision, 2026-12-10)
 - [ ] 3. Where are bot definitions stored?
   - a) `.conclave/team/<role>.md` (role, instructions, tools, runtime, model), committed. Studio renders it into `--agents` for Claude and into the thread instructions for Codex ★
   - b) `.claude/agents/<role>.md` only, as in the design. Codex bots read the same file
 - [ ] 4. Which runtime does each bot use by default?
   - a) Claude Code for all six. The PO can switch any bot to Codex in Bot detail ★
   - b) Claude Code for PM, TL, DS and QA. Codex for BE and FE
-- [ ] 5. How is the app distributed?
-  - a) Signed and notarized `.dmg` on GitHub Releases. Needs an Apple Developer ID ($99/year) ★
-  - b) Unsigned build for now. Users clear the quarantine flag by hand
+- [x] 5. How is the app distributed? → a) Signed and notarized `.dmg` on GitHub Releases. Needs an Apple Developer ID ($99/year) (PO decision, 2026-12-10)
 - [ ] 6. The design calls `conclave verify ADR-0005`, but the CLI command is `conclave check`
   - a) Update the design to `conclave check ADR-0005` and add an id filter to `check` ★
   - b) Add `verify` as an alias of `check`
