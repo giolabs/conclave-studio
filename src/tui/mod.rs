@@ -7,10 +7,10 @@ mod grey;
 mod view;
 mod wizard;
 
-use crate::config::{self, Config};
-use crate::doc::{Doc, Kind};
-use crate::index::{self, Index};
-use crate::{lint, workflow};
+use conclave::config::{self, Config};
+use conclave::doc::{Doc, Kind};
+use conclave::index::{self, Index};
+use conclave::{lint, workflow};
 use anyhow::Result;
 use ratatui::crossterm::event::{self, Event, KeyCode, KeyEvent, KeyEventKind, KeyModifiers};
 use std::path::{Path, PathBuf};

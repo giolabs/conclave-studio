@@ -1,0 +1,12 @@
+//! The conclave core: documents, templates, lint, the local memory index and exports.
+//!
+//! The `conclave` CLI and Conclave Studio both link this crate (ADR-0003, R-0003-1).
+
+pub mod config;
+pub mod detect;
+pub mod doc;
+pub mod export;
+pub mod index;
+pub mod lint;
+pub mod templates;
+pub mod workflow;

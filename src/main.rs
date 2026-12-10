@@ -1,15 +1,8 @@
-mod config;
-mod detect;
-mod doc;
-mod export;
-mod index;
-mod lint;
-mod templates;
 mod tui;
-mod workflow;
 
 use anyhow::{Context, Result, bail};
 use clap::{Parser, Subcommand};
+use conclave::{config, detect, doc, export, index, lint, templates, workflow};
 use config::{Config, INDEX_FILE};
 use console::style;
 use doc::Kind;
