@@ -309,8 +309,31 @@ fn tail_note(stderr: &str) -> String {
     if t.is_empty() { String::new() } else { format!(": {t}") }
 }
 
+/// The PATH runs search for `claude` and `codex`. Apps started from Finder get a minimal PATH,
+/// so the app sets the one from the user's login shell here at startup.
+static SEARCH_PATH: std::sync::OnceLock<String> = std::sync::OnceLock::new();
+
+/// Set the PATH every run uses. Only the first call counts.
+pub fn set_search_path(path: String) -> Result<()> {
+    SEARCH_PATH.set(path).map_err(|_| anyhow::anyhow!("the search PATH is already set"))
+}
+
+/// The PATH of the user's login shell (`$SHELL -l -c 'echo $PATH'`).
+pub fn login_shell_path(shell: &str) -> Result<String> {
+    let out = Command::new(shell).args(["-l", "-c", "printf %s \"$PATH\""]).stdin(Stdio::null()).output().with_context(|| format!("run {shell}"))?;
+    let path = String::from_utf8(out.stdout).context("PATH is not UTF-8")?;
+    if !out.status.success() || path.trim().is_empty() {
+        bail!("{shell} gave no PATH ({})", out.status);
+    }
+    Ok(path.trim().to_string())
+}
+
 fn spawn(spec: &RunSpec) -> std::io::Result<Child> {
-    Command::new(&spec.program).args(&spec.args).current_dir(&spec.cwd).stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped()).spawn()
+    let mut cmd = Command::new(&spec.program);
+    if let Some(path) = SEARCH_PATH.get() {
+        cmd.env("PATH", path);
+    }
+    cmd.args(&spec.args).current_dir(&spec.cwd).stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped()).spawn()
 }
 
 fn write_line(stdin: &mut Option<ChildStdin>, line: &str) -> Result<()> {
@@ -356,6 +379,12 @@ fn read_stderr(child: &mut Child) -> Receiver<String> {
 #[cfg(test)]
 mod tests {
     use super::is_accept;
+
+    #[test]
+    fn runner_reads_the_login_shell_path() {
+        let path = super::login_shell_path("sh").unwrap();
+        assert!(path.contains("/bin"), "{path}");
+    }
 
     #[test]
     fn runner_spots_conclave_accept_in_any_shell_form() {

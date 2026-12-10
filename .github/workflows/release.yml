@@ -9,13 +9,15 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Tag matches Cargo.toml and plugin.json
+      - name: Tag matches Cargo.toml, plugin.json and Studio
         run: |
           tag="${GITHUB_REF_NAME#v}"
           cargo_v="$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)"
           plugin_v="$(sed -n 's/.*"version": *"\([^"]*\)".*/\1/p' .claude-plugin/plugin.json | head -1)"
-          echo "tag=$tag Cargo.toml=$cargo_v plugin.json=$plugin_v"
-          [ "$tag" = "$cargo_v" ] && [ "$tag" = "$plugin_v" ]
+          studio_v="$(sed -n 's/^version = "\(.*\)"/\1/p' studio/src-tauri/Cargo.toml | head -1)"
+          tauri_v="$(sed -n 's/.*"version": *"\([^"]*\)".*/\1/p' studio/src-tauri/tauri.conf.json | head -1)"
+          echo "tag=$tag Cargo.toml=$cargo_v plugin.json=$plugin_v studio=$studio_v tauri.conf=$tauri_v"
+          [ "$tag" = "$cargo_v" ] && [ "$tag" = "$plugin_v" ] && [ "$tag" = "$studio_v" ] && [ "$tag" = "$tauri_v" ]
 
   build:
     needs: check-version
@@ -41,8 +43,56 @@ jobs:
           name: conclave-${{ matrix.target }}
           path: conclave-${{ matrix.target }}.tar.gz
 
+  # Conclave Studio: one universal .dmg, signed with the Developer ID certificate and
+  # notarized by Apple (SPEC-0004 task 12). The bundler imports APPLE_CERTIFICATE into a
+  # temporary keychain, signs with the hardened runtime, notarizes and staples.
+  studio:
+    needs: check-version
+    runs-on: macos-latest
+    env:
+      APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
+      APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+      APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
+      APPLE_ID: ${{ secrets.APPLE_ID }}
+      APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
+      APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Signing and notarization secrets are set
+        run: |
+          missing=0
+          for v in APPLE_CERTIFICATE APPLE_CERTIFICATE_PASSWORD APPLE_SIGNING_IDENTITY APPLE_ID APPLE_PASSWORD APPLE_TEAM_ID; do
+            [ -n "${!v}" ] || { echo "::error::repository secret $v is not set (see studio/README.md)"; missing=1; }
+          done
+          exit $missing
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-darwin,x86_64-apple-darwin
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: studio/package-lock.json
+      - run: npm ci
+        working-directory: studio
+      - run: npx tauri build --target universal-apple-darwin --bundles app,dmg --features app
+        working-directory: studio
+      - name: Gatekeeper accepts the app and the dmg
+        run: |
+          bundle=target/universal-apple-darwin/release/bundle
+          spctl -a -vv "$bundle/macos/Conclave Studio.app"
+          xcrun stapler validate "$bundle/macos/Conclave Studio.app"
+          dmg="$(ls "$bundle"/dmg/*.dmg)"
+          spctl -a -t open --context context:primary-signature -vv "$dmg"
+          mkdir -p dist
+          cp "$dmg" "dist/Conclave-Studio-${GITHUB_REF_NAME#v}-universal.dmg"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: conclave-studio-dmg
+          path: dist/*.dmg
+
   publish:
-    needs: build
+    needs: [build, studio]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -51,11 +101,12 @@ jobs:
           path: dist
           merge-multiple: true
       - name: Checksums
-        run: cd dist && sha256sum conclave-*.tar.gz > SHA256SUMS && cat SHA256SUMS
+        run: cd dist && sha256sum conclave-*.tar.gz Conclave-Studio-*.dmg > SHA256SUMS && cat SHA256SUMS
       - uses: softprops/action-gh-release@v2
         with:
           generate_release_notes: true
           files: |
             dist/conclave-*.tar.gz
+            dist/Conclave-Studio-*.dmg
             dist/SHA256SUMS
             scripts/install.sh

@@ -268,11 +268,22 @@ fn permission_bridge(args: &[String]) -> ! {
     }
 }
 
+/// Bots run the user's own `claude` and `codex`, usually installed outside the minimal PATH an
+/// app opened from Finder gets. Use the login shell's PATH; without it, runs keep the app's.
+fn use_login_shell_path() {
+    let shell = std::env::var("SHELL").unwrap_or_else(|_| "/bin/zsh".to_string());
+    let outcome = runner::login_shell_path(&shell).and_then(runner::set_search_path);
+    if let Err(e) = outcome {
+        eprintln!("conclave-studio: bots use the app's PATH: {e:#}");
+    }
+}
+
 fn main() {
     let args: Vec<String> = std::env::args().collect();
     if args.get(1).map(String::as_str) == Some(bridge::SUBCOMMAND) {
         permission_bridge(&args);
     }
+    use_login_shell_path();
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .manage(Repo::default())
