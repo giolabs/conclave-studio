@@ -1,0 +1,38 @@
+// The only module that talks to the Tauri backend. In a plain browser (vite dev, tests) it
+// reports that there is no backend, and the app shows its sample board instead.
+import type { Board } from "./types";
+
+export function inTauri(): boolean {
+  return typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
+}
+
+export async function repoPath(): Promise<string | null> {
+  const { invoke } = await import("@tauri-apps/api/core");
+  return invoke<string | null>("repo_path");
+}
+
+export async function boardSnapshot(): Promise<Board | null> {
+  const { invoke } = await import("@tauri-apps/api/core");
+  return invoke<Board | null>("board_snapshot");
+}
+
+/** Ask for a folder with the native picker and open it. Null when the PO cancels. */
+export async function pickRepo(): Promise<{ path: string; board: Board } | null> {
+  const { open } = await import("@tauri-apps/plugin-dialog");
+  const path = await open({ directory: true, title: "Open a repository" });
+  if (typeof path !== "string") return null;
+  const { invoke } = await import("@tauri-apps/api/core");
+  const board = await invoke<Board>("open_repo", { path });
+  return { path, board };
+}
+
+/** Live updates: `board` when it changes, `board-error` when the repo can't be read. */
+export async function onBoard(update: (b: Board) => void, fail: (message: string) => void): Promise<() => void> {
+  const { listen } = await import("@tauri-apps/api/event");
+  const stopBoard = await listen<Board>("board", (e) => update(e.payload));
+  const stopError = await listen<string>("board-error", (e) => fail(e.payload));
+  return () => {
+    stopBoard();
+    stopError();
+  };
+}

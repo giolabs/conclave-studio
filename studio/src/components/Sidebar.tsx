@@ -1,0 +1,62 @@
+import { ChevronDown, FileText, FolderGit2, GitBranch, Inbox, Kanban, PanelLeft, Timer, Workflow } from "lucide-react";
+import type { ReactNode } from "react";
+import { ROLES, STATUS_LABELS, TEAM } from "../lib/format";
+import type { BotStatus, Role } from "../lib/types";
+import { Avatar } from "./Avatar";
+
+function NavItem({ icon, label, active, badge }: { icon: ReactNode; label: string; active?: boolean; badge?: number }) {
+  return (
+    <div className={`flex h-7 items-center gap-[7px] rounded-[9px] pr-2 pl-[25px] text-[12.5px] text-ink ${active ? "bg-hover font-medium" : ""}`}>
+      <span className="text-ink-2">{icon}</span>
+      <span className="flex-1">{label}</span>
+      {badge ? <span className="rounded-lg bg-needs-po-soft px-1.5 py-px font-mono text-[10.5px] font-semibold text-needs-po">{badge}</span> : null}
+    </div>
+  );
+}
+
+function statusColor(status: BotStatus): string {
+  if (status === "blocked") return "text-bad";
+  if (status === "waiting_for_po") return "text-needs-po";
+  return "text-ink-3";
+}
+
+export function Sidebar({ repo, path, inbox, statuses }: { repo: string; path: string; inbox: number; statuses: Partial<Record<Role, BotStatus>> }) {
+  return (
+    <aside className="flex w-60 shrink-0 flex-col border-r border-line bg-sidebar" data-tauri-drag-region>
+      <div className="flex h-[52px] items-center justify-end px-[18px] text-ink-3" data-tauri-drag-region>
+        <PanelLeft size={15} />
+      </div>
+      <div className="px-4 pt-3.5 pb-1.5 text-[11px] font-semibold text-ink-3">Projects</div>
+      <nav className="flex flex-col gap-px px-2">
+        <div className="flex h-7 items-center gap-1.5 px-2">
+          <ChevronDown size={11} className="text-ink-3" />
+          <FolderGit2 size={14} className="text-ink-2" />
+          <span className="font-mono text-xs font-semibold">{repo}</span>
+        </div>
+        <NavItem icon={<Kanban size={14} />} label="Team board" active />
+        <NavItem icon={<Workflow size={14} />} label="Handoff flow" />
+        <NavItem icon={<Inbox size={14} />} label="Decision inbox" badge={inbox} />
+        <NavItem icon={<FileText size={14} />} label="Documents" />
+        <NavItem icon={<Timer size={14} />} label="Sprints" />
+      </nav>
+      <div className="px-4 pt-[22px] pb-1.5 text-[11px] font-semibold text-ink-3">Team</div>
+      <ul className="flex flex-col gap-px px-2" aria-label="Team">
+        {TEAM.map((role) => {
+          const status = statuses[role] ?? "idle";
+          return (
+            <li key={role} className="flex h-8 items-center gap-[9px] rounded-[9px] px-2">
+              <Avatar role={role} status={role === "po" ? undefined : status} />
+              <span className="flex-1 text-[12.5px]">{ROLES[role].name}</span>
+              <span className={`text-[11px] ${role === "po" ? "text-ink-3" : statusColor(status)}`}>{role === "po" ? "Human" : STATUS_LABELS[status]}</span>
+            </li>
+          );
+        })}
+      </ul>
+      <div className="flex-1" />
+      <div className="flex items-center gap-1.5 border-t border-line px-4 py-2.5 text-[11px]">
+        <GitBranch size={12} className="text-ink-3" />
+        <span className="truncate font-mono text-ink-2" title={path}>{path}</span>
+      </div>
+    </aside>
+  );
+}

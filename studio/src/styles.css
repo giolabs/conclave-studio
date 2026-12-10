@@ -1,0 +1,64 @@
+@import "tailwindcss";
+@import "@fontsource/geist-sans/400.css";
+@import "@fontsource/geist-sans/500.css";
+@import "@fontsource/geist-sans/600.css";
+@import "@fontsource/geist-mono/400.css";
+@import "@fontsource/geist-mono/600.css";
+@import "./tokens.css";
+
+:root {
+  /* Items waiting for the PO pulse in this color (SPEC-0004, PO decision 2026-12-10). */
+  --pulse: #ff8912;
+}
+
+@theme inline {
+  /* The .pen names the fonts "Geist" and "Geist Mono"; fontsource ships them as below. */
+  --font-sans: "Geist Sans", system-ui, sans-serif;
+  --font-mono: "Geist Mono", ui-monospace, monospace;
+  --color-window: var(--bg-window);
+  --color-sidebar: var(--bg-sidebar);
+  --color-toolbar: var(--bg-toolbar);
+  --color-subtle: var(--bg-subtle);
+  --color-surface: var(--bg-surface);
+  --color-hover: var(--bg-hover);
+  --color-line: var(--border);
+  --color-line-strong: var(--border-strong);
+  --color-ink: var(--text-primary);
+  --color-ink-2: var(--text-secondary);
+  --color-ink-3: var(--text-tertiary);
+  --color-accent: var(--accent);
+  --color-accent-soft: var(--accent-soft);
+  --color-accent-text: var(--accent-text);
+  --color-on-accent: var(--on-accent);
+  --color-ok: var(--st-green);
+  --color-ok-soft: var(--st-green-soft);
+  --color-bad: var(--st-red);
+  --color-bad-soft: var(--st-red-soft);
+  --color-busy: var(--st-blue);
+  --color-busy-soft: var(--st-blue-soft);
+  --color-idle: var(--st-idle);
+  --color-idle-soft: var(--st-idle-soft);
+  --color-needs-po: var(--st-needs-po);
+  --color-needs-po-soft: var(--st-needs-po-soft);
+  --color-ring: var(--ring);
+  --color-pulse: var(--pulse);
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  font-family: "Geist Sans", system-ui, sans-serif;
+  color: var(--text-primary);
+  background:
+    radial-gradient(60% 50% at 70% 85%, var(--glow-3), transparent 70%),
+    radial-gradient(50% 40% at 40% 45%, var(--glow-2), transparent 70%),
+    radial-gradient(70% 60% at 50% 60%, var(--glow-1), transparent 80%),
+    var(--glow-0);
+  -webkit-font-smoothing: antialiased;
+  user-select: none;
+}
