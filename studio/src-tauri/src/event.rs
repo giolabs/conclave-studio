@@ -22,6 +22,8 @@ pub enum BotEvent {
     ActionStarted { call_id: String, action: Action },
     /// A tool call finished. `output` keeps only the last lines.
     ActionFinished { call_id: String, ok: bool, output: String },
+    /// The runtime asks the PO before it runs an action. Answered from the Decision inbox.
+    ApprovalRequested { request_id: String, action: Action, reason: Option<String> },
     /// The runtime refused a tool call, for example `conclave accept` (BR-1).
     PermissionDenied { tool: String, detail: String },
     /// The turn ended. `ok` is false when the runtime reported an error.
