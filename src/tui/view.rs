@@ -2,7 +2,7 @@
 
 use super::wizard::{Field, Wizard};
 use super::{App, GreyKind, Modal, Tab, grey};
-use crate::doc::Kind;
+use conclave::doc::Kind;
 use ratatui::{
     Frame,
     layout::{Constraint, Layout, Rect},

@@ -10,7 +10,7 @@
 //! `★` marks Claude's recommendation. Choosing `a` leaves
 //! `- [x] Is the discount applied before or after VAT? → a) Before VAT, as total.ts:42 does today`.
 
-use crate::doc::{split_frontmatter, strip_comments, strip_inline_code};
+use conclave::doc::{split_frontmatter, strip_comments, strip_inline_code};
 use anyhow::{Result, bail};
 
 #[derive(Debug, Clone, PartialEq)]
@@ -195,7 +195,7 @@ mod tests {
         let out = choose(SPEC, 17, 'b').unwrap();
         assert!(out.contains("- [x] Before or after VAT? → b) After VAT\n- [x] Already resolved"), "{out}");
         assert_eq!(questions(&out).len(), 1);
-        let d = crate::doc::parse("x.md", &out);
+        let d = conclave::doc::parse("x.md", &out);
         assert_eq!(d.open_questions.len(), 1, "{:?}", d.open_questions);
         assert!(choose(SPEC, 17, 'z').is_err());
         assert!(choose(&out, 17, 'a').is_err(), "already resolved");

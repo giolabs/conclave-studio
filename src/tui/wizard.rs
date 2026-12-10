@@ -1,7 +1,7 @@
 //! The init wizard as a TUI screen: same questions as `conclave init`, one per step.
 
-use crate::config::Config;
-use crate::detect::{self, Detection};
+use conclave::config::Config;
+use conclave::detect::{self, Detection};
 use ratatui::crossterm::event::{KeyCode, KeyEvent};
 use std::path::Path;
 
@@ -81,7 +81,7 @@ impl Wizard {
             Question { key: "sprint_dir", title: "Sprint folder", help: "Relative to the repo root.", field: Field::Text(cfg.sprint_dir.clone()) },
             Question { key: "sources", title: "Research sources", help: "What Claude may use for research. Space toggles.", field: Field::Multi(sources, 0, on) },
         ];
-        Wizard { markdown: crate::index::markdown_files(root).len(), det, steps, cur: 0, cfg }
+        Wizard { markdown: conclave::index::markdown_files(root).len(), det, steps, cur: 0, cfg }
     }
 
     fn apply(&mut self) {
