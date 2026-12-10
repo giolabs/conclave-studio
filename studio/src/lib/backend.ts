@@ -1,5 +1,6 @@
 // The only module that talks to the Tauri backend. In a plain browser (vite dev, tests) it
 // reports that there is no backend, and the app shows its sample board instead.
+import type { Envelope } from "./bots";
 import type { Board } from "./types";
 
 export function inTauri(): boolean {
@@ -35,4 +36,10 @@ export async function onBoard(update: (b: Board) => void, fail: (message: string
     stopBoard();
     stopError();
   };
+}
+
+/** Live `BotEvent`s from bot runs, already mapped from either runtime (R-0003-4). */
+export async function onBotEvent(handle: (env: Envelope) => void): Promise<() => void> {
+  const { listen } = await import("@tauri-apps/api/event");
+  return listen<Envelope>("bot-event", (e) => handle(e.payload));
 }

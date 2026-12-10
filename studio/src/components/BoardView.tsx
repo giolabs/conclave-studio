@@ -1,4 +1,6 @@
 import { ChevronRight } from "lucide-react";
+import { useRef } from "react";
+import { useFlip, useReducedMotion } from "../lib/motion";
 import { ROLES, STAGE_LABELS } from "../lib/format";
 import type { BoardCard, Stage } from "../lib/types";
 import { STAGES } from "../lib/types";
@@ -20,18 +22,20 @@ function cardStatus(card: BoardCard): string {
   return card.status ?? ROLES[card.holder].name;
 }
 
-export function Card({ card, onOpen }: { card: BoardCard; onOpen?: (id: string) => void }) {
+export function Card({ card, onOpen, reduced = false }: { card: BoardCard; onOpen?: (id: string) => void; reduced?: boolean }) {
   const border = card.needs_you ? "border-needs-po" : "border-line";
   // Tasks have no document of their own (status is null).
   const open = onOpen && card.status !== null ? () => onOpen(card.id) : undefined;
   return (
     <article
       data-testid={`card-${card.id}`}
+      data-flip-id={card.id}
       data-needs-you={card.needs_you}
+      data-pulse={card.needs_you && !reduced}
       onClick={open}
       onKeyDown={(e) => e.key === "Enter" && open?.()}
       tabIndex={open ? 0 : undefined}
-      className={`flex flex-col gap-1.5 rounded-[9px] border bg-surface p-2 ${border} ${open ? "cursor-pointer hover:border-line-strong" : ""}`}
+      className={`flex flex-col gap-1.5 rounded-[9px] border bg-surface p-2 ${border} ${card.needs_you ? "needs-po" : ""} ${open ? "cursor-pointer hover:border-line-strong" : ""}`}
     >
       <div className="flex items-center justify-between">
         <span className="font-mono text-[10.5px] text-ink-2">{card.id}</span>
@@ -46,7 +50,7 @@ export function Card({ card, onOpen }: { card: BoardCard; onOpen?: (id: string) 
   );
 }
 
-function Column({ stage, cards, onOpen }: { stage: Stage; cards: BoardCard[]; onOpen?: (id: string) => void }) {
+function Column({ stage, cards, onOpen, reduced }: { stage: Stage; cards: BoardCard[]; onOpen?: (id: string) => void; reduced: boolean }) {
   return (
     <section aria-label={STAGE_LABELS[stage]} className="flex min-w-[126px] flex-1 flex-col gap-2 overflow-y-auto rounded-xl bg-subtle p-1.5">
       <header className="flex items-center gap-1.5 px-2 pt-1 pb-0.5">
@@ -56,7 +60,7 @@ function Column({ stage, cards, onOpen }: { stage: Stage; cards: BoardCard[]; on
         <ChevronRight size={12} className="text-ink-3" />
       </header>
       {cards.map((c) => (
-        <Card key={c.id} card={c} onOpen={onOpen} />
+        <Card key={c.id} card={c} onOpen={onOpen} reduced={reduced} />
       ))}
     </section>
   );
@@ -76,12 +80,16 @@ export function Summary({ cards }: { cards: BoardCard[] }) {
 }
 
 export function BoardView({ cards, onOpen }: { cards: BoardCard[]; onOpen?: (id: string) => void }) {
+  const reduced = useReducedMotion();
+  const columns = useRef<HTMLDivElement>(null);
+  // Slide a card to its new column when its stage changes.
+  useFlip(columns, reduced, [cards.map((c) => `${c.id}:${c.stage}`).join("|")]);
   return (
     <div className="flex min-w-0 flex-1 flex-col">
       <Summary cards={cards} />
-      <div className="flex min-h-0 flex-1 gap-2 px-6 pb-6">
+      <div ref={columns} className="flex min-h-0 flex-1 gap-2 px-6 pb-6">
         {STAGES.map((s) => (
-          <Column key={s} stage={s} cards={cards.filter((c) => c.stage === s)} onOpen={onOpen} />
+          <Column key={s} stage={s} cards={cards.filter((c) => c.stage === s)} onOpen={onOpen} reduced={reduced} />
         ))}
       </div>
     </div>

@@ -123,3 +123,65 @@ body {
   border: 1px solid var(--border);
   padding: 4px 8px;
 }
+
+/* Live process (SPEC-0004): items waiting for the PO pulse in --pulse, busy bots breathe,
+   handoff edges flow. With Reduce Motion they change state without moving. */
+@keyframes pulse-po {
+  0% {
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--pulse) 55%, transparent);
+  }
+  70% {
+    box-shadow: 0 0 0 6px transparent;
+  }
+  100% {
+    box-shadow: 0 0 0 0 transparent;
+  }
+}
+@keyframes breathe {
+  50% {
+    opacity: 0.35;
+  }
+}
+@keyframes flow {
+  to {
+    stroke-dashoffset: -24;
+  }
+}
+@keyframes caret {
+  50% {
+    opacity: 0;
+  }
+}
+.needs-po {
+  animation: pulse-po 1.8s ease-out infinite;
+}
+.busy-dot {
+  animation: breathe 1.4s ease-in-out infinite;
+}
+.edge-flow {
+  stroke: var(--pulse);
+  stroke-dasharray: 6 6;
+  animation: flow 0.6s linear infinite;
+}
+.edge-active {
+  stroke: var(--accent);
+}
+.caret::after {
+  content: "▍";
+  margin-left: 1px;
+  animation: caret 1s steps(1) infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .needs-po {
+    animation: none;
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--pulse) 45%, transparent);
+  }
+  .busy-dot,
+  .edge-flow,
+  .caret::after {
+    animation: none;
+  }
+  .edge-flow {
+    stroke-dasharray: none;
+  }
+}

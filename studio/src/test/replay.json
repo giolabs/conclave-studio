@@ -1,0 +1,243 @@
+[
+  {
+    "v": 1,
+    "bot": "tech_lead",
+    "event": {
+      "type": "session_started",
+      "session_id": "5b1c2f7e-0000-4000-8000-000000000001",
+      "model": "claude-sonnet-4-5"
+    }
+  },
+  {
+    "v": 1,
+    "bot": "tech_lead",
+    "event": {
+      "type": "thinking"
+    }
+  },
+  {
+    "v": 1,
+    "bot": "tech_lead",
+    "event": {
+      "type": "text_delta",
+      "text": "I'll fix "
+    }
+  },
+  {
+    "v": 1,
+    "bot": "tech_lead",
+    "event": {
+      "type": "text_delta",
+      "text": "the token check."
+    }
+  },
+  {
+    "v": 1,
+    "bot": "tech_lead",
+    "event": {
+      "type": "text",
+      "text": "I'll fix the token check."
+    }
+  },
+  {
+    "v": 1,
+    "bot": "tech_lead",
+    "event": {
+      "type": "action_started",
+      "call_id": "toolu_01",
+      "action": {
+        "kind": "edit_file",
+        "path": "src/auth.rs"
+      }
+    }
+  },
+  {
+    "v": 1,
+    "bot": "tech_lead",
+    "event": {
+      "type": "action_finished",
+      "call_id": "toolu_01",
+      "ok": true,
+      "output": "The file src/auth.rs has been updated."
+    }
+  },
+  {
+    "v": 1,
+    "bot": "tech_lead",
+    "event": {
+      "type": "action_started",
+      "call_id": "toolu_02",
+      "action": {
+        "kind": "command",
+        "command": "cargo test auth"
+      }
+    }
+  },
+  {
+    "v": 1,
+    "bot": "tech_lead",
+    "event": {
+      "type": "action_finished",
+      "call_id": "toolu_02",
+      "ok": true,
+      "output": "test result: ok. 4 passed"
+    }
+  },
+  {
+    "v": 1,
+    "bot": "tech_lead",
+    "event": {
+      "type": "text",
+      "text": "Fixed the token check; tests pass."
+    }
+  },
+  {
+    "v": 1,
+    "bot": "tech_lead",
+    "event": {
+      "type": "turn_completed",
+      "ok": true,
+      "summary": "Fixed the token check; tests pass.",
+      "duration_ms": 18342,
+      "cost_usd": 0.0731
+    }
+  },
+  {
+    "v": 1,
+    "bot": "backend",
+    "event": {
+      "type": "session_started",
+      "session_id": "019b0a5e-0000-7000-8000-00000000c0de",
+      "model": null
+    }
+  },
+  {
+    "v": 1,
+    "bot": "backend",
+    "event": {
+      "type": "thinking"
+    }
+  },
+  {
+    "v": 1,
+    "bot": "backend",
+    "event": {
+      "type": "text_delta",
+      "text": "I'll fix "
+    }
+  },
+  {
+    "v": 1,
+    "bot": "backend",
+    "event": {
+      "type": "text_delta",
+      "text": "the token check."
+    }
+  },
+  {
+    "v": 1,
+    "bot": "backend",
+    "event": {
+      "type": "text",
+      "text": "I'll fix the token check."
+    }
+  },
+  {
+    "v": 1,
+    "bot": "backend",
+    "event": {
+      "type": "action_started",
+      "call_id": "fc_1",
+      "action": {
+        "kind": "edit_file",
+        "path": "src/auth.rs"
+      }
+    }
+  },
+  {
+    "v": 1,
+    "bot": "backend",
+    "event": {
+      "type": "approval_requested",
+      "request_id": "0",
+      "action": {
+        "kind": "edit_file",
+        "path": "src/auth.rs"
+      },
+      "reason": null
+    }
+  },
+  {
+    "v": 1,
+    "bot": "backend",
+    "event": {
+      "type": "action_finished",
+      "call_id": "fc_1",
+      "ok": true,
+      "output": "src/auth.rs"
+    }
+  },
+  {
+    "v": 1,
+    "bot": "backend",
+    "event": {
+      "type": "action_started",
+      "call_id": "cmd_1",
+      "action": {
+        "kind": "command",
+        "command": "cargo test auth"
+      }
+    }
+  },
+  {
+    "v": 1,
+    "bot": "backend",
+    "event": {
+      "type": "action_finished",
+      "call_id": "cmd_1",
+      "ok": true,
+      "output": "running 4 tests\ntest result: ok. 4 passed"
+    }
+  },
+  {
+    "v": 1,
+    "bot": "backend",
+    "event": {
+      "type": "action_started",
+      "call_id": "cmd_2",
+      "action": {
+        "kind": "read_file",
+        "path": "src/auth.rs"
+      }
+    }
+  },
+  {
+    "v": 1,
+    "bot": "backend",
+    "event": {
+      "type": "action_finished",
+      "call_id": "cmd_2",
+      "ok": true,
+      "output": "fn check() {}"
+    }
+  },
+  {
+    "v": 1,
+    "bot": "backend",
+    "event": {
+      "type": "text",
+      "text": "Fixed the token check; tests pass."
+    }
+  },
+  {
+    "v": 1,
+    "bot": "backend",
+    "event": {
+      "type": "turn_completed",
+      "ok": true,
+      "summary": "completed",
+      "duration_ms": 9300,
+      "cost_usd": null
+    }
+  }
+]
