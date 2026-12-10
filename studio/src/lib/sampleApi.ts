@@ -1,7 +1,7 @@
 // An in-memory backend with the design's example ADR, for the browser preview and tests.
 import type { Api } from "./api";
 import { SAMPLE_BOARD, SAMPLE_NOW } from "./sample";
-import type { BotDef, DocumentView, InboxItem, Question, Role, Worktree } from "./types";
+import type { BotDef, DocRow, DocumentView, InboxItem, Kind, Question, Role, Worktree } from "./types";
 
 const QUESTIONS: Question[] = [
   {
@@ -62,6 +62,21 @@ function sampleTeam(): BotDef[] {
   }));
 }
 
+const KINDS: Record<string, Kind> = { IDEA: "idea", ADR: "adr", SPEC: "spec" };
+
+/** The sample board's documents, plus the sprint the specs belong to. */
+function sampleDocuments(): DocRow[] {
+  const docs: DocRow[] = SAMPLE_BOARD.cards
+    .filter((c) => c.status !== null)
+    .map((c) => {
+      const kind = KINDS[c.id.split("-")[0]];
+      return { id: c.id, kind, path: `docs/${kind}/${c.id}.md`, title: c.title, status: c.status ?? "", version: kind === "adr" ? "0.3.0" : null, grey_zones: c.grey_zones, rules: kind === "adr" ? 1 : 0, verify: kind === "adr" ? 1 : 0, start: null, end: null, specs: [] };
+    });
+  const sprint: DocRow = { id: "SPRINT-0001", kind: "sprint", path: "docs/sprints/SPRINT-0001.md", title: "Organizations and invites", status: "active", version: null, grey_zones: 0, rules: 0, verify: 0, start: "2026-12-07", end: "2026-12-18", specs: ["SPEC-0001", "SPEC-0002"] };
+  const ready = ["SPEC-0001", "SPEC-0002"].map((id): DocRow => ({ ...sprint, id, kind: "spec", path: `docs/spec/${id}.md`, title: id === "SPEC-0001" ? "Sprint board" : "Sign-in and orgs", status: "ready", start: null, end: null, specs: [] }));
+  return [...docs, ...ready, sprint].sort((a, b) => a.id.localeCompare(b.id));
+}
+
 export function sampleApi(): Api & { calls: string[] } {
   const calls: string[] = [];
   let questions = [...QUESTIONS];
@@ -91,6 +106,14 @@ export function sampleApi(): Api & { calls: string[] } {
     inbox: async () => (status === "proposed" ? [item()] : []),
     document: async () => doc(),
     diff: async () => "--- a/docs/adr/ADR-0005-auth-with-clerk.md\n+++ b/docs/adr/ADR-0005-auth-with-clerk.md\n-- [ ] Where does the user record of truth live?\n+- [x] Where does the user record of truth live? → a) Clerk",
+    documents: async () => sampleDocuments(),
+    search: async (query) => {
+      calls.push(`search ${query}`);
+      const q = query.toLowerCase();
+      return sampleDocuments()
+        .filter((d) => `${d.id} ${d.title}`.toLowerCase().includes(q))
+        .map((d) => ({ id: d.id, kind: d.kind, path: d.path, title: d.title, status: d.status, snippet: `${d.title} (${d.status})` }));
+    },
     answer: async (id, line, key, note) => {
       calls.push(`answer ${id} ${line} ${key} ${note ?? ""}`.trim());
       questions = questions.filter((q) => q.line !== line);

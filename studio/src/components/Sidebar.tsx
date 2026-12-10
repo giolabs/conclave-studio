@@ -5,7 +5,7 @@ import { type Bots, statusLabel } from "../lib/bots";
 import type { BotStatus, Role } from "../lib/types";
 import { Avatar } from "./Avatar";
 
-export type Screen = "board" | "inbox" | "flow" | "team";
+export type Screen = "board" | "inbox" | "flow" | "documents" | "sprints" | "team";
 
 function NavItem({ icon, label, active, badge, onClick }: { icon: ReactNode; label: string; active?: boolean; badge?: number; onClick?: () => void }) {
   return (
@@ -65,8 +65,8 @@ export function Sidebar({ repo, path, inbox, bots, screen, onNavigate, bot = nul
         <NavItem icon={<Kanban size={14} />} label="Team board" active={screen === "board"} onClick={() => onNavigate("board")} />
         <NavItem icon={<Workflow size={14} />} label="Handoff flow" active={screen === "flow"} onClick={() => onNavigate("flow")} />
         <NavItem icon={<Inbox size={14} />} label="Decision inbox" badge={inbox} active={screen === "inbox"} onClick={() => onNavigate("inbox")} />
-        <NavItem icon={<FileText size={14} />} label="Documents" />
-        <NavItem icon={<Timer size={14} />} label="Sprints" />
+        <NavItem icon={<FileText size={14} />} label="Documents" active={screen === "documents"} onClick={() => onNavigate("documents")} />
+        <NavItem icon={<Timer size={14} />} label="Sprints" active={screen === "sprints"} onClick={() => onNavigate("sprints")} />
         <NavItem icon={<Users size={14} />} label="Team settings" active={screen === "team"} onClick={() => onNavigate("team")} />
       </nav>
       <div className="flex items-center px-4 pt-[22px] pb-1.5 text-[11px] font-semibold text-ink-3">

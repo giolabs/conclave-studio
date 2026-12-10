@@ -1,0 +1,103 @@
+// Sprints: each sprint document with its dates and how far the tasks of its specs are.
+import { ArrowUpRight } from "lucide-react";
+import { useEffect, useState } from "react";
+import { useApi } from "../lib/api";
+import type { BoardCard, DocRow } from "../lib/types";
+import { statusTone } from "./DocumentsScreen";
+import { Toolbar } from "./Toolbar";
+import { Pill, button } from "./ui";
+
+/** The tasks of one spec on the board ("SPEC-0002 · T1"), and how many are done. */
+function progress(spec: string, cards: BoardCard[]): { done: number; total: number } {
+  const tasks = cards.filter((c) => c.status === null && c.id.startsWith(`${spec} · `));
+  return { done: tasks.filter((t) => t.stage === "done").length, total: tasks.length };
+}
+
+function Bar({ done, total, label }: { done: number; total: number; label: string }) {
+  const share = total ? Math.round((done / total) * 100) : 0;
+  return (
+    <span role="progressbar" aria-label={label} aria-valuenow={share} aria-valuemin={0} aria-valuemax={100} className="h-1 w-[120px] shrink-0 overflow-hidden rounded-full bg-hover">
+      <span className="block h-full rounded-full bg-accent" style={{ width: `${share}%` }} />
+    </span>
+  );
+}
+
+function SpecRow({ spec, docs, cards, onOpen }: { spec: string; docs: DocRow[]; cards: BoardCard[]; onOpen: (id: string) => void }) {
+  const doc = docs.find((d) => d.id === spec);
+  const { done, total } = progress(spec, cards);
+  return (
+    <li>
+      <button onClick={() => onOpen(spec)} className="flex h-9 w-full items-center gap-3 border-t border-line px-3 text-left hover:bg-hover">
+        <span className="w-[92px] shrink-0 font-mono text-[11px] font-semibold text-ink">{spec}</span>
+        <span className="min-w-0 flex-1 truncate text-[12.5px] text-ink">{doc?.title}</span>
+        {doc && (
+          <Pill tone={statusTone("spec", doc.status)}>
+            <span className="capitalize">{doc.status}</span>
+          </Pill>
+        )}
+        <span className="w-[76px] shrink-0 text-right font-mono text-[11px] text-ink-2">{total ? `${done}/${total} tasks` : "no tasks"}</span>
+        <Bar done={done} total={total} label={`${spec} tasks done`} />
+      </button>
+    </li>
+  );
+}
+
+function Sprint({ sprint, docs, cards, onOpen }: { sprint: DocRow; docs: DocRow[]; cards: BoardCard[]; onOpen: (id: string) => void }) {
+  const all = sprint.specs.map((s) => progress(s, cards));
+  const done = all.reduce((n, p) => n + p.done, 0);
+  const total = all.reduce((n, p) => n + p.total, 0);
+  return (
+    <section aria-label={sprint.id} className="rounded-xl border border-line bg-surface">
+      <header className="flex items-center gap-2.5 px-3 py-3">
+        <span className="font-mono text-[11px] font-semibold text-ink">{sprint.id}</span>
+        <h2 className="min-w-0 truncate text-[13px] font-semibold text-ink">{sprint.title}</h2>
+        <Pill tone={statusTone("sprint", sprint.status)}>
+          <span className="capitalize">{sprint.status}</span>
+        </Pill>
+        {sprint.grey_zones > 0 && <Pill tone="needs-po">{`${sprint.grey_zones} grey zone${sprint.grey_zones === 1 ? "" : "s"}`}</Pill>}
+        <span className="flex-1" />
+        <span className="font-mono text-[11px] text-ink-2">{`${sprint.start ?? "no start"} → ${sprint.end ?? "no end"}`}</span>
+        <span className="font-mono text-[11px] text-ink-2">{`${done}/${total} tasks`}</span>
+        <Bar done={done} total={total} label={`${sprint.id} tasks done`} />
+        <button className={button} onClick={() => onOpen(sprint.id)}>
+          Open <ArrowUpRight size={12} />
+        </button>
+      </header>
+      {sprint.specs.length === 0 ? (
+        <p className="border-t border-line px-3 py-2.5 text-xs text-ink-3">This sprint names no specs yet. List them under its Specs section.</p>
+      ) : (
+        <ul>
+          {sprint.specs.map((s) => (
+            <SpecRow key={s} spec={s} docs={docs} cards={cards} onOpen={onOpen} />
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+export function SprintsScreen({ cards, onOpen }: { cards: BoardCard[]; onOpen: (id: string) => void }) {
+  const api = useApi();
+  const [docs, setDocs] = useState<DocRow[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    api.documents().then(setDocs, (e: unknown) => setError(String(e)));
+  }, [api]);
+  const sprints = docs?.filter((d) => d.kind === "sprint").reverse() ?? [];
+  return (
+    <main className="flex min-w-0 flex-1 flex-col">
+      <Toolbar title="Sprints" breadcrumb={`${sprints.length} sprint${sprints.length === 1 ? "" : "s"}`} />
+      {error && <p role="alert" className="bg-bad-soft px-6 py-1.5 text-xs text-bad">{error}</p>}
+      <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-6 py-5">
+        {sprints.map((s) => (
+          <Sprint key={s.id} sprint={s} docs={docs ?? []} cards={cards} onOpen={onOpen} />
+        ))}
+        {docs && sprints.length === 0 && (
+          <p className="text-xs text-ink-3">
+            No sprints yet. Run <code className="font-mono">conclave new sprint "Sprint 1"</code> in the repo and list its specs.
+          </p>
+        )}
+      </div>
+    </main>
+  );
+}

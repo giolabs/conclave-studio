@@ -1,12 +1,16 @@
 // What the inbox and document screens need from the backend. `tauriApi` calls the Rust
 // commands; tests and the browser preview pass their own implementation.
 import { createContext, useContext } from "react";
-import type { BotDef, DocumentView, InboxItem, Outcome, Role, Runtime, RuntimeCheck, Worktree } from "./types";
+import type { BotDef, DocRow, DocumentView, InboxItem, Outcome, Role, Runtime, RuntimeCheck, SearchHit, Worktree } from "./types";
 
 export interface Api {
   inbox(): Promise<InboxItem[]>;
   document(id: string): Promise<DocumentView>;
   diff(path: string, commit: string): Promise<string>;
+  /** Every document of the repo with a kind and an id. */
+  documents(): Promise<DocRow[]>;
+  /** Full-text search over the repo's markdown, best match first. */
+  search(query: string): Promise<SearchHit[]>;
   answer(id: string, line: number, key: string, note: string | null): Promise<void>;
   requestChanges(id: string, note: string): Promise<void>;
   runCheck(id: string): Promise<Outcome[]>;
@@ -39,6 +43,8 @@ export const tauriApi: Api = {
   inbox: () => call("inbox_items"),
   document: (id) => call("document_view", { id }),
   diff: (path, commit) => call("document_diff", { path, commit }),
+  documents: () => call("documents"),
+  search: (query) => call("search", { query }),
   answer: (id, line, key, note) => call("answer_question", { id, line, key, note }),
   requestChanges: (id, note) => call("request_changes", { id, note }),
   runCheck: (id) => call("run_check", { id }),

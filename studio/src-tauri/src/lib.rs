@@ -12,6 +12,7 @@ pub mod codex_protocol;
 pub mod dispatch;
 pub mod event;
 pub mod inbox;
+pub mod library;
 pub mod pipeline;
 pub mod runner;
 pub mod setup;
