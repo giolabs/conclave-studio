@@ -109,7 +109,7 @@ function Chip({ at, text, state }: { at: Point; text: string; state: HandoffStat
   return (
     <g transform={`translate(${at[0] - w / 2} ${at[1] - 9})`}>
       <rect width={w} height={18} rx={9} fill="var(--bg-surface)" stroke={STATE_COLORS[state]} />
-      <text x={w / 2} y={12.5} textAnchor="middle" fontSize={10} fontFamily="ui-monospace, SF Mono, Menlo, monospace" fill={STATE_COLORS[state]}>
+      <text x={w / 2} y={12.5} textAnchor="middle" fontSize={10} fontFamily="Geist Mono, ui-monospace, monospace" fill={STATE_COLORS[state]}>
         {text}
       </text>
     </g>

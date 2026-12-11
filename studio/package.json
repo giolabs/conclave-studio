@@ -12,6 +12,8 @@
   },
   "dependencies": {
     "@base-ui/react": "1.9.0",
+    "@fontsource/geist-mono": "5.3.1",
+    "@fontsource/geist-sans": "5.3.1",
     "@tauri-apps/api": "2.13.0",
     "@tauri-apps/plugin-dialog": "2.9.0",
     "class-variance-authority": "0.7.1",

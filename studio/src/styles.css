@@ -1,6 +1,11 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
+@import "@fontsource/geist-sans/400.css";
+@import "@fontsource/geist-sans/500.css";
+@import "@fontsource/geist-sans/600.css";
+@import "@fontsource/geist-mono/400.css";
+@import "@fontsource/geist-mono/600.css";
 @import "./tokens.css";
 
 /* The theme follows `data-theme` on <html>, or the system when no theme is forced. */
@@ -23,9 +28,9 @@
 }
 
 @theme inline {
-  /* macOS system fonts: SF Pro and SF Mono render sharpest in the WebKit webview. */
-  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
-  --font-mono: ui-monospace, "SF Mono", Menlo, monospace;
+  /* The .pen names the fonts "Geist" and "Geist Mono"; fontsource ships them as below. */
+  --font-sans: "Geist Sans", system-ui, sans-serif;
+  --font-mono: "Geist Mono", ui-monospace, monospace;
 
   /* One type scale for the whole app. */
   --text-2xs: 11px;
