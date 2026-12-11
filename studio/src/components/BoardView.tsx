@@ -120,7 +120,7 @@ export function Summary({ cards, bots = {}, sprint, now = Date.now() }: SummaryP
       </span>
       <span className="flex-1" />
       {needYou > 0 && <Pill tone="needs-po">{plural(needYou, "{0} needs you", "{0} need you")}</Pill>}
-      {blocked > 0 && <Pill tone="bad">{`${blocked} blocked`}</Pill>}
+      {blocked > 0 && <Pill tone="bad">{t("{0} blocked", blocked)}</Pill>}
       {inProgress > 0 && <Pill tone="busy">{t("{0} in progress", inProgress)}</Pill>}
     </div>
   );

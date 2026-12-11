@@ -12,6 +12,8 @@ export interface RequirementsApi {
   /** Open Terminal on a method's command, or on the tool's own sign-in when `method` is null. */
   terminal(tool: string, method: string | null): Promise<string>;
   logPath(): Promise<string>;
+  /** Show Studio's own log in Finder. Resolves to its path. */
+  openLogs(): Promise<string>;
   changes(): Promise<RepairChange[]>;
   apply(ids: string[]): Promise<string[]>;
 }
@@ -23,6 +25,7 @@ export const tauriRequirements: RequirementsApi = {
   stop: backend.installStop,
   terminal: backend.installTerminal,
   logPath: backend.installLog,
+  openLogs: backend.openLogs,
   changes: backend.repairChanges,
   apply: backend.repairApply,
 };
@@ -127,6 +130,7 @@ export function sampleRequirements(output: string[] = ["==> Downloading…", "==
     stop: async () => undefined,
     terminal: async (tool, method) => (method ? (SAMPLE_PLANS[tool]?.methods.find((m) => m.id === method)?.command ?? "") : `${tool} login`),
     logPath: async () => "~/Library/Logs/Conclave Studio/install.log",
+    openLogs: async () => "~/Library/Logs/Conclave Studio/studio.log",
     changes: async () => changes,
     apply: async (ids) => {
       const written = changes.filter((c) => ids.includes(c.id)).flatMap((c) => c.files.map((f) => f.path));

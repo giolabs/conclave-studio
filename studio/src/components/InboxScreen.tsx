@@ -111,7 +111,7 @@ function Detail({ item, now, onOpen, onDone }: { item: InboxItem; now: number; o
   // A task of a ready spec that nobody took yet: the decision is who implements it.
   const unassigned = isTask && item.card.stage === "tasks";
   const blockedBy = item.errors[0] ?? (item.card.grey_zones > 0 ? t("Answer the {0} before accepting.", greyLabel(item.card.grey_zones)) : null);
-  const since = item.since_ms === null || ago(item.since_ms, now) === "now" ? "" : ` ${ago(item.since_ms, now)} ago`;
+  const since = item.since_ms === null || ago(item.since_ms, now) === t("now") ? "" : ` ${t("{0} ago", ago(item.since_ms, now))}`;
   const save = async (note: string) => {
     for (const q of item.questions) {
       const key = picked[q.line];

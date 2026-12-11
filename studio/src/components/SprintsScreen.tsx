@@ -36,7 +36,7 @@ function SpecRow({ spec, docs, cards, onOpen }: { spec: string; docs: DocRow[]; 
             <span className="capitalize">{doc.status}</span>
           </Pill>
         )}
-        <span className="w-[76px] shrink-0 text-right font-mono text-[11px] text-ink-2">{total ? `${done}/${total} tasks` : "no tasks"}</span>
+        <span className="w-[76px] shrink-0 text-right font-mono text-[11px] text-ink-2">{total ? t("{0}/{1} tasks", done, total) : t("no tasks")}</span>
         <Bar done={done} total={total} label={t("{0} tasks done", spec)} />
       </button>
     </li>
@@ -58,7 +58,7 @@ function Sprint({ sprint, docs, cards, onOpen }: { sprint: DocRow; docs: DocRow[
         {sprint.grey_zones > 0 && <Pill tone="needs-po">{plural(sprint.grey_zones, "{0} grey zone", "{0} grey zones")}</Pill>}
         <span className="flex-1" />
         <span className="font-mono text-[11px] text-ink-2">{`${sprint.start ?? t("no start")} → ${sprint.end ?? t("no end")}`}</span>
-        <span className="font-mono text-[11px] text-ink-2">{`${done}/${total} tasks`}</span>
+        <span className="font-mono text-[11px] text-ink-2">{t("{0}/{1} tasks", done, total)}</span>
         <Bar done={done} total={total} label={t("{0} tasks done", sprint.id)} />
         <button className={button} onClick={() => onOpen(sprint.id)}>
           {t("Open")}{" "}<ArrowUpRight size={12} />

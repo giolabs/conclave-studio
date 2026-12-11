@@ -7,6 +7,8 @@ use conclave_studio::install::{self, Plan, Tool};
 use conclave_studio::repair::{self, Change};
 use conclave_studio::requirements::{self, Requirement};
 use conclave_studio::library;
+use conclave_studio::logs;
+use conclave_studio::replay::Replay;
 use conclave_studio::onboarding::{self, InitOptions, RepoInfo, ToolCheck};
 use conclave::verify::{self, Outcome};
 use conclave_studio::bridge;
@@ -43,7 +45,7 @@ fn repo_path(repo: State<Repo>) -> Result<Option<String>, String> {
 /// Open a repository, or switch to another one. Bots run on the repository they were started
 /// in, so switching waits until none is running.
 #[tauri::command(async)]
-fn open_repo(app: AppHandle, repo: State<Repo>, runs: State<Runs>, path: String) -> Result<Board, String> {
+fn open_repo(app: AppHandle, repo: State<Repo>, runs: State<Runs>, live: State<Live>, path: String) -> Result<Board, String> {
     let root = PathBuf::from(&path);
     let switching = current(&repo)?.is_some_and(|open| open != root);
     if switching && runs_lock(&runs)?.values().any(|run| !run.is_finished()) {
@@ -52,6 +54,9 @@ fn open_repo(app: AppHandle, repo: State<Repo>, runs: State<Runs>, path: String)
     let snapshot = board::snapshot(&root).map_err(|e| format!("{e:#}"))?;
     let dir = data_dir(&app)?;
     projects::remember(&dir, &root).map_err(|e| format!("cannot remember {path}: {e:#}"))?;
+    if switching {
+        live_lock(&live)?.clear();
+    }
     *repo.0.lock().map_err(|e| format!("repo state is poisoned: {e}"))? = Some(root);
     Ok(snapshot)
 }
@@ -229,6 +234,44 @@ fn worktree_remove(repo: State<Repo>, role: Role, task: String) -> Result<(), St
     worktree::remove(&root(&repo)?, role, &task).map_err(text)
 }
 
+/// What the bots' current turns reported, for a webview that loads again.
+#[derive(Default)]
+struct Live(Mutex<Replay>);
+
+fn live_lock<'a>(live: &'a State<'a, Live>) -> Result<std::sync::MutexGuard<'a, Replay>, String> {
+    live.0.lock().map_err(|e| format!("live bot state is poisoned: {e}"))
+}
+
+/// The events of each bot's current turn. The webview reads them when it starts, so a
+/// pending approval or a bot's last message survives a reload.
+#[tauri::command]
+fn bot_replay(live: State<Live>) -> Result<Vec<Envelope>, String> {
+    Ok(live_lock(&live)?.events())
+}
+
+/// What goes wrong in a run, in Studio's log. Bot text and prompts stay out of it.
+fn log_event(env: &Envelope) {
+    let source = format!("bot {}", env.bot);
+    match &env.event {
+        BotEvent::Warning { message } => logs::warn(&source, message),
+        BotEvent::PermissionDenied { tool, detail } => logs::warn(&source, &format!("{tool} was refused: {detail}")),
+        BotEvent::TurnCompleted { ok: false, summary, .. } => logs::error(&source, &format!("the run failed: {summary}")),
+        _ => {}
+    }
+}
+
+/// Keep the event for a webview that loads later, then send it to the one that is open.
+fn deliver(app: &AppHandle, env: &Envelope) {
+    log_event(env);
+    match app.state::<Live>().0.lock() {
+        Ok(mut replay) => replay.record(env),
+        Err(e) => logs::error("app", &format!("live bot state is poisoned, a reload will not show this event: {e}")),
+    }
+    if let Err(e) = app.emit("bot-event", env) {
+        logs::warn("app", &format!("cannot deliver a bot event, the window is gone: {e}"));
+    }
+}
+
 /// Send every event to the webview. A coding run that ends well hands its task to QA.
 fn emitter(app: AppHandle, root: PathBuf, task: Option<String>) -> impl FnMut(Envelope) + Send + 'static {
     move |env: Envelope| {
@@ -240,10 +283,8 @@ fn emitter(app: AppHandle, root: PathBuf, task: Option<String>) -> impl FnMut(En
         {
             events.push(Envelope::new(&bot, BotEvent::Warning { message: format!("{task} stays where it is: {e:#}") }));
         }
-        for env in events {
-            if let Err(e) = app.emit("bot-event", &env) {
-                eprintln!("conclave-studio: cannot deliver a bot event, the window is gone: {e}");
-            }
+        for env in &events {
+            deliver(&app, env);
         }
     }
 }
@@ -372,7 +413,7 @@ fn install_run(app: AppHandle, repo: State<Repo>, job: State<Job>, tool_id: Stri
     let emit = |line: &str| {
         // A closed window has nobody to show the line to; the log file still gets it.
         if let Err(e) = app.emit("install-output", line) {
-            eprintln!("install-output: {e}");
+            logs::warn("install", &format!("cannot show a line of output: {e}"));
         }
     };
     let outcome = install::follow(&mut child, &command, &log, emit);
@@ -406,6 +447,28 @@ fn install_terminal(repo: State<Repo>, tool_id: String, method: Option<String>) 
 #[tauri::command]
 fn install_log(app: AppHandle) -> Result<String, String> {
     Ok(install::log_path(&home(&app)?).to_string_lossy().into_owned())
+}
+
+/// Something went wrong in the webview: keep it in Studio's log.
+#[tauri::command]
+fn log_error(message: String) {
+    logs::error("webview", &message);
+}
+
+/// Show Studio's log in Finder. Returns its path, so the app can say where it is.
+#[tauri::command(async)]
+fn logs_open(app: AppHandle) -> Result<String, String> {
+    let home = home(&app)?;
+    let (dir, log) = (logs::dir(&home), logs::path(&home));
+    std::fs::create_dir_all(&dir).map_err(|e| format!("cannot create {}: {e}", dir.display()))?;
+    // Select the file when there is one; an app that never logged has only the folder.
+    let mut open = runner::command(Path::new("open"));
+    if log.exists() { open.arg("-R").arg(&log) } else { open.arg(&dir) };
+    let status = open.status().map_err(|e| format!("could not run `open`: {e}"))?;
+    if !status.success() {
+        return Err(format!("could not open {}", dir.display()));
+    }
+    Ok(log.display().to_string())
 }
 
 /// The files the open repository still needs, with their content before and after.
@@ -453,7 +516,7 @@ fn watch(app: AppHandle) {
             Err(message) => app.emit("board-error", message),
         };
         if let Err(e) = sent {
-            eprintln!("conclave-studio: stopped watching {}: {e}", root.display());
+            logs::warn("app", &format!("stopped watching {}: {e}", root.display()));
             return;
         }
         last = Some(next);
@@ -469,7 +532,7 @@ fn permission_bridge(args: &[String]) -> ! {
     match bridge::serve(Path::new(socket), std::io::stdin().lock(), std::io::stdout().lock()) {
         Ok(()) => std::process::exit(0),
         Err(e) => {
-            eprintln!("conclave-studio permission bridge: {e:#}");
+            logs::error("bridge", &format!("{e:#}"));
             std::process::exit(1);
         }
     }
@@ -481,8 +544,17 @@ fn use_login_shell_path() {
     let shell = std::env::var("SHELL").unwrap_or_else(|_| "/bin/zsh".to_string());
     let outcome = runner::login_shell_path(&shell).and_then(runner::set_search_path);
     if let Err(e) = outcome {
-        eprintln!("conclave-studio: bots use the app's PATH: {e:#}");
+        logs::warn("app", &format!("bots use the app's PATH: {e:#}"));
     }
+}
+
+/// A panic ends the app or one of its threads: leave where and why in the log first.
+fn log_panics() {
+    let default = std::panic::take_hook();
+    std::panic::set_hook(Box::new(move |info| {
+        logs::error("panic", &info.to_string());
+        default(info);
+    }));
 }
 
 fn main() {
@@ -494,12 +566,15 @@ fn main() {
     if args.get(1).map(String::as_str) == Some(bridge::SUBCOMMAND) {
         permission_bridge(&args);
     }
+    log_panics();
+    logs::info("app", &format!("Conclave Studio {} started", env!("CARGO_PKG_VERSION")));
     use_login_shell_path();
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .manage(Repo::default())
         .manage(Runs::default())
         .manage(Job::default())
+        .manage(Live::default())
         .setup(|app| {
             let handle = app.handle().clone();
             *app.state::<Repo>().0.lock().map_err(|e| e.to_string())? = initial_repo(&handle)?;
@@ -544,6 +619,9 @@ fn main() {
             install_log,
             repair_changes,
             repair_apply,
+            bot_replay,
+            log_error,
+            logs_open,
             approve
         ])
         .run(tauri::generate_context!())

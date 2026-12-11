@@ -1,4 +1,4 @@
-import { CircleAlert, FileCog, GitBranch, type LucideIcon, Puzzle, RefreshCw, SquareTerminal, TerminalSquare, TriangleAlert, Users } from "lucide-react";
+import { CircleAlert, FileCog, GitBranch, type LucideIcon, Puzzle, RefreshCw, ScrollText, SquareTerminal, TerminalSquare, TriangleAlert, Users } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { type RequirementsApi, needsAttention } from "../../lib/requirements";
 import type { Requirement, RequirementAction, RequirementStatus } from "../../lib/types";
@@ -121,6 +121,9 @@ export function RequirementsScreen({ api, repo, onSetup }: RequirementsScreenPro
             <span className="text-xs text-ink-3">{t("Settings › Requirements")}</span>
             <h1 className="text-2xl font-semibold text-ink">{t("What Studio needs to run")}</h1>
           </div>
+          <button onClick={() => api.openLogs().catch(fail)} className={button} title={t("Errors and warnings from Studio and from bot runs")}>
+            <ScrollText size={13} />{" "}{t("Open logs")}
+          </button>
           <button onClick={() => reload().catch(fail)} className={button}>
             <RefreshCw size={13} />{" "}{t("Check again")}
           </button>

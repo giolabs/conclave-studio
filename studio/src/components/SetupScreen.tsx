@@ -34,7 +34,7 @@ function RuntimeRow({ check, onError }: { check: RuntimeCheck; onError: (e: stri
         </div>
         {!ready && (
           <>
-            <p className="text-xs text-ink-2">{opened ? t("Terminal is open. Finish there; Studio checks again when you come back.") : check.installed ? `${NAMES[check.runtime]} signs you in from Terminal, with its own login:` : t("Install it from Terminal, then check again:")}</p>
+            <p className="text-xs text-ink-2">{opened ? t("Terminal is open. Finish there; Studio checks again when you come back.") : check.installed ? t("{0} signs you in from Terminal, with its own login:", NAMES[check.runtime]) : t("Install it from Terminal, then check again:")}</p>
             <div className="flex gap-2">
               <button onClick={copy} title={t("Copy")} className="flex h-7 min-w-0 flex-1 items-center gap-2 rounded-[9px] border border-line bg-surface px-2.5 text-left font-mono text-[11.5px] text-ink hover:border-line-strong">
                 <span className="flex-1 truncate">{check.fix}</span>

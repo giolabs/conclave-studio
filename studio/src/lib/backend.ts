@@ -136,3 +136,21 @@ export async function repairApply(ids: string[]): Promise<string[]> {
   const { invoke } = await import("@tauri-apps/api/core");
   return invoke<string[]>("repair_apply", { ids });
 }
+
+/** What each bot's current turn reported before this window loaded. */
+export async function botReplay(): Promise<Envelope[]> {
+  const { invoke } = await import("@tauri-apps/api/core");
+  return invoke<Envelope[]>("bot_replay");
+}
+
+/** Keep an error of the webview in Studio's log file. */
+export async function logError(message: string): Promise<void> {
+  const { invoke } = await import("@tauri-apps/api/core");
+  return invoke<void>("log_error", { message });
+}
+
+/** Show Studio's log in Finder. Resolves to its path. */
+export async function openLogs(): Promise<string> {
+  const { invoke } = await import("@tauri-apps/api/core");
+  return invoke<string>("logs_open");
+}

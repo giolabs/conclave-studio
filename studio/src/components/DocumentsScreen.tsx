@@ -54,7 +54,7 @@ export function DocumentsScreen({ onOpen }: { onOpen: (id: string) => void }) {
   const th = "h-[34px] font-semibold";
   return (
     <main className="flex min-w-0 flex-1 flex-col">
-      <Toolbar title={t("Documents")} breadcrumb={`${docs?.length ?? 0} documents`}>
+      <Toolbar title={t("Documents")} breadcrumb={plural(docs?.length ?? 0, "{0} document", "{0} documents")}>
         <Segmented label={t("Kind")} value={filter} onChange={setFilter} options={FILTERS} />
         <SearchField />
       </Toolbar>

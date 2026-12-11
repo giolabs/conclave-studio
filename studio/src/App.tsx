@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ActivityFeed } from "./components/ActivityFeed";
 import { BoardView } from "./components/BoardView";
 import { BotScreen } from "./components/BotScreen";
@@ -19,7 +19,8 @@ import { NewIdea, SearchField, Toolbar } from "./components/Toolbar";
 import { ApiContext, tauriApi } from "./lib/api";
 import * as backend from "./lib/backend";
 import { Segmented } from "./components/ui";
-import { type Bots, reduce } from "./lib/bots";
+import { type Bots, type Envelope, reduce } from "./lib/bots";
+import { report } from "./lib/errors";
 import { sampleApi } from "./lib/sampleApi";
 import { SAMPLE_BOARD, SAMPLE_NOW } from "./lib/sample";
 import { tauriOnboarding } from "./lib/onboarding";
@@ -174,25 +175,81 @@ function name(path: string): string {
 
 type View = { screen: Screen } | { document: string } | { bot: Role };
 
+const VIEW_KEY = "conclave-studio-view";
+
+/** The view this window showed before it loaded again, or the board. */
+function storedView(): View {
+  try {
+    const kept: unknown = JSON.parse(sessionStorage.getItem(VIEW_KEY) ?? "null");
+    if (kept && typeof kept === "object" && ("screen" in kept || "document" in kept || "bot" in kept)) return kept as View;
+  } catch (e) {
+    report(`could not read the last view, showing the board: ${String(e)}`);
+  }
+  return { screen: "board" };
+}
+
+/** Where the PO is. It survives a reload of the window, and goes back to the board in another repo. */
+function useView(path: string | undefined): [View, (view: View) => void] {
+  const [view, setView] = useState<View>(storedView);
+  const shown = useRef(path);
+  useEffect(() => {
+    if (shown.current !== undefined && path !== shown.current) setView({ screen: "board" });
+    shown.current = path;
+  }, [path]);
+  useEffect(() => sessionStorage.setItem(VIEW_KEY, JSON.stringify(view)), [view]);
+  return [view, setView];
+}
+
+/**
+ * Live bot state for the open repo. The app keeps what each bot's current turn reported, so
+ * a window that loads again (a language switch, a reload) still shows a pending approval.
+ */
+function useBots(path: string | undefined): Bots {
+  const [bots, setBots] = useState<Bots>({});
+  useEffect(() => {
+    setBots({});
+    if (!backend.inTauri()) return;
+    let stop: (() => void) | undefined;
+    let closed = false;
+    // Events that arrive while the kept ones are read are applied after them.
+    let early: Envelope[] | null = [];
+    (async () => {
+      const listening = await backend.onBotEvent((env) => (early ? early.push(env) : setBots((b) => reduce(b, env))));
+      if (closed) return listening();
+      stop = listening;
+      const kept = await backend.botReplay();
+      setBots([...kept, ...(early ?? [])].reduce(reduce, {}));
+    })()
+      .catch((e: unknown) => report(`could not read the bots' current state: ${String(e)}`))
+      .finally(() => (early = null));
+    return () => {
+      closed = true;
+      stop?.();
+    };
+  }, [path]);
+  return bots;
+}
+
 const api = backend.inTauri() ? tauriApi : sampleApi();
 const onboardingApi = backend.inTauri() ? tauriOnboarding : sampleOnboarding();
 const requirementsApi = localized(backend.inTauri() ? tauriRequirements : sampleRequirements());
 
 export default function App() {
   const { opened, projects, error, opening, pick, switchTo, forget, init, adopt, clearError } = useRepo();
-  const [view, setView] = useState<View>({ screen: "board" });
-  const [bots, setBots] = useState<Bots>({});
-
-  useEffect(() => {
-    if (!backend.inTauri()) return;
-    let stop: (() => void) | undefined;
-    backend.onBotEvent((env) => setBots((b) => reduce(b, env))).then((s) => (stop = s));
-    return () => stop?.();
-  }, []);
+  const path = opened?.path;
+  const [view, setView] = useView(path);
+  const bots = useBots(path);
   // The setup screen opens on start when no runtime is ready, and from a blocked bot.
   const [setup, setSetup] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
   const [onboarding, endOnboarding] = useOnboarding(setFailure);
+  // What the PO sees as an error also goes to the log, to read after the banner is gone.
+  useEffect(() => {
+    if (failure) report(failure);
+  }, [failure]);
+  useEffect(() => {
+    if (error) report(error);
+  }, [error]);
   const [accounts, setAccounts] = useState<RuntimeCheck[]>([]);
   useEffect(() => {
     if (!backend.inTauri()) return;
@@ -209,12 +266,6 @@ export default function App() {
     setSetup(false);
     api.setupCheck().then(setAccounts, (e: unknown) => setFailure(String(e)));
   };
-  // Another repo has its own documents and bots: go back to its board with a clean slate.
-  const path = opened?.path;
-  useEffect(() => {
-    setView({ screen: "board" });
-    setBots({});
-  }, [path]);
   const runtimes = useRuntimes(path, view);
   const onRequirements = "screen" in view && view.screen === "requirements";
   const attention = useAttention(path, onRequirements);

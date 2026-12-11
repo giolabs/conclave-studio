@@ -16,6 +16,15 @@ function show(api = sampleRequirements()) {
 }
 
 describe("Requirements screen", () => {
+  it("opens Studio's log from the header", async () => {
+    const api = sampleRequirements();
+    const openLogs = vi.spyOn(api, "openLogs");
+    show(api);
+    await row("claude");
+    click("Open logs");
+    expect(openLogs).toHaveBeenCalledOnce();
+  });
+
   it("lists this Mac and this project with one status and one action per row", async () => {
     show();
     expect(await row("codex")).toHaveTextContent("Outdated");
