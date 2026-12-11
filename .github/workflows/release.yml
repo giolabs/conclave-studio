@@ -138,22 +138,26 @@ jobs:
           merge-multiple: true
       - name: Checksums
         run: cd dist && sha256sum conclave-*.tar.gz Conclave-Studio-*.dmg > SHA256SUMS && cat SHA256SUMS
-      - name: Note for an unsigned Conclave Studio
-        if: needs.studio.outputs.signed != 'true'
+      # The body is the hand-written notes in docs/releases/<tag>.md, when there are any, under
+      # a warning when Conclave Studio is not signed. GitHub appends the list of pull requests.
+      - name: Release notes
         run: |
-          cat > unsigned.md <<'NOTE'
+          : > notes.md
+          if [ "${{ needs.studio.outputs.signed }}" != "true" ]; then
+            cat > notes.md <<'NOTE'
           > **Conclave Studio in this pre-release is not signed with an Apple Developer ID or notarized.**
           > macOS blocks it on first launch: open it once, then go to System Settings → Privacy & Security and choose "Open Anyway".
           > Check the download against `SHA256SUMS` first.
 
           NOTE
-      - name: Notes for a signed release
-        if: needs.studio.outputs.signed == 'true'
-        run: ": > unsigned.md"
+          fi
+          written="docs/releases/${GITHUB_REF_NAME}.md"
+          if [ -f "$written" ]; then cat "$written" >> notes.md; else echo "::warning::no $written: the release only gets the generated notes"; fi
+          cat notes.md
       - uses: softprops/action-gh-release@v2
         with:
           generate_release_notes: true
-          body_path: unsigned.md
+          body_path: notes.md
           prerelease: ${{ needs.studio.outputs.signed != 'true' }}
           files: |
             dist/conclave-*.tar.gz

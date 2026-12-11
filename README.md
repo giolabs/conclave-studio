@@ -60,7 +60,7 @@ rm -rf ~/.local/share/conclave ~/.local/bin/conclave
 
 ### Releasing
 
-Bump `version` in `Cargo.toml`, `.claude-plugin/plugin.json`, `studio/src-tauri/Cargo.toml` and `studio/src-tauri/tauri.conf.json`, merge, then push a `vX.Y.Z` tag. The release workflow checks that the tag matches all four, builds the four binaries (static musl on Linux) and the signed Conclave Studio `.dmg` (see [`studio/README.md`](studio/README.md) for the secrets it needs), and publishes them with `SHA256SUMS` and `install.sh`.
+Bump `version` in `Cargo.toml`, `.claude-plugin/plugin.json`, `studio/src-tauri/Cargo.toml` and `studio/src-tauri/tauri.conf.json`, write the notes in `docs/releases/vX.Y.Z.md`, merge, then push a `vX.Y.Z` tag. The release workflow checks that the tag matches all four, builds the four binaries (static musl on Linux) and the signed Conclave Studio `.dmg` (see [`studio/README.md`](studio/README.md) for the secrets it needs), and publishes them with `SHA256SUMS` and `install.sh`.
 
 ## Usage in Claude Code
 
