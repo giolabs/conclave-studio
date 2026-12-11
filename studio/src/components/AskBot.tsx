@@ -82,7 +82,7 @@ export function AskBot({ doc, live }: { doc: DocumentView; live: BotLive | undef
         {error && <p role="alert" className="text-2xs text-bad">{error}</p>}
         <div className="flex flex-wrap gap-2">
           {SUGGESTIONS.map((s) => (
-            <button key={s} disabled={busy} onClick={() => send(s)} className="rounded-lg border border-line-strong px-2 py-[3px] text-2xs text-ink-2 hover:text-ink disabled:opacity-50">
+            <button key={s} disabled={busy} onClick={() => send(s)} className="rounded-full border border-line-strong px-2 py-[3px] text-2xs text-ink-2 hover:text-ink disabled:opacity-50">
               {s}
             </button>
           ))}

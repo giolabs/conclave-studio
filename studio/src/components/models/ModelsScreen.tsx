@@ -111,7 +111,7 @@ function GuardBanner({ view, onKeep }: { view: ModelsView; onKeep: () => void })
         <span className="text-sm font-semibold text-ink">{t("{0} plan at {1}% of the {2}", RUNTIME_NAMES[peak.runtime], Math.round(peak.percent), windowName(peak.window))}{reset}</span>
         <span className="text-xs text-ink-2">{moved.length ? t("Usage guard moved {0} one level down until the reset. Your {1} template comes back on its own.", listNames(moved), template) : t("Support bots are already on their lightest level.")}</span>
       </div>
-      <button onClick={onKeep} className="h-7 shrink-0 rounded-lg border border-line bg-surface px-3 text-xs font-medium text-ink hover:bg-hover">{t("Keep full models")}</button>
+      <button onClick={onKeep} className="h-7 shrink-0 rounded-full border border-line bg-surface px-3 text-xs font-medium text-ink hover:bg-hover">{t("Keep full models")}</button>
     </div>
   );
 }

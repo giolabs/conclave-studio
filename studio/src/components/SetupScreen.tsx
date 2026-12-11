@@ -40,7 +40,7 @@ function RuntimeRow({ check, onError }: { check: RuntimeCheck; onError: (e: stri
                 <span className="flex-1 truncate">{check.fix}</span>
                 {copied ? <Check size={12} className="text-ok" /> : <Copy size={12} className="text-ink-3" />}
               </button>
-              <button onClick={fix} className="flex h-7 shrink-0 items-center gap-1.5 rounded-lg bg-primary px-[11px] text-sm font-semibold text-primary-foreground">
+              <button onClick={fix} className="flex h-7 shrink-0 items-center gap-1.5 rounded-full bg-primary px-[11px] text-sm font-semibold text-primary-foreground">
                 <SquareTerminal size={13} /> {check.installed ? t("Sign in to {0}", NAMES[check.runtime]) : t("Install {0}", NAMES[check.runtime])}
               </button>
             </div>
@@ -95,10 +95,10 @@ export function SetupScreen({ onContinue, version }: { onContinue: () => void; v
             <ul className="flex flex-col gap-3.5">{checks?.map((c) => <RuntimeRow key={c.runtime} check={c} onError={setError} />)}</ul>
           </section>
           <div className="flex flex-col gap-3">
-            <button onClick={onContinue} className={`flex h-10 items-center justify-center rounded-lg text-base ${anyReady ? "bg-primary font-semibold text-primary-foreground" : "border border-line-strong bg-surface font-medium text-ink"}`}>
+            <button onClick={onContinue} className={`flex h-10 items-center justify-center rounded-full text-base ${anyReady ? "bg-primary font-semibold text-primary-foreground" : "border border-line-strong bg-surface font-medium text-ink"}`}>
               {anyReady ? t("Continue") : t("Continue without bots")}
             </button>
-            <button onClick={load} disabled={checking} className="flex h-10 items-center justify-center gap-2.5 rounded-lg border border-line-strong bg-surface text-base font-medium text-ink disabled:opacity-60">
+            <button onClick={load} disabled={checking} className="flex h-10 items-center justify-center gap-2.5 rounded-full border border-line-strong bg-surface text-base font-medium text-ink disabled:opacity-60">
               <RefreshCw size={14} />{" "}{t("Check again")}
             </button>
             <p className="pt-0.5 text-center text-xs text-ink-3">{t("Studio never sees your password or tokens. It only starts the CLIs.")}</p>

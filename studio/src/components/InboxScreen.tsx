@@ -95,7 +95,7 @@ function Assign({ task, onDone }: { task: string; onDone: () => void }) {
       <p className="text-xs text-ink-2">{t("The bot you pick starts on this task in its own worktree and hands it to QA when it is done.")}</p>
       <div className="flex gap-2">
         {CODERS.map((role) => (
-          <button key={role} disabled={busy} onClick={() => assign(role)} className="flex h-8 items-center gap-2 rounded-lg border border-line bg-surface px-3 text-sm font-medium hover:bg-hover disabled:opacity-50">
+          <button key={role} disabled={busy} onClick={() => assign(role)} className="flex h-8 items-center gap-2 rounded-full border border-line bg-surface px-3 text-sm font-medium hover:bg-hover disabled:opacity-50">
             <Avatar role={role} size={18} />{" "}{t("Assign to")}{" "}{ROLES[role].name}
           </button>
         ))}

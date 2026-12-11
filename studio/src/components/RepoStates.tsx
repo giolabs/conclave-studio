@@ -47,7 +47,7 @@ export function SetupRepo({ repo, onInit }: SetupRepoProps) {
           </div>
         ))}
       </dl>
-      <button onClick={init} disabled={busy} className="flex h-8 items-center gap-2 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground disabled:opacity-60">
+      <button onClick={init} disabled={busy} className="flex h-8 items-center gap-2 rounded-full bg-primary px-4 text-sm font-semibold text-primary-foreground disabled:opacity-60">
         {busy && <LoaderCircle size={13} className="motion-safe:animate-spin" />}
         {busy ? t("Setting up…") : t("Set up conclave")}
       </button>

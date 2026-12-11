@@ -71,7 +71,7 @@ export const SECONDARY = "flex h-[30px] shrink-0 items-center gap-1.5 rounded-lg
 
 export function BackButton({ onClick }: { onClick: () => void }) {
   return (
-    <button onClick={onClick} className="h-10 shrink-0 rounded-lg border border-line bg-surface px-4 text-base font-medium text-ink hover:border-line-strong">
+    <button onClick={onClick} className="h-10 shrink-0 rounded-full border border-line bg-surface px-4 text-base font-medium text-ink hover:border-line-strong">
       {t("Back")}
     </button>
   );
@@ -80,7 +80,7 @@ export function BackButton({ onClick }: { onClick: () => void }) {
 /** The step's main action, with the arrow of the design. */
 export function NextButton({ onClick, disabled = false, wide = false, children }: { onClick: () => void; disabled?: boolean; wide?: boolean; children: ReactNode }) {
   return (
-    <button onClick={onClick} disabled={disabled} className={`flex shrink-0 items-center justify-center gap-2 rounded-lg bg-primary font-semibold text-primary-foreground disabled:opacity-50 ${wide ? "h-[42px] w-full text-sm" : "h-10 px-[18px] text-base"}`}>
+    <button onClick={onClick} disabled={disabled} className={`flex shrink-0 items-center justify-center gap-2 rounded-full bg-primary font-semibold text-primary-foreground disabled:opacity-50 ${wide ? "h-[42px] w-full text-sm" : "h-10 px-[18px] text-base"}`}>
       {children} <ArrowRight size={16} />
     </button>
   );

@@ -17,7 +17,7 @@ export function OpenRepo({ onOpen, error, projects = [], onSwitch, onForget }: O
       <FolderGit2 size={28} className="text-ink-3" />
       <h1 className="text-lg font-semibold">{t("Open a repository")}</h1>
       <p className="max-w-sm text-center text-sm text-ink-2">{t("Pick a repo set up with conclave. Studio reads its ideas, ADRs and specs, and keeps the board in sync with the files.")}</p>
-      <button onClick={onOpen} className="h-8 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground">
+      <button onClick={onOpen} className="h-8 rounded-full bg-primary px-4 text-sm font-semibold text-primary-foreground">
         {t("Choose folder…")}
       </button>
       {error && (

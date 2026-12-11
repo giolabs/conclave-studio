@@ -150,15 +150,15 @@ export function DecisionBar({ id, canAccept, blockedBy, pending, onDone, onSave 
       <div className="flex h-14 items-center gap-3 px-6">
         <ShieldCheck size={14} className="text-ink-3" />
         <span className="flex-1 text-xs text-ink-2">{error ?? blockedBy ?? t("Accepting writes the new status to the repo as you. Bots cannot do this.")}</span>
-        <button disabled={!note.trim()} onClick={() => act(api.requestChanges(id, note))} className="h-7 rounded-lg border border-line-strong bg-surface px-[11px] text-sm font-medium text-ink disabled:opacity-50">
+        <button disabled={!note.trim()} onClick={() => act(api.requestChanges(id, note))} className="h-7 rounded-full border border-line-strong bg-surface px-[11px] text-sm font-medium text-ink disabled:opacity-50">
           {t("Request changes")}
         </button>
         {onSave && pending > 0 && (
-          <button onClick={() => act(onSave(note))} className="h-7 rounded-lg border border-primary bg-primary-soft px-[11px] text-sm font-semibold text-primary-text">
+          <button onClick={() => act(onSave(note))} className="h-7 rounded-full border border-primary bg-primary-soft px-[11px] text-sm font-semibold text-primary-text">
             {plural(pending, "Save {0} answer", "Save {0} answers")}
           </button>
         )}
-        <button disabled={!canAccept} onClick={() => act(api.accept(id))} className="flex h-7 items-center gap-1.5 rounded-lg bg-primary px-[11px] text-sm font-semibold text-primary-foreground disabled:opacity-50">
+        <button disabled={!canAccept} onClick={() => act(api.accept(id))} className="flex h-7 items-center gap-1.5 rounded-full bg-primary px-[11px] text-sm font-semibold text-primary-foreground disabled:opacity-50">
           <Check size={13} />{" "}{t("Accept")}{" "}{id}
         </button>
       </div>
