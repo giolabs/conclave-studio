@@ -8,6 +8,7 @@ use conclave_studio::repair::{self, Change};
 use conclave_studio::requirements::{self, Requirement};
 use conclave_studio::library;
 use conclave_studio::logs;
+use conclave_studio::models::{self, Choice, CodexModel, PlanPeak, Plans, Template, TeamModels};
 use conclave_studio::pipeline::log::studio_dir;
 use conclave_studio::replay::{self, Replay};
 use conclave_studio::onboarding::{self, InitOptions, RepoInfo, ToolCheck};
@@ -239,6 +240,14 @@ fn worktree_remove(repo: State<Repo>, role: Role, task: String) -> Result<(), St
 #[derive(Default)]
 struct Live(Mutex<Replay>);
 
+/// The plan usage the runs reported, for the usage guard.
+#[derive(Default)]
+struct PlanState(Mutex<Plans>);
+
+fn plans_lock<'a>(plans: &'a State<'a, PlanState>) -> Result<std::sync::MutexGuard<'a, Plans>, String> {
+    plans.0.lock().map_err(|e| format!("plan usage state is poisoned: {e}"))
+}
+
 fn live_lock<'a>(live: &'a State<'a, Live>) -> Result<std::sync::MutexGuard<'a, Replay>, String> {
     live.0.lock().map_err(|e| format!("live bot state is poisoned: {e}"))
 }
@@ -272,8 +281,14 @@ fn log_event(env: &Envelope) {
 }
 
 /// Keep the event for a webview that loads later, then send it to the one that is open.
-fn deliver(app: &AppHandle, root: &Path, env: &Envelope) {
+fn deliver(app: &AppHandle, root: &Path, runtime: team::Runtime, env: &Envelope) {
     log_event(env);
+    if let BotEvent::PlanUsage { .. } = env.event {
+        match app.state::<PlanState>().0.lock() {
+            Ok(mut plans) => plans.record(runtime, env),
+            Err(e) => logs::error("app", &format!("plan usage state is poisoned, the usage guard misses this report: {e}")),
+        }
+    }
     match app.state::<Live>().0.lock() {
         Ok(mut replay) => {
             replay.record(env);
@@ -290,7 +305,7 @@ fn deliver(app: &AppHandle, root: &Path, env: &Envelope) {
 }
 
 /// Send every event to the webview. A coding run that ends well hands its task to QA.
-fn emitter(app: AppHandle, root: PathBuf, task: Option<String>) -> impl FnMut(Envelope) + Send + 'static {
+fn emitter(app: AppHandle, root: PathBuf, runtime: team::Runtime, task: Option<String>) -> impl FnMut(Envelope) + Send + 'static {
     move |env: Envelope| {
         let done_ok = matches!(env.event, BotEvent::TurnCompleted { ok: true, .. });
         let bot = env.bot.clone();
@@ -301,9 +316,22 @@ fn emitter(app: AppHandle, root: PathBuf, task: Option<String>) -> impl FnMut(En
             events.push(Envelope::new(&bot, BotEvent::Warning { message: format!("{task} stays where it is: {e:#}") }));
         }
         for env in &events {
-            deliver(&app, &root, env);
+            deliver(&app, &root, runtime, env);
         }
     }
+}
+
+/// A bot's definition with what it runs with now: the team model, or its own, stepped
+/// down when the usage guard acts.
+fn bot_for_run(app: &AppHandle, root: &Path, role: Role) -> Result<BotDef, String> {
+    let def = team::load(root, role).map_err(text)?;
+    let settings = models::load(root).map_err(text)?;
+    let guarding = plans_lock(&app.state::<PlanState>())?.guarding(&settings.guard, now_ms());
+    let choice = models::effective(&def, &settings, guarding.as_ref());
+    if choice.source == models::Source::Guard {
+        logs::info("app", &format!("usage guard: {} runs on {} · {}", team::key(role), choice.model.as_deref().unwrap_or("default"), choice.effort.as_deref().unwrap_or("default")));
+    }
+    Ok(models::for_run(def, &choice))
 }
 
 /// The run for `def` in `cwd`, with Claude's permission prompts routed to Studio.
@@ -321,7 +349,8 @@ fn launch(app: AppHandle, runs: &State<Runs>, root: PathBuf, spec: runner::RunSp
     if live.contains_key(&role) {
         return Err(format!("{} is already running; stop it first", team::key(role)));
     }
-    let run = runner::start(spec, emitter(app, root, task));
+    let runtime = spec.runtime;
+    let run = runner::start(spec, emitter(app, root, runtime, task));
     live.insert(role, run);
     Ok(())
 }
@@ -330,7 +359,7 @@ fn launch(app: AppHandle, runs: &State<Runs>, root: PathBuf, spec: runner::RunSp
 #[tauri::command]
 fn assign_task(app: AppHandle, repo: State<Repo>, runs: State<Runs>, task: String, role: Role) -> Result<(), String> {
     let root = root(&repo)?;
-    let def = team::load(&root, role).map_err(text)?;
+    let def = bot_for_run(&app, &root, role)?;
     let prompt = dispatch::task_prompt(&root, &task).map_err(text)?;
     if runs_lock(&runs)?.get(&role).is_some_and(|r| !r.is_finished()) {
         return Err(format!("{} is already running; stop it first", team::key(role)));
@@ -348,7 +377,7 @@ fn run_bot(app: AppHandle, repo: State<Repo>, runs: State<Runs>, role: Role, pro
         return Err(format!("{} works on tasks: assign it one from the board", team::key(role)));
     }
     let root = root(&repo)?;
-    let def = team::load(&root, role).map_err(text)?;
+    let def = bot_for_run(&app, &root, role)?;
     let spec = prepare(&root, &def, &root, &prompt)?;
     launch(app, &runs, root, spec, None)
 }
@@ -362,7 +391,7 @@ fn continue_bot(app: AppHandle, repo: State<Repo>, runs: State<Runs>, live: Stat
     }
     let session = live_lock(&live)?.session(&team::key(role)).ok_or_else(|| format!("{} has no conversation to continue", team::key(role)))?;
     let root = root(&repo)?;
-    let def = team::load(&root, role).map_err(text)?;
+    let def = bot_for_run(&app, &root, role)?;
     let mut spec = prepare(&root, &def, &root, &prompt)?;
     runner::resume(&mut spec, &session).map_err(text)?;
     launch(app, &runs, root, spec, None)
@@ -384,6 +413,74 @@ fn set_paused(runs: State<Runs>, role: Option<Role>, paused: bool) -> Result<(),
         Some(role) => act(live.get(&role).ok_or_else(|| format!("{} is not running", team::key(role)))?).map_err(text),
         None => live.values().filter(|run| !run.is_finished()).try_for_each(act).map_err(text),
     }
+}
+
+/// The team's models as the Models screen shows them.
+#[derive(serde::Serialize)]
+struct ModelsView {
+    bots: Vec<BotDef>,
+    settings: TeamModels,
+    /// The template every bot matches; `None` is Custom.
+    template: Option<Template>,
+    /// For Custom: what each bot changed from `settings.template`.
+    changes: Vec<(Role, Vec<&'static str>)>,
+    /// What each bot runs with now.
+    choices: Vec<Choice>,
+    /// The plan window that makes the usage guard act now.
+    guarding: Option<PlanPeak>,
+    /// The fullest plan window reported, acting or not.
+    peak: Option<PlanPeak>,
+}
+
+fn models_view(root: &Path, plans: &Plans) -> Result<ModelsView, String> {
+    let bots = team::load_all(root).map_err(text)?;
+    let settings = models::load(root).map_err(text)?;
+    let now = now_ms();
+    let guarding = plans.guarding(&settings.guard, now);
+    let choices = bots.iter().map(|d| models::effective(d, &settings, guarding.as_ref())).collect();
+    let changes = bots.iter().map(|d| (d.role, models::differences(d, settings.template))).filter(|(_, c)| !c.is_empty()).collect();
+    Ok(ModelsView { template: models::current_template(&bots), changes, choices, guarding, peak: plans.peak(now), bots, settings })
+}
+
+#[tauri::command]
+fn team_models(repo: State<Repo>, plans: State<PlanState>) -> Result<ModelsView, String> {
+    models_view(&root(&repo)?, &*plans_lock(&plans)?)
+}
+
+/// Put every bot on a template; each bot's file is rewritten.
+#[tauri::command]
+fn team_use_template(repo: State<Repo>, plans: State<PlanState>, template: Template) -> Result<ModelsView, String> {
+    let root = root(&repo)?;
+    models::use_template(&root, template).map_err(text)?;
+    models_view(&root, &*plans_lock(&plans)?)
+}
+
+/// Save the team model switch and the usage guard.
+#[tauri::command]
+fn team_models_save(repo: State<Repo>, plans: State<PlanState>, settings: TeamModels) -> Result<ModelsView, String> {
+    let root = root(&repo)?;
+    models::save(&root, &settings).map_err(text)?;
+    models_view(&root, &*plans_lock(&plans)?)
+}
+
+/// The PO keeps full models: the guard stays out until the limit that triggered it resets.
+#[tauri::command]
+fn guard_keep_full(repo: State<Repo>, plans: State<PlanState>) -> Result<ModelsView, String> {
+    let root = root(&repo)?;
+    let mut plans = plans_lock(&plans)?;
+    let settings = models::load(&root).map_err(text)?;
+    let now = now_ms();
+    if let Some(peak) = plans.guarding(&settings.guard, now) {
+        // Without a reset time, keep full models for one 5-hour window.
+        plans.kept_until_ms = Some(peak.resets_at_ms.unwrap_or(now + 5 * 3_600_000));
+    }
+    models_view(&root, &plans)
+}
+
+/// The models `codex app-server` offers the signed-in account. Starts Codex, so it is async.
+#[tauri::command]
+async fn codex_model_list() -> Result<Vec<CodexModel>, String> {
+    models::codex_models(Path::new(team::Runtime::Codex.program())).map_err(text)
 }
 
 /// Whether `claude` and `codex` are installed and signed in. Runs the CLIs, so it is async.
@@ -673,6 +770,7 @@ fn main() {
         .manage(Runs::default())
         .manage(Job::default())
         .manage(Live::default())
+        .manage(PlanState::default())
         .setup(|app| {
             let handle = app.handle().clone();
             let opened = initial_repo(&handle)?;
@@ -705,6 +803,11 @@ fn main() {
             accept,
             team_list,
             team_save,
+            team_models,
+            team_use_template,
+            team_models_save,
+            guard_keep_full,
+            codex_model_list,
             worktrees,
             worktree_remove,
             assign_task,

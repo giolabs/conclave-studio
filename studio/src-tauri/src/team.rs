@@ -5,6 +5,7 @@
 //! Studio renders a definition into `--agents` for Claude Code and into the thread's developer
 //! instructions for Codex. Every run denies `conclave accept` (BR-1, R-0003-5).
 
+use crate::models;
 use crate::pipeline::Role;
 use anyhow::{Context, Result};
 use conclave::doc;
@@ -19,7 +20,7 @@ pub const BOTS: [Role; 6] = [Role::Pm, Role::TechLead, Role::Backend, Role::Fron
 pub const DENY_ACCEPT: &str = "Bash(conclave accept *)";
 
 /// Which agent CLI runs the bot.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Runtime {
     /// `claude -p` in stream-json mode, the default for every bot (SPEC-0004, question 4).
@@ -46,6 +47,9 @@ pub struct BotDef {
     pub runtime: Runtime,
     /// Model name for the runtime; `None` uses the runtime's default.
     pub model: Option<String>,
+    /// Effort level (`low` to `max`, see [`crate::models::EFFORTS`]); `None` uses the runtime's default.
+    #[serde(default)]
+    pub effort: Option<String>,
     /// Claude Code tool names the bot may use; empty means the runtime's default set.
     pub tools: Vec<String>,
     /// Markdown body: what the bot does and how.
@@ -83,14 +87,16 @@ fn rel_path(role: Role) -> String {
     format!(".conclave/team/{}.md", slug(role))
 }
 
-/// The built-in definition of a role.
+/// The built-in definition of a role, on the Balanced template.
 pub fn default_def(role: Role) -> BotDef {
     let (description, body) = defaults(role);
+    let (model, effort) = models::template_choice(models::Template::Balanced, role);
     BotDef {
         role,
         description: description.to_string(),
         runtime: Runtime::Claude,
-        model: None,
+        model: Some(model.into()),
+        effort: Some(effort.into()),
         tools: vec![],
         instructions: body.to_string(),
         path: rel_path(role),
@@ -139,6 +145,7 @@ fn parse(role: Role, raw: &str) -> BotDef {
         description: field("description").unwrap_or(base.description),
         runtime,
         model: field("model"),
+        effort: field("effort"),
         tools,
         instructions: doc::split_frontmatter(raw).1.trim_start_matches('\n').to_string(),
         customized: true,
@@ -155,6 +162,9 @@ pub fn render(def: &BotDef) -> String {
     let mut fm = vec![format!("role: {}", key(def.role)), format!("description: {}", yaml_str(&def.description)), format!("runtime: {runtime}  # claude | codex")];
     if let Some(model) = &def.model {
         fm.push(format!("model: {}", yaml_str(model)));
+    }
+    if let Some(effort) = &def.effort {
+        fm.push(format!("effort: {effort}  # low | medium | high | xhigh | max"));
     }
     if !def.tools.is_empty() {
         fm.push(format!("tools: {}", yaml_str(&def.tools.join(", "))));
@@ -176,17 +186,33 @@ pub fn save(root: &Path, def: &BotDef) -> Result<BotDef> {
 }
 
 /// Arguments that make a `claude -p` run take on the bot: the role as the session's agent,
-/// its model and tools, and the deny rule for `conclave accept`.
+/// its tools, model and effort, and the deny rule for `conclave accept`.
 pub fn claude_args(def: &BotDef) -> Vec<String> {
     let name = slug(def.role);
     let mut agent = json!({"description": def.description, "prompt": def.instructions});
     if !def.tools.is_empty() {
         agent["tools"] = json!(def.tools);
     }
+    let mut args = vec!["--agents".into(), json!({ name.clone(): agent }).to_string(), "--agent".into(), name, "--disallowedTools".into(), DENY_ACCEPT.into()];
     if let Some(model) = &def.model {
-        agent["model"] = json!(model);
+        args.extend(["--model".into(), model.clone()]);
     }
-    vec!["--agents".into(), json!({ name.clone(): agent }).to_string(), "--agent".into(), name, "--disallowedTools".into(), DENY_ACCEPT.into()]
+    if let Some(effort) = &def.effort {
+        args.extend(["--effort".into(), effort.clone()]);
+    }
+    args
+}
+
+/// `turn/start` overrides for a Codex run: the bot's model and effort.
+pub fn codex_turn_params(def: &BotDef) -> Value {
+    let mut params = json!({});
+    if let Some(model) = &def.model {
+        params["model"] = json!(model);
+    }
+    if let Some(effort) = &def.effort {
+        params["effort"] = json!(effort);
+    }
+    params
 }
 
 /// `thread/start` params for a Codex run of the bot in `cwd`. Approvals go to the PO.
@@ -222,6 +248,7 @@ mod tests {
         let mut def = default_def(Role::Backend);
         def.runtime = Runtime::Codex;
         def.model = Some("gpt-5-codex".into());
+        def.effort = Some("low".into());
         def.tools = vec!["Read".into(), "Edit".into()];
         def.description = "Backend: \"API\" work".into();
         let saved = save(&dir, &def).unwrap();
@@ -229,6 +256,7 @@ mod tests {
         assert!(saved.customized);
         assert_eq!(saved.runtime, Runtime::Codex);
         assert_eq!(saved.model.as_deref(), Some("gpt-5-codex"));
+        assert_eq!(saved.effort.as_deref(), Some("low"));
         assert_eq!(saved.tools, vec!["Read", "Edit"]);
         assert_eq!(saved.description, def.description);
         assert_eq!(saved.instructions, def.instructions);
@@ -238,11 +266,13 @@ mod tests {
     fn claude_args_run_the_role_as_the_agent_and_deny_accept() {
         let mut def = default_def(Role::TechLead);
         def.model = Some("opus".into());
+        def.effort = Some("xhigh".into());
         let args = claude_args(&def);
         let agents: Value = serde_json::from_str(&args[1]).unwrap();
-        assert_eq!(agents["tech-lead"]["model"], "opus");
+        assert!(agents["tech-lead"]["prompt"].as_str().unwrap().starts_with("# Tech Lead"));
         assert_eq!(args[2..4], ["--agent", "tech-lead"]);
-        assert_eq!(args[4..], ["--disallowedTools", DENY_ACCEPT]);
+        assert_eq!(args[4..6], ["--disallowedTools", DENY_ACCEPT]);
+        assert_eq!(args[6..], ["--model", "opus", "--effort", "xhigh"]);
     }
 
     #[test]

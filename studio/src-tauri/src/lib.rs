@@ -17,6 +17,7 @@ pub mod install;
 pub mod onboarding;
 pub mod library;
 pub mod logs;
+pub mod models;
 pub mod pipeline;
 pub mod projects;
 pub mod repair;

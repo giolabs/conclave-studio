@@ -36,6 +36,8 @@ pub struct RunSpec {
     pub prompt: String,
     /// `thread/start` params for Codex.
     pub thread: Value,
+    /// `turn/start` overrides for Codex: the bot's model and effort.
+    pub turn: Value,
     /// Claude only: the permission bridge socket Studio listens on during the run.
     pub bridge: Option<PathBuf>,
 }
@@ -77,6 +79,7 @@ pub fn spec_for(def: &BotDef, cwd: &Path, prompt: &str, bridge_to: Option<Bridge
         cwd: cwd.to_path_buf(),
         prompt: prompt.to_string(),
         thread: team::codex_thread_params(def, &cwd.to_string_lossy()),
+        turn: team::codex_turn_params(def),
         bridge,
     }
 }
@@ -296,7 +299,7 @@ impl<F: FnMut(Envelope)> Run<F> {
             }
             Some(2) => {
                 let id = msg["result"]["thread"]["id"].as_str().context("thread/start answered without a thread id")?.to_string();
-                write_line(stdin, &codex_adapter::turn_start(3, &id, &self.spec.prompt))?;
+                write_line(stdin, &codex_adapter::turn_start(3, &id, &self.spec.prompt, &self.spec.turn))?;
                 self.thread_id = Some(id);
                 Ok(())
             }

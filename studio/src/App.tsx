@@ -15,6 +15,7 @@ import { DocumentsScreen } from "./components/DocumentsScreen";
 import { OPEN_SEARCH, SearchPalette } from "./components/SearchPalette";
 import { SprintsScreen } from "./components/SprintsScreen";
 import { TeamScreen } from "./components/TeamScreen";
+import { ModelsScreen } from "./components/models/ModelsScreen";
 import { NewIdea, SearchField, Toolbar } from "./components/Toolbar";
 import { ApiContext, tauriApi } from "./lib/api";
 import * as backend from "./lib/backend";
@@ -363,7 +364,9 @@ export default function App() {
         ) : view.screen === "sprints" ? (
           <SprintsScreen cards={opened.board.cards} onOpen={open} />
         ) : view.screen === "team" ? (
-          <TeamScreen onOpenBot={(bot) => setView({ bot })} onSetup={() => setSetup(true)} />
+          <TeamScreen onOpenBot={(bot) => setView({ bot })} onSetup={() => setSetup(true)} onModels={() => setView({ screen: "models" })} />
+        ) : view.screen === "models" ? (
+          <ModelsScreen bots={bots} />
         ) : view.screen === "flow" ? (
           <FlowScreen activity={opened.board.activity} bots={bots} now={now} repo={repo} pending={inbox} onOpen={open} onInbox={() => setView({ screen: "inbox" })} onPauseAll={pauseAll} />
         ) : (

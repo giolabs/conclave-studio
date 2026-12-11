@@ -10,7 +10,7 @@ import { ContextMeter, PlanMeter } from "./ui";
 import { t } from "../lib/i18n";
 import { LangToggle } from "./LangToggle";
 
-export type Screen = "board" | "inbox" | "flow" | "documents" | "sprints" | "team" | "requirements";
+export type Screen = "board" | "inbox" | "flow" | "documents" | "sprints" | "team" | "models" | "requirements";
 
 function NavItem({ icon, label, active, badge, onClick }: { icon: ReactNode; label: string; active?: boolean; badge?: number; onClick?: () => void }) {
   return (
@@ -186,7 +186,7 @@ export function Sidebar({ repo, path, projects = [], onSwitch, onAdd, onForget, 
         <NavItem icon={<Inbox size={14} />} label={t("Decision inbox")} badge={inbox} active={screen === "inbox"} onClick={() => onNavigate("inbox")} />
         <NavItem icon={<FileText size={14} />} label={t("Documents")} active={screen === "documents"} onClick={() => onNavigate("documents")} />
         <NavItem icon={<Timer size={14} />} label={t("Sprints")} active={screen === "sprints"} onClick={() => onNavigate("sprints")} />
-        <NavItem icon={<Users size={14} />} label={t("Team settings")} active={screen === "team"} onClick={() => onNavigate("team")} />
+        <NavItem icon={<Users size={14} />} label={t("Team settings")} active={screen === "team" || screen === "models"} onClick={() => onNavigate("team")} />
         <NavItem icon={<Wrench size={14} />} label={t("Requirements")} badge={attention} active={screen === "requirements"} onClick={() => onNavigate("requirements")} />
       </nav>
       <OtherProjects projects={projects.filter((p) => p.path !== path)} onSwitch={onSwitch} onAdd={onAdd} onForget={onForget} />

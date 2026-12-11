@@ -116,6 +116,8 @@ export interface BotDef {
   description: string;
   runtime: Runtime;
   model: string | null;
+  /** low, medium, high, xhigh or max; null uses the runtime's default. */
+  effort: string | null;
   tools: string[];
   instructions: string;
   path: string;

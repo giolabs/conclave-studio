@@ -123,6 +123,8 @@ Studio has no account of its own and never sees your credentials. It runs the `c
 
 The **Requirements** screen lists what Studio needs on your Mac and in the repository, and installs or repairs each piece only after showing you the exact command or diff. The `conclave` command is built into the app: "Add to PATH" there links it into `~/.local/bin`, so the terminal and the Claude Code plugin use the same version as Studio.
 
+**Team settings → Models and effort** chooses the model and effort of each bot. Start from a template (Max quality, Balanced, Economy) and change any bot; each bot's choice is saved in its `.conclave/team/<role>.md`, so the team's setup is versioned with the repo. Claude Code bots take the aliases `opus`, `sonnet` and `haiku`, which follow the newest version of each model; Codex bots take the models your Codex account lists. You can also put the whole team on one model for a while, and turn on the usage guard: above a plan-usage threshold (80% by default) it moves the PM, Designer and QA bots one level down until the limit resets, never the Tech Lead or Backend. Team-wide choices live in `.conclave/team/models.toml`.
+
 Studio writes its errors and warnings, and those of bot runs, to `~/Library/Logs/Conclave Studio/studio.log` ("Open logs" on the Requirements screen shows it in Finder). The file holds no prompts, document text or credentials, and is kept under 2 MB. The app can be switched between English and Spanish from the sidebar footer; bots that are waiting for an approval keep waiting across the switch.
 
 Development and release notes are in [`studio/README.md`](studio/README.md).

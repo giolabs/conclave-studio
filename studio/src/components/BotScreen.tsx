@@ -10,6 +10,7 @@ import { EDGES } from "./FlowScreen";
 import { Toolbar } from "./Toolbar";
 import { BotText, ContextMeter, Pill, SectionHead, type Tone, button, primary } from "./ui";
 import { t } from "../lib/i18n";
+import { withRuntime } from "../lib/models";
 
 
 const RUNTIMES: { value: Runtime; label: string }[] = [
@@ -111,7 +112,7 @@ function Settings({ def, onSaved, onError }: { def: BotDef; onSaved: (d: BotDef)
         <span className="w-20 text-ink-2">{t("Runtime")}</span>
         <div role="radiogroup" aria-label={t("Runtime")} className="flex rounded-[9px] border border-line p-0.5">
           {RUNTIMES.map((r) => (
-            <button key={r.value} role="radio" aria-checked={draft.runtime === r.value} onClick={() => set({ runtime: r.value })} className={`rounded-[7px] px-2.5 py-1 ${draft.runtime === r.value ? "bg-accent-soft font-semibold text-accent-text" : "text-ink-2"}`}>
+            <button key={r.value} role="radio" aria-checked={draft.runtime === r.value} onClick={() => setDraft((d) => withRuntime(d, r.value))} className={`rounded-[7px] px-2.5 py-1 ${draft.runtime === r.value ? "bg-accent-soft font-semibold text-accent-text" : "text-ink-2"}`}>
               {r.label}
             </button>
           ))}

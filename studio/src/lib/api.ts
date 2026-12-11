@@ -1,6 +1,7 @@
 // What the inbox and document screens need from the backend. `tauriApi` calls the Rust
 // commands; tests and the browser preview pass their own implementation.
 import { createContext, useContext } from "react";
+import type { CodexModel, ModelsView, Template, TeamModels } from "./models";
 import type { BotDef, DocRow, DocumentView, InboxItem, Outcome, Role, Runtime, RuntimeCheck, SearchHit, Worktree } from "./types";
 
 export interface Api {
@@ -18,6 +19,16 @@ export interface Api {
   accept(id: string): Promise<string | null>;
   team(): Promise<BotDef[]>;
   saveBot(def: BotDef): Promise<BotDef>;
+  /** Each bot's model and effort, the team-wide choices and what the usage guard does now. */
+  teamModels(): Promise<ModelsView>;
+  /** Put every bot on a template. */
+  applyTemplate(template: Template): Promise<ModelsView>;
+  /** Save the one-model switch and the usage guard. */
+  saveTeamModels(settings: TeamModels): Promise<ModelsView>;
+  /** Keep full models until the plan limit that made the guard act resets. */
+  keepFullModels(): Promise<ModelsView>;
+  /** The models Codex offers the signed-in account. */
+  codexModels(): Promise<CodexModel[]>;
   worktrees(): Promise<Worktree[]>;
   removeWorktree(role: Role, task: string): Promise<void>;
   /** Hand a ready task to a coding bot: worktree, handoffs, then the run. */
@@ -55,6 +66,11 @@ export const tauriApi: Api = {
   accept: (id) => call("accept", { id }),
   team: () => call("team_list"),
   saveBot: (def) => call("team_save", { def }),
+  teamModels: () => call("team_models"),
+  applyTemplate: (template) => call("team_use_template", { template }),
+  saveTeamModels: (settings) => call("team_models_save", { settings }),
+  keepFullModels: () => call("guard_keep_full"),
+  codexModels: () => call("codex_model_list"),
   worktrees: () => call("worktrees"),
   removeWorktree: (role, task) => call("worktree_remove", { role, task }),
   assignTask: (task, role) => call("assign_task", { task, role }),
