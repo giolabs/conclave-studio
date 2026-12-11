@@ -36,6 +36,8 @@ pub struct Activity {
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct Board {
+    /// Whether the repo has a conclave config. Without one the UI offers to set it up.
+    pub initialized: bool,
     pub cards: Vec<BoardCard>,
     /// Newest first.
     pub activity: Vec<Activity>,
@@ -45,7 +47,8 @@ pub struct Board {
 pub fn snapshot(root: &Path) -> Result<Board> {
     let idx = Index::build(root)?;
     let handoffs = HandoffLog::open(root)?.handoffs()?;
-    Ok(layout(idx.docs.values(), &handoffs))
+    let initialized = root.join(conclave::config::CONFIG_FILE).is_file();
+    Ok(Board { initialized, ..layout(idx.docs.values(), &handoffs) })
 }
 
 /// The board for these documents and handoffs. Pure, so tests need no repo.
@@ -65,7 +68,7 @@ pub fn layout<'a>(docs: impl IntoIterator<Item = &'a Doc>, handoffs: &[Handoff])
         .rev()
         .map(|h| Activity { handoff: h.clone(), title: titles.get(h.artifact.as_str()).unwrap_or(&"").to_string() })
         .collect();
-    Board { cards: out, activity }
+    Board { initialized: true, cards: out, activity }
 }
 
 /// Column and default holder from the document's kind and status. `None` hides the document.
@@ -144,6 +147,17 @@ mod tests {
 
     fn doc(kind: &str, id: &str, status: &str, body: &str) -> Doc {
         parse(&format!("docs/{id}.md"), &format!("---\nkind: {kind}\nid: {id}\nstatus: {status}\n---\n# {id}: Title of {id}\n\n{body}"))
+    }
+
+    #[test]
+    fn snapshot_says_whether_the_repo_has_a_config() {
+        let root = std::env::temp_dir().join(format!("conclave-studio-board-{}", std::process::id()));
+        std::fs::create_dir_all(&root).unwrap();
+        assert!(!snapshot(&root).unwrap().initialized);
+        conclave::config::Config::defaults("none", vec![]).install(&root).unwrap();
+        assert!(snapshot(&root).unwrap().initialized);
+        assert!(std::fs::read_to_string(root.join(".gitignore")).unwrap().contains(conclave::config::INDEX_FILE));
+        std::fs::remove_dir_all(&root).unwrap();
     }
 
     #[test]

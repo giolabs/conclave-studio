@@ -199,17 +199,6 @@ fn interactive() -> bool {
     console::user_attended() && console::Term::stdout().is_term() && console::Term::stderr().is_term()
 }
 
-fn ensure_gitignore(root: &Path) -> Result<bool> {
-    let p = root.join(".gitignore");
-    let cur = std::fs::read_to_string(&p).unwrap_or_default();
-    if cur.lines().any(|l| l.trim() == INDEX_FILE || l.trim() == "/.conclave/memory.idx") {
-        return Ok(false);
-    }
-    let sep = if cur.is_empty() || cur.ends_with('\n') { "" } else { "\n" };
-    std::fs::write(&p, format!("{cur}{sep}# conclave local memory (regenerate with `conclave scan`)\n{INDEX_FILE}\n"))?;
-    Ok(true)
-}
-
 fn init(root: &Path, j: bool, yes: bool, force: bool, lang: Option<String>, team_mode: Option<String>) -> Result<bool> {
     if root.join(config::CONFIG_FILE).exists() && !force {
         bail!("this repo already has {} — use `conclave init --force` to redo it", config::CONFIG_FILE);
@@ -229,10 +218,7 @@ fn init(root: &Path, j: bool, yes: bool, force: bool, lang: Option<String>, team
     if wizard {
         init_wizard(root, &det, &mut cfg)?;
     }
-    cfg.save(root)?;
-    let gi = ensure_gitignore(root)?;
-    let idx = Index::build(root)?;
-    idx.save(root)?;
+    let (gi, idx) = cfg.install(root)?;
     out(j, json!({"ok": true, "config": cfg, "detected": det, "gitignore_updated": gi, "indexed_files": idx.docs.len()}), || {
         if !wizard {
             println!("{} config written to {} (framework: {}, stack: {})", style("✔").green(), config::CONFIG_FILE, cfg.framework, if cfg.stack.is_empty() { "-".into() } else { cfg.stack.join(", ") });
