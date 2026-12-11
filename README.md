@@ -4,7 +4,19 @@
 
 - builds a **local memory** of every markdown file in the repo (plus `CLAUDE.md` and `.claude/rules`) as a binary tree in `.conclave/memory.idx`, which never leaves your machine;
 - creates **ideas, ADRs, specs (feature or bug) and sprints** from short, versionable templates, with headings compatible with OpenSpec and Spec Kit;
-- marks every assumption with `[?]` and every doubt in `## Open questions`, and **refuses to accept** a document while any remain;
+- marks every assumption with `[?]` and every doubt in `## Conclave Studio (macOS app)
+
+Conclave Studio is a desktop app on top of the same documents: a team board, a handoff flow and a decision inbox for a team of bots (PM, Tech Lead, Backend, Frontend, Designer, QA) with you as product owner. Bots draft and build; only you accept an ADR or mark a spec ready.
+
+1. Download `Conclave-Studio-<version>-universal.dmg` from the [latest release](https://github.com/giolabs/conclave-sdd/releases/latest) and drag the app to Applications. It needs macOS 13 or later.
+2. Install [Claude Code](https://code.claude.com/docs) or the Codex CLI (or both) and sign in to each from your terminal. Studio checks this on first launch and shows what is missing.
+3. Open a repository. If it has no conclave config yet, Studio offers to set it up.
+
+Studio has no account of its own and never sees your credentials. It runs the `claude` and `codex` CLIs you installed, under the login you already have in them, on your machine. Whether your plan allows that use is governed by each provider's terms: see Anthropic's [legal and compliance](https://code.claude.com/docs/en/legal-and-compliance) page and OpenAI's [Codex authentication](https://developers.openai.com/codex/auth) page.
+
+Development and release notes are in [`studio/README.md`](studio/README.md).
+
+## Open questions`, and **refuses to accept** a document while any remain;
 - runs the `## Verify` commands of every accepted ADR to check that the code follows its rules.
 
 The agent proposes and drafts in short rounds; you decide. Only a person, in their terminal, can accept an ADR.
@@ -60,7 +72,7 @@ rm -rf ~/.local/share/conclave ~/.local/bin/conclave
 
 ### Releasing
 
-Bump `version` in `Cargo.toml` and `.claude-plugin/plugin.json`, merge, then push a `vX.Y.Z` tag. The release workflow checks that the tag matches both files, builds the four binaries (static musl on Linux), and publishes them with `SHA256SUMS` and `install.sh`.
+Bump `version` in `Cargo.toml`, `.claude-plugin/plugin.json`, `studio/src-tauri/Cargo.toml` and `studio/src-tauri/tauri.conf.json`, merge, then push a `vX.Y.Z` tag. The release workflow checks that the tag matches all four, builds the four binaries (static musl on Linux) and the signed Conclave Studio `.dmg` (see [`studio/README.md`](studio/README.md) for the secrets it needs), and publishes them with `SHA256SUMS` and `install.sh`.
 
 ## Usage in Claude Code
 
