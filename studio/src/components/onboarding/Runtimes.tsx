@@ -3,8 +3,9 @@ import { useState } from "react";
 import { type OnboardingApi, RUNTIME_NAMES, ready } from "../../lib/onboarding";
 import type { Runtime, RuntimeCheck, ToolCheck } from "../../lib/types";
 import { BackButton, CARD, NextButton, SECONDARY, StatusPill, StepHeader } from "./Frame";
+import { t } from "../../lib/i18n";
 
-const SUBS = { claude: "Anthropic · used by default for all six bots", codex: "OpenAI · optional, pick it per bot later" };
+const SUBS = { claude: t("Anthropic · used by default for all six bots"), codex: t("OpenAI · optional, pick it per bot later") };
 
 interface FixProps {
   api: OnboardingApi;
@@ -20,20 +21,20 @@ function FixRow({ check, api, onRetry, onError, onInstall }: FixProps & { check:
   const open = () => api.fix(check.runtime).then(() => setOpened(true), (e: unknown) => onError(String(e)));
   return (
     <div className="flex flex-wrap items-center gap-2.5 rounded-[10px] bg-subtle px-3 py-2.5">
-      <span className="text-[12.5px] text-ink-2">{opened ? "Terminal is open. Finish there, then:" : "Run in Terminal:"}</span>
+      <span className="text-[12.5px] text-ink-2">{opened ? t("Terminal is open. Finish there, then:") : t("Run in Terminal:")}</span>
       <code className="rounded-md bg-hover px-2 py-1 font-mono text-xs text-ink">{check.fix}</code>
       <span className="flex-1" />
       {!check.installed && onInstall ? (
         <button onClick={() => onInstall(check.runtime)} className={SECONDARY}>
-          <Download size={14} /> Install…
+          <Download size={14} />{" "}{t("Install…")}
         </button>
       ) : (
         <button onClick={open} className={SECONDARY}>
-          <SquareTerminal size={14} /> Open Terminal
+          <SquareTerminal size={14} />{" "}{t("Open Terminal")}
         </button>
       )}
       <button onClick={onRetry} className={SECONDARY}>
-        <RefreshCw size={14} /> Check again
+        <RefreshCw size={14} />{" "}{t("Check again")}
       </button>
     </div>
   );
@@ -55,10 +56,10 @@ function RuntimeCard({ check, ...fix }: FixProps & { check: RuntimeCheck }) {
         </div>
       </div>
       <div className="flex flex-wrap gap-2">
-        <StatusPill tone={check.installed ? "ok" : "bad"}>{check.installed ? "Installed" : "Not installed"}</StatusPill>
-        {check.installed && <StatusPill tone={check.logged_in ? "ok" : "bad"}>{check.logged_in ? "Signed in" : "Not signed in"}</StatusPill>}
+        <StatusPill tone={check.installed ? "ok" : "bad"}>{check.installed ? t("Installed") : t("Not installed")}</StatusPill>
+        {check.installed && <StatusPill tone={check.logged_in ? "ok" : "bad"}>{check.logged_in ? t("Signed in") : t("Not signed in")}</StatusPill>}
         <StatusPill tone="idle" icon={CircleDashed}>
-          {check.runtime === "claude" ? "Default runtime" : "Optional"}
+          {check.runtime === "claude" ? t("Default runtime") : t("Optional")}
         </StatusPill>
       </div>
       {!ready(check) && check.fix && <FixRow check={check} {...fix} />}
@@ -94,18 +95,18 @@ interface RuntimesProps {
 /** Step 2: the CLIs the bots run on, and git and gh next to them. One ready runtime is enough. */
 export function Runtimes({ api, checks, tools, error, onRetry, onError, onInstall, onBack, onNext }: RuntimesProps) {
   const any = checks?.some(ready) ?? false;
-  const hint = !checks ? "Checking claude and codex…" : any ? "One runtime is enough to continue. You can sign in to the other later." : "Sign in to at least one runtime to continue.";
+  const hint = !checks ? t("Checking claude and codex…") : any ? t("One runtime is enough to continue. You can sign in to the other later.") : t("Sign in to at least one runtime to continue.");
   return (
     <section className="flex w-full max-w-[620px] flex-col gap-6">
-      <StepHeader title="Connect your runtimes">Bots run on the agent CLIs installed on this Mac, with the login they already have. Studio checks them and never reads your credentials.</StepHeader>
+      <StepHeader title={t("Connect your runtimes")}>{t("Bots run on the agent CLIs installed on this Mac, with the login they already have. Studio checks them and never reads your credentials.")}</StepHeader>
       {error && <p role="alert" className="text-xs text-bad">{error}</p>}
       <ul className="flex flex-col gap-6">{checks?.map((c) => <RuntimeCard key={c.runtime} check={c} api={api} onRetry={onRetry} onError={onError} onInstall={onInstall} />)}</ul>
-      <ul aria-label="Tools" className="flex gap-2.5">{tools?.map((t) => <ToolCard key={t.name} tool={t} />)}</ul>
+      <ul aria-label={t("Tools")} className="flex gap-2.5">{tools?.map((tool) => <ToolCard key={tool.name} tool={tool} />)}</ul>
       <div className="flex items-center gap-2.5 pt-1">
         <BackButton onClick={onBack} />
         <p className="min-w-0 flex-1 text-[11.5px] text-ink-3">{hint}</p>
         <NextButton onClick={onNext} disabled={!any}>
-          Continue
+          {t("Continue")}
         </NextButton>
       </div>
     </section>

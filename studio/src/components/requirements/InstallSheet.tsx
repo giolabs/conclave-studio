@@ -2,6 +2,7 @@ import { Check, Copy, Download, SquareTerminal } from "lucide-react";
 import { useState } from "react";
 import type { InstallMethod, InstallPlan } from "../../lib/types";
 import { Actions, Note, SHEET_BUTTON, SHEET_PRIMARY, Sheet } from "./Sheet";
+import { t } from "../../lib/i18n";
 
 /** The PO runs the command in their own terminal: Studio only shows it. */
 const MYSELF = "myself";
@@ -13,7 +14,7 @@ function Option({ id, title, note, recommended, selected, onSelect }: { id: stri
       <span className="flex min-w-0 flex-col gap-0.5">
         <span className="flex items-center gap-2 text-[13.5px] font-semibold text-ink">
           {title}
-          {recommended && <span className="rounded-full bg-surface px-1.5 py-px text-[10.5px] font-medium text-accent-text">Recommended</span>}
+          {recommended && <span className="rounded-full bg-surface px-1.5 py-px text-[10.5px] font-medium text-accent-text">{t("Recommended")}</span>}
         </span>
         <span className="text-xs leading-[17px] text-ink-2">{note}</span>
       </span>
@@ -30,11 +31,11 @@ function CommandPreview({ method }: { method: InstallMethod }) {
       <div className="flex items-start gap-2 font-mono text-[13px]">
         <span className="text-ink-3">$</span>
         <code data-testid="command" className="min-w-0 flex-1 break-all text-ink">{method.command}</code>
-        <button onClick={copy} aria-label="Copy command" title="Copy command" className="rounded p-0.5 text-ink-3 hover:bg-hover hover:text-ink">
+        <button onClick={copy} aria-label={t("Copy command")} title={t("Copy command")} className="rounded p-0.5 text-ink-3 hover:bg-hover hover:text-ink">
           {copied ? <Check size={14} /> : <Copy size={14} />}
         </button>
       </div>
-      <span className="text-[11.5px] text-ink-3">{`Source: ${method.source}`}</span>
+      <span className="text-[11.5px] text-ink-3">{t("Source: {0}", method.source)}</span>
     </div>
   );
 }
@@ -54,24 +55,24 @@ export function InstallSheet({ plan, error, onCancel, onTerminal, onRun }: Insta
   const myself = choice === MYSELF;
   return (
     <Sheet icon={Download} title={plan.title} summary={plan.summary} width={580}>
-      <div role="radiogroup" aria-label="How to install" className="flex flex-col gap-2">
+      <div role="radiogroup" aria-label={t("How to install")} className="flex flex-col gap-2">
         {plan.methods.map((m) => (
           <Option key={m.id} id={m.id} title={m.title} note={m.note} recommended={m.recommended && plan.methods.length > 1} selected={choice === m.id} onSelect={setChoice} />
         ))}
-        <Option id={MYSELF} title="I'll do it myself" note="Copy the command and run it in your own terminal." selected={myself} onSelect={setChoice} />
+        <Option id={MYSELF} title={t("I'll do it myself")} note={t("Copy the command and run it in your own terminal.")} selected={myself} onSelect={setChoice} />
       </div>
-      {method ? <CommandPreview method={method} /> : <p className="text-xs text-bad">Studio has no way to install this on this Mac.</p>}
+      {method ? <CommandPreview method={method} /> : <p className="text-xs text-bad">{t("Studio has no way to install this on this Mac.")}</p>}
       {error && <p role="alert" className="text-xs text-bad">{error}</p>}
-      <Note>Studio never uses sudo, never edits your shell profile and never installs Homebrew for you.</Note>
+      <Note>{t("Studio never uses sudo, never edits your shell profile and never installs Homebrew for you.")}</Note>
       <Actions>
         <button onClick={onCancel} className={SHEET_BUTTON}>
-          {myself ? "Close" : "Cancel"}
+          {myself ? t("Close") : t("Cancel")}
         </button>
         <span className="flex-1" />
         {method && !myself && (
           <>
             <button onClick={() => onTerminal(method)} className={SHEET_BUTTON}>
-              <SquareTerminal size={14} /> Open in Terminal
+              <SquareTerminal size={14} />{" "}{t("Open in Terminal")}
             </button>
             <button onClick={() => onRun(method)} className={SHEET_PRIMARY}>
               {method.run_label}

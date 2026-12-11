@@ -2,6 +2,7 @@
 import type { ReactNode } from "react";
 import Markdown from "react-markdown";
 import { type ContextUse, type PlanLimit, fullness, tokens } from "../lib/bots";
+import { t } from "../lib/i18n";
 
 export type Tone = "needs-po" | "bad" | "busy" | "ok" | "idle";
 
@@ -75,7 +76,7 @@ function meterColor(full: number | null): string {
 }
 
 /** "21k / 200k · 11%": what a bot's conversation occupies in its model's context window. */
-export function contextLabel(c: ContextUse | undefined, empty = "No run yet"): string {
+export function contextLabel(c: ContextUse | undefined, empty = t("No run yet")): string {
   if (!c || (c.used === null && c.window === null)) return empty;
   if (c.used === null) return `${tokens(c.window ?? 0)} window`;
   const full = fullness(c);
@@ -83,7 +84,7 @@ export function contextLabel(c: ContextUse | undefined, empty = "No run yet"): s
 }
 
 /** A context window gauge. Without numbers it shows an empty track. */
-export function ContextMeter({ context, label = "Context window", empty, className = "" }: { context: ContextUse | undefined; label?: string; empty?: string; className?: string }) {
+export function ContextMeter({ context, label = t("Context window"), empty, className = "" }: { context: ContextUse | undefined; label?: string; empty?: string; className?: string }) {
   const full = fullness(context);
   return (
     <div className={`flex flex-col gap-1 ${className}`} data-testid="context-meter">
@@ -98,7 +99,7 @@ export function ContextMeter({ context, label = "Context window", empty, classNa
   );
 }
 
-const WINDOW_NAMES: Record<string, string> = { five_hour: "5-hour limit", seven_day: "Weekly limit", seven_day_opus: "Weekly Opus limit", seven_day_sonnet: "Weekly Sonnet limit", overage: "Extra usage", plan: "Plan limit" };
+const WINDOW_NAMES: Record<string, string> = { five_hour: "5-hour limit", seven_day: t("Weekly limit"), seven_day_opus: t("Weekly Opus limit"), seven_day_sonnet: t("Weekly Sonnet limit"), overage: t("Extra usage"), plan: t("Plan limit") };
 
 /** "5-hour limit" for `five_hour`; an unknown window keeps the runtime's own name. */
 export function windowName(window: string): string {
@@ -113,7 +114,7 @@ function resetLabel(resetsAt: number | null, now: number): string | null {
   return resetsAt - now < 86_400_000 ? `resets ${time}` : `resets ${at.toLocaleDateString([], { weekday: "short" })} ${time}`;
 }
 
-const LIMIT_WORDS = { allowed: "OK", warning: "Close to the limit", rejected: "Limit reached" };
+const LIMIT_WORDS = { allowed: "OK", warning: t("Close to the limit"), rejected: t("Limit reached") };
 const LIMIT_COLORS = { allowed: "bg-busy", warning: "bg-pulse", rejected: "bg-bad" };
 
 /** One plan limit of the signed-in account: how much is used and when it resets. */

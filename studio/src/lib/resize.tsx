@@ -1,5 +1,6 @@
 import { PanelRight } from "lucide-react";
 import { type KeyboardEvent, type PointerEvent, type ReactNode, useRef, useState } from "react";
+import { t } from "./i18n";
 
 const PREFIX = "conclave-studio-width-";
 const STEP = 16;
@@ -54,8 +55,8 @@ interface RailProps {
 /** What is left of a collapsed panel: a thin strip with the button that brings it back. */
 export function Rail({ panel, side, label, children }: RailProps) {
   return (
-    <aside aria-label={label} className={`flex shrink-0 flex-col items-center border-line ${side === "left" ? "w-[76px] border-r bg-sidebar pt-[52px]" : "w-10 border-l pt-2"}`} data-tauri-drag-region>
-      <button onClick={panel.toggle} aria-label={`Show ${label}`} title={`Show ${label}`} className="rounded-md p-1.5 text-ink-3 hover:bg-hover hover:text-ink">
+    <aside className={`flex shrink-0 flex-col items-center border-line ${side === "left" ? "w-[76px] border-r bg-sidebar pt-[52px]" : "w-10 border-l pt-2"}`} data-tauri-drag-region>
+      <button onClick={panel.toggle} aria-label={label} title={label} className="rounded-md p-1.5 text-ink-3 hover:bg-hover hover:text-ink">
         {children}
       </button>
     </aside>
@@ -97,7 +98,7 @@ export function Resizer({ panel, edge, label }: ResizerProps) {
       aria-valuemin={panel.min}
       aria-valuemax={panel.max}
       tabIndex={0}
-      title="Drag to resize. Double click to reset."
+      title={t("Drag to resize. Double click to reset.")}
       onPointerDown={down}
       onPointerMove={move}
       onPointerUp={() => (start.current = null)}

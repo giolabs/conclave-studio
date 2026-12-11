@@ -2,6 +2,7 @@ import { Check, LoaderCircle, RefreshCw, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import type { InstallMethod, InstallPlan, Requirement } from "../../lib/types";
 import { Actions, Note, SHEET_BUTTON, SHEET_PRIMARY, Sheet } from "./Sheet";
+import { t } from "../../lib/i18n";
 
 export type RunState = "running" | "checking" | "done" | "failed" | "stopped";
 
@@ -43,9 +44,9 @@ function LiveLog({ command, lines, elapsed }: { command: string; lines: string[]
     end.current?.scrollIntoView?.({ block: "end" });
   }, [lines.length]);
   return (
-    <div aria-label="Live output" className="flex h-40 flex-col gap-1 overflow-y-auto rounded-xl bg-[#0F1014] px-3.5 py-3 font-mono text-xs leading-[18px] text-white/65">
+    <div aria-label={t("Live output")} className="flex h-40 flex-col gap-1 overflow-y-auto rounded-xl bg-[#0F1014] px-3.5 py-3 font-mono text-xs leading-[18px] text-white/65">
       <div className="flex font-sans text-[11.5px] text-white/60">
-        <span className="flex-1">Live output</span>
+        <span className="flex-1">{t("Live output")}</span>
         <span className="text-white/40">{clock(elapsed)}</span>
       </div>
       <span className="text-white/90">{`$ ${command}`}</span>
@@ -59,12 +60,12 @@ function LiveLog({ command, lines, elapsed }: { command: string; lines: string[]
 
 /** What the last step and the note say once the run is over. */
 function outcome(state: RunState, row: Requirement | undefined, name: string): string | null {
-  if (state === "failed") return "The command failed. Its output is above: fix what it reports and try again, or run it in your own terminal.";
-  if (state === "stopped") return "Stopped. Nothing else runs until you ask.";
+  if (state === "failed") return t("The command failed. Its output is above: fix what it reports and try again, or run it in your own terminal.");
+  if (state === "stopped") return t("Stopped. Nothing else runs until you ask.");
   if (state !== "done") return null;
-  if (!row) return "The command finished. Check again to see where things stand.";
-  if (row.status === "ready") return `${name} is ready.`;
-  return `The command finished, but this still shows "${row.pill}". If it opened another window, finish there and check again.`;
+  if (!row) return t("The command finished. Check again to see where things stand.");
+  if (row.status === "ready") return t("{0} is ready.", name);
+  return t("The command finished, but this still shows \"{0}\". If it opened another window, finish there and check again.", row.pill);
 }
 
 interface ProgressSheetProps {
@@ -88,38 +89,37 @@ export function ProgressSheet({ plan, method, state, lines, row, logPath, onStop
   const ran: StepState = state === "running" ? "active" : state === "failed" || state === "stopped" ? "failed" : "done";
   const fixed = row?.status === "ready";
   const checked: StepState = state === "checking" ? "active" : state === "done" && row ? (fixed ? "done" : "failed") : "todo";
-  const verb = plan.update ? "update" : "install";
   const said = outcome(state, row, row?.name ?? plan.title);
   return (
     <Sheet icon={RefreshCw} title={running ? `${plan.title}…` : plan.title} summary={plan.summary} width={620}>
-      <ol aria-label="Steps" className="flex flex-col gap-2.5">
-        <Step state="done" title={plan.update ? "Found how it was installed" : "Method chosen"} detail={method.title} />
-        <Step state={ran} title={`Running the ${verb}`} detail={method.command} />
-        <Step state={checked} title="Checking the result" detail={state === "done" && row ? row.detail : "Studio looks for it again"} />
+      <ol aria-label={t("Steps")} className="flex flex-col gap-2.5">
+        <Step state="done" title={plan.update ? t("Found how it was installed") : t("Method chosen")} detail={method.title} />
+        <Step state={ran} title={plan.update ? t("Running the update") : t("Running the install")} detail={method.command} />
+        <Step state={checked} title={t("Checking the result")} detail={state === "done" && row ? row.detail : t("Studio looks for it again")} />
       </ol>
       <LiveLog command={method.command} lines={lines} elapsed={elapsed} />
       {said && <p role="status" className={`text-[12.5px] ${state === "done" && fixed ? "text-ok" : "text-bad"}`}>{said}</p>}
-      <Note>{`Saved to ${logPath}.`}</Note>
+      <Note>{t("Saved to {0}.", logPath)}</Note>
       <Actions>
         {running ? (
           <button onClick={onStop} disabled={state !== "running"} className={SHEET_BUTTON}>
-            Stop
+            {t("Stop")}
           </button>
         ) : (
           state !== "done" && (
             <button onClick={onTerminal} className={SHEET_BUTTON}>
-              Open in Terminal
+              {t("Open in Terminal")}
             </button>
           )
         )}
         <span className="flex-1" />
         {!running && state !== "done" && (
           <button onClick={onRetry} className={SHEET_BUTTON}>
-            Try again
+            {t("Try again")}
           </button>
         )}
         <button onClick={onClose} disabled={running} className={SHEET_PRIMARY}>
-          {running ? (plan.update ? "Updating…" : "Installing…") : "Done"}
+          {running ? (plan.update ? t("Updating…") : t("Installing…")) : t("Done")}
         </button>
       </Actions>
     </Sheet>

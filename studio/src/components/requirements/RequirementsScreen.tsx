@@ -5,10 +5,11 @@ import type { Requirement, RequirementAction, RequirementStatus } from "../../li
 import { button, primary } from "../ui";
 import { InstallFlow } from "./InstallFlow";
 import { RepairSheet } from "./RepairSheet";
+import { plural, t } from "../../lib/i18n";
 
 const ICONS: Record<string, LucideIcon> = { claude: TerminalSquare, codex: TerminalSquare, git: GitBranch, gh: GitBranch, conclave: SquareTerminal, config: FileCog, team: Users, plugin: Puzzle, gitignore: FileCog };
 const PILL: Record<RequirementStatus, string> = { ready: "bg-ok-soft text-ok", outdated: "bg-needs-po-soft text-needs-po", incomplete: "bg-needs-po-soft text-needs-po", missing: "bg-bad-soft text-bad", optional: "bg-idle-soft text-ink-2" };
-const LABELS: Record<RequirementAction, string> = { install: "Install…", update: "Update", sign_in: "Sign in…", review: "Review…", setup: "Set up…", add_to_path: "Add to PATH" };
+const LABELS: Record<RequirementAction, string> = { install: t("Install…"), update: t("Update"), sign_in: t("Sign in…"), review: t("Review…"), setup: t("Set up…"), add_to_path: t("Add to PATH") };
 
 function Row({ row, onAct }: { row: Requirement; onAct: (row: Requirement) => void }) {
   const Icon = ICONS[row.id] ?? CircleAlert;
@@ -50,11 +51,11 @@ function Banner({ count, onFixAll }: { count: number; onFixAll: () => void }) {
     <div className="flex items-center gap-3 rounded-[14px] bg-needs-po-soft px-4 py-3">
       <TriangleAlert size={18} className="shrink-0 text-needs-po" />
       <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <span className="text-[13px] font-semibold text-ink">{`${count === 1 ? "1 item needs" : `${count} items need`} attention. Bots that depend on them stay paused.`}</span>
-        <span className="text-xs leading-[17px] text-ink-2">Studio shows the exact command before running anything. Nothing installs, updates or writes to your repo without your click.</span>
+        <span className="text-[13px] font-semibold text-ink">{plural(count, "{0} item needs attention. Bots that depend on it stay paused.", "{0} items need attention. Bots that depend on them stay paused.")}</span>
+        <span className="text-xs leading-[17px] text-ink-2">{t("Studio shows the exact command before running anything. Nothing installs, updates or writes to your repo without your click.")}</span>
       </div>
       <button onClick={onFixAll} className={primary}>
-        Fix all…
+        {t("Fix all…")}
       </button>
     </div>
   );
@@ -117,22 +118,22 @@ export function RequirementsScreen({ api, repo, onSetup }: RequirementsScreenPro
       <div className="mx-auto flex w-full max-w-[760px] flex-col gap-4 px-6 pt-[52px] pb-8">
         <header className="flex items-end gap-3">
           <div className="flex min-w-0 flex-1 flex-col gap-1">
-            <span className="text-xs text-ink-3">Settings › Requirements</span>
-            <h1 className="text-2xl font-semibold text-ink">What Studio needs to run</h1>
+            <span className="text-xs text-ink-3">{t("Settings › Requirements")}</span>
+            <h1 className="text-2xl font-semibold text-ink">{t("What Studio needs to run")}</h1>
           </div>
           <button onClick={() => reload().catch(fail)} className={button}>
-            <RefreshCw size={13} /> Check again
+            <RefreshCw size={13} />{" "}{t("Check again")}
           </button>
         </header>
         {error && <p role="alert" className="text-xs text-bad">{error}</p>}
-        {!rows && !error && <p className="text-[13px] text-ink-2">Checking this Mac…</p>}
+        {!rows && !error && <p className="text-[13px] text-ink-2">{t("Checking this Mac…")}</p>}
         {attention > 0 && <Banner count={attention} onFixAll={() => setQueue(fixAllQueue(rows ?? []))} />}
-        {rows && <Section title="This Mac" note="tools every project uses" rows={rows.filter((r) => r.scope === "mac")} onAct={act} />}
-        {rows && repo && <Section title="This project" note={repo} rows={rows.filter((r) => r.scope === "project")} onAct={act} />}
-        <p className="text-[11.5px] text-ink-3">Nothing installs without your click.</p>
+        {rows && <Section title={t("This Mac")} note={t("tools every project uses")} rows={rows.filter((r) => r.scope === "mac")} onAct={act} />}
+        {rows && repo && <Section title={t("This project")} note={repo} rows={rows.filter((r) => r.scope === "project")} onAct={act} />}
+        <p className="text-[11.5px] text-ink-3">{t("Nothing installs without your click.")}</p>
       </div>
       {open?.sheet === "install" && <InstallFlow key={open.tool} api={api} tool={open.tool} recheck={reload} onClose={next} />}
-      {open?.sheet === "repair" && <RepairSheet api={api} repo={repo ?? "this repository"} onClose={next} />}
+      {open?.sheet === "repair" && <RepairSheet api={api} repo={repo ?? t("this repository")} onClose={next} />}
     </main>
   );
 }

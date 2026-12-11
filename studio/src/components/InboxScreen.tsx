@@ -10,9 +10,10 @@ import { Approval } from "./BotScreen";
 import { DecisionBar, ImpactPanel, QuestionCard, ReadyPanel, VerifyPanel } from "./Decide";
 import { SearchField, Toolbar } from "./Toolbar";
 import { Pill, Segmented } from "./ui";
+import { plural, t } from "../lib/i18n";
 
 function greyLabel(n: number): string {
-  return `${n} grey zone${n === 1 ? "" : "s"}`;
+  return plural(n, "{0} grey zone", "{0} grey zones");
 }
 
 interface RowProps {
@@ -59,7 +60,7 @@ function ListItem({ item, selected, now, onSelect }: { item: InboxItem; selected
 /** What the PO already decided, read from the handoff log: approvals and change requests. */
 function Decided({ activity, now, onOpen }: { activity: Activity[]; now: number; onOpen: (id: string) => void }) {
   const mine = activity.filter((a) => a.handoff.from === "po" && (a.handoff.stage === "done" || a.handoff.note));
-  if (mine.length === 0) return <p className="px-4 py-6 text-xs text-ink-3">No decisions yet. What you accept or send back shows up here.</p>;
+  if (mine.length === 0) return <p className="px-4 py-6 text-xs text-ink-3">{t("No decisions yet. What you accept or send back shows up here.")}</p>;
   return (
     <ul>
       {mine.map((a) => {
@@ -67,7 +68,7 @@ function Decided({ activity, now, onOpen }: { activity: Activity[]; now: number;
         const isDocument = !h.artifact.includes(" · ");
         return (
           <Row key={`${h.artifact}-${h.at_ms}`} id={h.artifact} title={a.title} when={ago(h.at_ms, now)} who={h.to} onSelect={isDocument ? () => onOpen(h.artifact) : undefined}>
-            {h.stage === "done" ? <Pill tone="ok">Accepted</Pill> : <Pill tone="idle">Changes requested</Pill>}
+            {h.stage === "done" ? <Pill tone="ok">{t("Accepted")}</Pill> : <Pill tone="idle">{t("Changes requested")}</Pill>}
           </Row>
         );
       })}
@@ -88,13 +89,13 @@ function Assign({ task, onDone }: { task: string; onDone: () => void }) {
     });
   };
   return (
-    <section aria-label="Assign this task" className="flex flex-col gap-3">
-      <div className="border-b border-line pb-2 text-[13px] font-semibold">Who takes it?</div>
-      <p className="text-xs text-ink-2">The bot you pick starts on this task in its own worktree and hands it to QA when it is done.</p>
+    <section aria-label={t("Assign this task")} className="flex flex-col gap-3">
+      <div className="border-b border-line pb-2 text-[13px] font-semibold">{t("Who takes it?")}</div>
+      <p className="text-xs text-ink-2">{t("The bot you pick starts on this task in its own worktree and hands it to QA when it is done.")}</p>
       <div className="flex gap-2">
         {CODERS.map((role) => (
           <button key={role} disabled={busy} onClick={() => assign(role)} className="flex h-8 items-center gap-2 rounded-[9px] border border-line bg-surface px-3 text-[12.5px] font-medium hover:bg-hover disabled:opacity-50">
-            <Avatar role={role} size={18} /> Assign to {ROLES[role].name}
+            <Avatar role={role} size={18} />{" "}{t("Assign to")}{" "}{ROLES[role].name}
           </button>
         ))}
       </div>
@@ -109,7 +110,7 @@ function Detail({ item, now, onOpen, onDone }: { item: InboxItem; now: number; o
   const isTask = item.card.status === null;
   // A task of a ready spec that nobody took yet: the decision is who implements it.
   const unassigned = isTask && item.card.stage === "tasks";
-  const blockedBy = item.errors[0] ?? (item.card.grey_zones > 0 ? `Answer the ${greyLabel(item.card.grey_zones)} before accepting.` : null);
+  const blockedBy = item.errors[0] ?? (item.card.grey_zones > 0 ? t("Answer the {0} before accepting.", greyLabel(item.card.grey_zones)) : null);
   const since = item.since_ms === null || ago(item.since_ms, now) === "now" ? "" : ` ${ago(item.since_ms, now)} ago`;
   const save = async (note: string) => {
     for (const q of item.questions) {
@@ -132,20 +133,20 @@ function Detail({ item, now, onOpen, onDone }: { item: InboxItem; now: number; o
               <span className="flex-1" />
               {!isTask && (
                 <button onClick={() => onOpen(item.card.id)} className="flex items-center gap-1 text-ink-2 hover:text-ink">
-                  Open document <ArrowUpRight size={12} />
+                  {t("Open document")}{" "}<ArrowUpRight size={12} />
                 </button>
               )}
             </div>
             <h2 className="text-[22px] leading-tight font-semibold tracking-[-0.3px]">{item.card.title}</h2>
             <p className="flex items-center gap-[7px] text-xs text-ink-2">
-              <Avatar role={item.author} size={18} /> {ROLES[item.author].name} handed this to you{since}
+              <Avatar role={item.author} size={18} /> {ROLES[item.author].name}{" "}{t("handed this to you")}{since}
             </p>
           </header>
           {unassigned && <Assign task={item.card.id} onDone={onDone} />}
           {!isTask && (
             <div className="flex items-center border-b border-line pb-2 text-[13px] font-semibold">
-              <span className="flex-1">Grey zones</span>
-              <span className="text-[11.5px] font-normal text-ink-2">{item.questions.length === 0 ? "none open" : `${item.questions.length} open`}</span>
+              <span className="flex-1">{t("Grey zones")}</span>
+              <span className="text-[11.5px] font-normal text-ink-2">{item.questions.length === 0 ? t("none open") : t("{0} open", item.questions.length)}</span>
             </div>
           )}
           {item.questions.map((q, i) => (
@@ -155,8 +156,8 @@ function Detail({ item, now, onOpen, onDone }: { item: InboxItem; now: number; o
         {!isTask && (
           <aside className="flex w-[260px] shrink-0 flex-col gap-[18px] border-l border-line bg-subtle px-4 py-5">
             {item.errors.length > 0 && (
-              <section aria-label="Before you accept" className="flex flex-col gap-2">
-                <h3 className="text-[11px] font-semibold text-ink-3">Before you accept</h3>
+              <section aria-label={t("Before you accept")} className="flex flex-col gap-2">
+                <h3 className="text-[11px] font-semibold text-ink-3">{t("Before you accept")}</h3>
                 {item.errors.map((e) => (
                   <p key={e} className="flex gap-2 text-[11.5px] leading-[1.35] text-ink-2">
                     <CircleAlert size={13} className="mt-px shrink-0 text-bad" /> {e}
@@ -170,7 +171,7 @@ function Detail({ item, now, onOpen, onDone }: { item: InboxItem; now: number; o
           </aside>
         )}
       </div>
-      {!unassigned && <DecisionBar id={item.card.id} canAccept={!isTask && blockedBy === null} blockedBy={isTask ? "Approving reviewed tasks comes with bot runs." : blockedBy} pending={Object.keys(picked).length} onSave={save} onDone={onDone} />}
+      {!unassigned && <DecisionBar id={item.card.id} canAccept={!isTask && blockedBy === null} blockedBy={isTask ? t("Approving reviewed tasks comes with bot runs.") : blockedBy} pending={Object.keys(picked).length} onSave={save} onDone={onDone} />}
     </div>
   );
 }
@@ -180,7 +181,7 @@ function Approvals({ bots, onError }: { bots: Bots; onError: (e: string) => void
   const waiting = (Object.entries(bots) as [Role, NonNullable<Bots[Role]>][]).filter(([, b]) => b.approval);
   if (waiting.length === 0) return null;
   return (
-    <section aria-label="Approvals" className="flex flex-col gap-2 border-b border-line px-6 py-3">
+    <section aria-label={t("Approvals")} className="flex flex-col gap-2 border-b border-line px-6 py-3">
       {waiting.map(([role, live]) => (
         <Approval key={role} role={role} live={live} onError={onError} />
       ))}
@@ -204,18 +205,18 @@ export function InboxScreen({ now, onOpen, bots = {}, activity = [] }: { now: nu
   const current = items?.find((i) => i.card.id === selected) ?? items?.[0];
   return (
     <main className="flex min-w-0 flex-1 flex-col">
-      <Toolbar title="Decision inbox" breadcrumb={`${items?.length ?? 0} pending · only you can accept`}>
-        <Segmented label="Decisions" value={tab} onChange={setTab} options={[["pending", "Pending"], ["decided", "Decided"]]} />
+      <Toolbar title={t("Decision inbox")} breadcrumb={t("{0} pending · only you can accept", items?.length ?? 0)}>
+        <Segmented label={t("Decisions")} value={tab} onChange={setTab} options={[["pending", t("Pending")], ["decided", t("Decided")]]} />
         <SearchField />
       </Toolbar>
       {error && <p role="alert" className="bg-bad-soft px-6 py-1.5 text-xs text-bad">{error}</p>}
       <Approvals bots={bots} onError={setError} />
       <div className="flex min-h-0 flex-1">
-        <section aria-label={tab === "pending" ? "Needs your decision" : "Decided"} style={{ width: panel.width }} className="relative shrink-0 border-r border-line">
-          <Resizer panel={panel} edge="right" label="Resize list" />
+        <section aria-label={tab === "pending" ? t("Needs your decision") : t("Decided")} style={{ width: panel.width }} className="relative shrink-0 border-r border-line">
+          <Resizer panel={panel} edge="right" label={t("Resize list")} />
           <div className="h-full overflow-y-auto">
             <h2 className="flex items-center gap-1.5 px-4 pt-3.5 pb-1.5 text-[11px] font-semibold text-ink-3">
-              {tab === "pending" ? "Needs your decision" : "Decided"} {tab === "pending" && <span className="font-mono text-[10.5px] font-normal">{items?.length ?? 0}</span>}
+              {tab === "pending" ? t("Needs your decision") : t("Decided")} {tab === "pending" && <span className="font-mono text-[10.5px] font-normal">{items?.length ?? 0}</span>}
             </h2>
             {tab === "decided" ? (
               <Decided activity={activity} now={now} onOpen={onOpen} />
@@ -226,7 +227,7 @@ export function InboxScreen({ now, onOpen, bots = {}, activity = [] }: { now: nu
                 ))}
               </ul>
             )}
-            {tab === "pending" && items?.length === 0 && <p className="px-4 py-6 text-xs text-ink-3">Nothing waits for you. Bots hand you work here when it needs a decision.</p>}
+            {tab === "pending" && items?.length === 0 && <p className="px-4 py-6 text-xs text-ink-3">{t("Nothing waits for you. Bots hand you work here when it needs a decision.")}</p>}
   </div>
         </section>
         {current && <Detail key={current.card.id} item={current} now={now} onOpen={onOpen} onDone={load} />}

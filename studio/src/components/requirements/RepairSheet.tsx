@@ -4,6 +4,7 @@ import { diffLines, diffSummary } from "../../lib/diff";
 import type { RequirementsApi } from "../../lib/requirements";
 import type { FileChange, RepairChange } from "../../lib/types";
 import { Actions, Note, SHEET_BUTTON, SHEET_PRIMARY, Sheet } from "./Sheet";
+import { plural, t } from "../../lib/i18n";
 
 const LINE_TONE = { add: "bg-ok-soft", del: "bg-bad-soft", same: "" };
 const LINE_MARK = { add: "+", del: "−", same: " " };
@@ -79,14 +80,14 @@ export function RepairSheet({ api, repo, onClose }: RepairSheetProps) {
     setBusy(true);
     api.apply(picked).then(() => onClose(true), fail).finally(() => setBusy(false));
   };
-  const count = picked.length === 1 ? "1 change" : `${picked.length} changes`;
+  const applyLabel = plural(picked.length, "Apply {0} change", "Apply {0} changes");
   return (
-    <Sheet icon={Wrench} title={`Finish setting up ${repo}`} summary="These changes write files in the repo. Review them first: Studio leaves them uncommitted." width={720}>
+    <Sheet icon={Wrench} title={t("Finish setting up {0}", repo)} summary={t("These changes write files in the repo. Review them first: Studio leaves them uncommitted.")} width={720}>
       {error && <p role="alert" className="text-xs text-bad">{error}</p>}
-      {changes?.length === 0 && <p className="text-[13px] text-ink-2">Nothing to write: this repository has every file it needs.</p>}
+      {changes?.length === 0 && <p className="text-[13px] text-ink-2">{t("Nothing to write: this repository has every file it needs.")}</p>}
       {changes && changes.length > 0 && (
         <div className="flex gap-3.5">
-          <ul aria-label="Changes" className="flex w-[260px] shrink-0 flex-col gap-2">
+          <ul aria-label={t("Changes")} className="flex w-[260px] shrink-0 flex-col gap-2">
             {changes.map((change) => (
               <ChangeItem key={change.id} change={change} checked={picked.includes(change.id)} shown={shown?.path} onToggle={() => toggle(change.id)} onShow={setShown} />
             ))}
@@ -94,14 +95,14 @@ export function RepairSheet({ api, repo, onClose }: RepairSheetProps) {
           {shown && <DiffPreview file={shown} />}
         </div>
       )}
-      <Note>Nothing is committed or pushed. You'll see the changes in git status.</Note>
+      <Note>{t("Nothing is committed or pushed. You'll see the changes in git status.")}</Note>
       <Actions>
         <button onClick={() => onClose(false)} className={SHEET_BUTTON}>
-          Cancel
+          {t("Cancel")}
         </button>
         <span className="flex-1" />
         <button onClick={apply} disabled={busy || picked.length === 0} className={SHEET_PRIMARY}>
-          {`Apply ${count}`}
+          {applyLabel}
         </button>
       </Actions>
     </Sheet>

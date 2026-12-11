@@ -2,6 +2,7 @@
 import { tauriApi } from "./api";
 import * as backend from "./backend";
 import type { BotDef, InitOptions, Opened, Project, RepoInfo, Runtime, RuntimeCheck, ToolCheck } from "./types";
+import { t } from "./i18n";
 
 export interface OnboardingApi {
   runtimes(): Promise<RuntimeCheck[]>;
@@ -33,7 +34,7 @@ export const tauriOnboarding: OnboardingApi = {
   finish: (importPrevious) => backend.finishOnboarding(importPrevious),
 };
 
-export const STEPS = ["Welcome", "Runtimes", "First project", "Your team"] as const;
+export const STEPS = [t("Welcome"), t("Runtimes"), t("First project"), t("Your team")] as const;
 
 export const RUNTIME_NAMES: Record<Runtime, string> = { claude: "Claude Code", codex: "Codex" };
 

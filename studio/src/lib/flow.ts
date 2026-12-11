@@ -3,15 +3,16 @@
 import type { Bots } from "./bots";
 import type { Activity } from "./types";
 import type { Tone } from "../components/ui";
+import { t } from "./i18n";
 
 export type HandoffState = "active" | "needs_po" | "blocked" | "accepted" | "queued";
 
 export const STATE_LABELS: Record<HandoffState, string> = {
-  active: "Active",
-  needs_po: "Waiting for PO",
-  blocked: "Blocked",
-  accepted: "Accepted",
-  queued: "Queued",
+  active: t("Active"),
+  needs_po: t("Waiting for PO"),
+  blocked: t("Blocked"),
+  accepted: t("Accepted"),
+  queued: t("Queued"),
 };
 
 export const STATE_COLORS: Record<HandoffState, string> = {
@@ -45,7 +46,7 @@ export function handoffState(a: Activity, activity: Activity[], bots: Bots): Han
 
 /** A past handoff reads as "Passed on" in the log; only edges call it queued. */
 export function logLabel(state: HandoffState): string {
-  return state === "queued" ? "Passed on" : state === "needs_po" ? "Waiting for you" : STATE_LABELS[state];
+  return state === "queued" ? t("Passed on") : state === "needs_po" ? t("Waiting for you") : STATE_LABELS[state];
 }
 
 export function handoffKey(a: Activity): string {

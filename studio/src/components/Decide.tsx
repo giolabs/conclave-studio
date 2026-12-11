@@ -4,6 +4,7 @@ import { Archive, Check, LockOpen, MessageSquare, Play, RefreshCw, ShieldCheck, 
 import { useState } from "react";
 import { useApi } from "../lib/api";
 import type { Impact, Outcome, Question } from "../lib/types";
+import { plural, t } from "../lib/i18n";
 
 export function QuestionCard({ q, n, picked, onPick }: { q: Question; n: number; picked: string | undefined; onPick: (key: string) => void }) {
   return (
@@ -12,7 +13,7 @@ export function QuestionCard({ q, n, picked, onPick }: { q: Question; n: number;
         <span className="w-fit rounded bg-needs-po-soft px-1.5 py-0.5 font-mono text-[10.5px] font-semibold text-needs-po">GZ-{n}</span>
         <span className="text-sm font-semibold text-ink">{q.text}</span>
       </legend>
-      {q.options.length === 0 && <p className="text-xs text-ink-3">No options yet: answer it in the document, or request changes and ask the bot for options.</p>}
+      {q.options.length === 0 && <p className="text-xs text-ink-3">{t("No options yet: answer it in the document, or request changes and ask the bot for options.")}</p>}
       {q.options.map((o) => {
         const on = picked === o.key;
         return (
@@ -24,7 +25,7 @@ export function QuestionCard({ q, n, picked, onPick }: { q: Question; n: number;
             </span>
             {o.recommended && (
               <span className="flex items-center gap-1 text-[11px] font-medium text-accent-text">
-                <Star size={12} className="text-accent" /> Recommended
+                <Star size={12} className="text-accent" />{" "}{t("Recommended")}
               </span>
             )}
           </label>
@@ -40,8 +41,8 @@ const EFFECT_ICONS = { status: RefreshCw, unblocks: LockOpen, replaces: Archive,
 export function ImpactPanel({ impact }: { impact: Impact[] }) {
   if (impact.length === 0) return null;
   return (
-    <section aria-label="If you accept" className="flex flex-col gap-2">
-      <h3 className="text-[11px] font-semibold text-ink-3">If you accept</h3>
+    <section aria-label={t("If you accept")} className="flex flex-col gap-2">
+      <h3 className="text-[11px] font-semibold text-ink-3">{t("If you accept")}</h3>
       <ul className="flex flex-col gap-2">
         {impact.map((i) => {
           const Icon = EFFECT_ICONS[i.effect];
@@ -65,15 +66,15 @@ export function ReadyPanel({ clear, total }: { clear: number; total: number }) {
   if (total === 0) return null;
   const open = total - clear;
   return (
-    <section aria-label="Ready to accept" className="flex flex-col gap-2">
-      <h3 className="text-[11px] font-semibold text-ink-3">Ready to accept</h3>
-      <div role="progressbar" aria-label="Sections without grey zones" aria-valuenow={clear} aria-valuemin={0} aria-valuemax={total} className="flex h-1.5 gap-0.5">
+    <section aria-label={t("Ready to accept")} className="flex flex-col gap-2">
+      <h3 className="text-[11px] font-semibold text-ink-3">{t("Ready to accept")}</h3>
+      <div role="progressbar" aria-label={t("Sections without grey zones")} aria-valuenow={clear} aria-valuemin={0} aria-valuemax={total} className="flex h-1.5 gap-0.5">
         {clear > 0 && <span className="rounded-full bg-ok" style={{ flex: clear }} />}
         {open > 0 && <span className="rounded-full bg-idle" style={{ flex: open }} />}
       </div>
       <p className="flex gap-2.5 text-[11.5px]">
-        <span className="text-ok">{`${clear} section${clear === 1 ? "" : "s"} clear`}</span>
-        {open > 0 && <span className="text-ink-2">{`${open} with grey zones`}</span>}
+        <span className="text-ok">{plural(clear, "{0} section clear", "{0} sections clear")}</span>
+        {open > 0 && <span className="text-ink-2">{t("{0} with grey zones", open)}</span>}
       </p>
     </section>
   );
@@ -87,16 +88,16 @@ export function VerifyPanel({ id, commands }: { id: string; commands: string[] }
     api.runCheck(id).then(setResult, (e: unknown) => setResult(String(e)));
   };
   return (
-    <section aria-label="Verify" className="flex flex-col gap-2">
-      <h3 className="text-[11px] font-semibold text-ink-3">Verify</h3>
+    <section aria-label={t("Verify")} className="flex flex-col gap-2">
+      <h3 className="text-[11px] font-semibold text-ink-3">{t("Verify")}</h3>
       {commands.length === 0 ? (
-        <p className="text-[11.5px] text-ink-3">No Verify commands.</p>
+        <p className="text-[11.5px] text-ink-3">{t("No Verify commands.")}</p>
       ) : (
         <>
           <div className="flex items-center gap-1.5 rounded-[9px] border border-line bg-surface px-[9px] py-[7px] font-mono text-[11px]">
             <span className="text-ink-3">$</span>
             <span className="flex-1 text-ink">conclave check {id}</span>
-            <button onClick={run} aria-label={`Run conclave check ${id}`} className="text-ink-2 hover:text-ink">
+            <button onClick={run} aria-label={t("Run conclave check {0}", id)} className="text-ink-2 hover:text-ink">
               <Play size={12} />
             </button>
           </div>
@@ -144,21 +145,21 @@ export function DecisionBar({ id, canAccept, blockedBy, pending, onDone, onSave 
     <div className="flex flex-col border-t border-line bg-toolbar">
       <label className="mx-6 mt-3 flex h-[34px] items-center gap-2 rounded-[10px] border border-line bg-subtle px-2.5">
         <MessageSquare size={13} className="text-ink-3" />
-        <input value={note} onChange={(e) => setNote(e.target.value)} placeholder="Add a note for the bot (needed to request changes)" className="min-w-0 flex-1 bg-transparent text-[12.5px] outline-none placeholder:text-ink-3" />
+        <input value={note} onChange={(e) => setNote(e.target.value)} placeholder={t("Add a note for the bot (needed to request changes)")} className="min-w-0 flex-1 bg-transparent text-[12.5px] outline-none placeholder:text-ink-3" />
       </label>
       <div className="flex h-14 items-center gap-3 px-6">
         <ShieldCheck size={14} className="text-ink-3" />
-        <span className="flex-1 text-xs text-ink-2">{error ?? blockedBy ?? "Accepting writes the new status to the repo as you. Bots cannot do this."}</span>
+        <span className="flex-1 text-xs text-ink-2">{error ?? blockedBy ?? t("Accepting writes the new status to the repo as you. Bots cannot do this.")}</span>
         <button disabled={!note.trim()} onClick={() => act(api.requestChanges(id, note))} className="h-7 rounded-[9px] border border-line-strong bg-surface px-[11px] text-[12.5px] font-medium text-ink disabled:opacity-50">
-          Request changes
+          {t("Request changes")}
         </button>
         {onSave && pending > 0 && (
           <button onClick={() => act(onSave(note))} className="h-7 rounded-[9px] border border-accent bg-accent-soft px-[11px] text-[12.5px] font-semibold text-accent-text">
-            Save {pending} answer{pending === 1 ? "" : "s"}
+            {plural(pending, "Save {0} answer", "Save {0} answers")}
           </button>
         )}
         <button disabled={!canAccept} onClick={() => act(api.accept(id))} className="flex h-7 items-center gap-1.5 rounded-[9px] bg-accent px-[11px] text-[12.5px] font-semibold text-on-accent disabled:opacity-50">
-          <Check size={13} /> Accept {id}
+          <Check size={13} />{" "}{t("Accept")}{" "}{id}
         </button>
       </div>
     </div>
