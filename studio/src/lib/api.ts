@@ -24,6 +24,8 @@ export interface Api {
   assignTask(task: string, role: Role): Promise<void>;
   /** Run a bot that doesn't write code on the repo, with the PO's words. */
   runBot(role: Role, prompt: string): Promise<void>;
+  /** Send `prompt` into the bot's last conversation (Claude Code only), after a cut-off run. */
+  continueBot(role: Role, prompt: string): Promise<void>;
   stopBot(role: Role): Promise<void>;
   approve(role: Role, requestId: string, approve: boolean): Promise<void>;
   /** Answer a bot's questions: question text → chosen label(s), or the PO's own words. */
@@ -57,6 +59,7 @@ export const tauriApi: Api = {
   removeWorktree: (role, task) => call("worktree_remove", { role, task }),
   assignTask: (task, role) => call("assign_task", { task, role }),
   runBot: (role, prompt) => call("run_bot", { role, prompt }),
+  continueBot: (role, prompt) => call("continue_bot", { role, prompt }),
   stopBot: (role) => call("stop_bot", { role }),
   approve: (role, requestId, approve) => call("approve", { role, requestId, approve }),
   answerQuestions: (role, requestId, answers) => call("answer_questions", { role, requestId, answers }),

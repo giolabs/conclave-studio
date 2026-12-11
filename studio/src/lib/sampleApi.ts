@@ -157,6 +157,9 @@ export function sampleApi(): Api & { calls: string[] } {
     runBot: async (role, prompt) => {
       calls.push(`run ${role} ${prompt}`);
     },
+    continueBot: async (role, prompt) => {
+      calls.push(`continue ${role} ${prompt}`);
+    },
     stopBot: async (role) => {
       calls.push(`stop ${role}`);
     },

@@ -46,6 +46,15 @@ pub struct BridgeTarget<'a> {
     pub socket: PathBuf,
 }
 
+/// Continue a Claude Code session instead of starting a new one.
+pub fn resume(spec: &mut RunSpec, session: &str) -> Result<()> {
+    if spec.runtime != Runtime::Claude {
+        bail!("only Claude Code runs can be continued; start a new run for this bot");
+    }
+    spec.args.extend(["--resume".to_string(), session.to_string()]);
+    Ok(())
+}
+
 /// The run for a bot's definition in `cwd` (its worktree when it writes code).
 pub fn spec_for(def: &BotDef, cwd: &Path, prompt: &str, bridge_to: Option<BridgeTarget>) -> RunSpec {
     let mut args: Vec<String> = match def.runtime {

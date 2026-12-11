@@ -83,6 +83,8 @@ export interface BotLive {
   plan?: Plan;
   /** While paused: the status to go back to on resume. */
   before?: BotStatus;
+  /** The runtime's conversation id, kept so a cut-off run can be continued. */
+  sessionId?: string | null;
 }
 
 export type Bots = Partial<Record<Role, BotLive>>;
@@ -113,7 +115,7 @@ function next(bot: BotLive, e: BotEvent): BotLive {
   switch (e.type) {
     case "session_started":
       // A new session starts with an empty context; the window is the model's and stays.
-      return { ...bot, status: "thinking", action: null, context: bot.context ? { used: null, window: bot.context.window } : undefined };
+      return { ...bot, status: "thinking", action: null, sessionId: e.session_id || bot.sessionId, context: bot.context ? { used: null, window: bot.context.window } : undefined };
     case "thinking":
       return { ...bot, status: "thinking", action: null };
     case "plan_usage":
@@ -133,7 +135,7 @@ function next(bot: BotLive, e: BotEvent): BotLive {
     case "question_asked":
       return { ...bot, status: "waiting_for_po", action: t("asks you a question"), question: { requestId: e.request_id, questions: e.questions } };
     case "turn_completed":
-      return { ...bot, status: e.ok ? "idle" : "blocked", action: e.ok ? null : e.summary, streaming: "", approval: null, question: null };
+      return { ...bot, status: e.ok ? "idle" : "blocked", action: e.ok ? null : t(e.summary), streaming: "", approval: null, question: null };
     case "paused":
       return bot.status === "paused" ? bot : { ...bot, status: "paused", before: bot.status };
     case "resumed":
