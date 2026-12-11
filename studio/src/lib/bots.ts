@@ -20,17 +20,25 @@ export type BotEvent =
   | { type: "approval_requested"; request_id: string; action: Action; reason: string | null }
   | { type: "permission_denied"; tool: string; detail: string }
   | { type: "turn_completed"; ok: boolean; summary: string; duration_ms: number | null; cost_usd: number | null }
+  | { type: "context_usage"; used_tokens: number | null; window_tokens: number | null }
   | { type: "paused" }
   | { type: "resumed" }
   | { type: "warning"; message: string };
 
 /** Must match BOT_EVENT_VERSION in studio/src-tauri/src/event.rs. */
-export const BOT_EVENT_VERSION = 2;
+export const BOT_EVENT_VERSION = 3;
 
 export interface Envelope {
   v: number;
   bot: Role;
   event: BotEvent;
+}
+
+export interface ContextUse {
+  /** Tokens the conversation occupies now. */
+  used: number | null;
+  /** The model's context window. Claude Code reports it when a turn ends. */
+  window: number | null;
 }
 
 export interface BotLive {
@@ -43,6 +51,8 @@ export interface BotLive {
   lastText: string | null;
   /** An approval the runtime waits for, answered in Bot detail. */
   approval: { requestId: string; action: string } | null;
+  /** How full the run's context window is. Either number can be unknown for a while. */
+  context?: ContextUse;
   /** While paused: the status to go back to on resume. */
   before?: BotStatus;
 }
@@ -74,8 +84,12 @@ export function describe(a: Action): string {
 function next(bot: BotLive, e: BotEvent): BotLive {
   switch (e.type) {
     case "session_started":
+      // A new session starts with an empty context; the window is the model's and stays.
+      return { ...bot, status: "thinking", action: null, context: bot.context ? { used: null, window: bot.context.window } : undefined };
     case "thinking":
       return { ...bot, status: "thinking", action: null };
+    case "context_usage":
+      return { ...bot, context: { used: e.used_tokens ?? bot.context?.used ?? null, window: e.window_tokens ?? bot.context?.window ?? null } };
     case "text_delta":
       return { ...bot, status: "thinking", streaming: bot.streaming + e.text };
     case "text":
@@ -112,4 +126,17 @@ export function statuses(bots: Bots): Partial<Record<Role, BotStatus>> {
 export function statusLabel(live: BotLive | undefined): string {
   if (!live) return STATUS_LABELS.idle;
   return live.status === "paused" ? STATUS_LABELS.paused : (live.action ?? STATUS_LABELS[live.status]);
+}
+
+/** 21450 → "21k", 1200000 → "1.2M". */
+export function tokens(n: number): string {
+  if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(n % 1_000_000 === 0 ? 0 : 1)}M`;
+  if (n >= 1_000) return `${Math.round(n / 1_000)}k`;
+  return String(n);
+}
+
+/** How full the window is, 0 to 1, or null while either number is unknown. */
+export function fullness(c: ContextUse | undefined): number | null {
+  if (!c || c.used === null || !c.window) return null;
+  return Math.min(1, c.used / c.window);
 }

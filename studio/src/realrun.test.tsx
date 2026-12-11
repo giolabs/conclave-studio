@@ -1,10 +1,12 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { ActivityFeed } from "./components/ActivityFeed";
 import { FlowScreen } from "./components/FlowScreen";
 import { InboxScreen } from "./components/InboxScreen";
+import { Sidebar } from "./components/Sidebar";
 import { BotText } from "./components/ui";
 import { ApiContext } from "./lib/api";
+import { type Bots, reduce } from "./lib/bots";
 import { sampleApi } from "./lib/sampleApi";
 import type { Activity, InboxItem } from "./lib/types";
 
@@ -69,5 +71,29 @@ describe("found on a real run", () => {
     fireEvent.click(more);
     expect(screen.getByRole("button", { name: "Show less" })).toHaveAttribute("aria-expanded", "true");
     expect(screen.getByLabelText("Message to the PM bot")).toBeInTheDocument();
+  });
+
+  it("meters each runtime's context window from the bot events", () => {
+    const send = (bots: Bots, bot: "backend" | "tech_lead", used_tokens: number | null, window_tokens: number | null) =>
+      reduce(bots, { v: 3, bot, event: { type: "context_usage", used_tokens, window_tokens } });
+    // Claude Code reports the tokens during the turn and the window when it ends; Codex both at once.
+    let bots = send({}, "tech_lead", 150_000, null);
+    expect(bots.tech_lead?.context).toEqual({ used: 150_000, window: null });
+    bots = send(bots, "tech_lead", null, 200_000);
+    bots = send(bots, "backend", 18_420, 272_000);
+    render(<Sidebar repo="acme" path="/code/acme" inbox={0} bots={bots} screen="board" onNavigate={() => {}} runtimes={{ tech_lead: "claude", pm: "claude", backend: "codex" }} />);
+    const meters = within(screen.getByRole("region", { name: "Context windows" }));
+    expect(meters.getByText("150k / 200k · 75%")).toBeInTheDocument();
+    expect(meters.getByText("18k / 272k · 7%")).toBeInTheDocument();
+    expect(meters.getByRole("meter", { name: "Claude Code" })).toHaveAttribute("aria-valuenow", "75");
+
+    // A new session starts empty but keeps the model's window.
+    bots = reduce(bots, { v: 3, bot: "tech_lead", event: { type: "session_started", session_id: "s2", model: null } });
+    expect(bots.tech_lead?.context).toEqual({ used: null, window: 200_000 });
+  });
+
+  it("says so when a runtime has not run yet", () => {
+    render(<Sidebar repo="acme" path="/code/acme" inbox={0} bots={{}} screen="board" onNavigate={() => {}} runtimes={{ backend: "codex" }} />);
+    expect(screen.getAllByText("No run yet")).toHaveLength(2);
   });
 });

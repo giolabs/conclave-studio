@@ -7,7 +7,7 @@ import type { Activity, BotDef, BoardCard, Role, Runtime, Worktree } from "../li
 import { Avatar } from "./Avatar";
 import { EDGES } from "./FlowScreen";
 import { Toolbar } from "./Toolbar";
-import { BotText, Pill, SectionHead, type Tone, button, primary } from "./ui";
+import { BotText, ContextMeter, Pill, SectionHead, type Tone, button, primary } from "./ui";
 
 
 const RUNTIMES: { value: Runtime; label: string }[] = [
@@ -266,6 +266,7 @@ function Header({ role, live, def, activity }: { role: Role; live: BotLive | und
         <p className="text-[12.5px] leading-[1.4] text-ink-2">{def?.description}</p>
         {def && <p className="truncate font-mono text-[10.5px] text-ink-3">{`${def.runtime === "codex" ? "Codex" : "Claude Code"} · ${def.model ?? "default model"} · ${def.path}`}</p>}
       </div>
+      <ContextMeter context={live?.context} className="w-[190px]" />
       <div className="flex gap-7">
         <Stat value={sent.length} label="handoffs sent" />
         <Stat value={activity.filter((a) => a.handoff.to === role).length} label="received" />

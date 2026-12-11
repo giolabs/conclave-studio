@@ -1,10 +1,11 @@
 import { ChevronDown, ChevronRight, FileText, FolderGit2, GitBranch, Inbox, Kanban, Moon, PanelLeft, Pause, Play, Plus, Settings2, Sun, Timer, Users, Workflow, X } from "lucide-react";
 import type { ReactNode } from "react";
 import { ROLES, TEAM } from "../lib/format";
-import { type Bots, statusLabel } from "../lib/bots";
+import { type Bots, type ContextUse, fullness, statusLabel } from "../lib/bots";
 import { useTheme } from "../lib/theme";
-import type { BotStatus, Project, Role } from "../lib/types";
+import type { BotStatus, Project, Role, Runtime } from "../lib/types";
 import { Avatar } from "./Avatar";
+import { ContextMeter } from "./ui";
 
 export type Screen = "board" | "inbox" | "flow" | "documents" | "sprints" | "team";
 
@@ -39,6 +40,23 @@ function ThemeToggle() {
     <button onClick={toggle} aria-label={label} title={label} className="rounded p-0.5 text-ink-3 hover:bg-hover hover:text-ink">
       {theme === "dark" ? <Sun size={13} /> : <Moon size={13} />}
     </button>
+  );
+}
+
+const RUNTIME_NAMES: [Runtime, string][] = [["claude", "Claude Code"], ["codex", "Codex"]];
+
+/** One gauge per installed runtime: the fullest context window among the bots that run on it. */
+function RuntimeMeters({ runtimes, bots }: { runtimes: Partial<Record<Role, Runtime>>; bots: Bots }) {
+  const fullest = (runtime: Runtime): ContextUse | undefined => {
+    const all = (Object.keys(runtimes) as Role[]).filter((r) => runtimes[r] === runtime).map((r) => bots[r]?.context);
+    return all.filter((c): c is ContextUse => c !== undefined).sort((a, b) => (fullness(b) ?? -1) - (fullness(a) ?? -1))[0];
+  };
+  return (
+    <section aria-label="Context windows" className="flex flex-col gap-2.5 border-t border-line px-4 py-3">
+      {RUNTIME_NAMES.map(([runtime, name]) => (
+        <ContextMeter key={runtime} label={name} context={fullest(runtime)} />
+      ))}
+    </section>
   );
 }
 
@@ -97,11 +115,13 @@ interface SidebarProps {
   onOpenBot?: (role: Role) => void;
   /** Pause or resume every running bot. */
   onPauseAll?: (paused: boolean) => void;
+  /** Which runtime each bot runs on, for the context meters. */
+  runtimes?: Partial<Record<Role, Runtime>>;
   /** Opens the runtimes screen (sign in to claude and codex). */
   onSetup?: () => void;
 }
 
-export function Sidebar({ repo, path, projects = [], onSwitch, onAdd, onForget, inbox, bots, screen, onNavigate, bot = null, onOpenBot, onPauseAll, onSetup }: SidebarProps) {
+export function Sidebar({ repo, path, projects = [], onSwitch, onAdd, onForget, inbox, bots, screen, onNavigate, bot = null, onOpenBot, onPauseAll, onSetup, runtimes }: SidebarProps) {
   const live = Object.values(bots);
   const active = live.filter((b) => b && ["thinking", "working", "waiting_for_po"].includes(b.status)).length;
   const paused = live.filter((b) => b?.status === "paused").length;
@@ -156,6 +176,7 @@ export function Sidebar({ repo, path, projects = [], onSwitch, onAdd, onForget, 
         })}
       </ul>
       <div className="flex-1" />
+      {runtimes && <RuntimeMeters runtimes={runtimes} bots={bots} />}
       <div className="flex items-center gap-1.5 border-t border-line px-4 py-2.5 text-[11px]">
         <GitBranch size={12} className="text-ink-3" />
         <span className="min-w-0 flex-1 truncate font-mono text-ink-2" title={path}>{path}</span>

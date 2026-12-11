@@ -19,7 +19,7 @@ import { Segmented } from "./components/ui";
 import { type Bots, reduce } from "./lib/bots";
 import { sampleApi } from "./lib/sampleApi";
 import { SAMPLE_BOARD, SAMPLE_NOW } from "./lib/sample";
-import type { Board, DocRow, Project, Role } from "./lib/types";
+import type { Board, DocRow, Project, Role, Runtime } from "./lib/types";
 
 interface Opened {
   path: string;
@@ -76,6 +76,17 @@ function useRepo() {
     backend.forgetRepo(path).then(setProjects).catch(fail);
   };
   return { opened, projects, error, pick, switchTo, forget, clearError: () => setError(null) };
+}
+
+/** Which runtime each bot runs on. Read again on every screen change, since Team settings edits it. */
+function useRuntimes(path: string | undefined, view: View): Partial<Record<Role, Runtime>> {
+  const [runtimes, setRuntimes] = useState<Partial<Record<Role, Runtime>>>({});
+  useEffect(() => {
+    if (!path) return;
+    // Without the team the meters only lose their grouping, so the board still shows.
+    api.team().then((team) => setRuntimes(Object.fromEntries(team.map((d) => [d.role, d.runtime]))), () => setRuntimes({}));
+  }, [path, view]);
+  return runtimes;
 }
 
 /** Whether the search palette is open: ⌘K or any toolbar's search field opens it. */
@@ -140,6 +151,7 @@ export default function App() {
     setView({ screen: "board" });
     setBots({});
   }, [path]);
+  const runtimes = useRuntimes(path, view);
   const [searching, setSearching] = useSearch();
   const [layout, setLayout] = useState<"board" | "list">("board");
   const sprint = useActiveSprint(opened?.board.cards.length ?? 0);
@@ -196,6 +208,7 @@ export default function App() {
           onOpenBot={(bot) => setView({ bot })}
           onPauseAll={pauseAll}
           onSetup={() => setSetup(true)}
+          runtimes={runtimes}
         />
         {"bot" in view ? (
           <BotScreen key={view.bot} role={view.bot} live={bots[view.bot]} cards={opened.board.cards} activity={opened.board.activity} now={now} onSetup={() => setSetup(true)} />
