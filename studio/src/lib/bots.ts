@@ -19,6 +19,7 @@ export type BotEvent =
   | { type: "action_started"; call_id: string; action: Action }
   | { type: "action_finished"; call_id: string; ok: boolean; output: string }
   | { type: "approval_requested"; request_id: string; action: Action; reason: string | null }
+  | { type: "question_asked"; request_id: string; questions: BotQuestion[] }
   | { type: "permission_denied"; tool: string; detail: string }
   | { type: "turn_completed"; ok: boolean; summary: string; duration_ms: number | null; cost_usd: number | null }
   | { type: "context_usage"; used_tokens: number | null; window_tokens: number | null }
@@ -28,7 +29,15 @@ export type BotEvent =
   | { type: "warning"; message: string };
 
 /** Must match BOT_EVENT_VERSION in studio/src-tauri/src/event.rs. */
-export const BOT_EVENT_VERSION = 4;
+export const BOT_EVENT_VERSION = 5;
+
+/** One question a bot asks the PO, with the options it offers. */
+export interface BotQuestion {
+  question: string;
+  header: string;
+  options: { label: string; description: string }[];
+  multiSelect: boolean;
+}
 
 export interface Envelope {
   v: number;
@@ -66,6 +75,8 @@ export interface BotLive {
   lastText: string | null;
   /** An approval the runtime waits for, answered in Bot detail. */
   approval: { requestId: string; action: string } | null;
+  /** Questions the bot waits for the PO to answer, in the Decision inbox. */
+  question?: { requestId: string; questions: BotQuestion[] } | null;
   /** How full the run's context window is. Either number can be unknown for a while. */
   context?: ContextUse;
   /** The plan limits of the account this bot's runtime is signed in with, as last reported. */
@@ -116,11 +127,13 @@ function next(bot: BotLive, e: BotEvent): BotLive {
     case "action_started":
       return { ...bot, status: "working", action: describe(e.action) };
     case "action_finished":
-      return { ...bot, action: null, approval: null, status: bot.status === "waiting_for_po" ? "working" : bot.status };
+      return { ...bot, action: null, approval: null, question: null, status: bot.status === "waiting_for_po" ? "working" : bot.status };
     case "approval_requested":
       return { ...bot, status: "waiting_for_po", action: t("asks to {0}", describe(e.action)), approval: { requestId: e.request_id, action: describe(e.action) } };
+    case "question_asked":
+      return { ...bot, status: "waiting_for_po", action: t("asks you a question"), question: { requestId: e.request_id, questions: e.questions } };
     case "turn_completed":
-      return { ...bot, status: e.ok ? "idle" : "blocked", action: e.ok ? null : e.summary, streaming: "", approval: null };
+      return { ...bot, status: e.ok ? "idle" : "blocked", action: e.ok ? null : e.summary, streaming: "", approval: null, question: null };
     case "paused":
       return bot.status === "paused" ? bot : { ...bot, status: "paused", before: bot.status };
     case "resumed":

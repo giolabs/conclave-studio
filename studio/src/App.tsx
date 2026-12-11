@@ -308,7 +308,7 @@ export default function App() {
   }
 
   const repo = name(opened.path);
-  const inbox = opened.board.cards.filter((c) => c.needs_you).length + Object.values(bots).filter((b) => b?.approval).length;
+  const inbox = opened.board.cards.filter((c) => c.needs_you).length + Object.values(bots).filter((b) => b?.approval || b?.question).length;
   const open = (id: string) => setView({ document: id });
   const pauseAll = (paused: boolean) => api.setPaused(null, paused).then(() => setFailure(null), (e: unknown) => setFailure(String(e)));
   // The board shows its own errors under the toolbar; elsewhere they go in the banner.

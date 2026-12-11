@@ -4,8 +4,9 @@
 use serde::{Deserialize, Serialize};
 
 /// Bump when a variant is added, or a variant or field changes meaning. Readers skip envelopes
-/// with a newer version. v2 added `Paused` and `Resumed`; v3 added `ContextUsage`; v4 added `PlanUsage`.
-pub const BOT_EVENT_VERSION: u32 = 4;
+/// with a newer version. v2 added `Paused` and `Resumed`; v3 added `ContextUsage`; v4 added `PlanUsage`;
+/// v5 added `QuestionAsked`.
+pub const BOT_EVENT_VERSION: u32 = 5;
 
 /// What a bot run reports, whatever runtime it runs on.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -25,6 +26,9 @@ pub enum BotEvent {
     ActionFinished { call_id: String, ok: bool, output: String },
     /// The runtime asks the PO before it runs an action. Answered from the Decision inbox.
     ApprovalRequested { request_id: String, action: Action, reason: Option<String> },
+    /// The bot asks the PO multiple-choice questions and waits for the answers. Answered from
+    /// the Decision inbox.
+    QuestionAsked { request_id: String, questions: Vec<Question> },
     /// The runtime refused a tool call, for example `conclave accept` (BR-1).
     PermissionDenied { tool: String, detail: String },
     /// The turn ended. `ok` is false when the runtime reported an error.
@@ -42,6 +46,27 @@ pub enum BotEvent {
     Resumed,
     /// Output the adapter does not understand. Studio warns instead of crashing (ADR-0003).
     Warning { message: String },
+}
+
+/// One question a bot asks the PO, with the options it offers. The PO can also write an answer.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Question {
+    pub question: String,
+    /// A short label for the question.
+    #[serde(default)]
+    pub header: String,
+    #[serde(default)]
+    pub options: Vec<QuestionOption>,
+    /// The PO may pick more than one option.
+    #[serde(default, rename = "multiSelect")]
+    pub multi_select: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct QuestionOption {
+    pub label: String,
+    #[serde(default)]
+    pub description: String,
 }
 
 /// How close the account is to a plan limit.

@@ -45,14 +45,26 @@ pub fn claude_args(exe: &Path, socket: &Path) -> Vec<String> {
     vec!["--mcp-config".into(), config.to_string(), "--permission-prompt-tool".into(), PROMPT_TOOL.into()]
 }
 
-/// One permission request waiting for the PO. Send `true` to allow, `false` to deny; dropping
-/// `reply` denies it.
+/// The PO's answer to one request.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Verdict {
+    Allow,
+    Deny,
+    /// The PO's answers to an `AskUserQuestion` call: question text → chosen label(s) or own
+    /// words. Claude Code gets them in the tool's input, next to the questions.
+    Answer(serde_json::Map<String, Value>),
+}
+
+/// The tool Claude Code uses to ask the user multiple-choice questions.
+pub const ASK_TOOL: &str = "AskUserQuestion";
+
+/// One permission request waiting for the PO. Dropping `reply` denies it.
 #[derive(Debug)]
 pub struct Asked {
     pub request_id: String,
     pub tool: String,
     pub input: Value,
-    pub reply: Sender<bool>,
+    pub reply: Sender<Verdict>,
 }
 
 /// Studio's end of the socket. Dropping it stops listening and removes the socket file.
@@ -116,8 +128,9 @@ fn serve_connection(stream: UnixStream, on_ask: &dyn Fn(Asked), ids: &AtomicU64)
             let request_id = format!("p{}", ids.fetch_add(1, Ordering::SeqCst));
             on_ask(Asked { request_id, tool: req["tool_name"].as_str().unwrap_or("unknown").to_string(), input: req["input"].clone(), reply });
             match answer.recv() {
-                Ok(true) => allow(&req["input"]),
-                Ok(false) => deny("The PO declined this in Conclave Studio."),
+                Ok(Verdict::Allow) => allow(&req["input"]),
+                Ok(Verdict::Answer(answers)) => allow(&with_answers(&req["input"], answers)),
+                Ok(Verdict::Deny) => deny("The PO declined this in Conclave Studio."),
                 Err(_) => deny("The run ended before the PO answered."),
             }
         }
@@ -131,6 +144,15 @@ fn serve_connection(stream: UnixStream, on_ask: &dyn Fn(Asked), ids: &AtomicU64)
 
 fn allow(input: &Value) -> String {
     json!({"behavior": "allow", "updatedInput": input}).to_string()
+}
+
+/// The tool's input with the PO's answers added, as Claude Code expects them back.
+pub fn with_answers(input: &Value, answers: serde_json::Map<String, Value>) -> Value {
+    let mut out = input.clone();
+    if let Some(fields) = out.as_object_mut() {
+        fields.insert("answers".into(), Value::Object(answers));
+    }
+    out
 }
 
 fn deny(message: &str) -> String {

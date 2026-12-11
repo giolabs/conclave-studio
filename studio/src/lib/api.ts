@@ -26,6 +26,8 @@ export interface Api {
   runBot(role: Role, prompt: string): Promise<void>;
   stopBot(role: Role): Promise<void>;
   approve(role: Role, requestId: string, approve: boolean): Promise<void>;
+  /** Answer a bot's questions: question text → chosen label(s), or the PO's own words. */
+  answerQuestions(role: Role, requestId: string, answers: Record<string, string>): Promise<void>;
   /** Pause or resume one bot, or every running bot when `role` is null. */
   setPaused(role: Role | null, paused: boolean): Promise<void>;
   /** Whether `claude` and `codex` are installed and signed in. */
@@ -57,6 +59,7 @@ export const tauriApi: Api = {
   runBot: (role, prompt) => call("run_bot", { role, prompt }),
   stopBot: (role) => call("stop_bot", { role }),
   approve: (role, requestId, approve) => call("approve", { role, requestId, approve }),
+  answerQuestions: (role, requestId, answers) => call("answer_questions", { role, requestId, answers }),
   setPaused: (role, paused) => call("set_paused", { role, paused }),
   setupCheck: () => call("setup_check"),
   setupFix: (runtime) => call("setup_fix", { runtime }),
