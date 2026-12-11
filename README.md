@@ -121,6 +121,8 @@ Conclave Studio is a desktop app on top of the same documents: a team board, a h
 
 Studio has no account of its own and never sees your credentials. It runs the `claude` and `codex` CLIs you installed, under the login you already have in them, on your machine. Whether your plan allows that use is governed by each provider's terms: see Anthropic's [legal and compliance](https://code.claude.com/docs/en/legal-and-compliance) page and OpenAI's [Codex authentication](https://developers.openai.com/codex/auth) page.
 
+The **Requirements** screen lists what Studio needs on your Mac and in the repository, and installs or repairs each piece only after showing you the exact command or diff. The `conclave` command is built into the app: "Add to PATH" there links it into `~/.local/bin`, so the terminal and the Claude Code plugin use the same version as Studio.
+
 Development and release notes are in [`studio/README.md`](studio/README.md).
 
 ## Lifecycle

@@ -213,7 +213,7 @@ export interface OnboardingState {
 }
 
 export type RequirementStatus = "ready" | "outdated" | "missing" | "incomplete" | "optional";
-export type RequirementAction = "install" | "update" | "sign_in" | "review" | "setup";
+export type RequirementAction = "install" | "update" | "sign_in" | "review" | "setup" | "add_to_path";
 
 /** One row of the requirements screen: a tool on this Mac or a piece of the open repository. */
 export interface Requirement {

@@ -487,6 +487,10 @@ fn use_login_shell_path() {
 
 fn main() {
     let args: Vec<String> = std::env::args().collect();
+    // Started through the `conclave` link: be the command line, not the app.
+    if args.first().is_some_and(|argv0| install::invoked_as_conclave(argv0)) {
+        std::process::exit(conclave::cli::main().into());
+    }
     if args.get(1).map(String::as_str) == Some(bridge::SUBCOMMAND) {
         permission_bridge(&args);
     }

@@ -40,6 +40,8 @@ pub enum Action {
     Review,
     /// Run the repository setup (`conclave init`).
     Setup,
+    /// Link the `conclave` command into a folder of the PO's PATH.
+    AddToPath,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -157,7 +159,7 @@ pub fn conclave_row(version: Option<&str>) -> Requirement {
     let name = "conclave command";
     match version {
         Some(version) => ready("conclave", Scope::Mac, name, format!("conclave {version} on your PATH")),
-        None => row("conclave", Scope::Mac, name, "Optional: only needed to run conclave in your own terminal. Studio has it built in".into(), Status::Optional, "Not on PATH", None),
+        None => row("conclave", Scope::Mac, name, "Built into Studio. Optional: adds conclave to your terminal and to Claude Code".into(), Status::Optional, "Not on PATH", Some(Action::AddToPath)),
     }
 }
 
@@ -269,7 +271,8 @@ mod tests {
         assert_eq!(git_row(Some("2.47.1"), false).pill, "No identity");
         assert_eq!(gh_row(Some("2.62.0"), false).action, Some(Action::SignIn));
         assert_eq!(gh_row(Some("2.62.0"), true).status, Status::Ready);
-        assert_eq!(conclave_row(None).status, Status::Optional);
+        assert_eq!((conclave_row(None).status, conclave_row(None).action), (Status::Optional, Some(Action::AddToPath)));
+        assert_eq!(conclave_row(Some("0.1.1")).status, Status::Ready);
     }
 
     #[test]
