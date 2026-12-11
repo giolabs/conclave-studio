@@ -6,8 +6,9 @@ import { useApi } from "../lib/api";
 import type { BoardCard, DocRow } from "../lib/types";
 import { statusTone } from "./DocumentsScreen";
 import { Toolbar } from "./Toolbar";
-import { Pill, button } from "./ui";
+import { Pill } from "./shared";
 import { plural, t } from "../lib/i18n";
+import { Button } from "@/components/ui/button";
 
 /** The tasks of one spec on the board ("SPEC-0002 · T1"), and how many are done. */
 function progress(spec: string, cards: BoardCard[]): { done: number; total: number } {
@@ -19,7 +20,7 @@ function Bar({ done, total, label }: { done: number; total: number; label: strin
   const share = total ? Math.round((done / total) * 100) : 0;
   return (
     <span role="progressbar" aria-label={label} aria-valuenow={share} aria-valuemin={0} aria-valuemax={100} className="h-1 w-[120px] shrink-0 overflow-hidden rounded-full bg-hover">
-      <span className="block h-full rounded-full bg-accent" style={{ width: `${share}%` }} />
+      <span className="block h-full rounded-full bg-primary" style={{ width: `${share}%` }} />
     </span>
   );
 }
@@ -30,14 +31,14 @@ function SpecRow({ spec, docs, cards, onOpen }: { spec: string; docs: DocRow[]; 
   return (
     <li>
       <button onClick={() => onOpen(spec)} className="flex h-9 w-full items-center gap-3 border-t border-line px-3 text-left hover:bg-hover">
-        <span className="w-[92px] shrink-0 font-mono text-[11px] font-semibold text-ink">{spec}</span>
-        <span className="min-w-0 flex-1 truncate text-[12.5px] text-ink">{doc?.title}</span>
+        <span className="w-[92px] shrink-0 font-mono text-2xs font-semibold text-ink">{spec}</span>
+        <span className="min-w-0 flex-1 truncate text-sm text-ink">{doc?.title}</span>
         {doc && (
           <Pill tone={statusTone("spec", doc.status)}>
             <span className="capitalize">{statusName(doc.status)}</span>
           </Pill>
         )}
-        <span className="w-[76px] shrink-0 text-right font-mono text-[11px] text-ink-2">{total ? t("{0}/{1} tasks", done, total) : t("no tasks")}</span>
+        <span className="w-[76px] shrink-0 text-right font-mono text-2xs text-ink-2">{total ? t("{0}/{1} tasks", done, total) : t("no tasks")}</span>
         <Bar done={done} total={total} label={t("{0} tasks done", spec)} />
       </button>
     </li>
@@ -51,19 +52,19 @@ function Sprint({ sprint, docs, cards, onOpen }: { sprint: DocRow; docs: DocRow[
   return (
     <section aria-label={sprint.id} className="rounded-xl border border-line bg-surface">
       <header className="flex items-center gap-2.5 px-3 py-3">
-        <span className="font-mono text-[11px] font-semibold text-ink">{sprint.id}</span>
-        <h2 className="min-w-0 truncate text-[13px] font-semibold text-ink">{sprint.title}</h2>
+        <span className="font-mono text-2xs font-semibold text-ink">{sprint.id}</span>
+        <h2 className="min-w-0 truncate text-sm font-semibold text-ink">{sprint.title}</h2>
         <Pill tone={statusTone("sprint", sprint.status)}>
           <span className="capitalize">{statusName(sprint.status)}</span>
         </Pill>
         {sprint.grey_zones > 0 && <Pill tone="needs-po">{plural(sprint.grey_zones, "{0} grey zone", "{0} grey zones")}</Pill>}
         <span className="flex-1" />
-        <span className="font-mono text-[11px] text-ink-2">{`${sprint.start ?? t("no start")} → ${sprint.end ?? t("no end")}`}</span>
-        <span className="font-mono text-[11px] text-ink-2">{t("{0}/{1} tasks", done, total)}</span>
+        <span className="font-mono text-2xs text-ink-2">{`${sprint.start ?? t("no start")} → ${sprint.end ?? t("no end")}`}</span>
+        <span className="font-mono text-2xs text-ink-2">{t("{0}/{1} tasks", done, total)}</span>
         <Bar done={done} total={total} label={t("{0} tasks done", sprint.id)} />
-        <button className={button} onClick={() => onOpen(sprint.id)}>
+        <Button variant="outline" size="sm" onClick={() => onOpen(sprint.id)}>
           {t("Open")}{" "}<ArrowUpRight size={12} />
-        </button>
+        </Button>
       </header>
       {sprint.specs.length === 0 ? (
         <p className="border-t border-line px-3 py-2.5 text-xs text-ink-3">{t("This sprint names no specs yet. List them under its Specs section.")}</p>

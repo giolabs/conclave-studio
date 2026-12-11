@@ -7,7 +7,7 @@ import { type HandoffState, STATE_COLORS, handoffKey, handoffState, workSpans } 
 import { ROLES, TEAM } from "../../lib/format";
 import type { Activity, Role } from "../../lib/types";
 import { Avatar } from "../Avatar";
-import { Segmented } from "../ui";
+import { Segmented } from "../shared";
 import { t } from "../../lib/i18n";
 
 export type TimeRange = "15m" | "1h" | "all";
@@ -73,7 +73,7 @@ function Link({ a, state, x, onOpen }: { a: Activity; state: HandoffState; x: nu
       <button
         onClick={() => !isTask && onOpen?.(a.handoff.artifact)}
         title={`${ROLES[a.handoff.from].short} → ${ROLES[a.handoff.to].short}: ${a.title}`}
-        className={`absolute rounded-md border bg-surface px-1.5 font-mono text-[9.5px] whitespace-nowrap ${right ? "right-[6px]" : "left-[6px]"}`}
+        className={`absolute rounded-md border bg-surface px-1.5 font-mono text-2xs whitespace-nowrap ${right ? "right-[6px]" : "left-[6px]"}`}
         style={{ top: height / 2 - 8, borderColor: color, color }}
       >
         {a.handoff.artifact}
@@ -92,15 +92,15 @@ export function Timeline({ activity, bots, now: start, range, onRange, onOpen }:
   return (
     <section aria-label={t("Interaction")} className="flex flex-col gap-2.5 border-t border-line px-6 py-3.5">
       <div className="flex items-center gap-2">
-        <h2 className="text-[13px] font-semibold text-ink">{t("Interaction")}</h2>
-        <span className="text-[11.5px] text-ink-3">{t("who handed what to whom")}</span>
+        <h2 className="text-sm font-semibold text-ink">{t("Interaction")}</h2>
+        <span className="text-xs text-ink-3">{t("who handed what to whom")}</span>
         <span className="flex-1" />
         <Segmented label={t("Time range")} value={range} onChange={onRange} options={[["15m", "15m"], ["1h", "1h"], ["all", t("Sprint")]]} />
       </div>
       <div className="flex gap-2">
         <div className="flex w-[120px] shrink-0 flex-col">
           {TEAM.map((role) => (
-            <span key={role} className="flex items-center gap-2 text-[11.5px] text-ink-2" style={{ height: LANE }}>
+            <span key={role} className="flex items-center gap-2 text-xs text-ink-2" style={{ height: LANE }}>
               <Avatar role={role} size={18} /> {ROLES[role].short}
             </span>
           ))}
@@ -119,15 +119,15 @@ export function Timeline({ activity, bots, now: start, range, onRange, onOpen }:
           {shown.map((a) => (
             <Link key={handoffKey(a)} a={a} state={handoffState(a, activity, bots)} x={x(a.handoff.at_ms)} onOpen={onOpen} />
           ))}
-          <span className="absolute top-0 right-0 h-full w-[1.5px] bg-accent" data-testid="now-line" />
+          <span className="absolute top-0 right-0 h-full w-[1.5px] bg-primary" data-testid="now-line" />
         </div>
       </div>
-      <div className="flex justify-between pl-[128px] font-mono text-[10px] text-ink-3">
+      <div className="flex justify-between pl-[128px] font-mono text-2xs text-ink-3">
         {ticks.map((label, i) => (
-          <span key={label + i} className={i === ticks.length - 1 ? "text-accent" : ""}>{label}</span>
+          <span key={label + i} className={i === ticks.length - 1 ? "text-primary" : ""}>{label}</span>
         ))}
       </div>
-      {shown.length === 0 && <p className="text-[11.5px] text-ink-3">{t("No handoffs in this range.")}</p>}
+      {shown.length === 0 && <p className="text-xs text-ink-3">{t("No handoffs in this range.")}</p>}
     </section>
   );
 }

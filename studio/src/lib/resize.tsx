@@ -105,7 +105,7 @@ export function Resizer({ panel, edge, label }: ResizerProps) {
       onPointerCancel={() => (start.current = null)}
       onDoubleClick={() => panel.resize(panel.initial)}
       onKeyDown={key}
-      className={`absolute top-0 bottom-0 z-10 w-[5px] cursor-col-resize outline-none transition-colors hover:bg-accent/40 focus-visible:bg-accent/60 active:bg-accent/60 ${edge === "right" ? "right-0" : "left-0"}`}
+      className={`absolute top-0 bottom-0 z-10 w-[5px] cursor-col-resize outline-none transition-colors hover:bg-primary/40 focus-visible:bg-primary/60 active:bg-primary/60 ${edge === "right" ? "right-0" : "left-0"}`}
     />
   );
 }

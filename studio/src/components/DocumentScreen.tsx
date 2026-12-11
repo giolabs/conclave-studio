@@ -8,14 +8,14 @@ import type { Bots } from "../lib/bots";
 import { AskBot, authorOf } from "./AskBot";
 import { DecisionBar, ImpactPanel, VerifyPanel } from "./Decide";
 import { Toolbar } from "./Toolbar";
-import { Pill, Segmented } from "./ui";
+import { Pill, Segmented } from "./shared";
 import { plural, t } from "../lib/i18n";
 
 type Mode = "rendered" | "source" | "diff";
 
 function Steps({ doc }: { doc: DocumentView }) {
   return (
-    <ol aria-label={t("Status")} className="flex items-center gap-1.5 text-[11px]">
+    <ol aria-label={t("Status")} className="flex items-center gap-1.5 text-2xs">
       {doc.steps.map((s, i) => (
         <li key={s} className="flex items-center gap-1.5 capitalize">
           {i > 0 && <ChevronRight size={11} className="text-ink-3" />}
@@ -36,7 +36,7 @@ function Outline({ body }: { body: string }) {
   if (headings.length === 0) return null;
   return (
     <nav aria-label={t("On this page")} className="flex flex-col gap-2">
-      <h3 className="text-[11px] font-semibold text-ink-3">{t("On this page")}</h3>
+      <h3 className="text-2xs font-semibold text-ink-3">{t("On this page")}</h3>
       {headings.map((h) => (
         <button key={h} onClick={() => document.getElementById(slug(h))?.scrollIntoView({ block: "start" })} className="truncate text-left text-xs text-ink-2 hover:text-ink">
           {h}
@@ -49,7 +49,7 @@ function Outline({ body }: { body: string }) {
 function Diff({ text }: { text: string }) {
   if (!text.trim()) return <p className="text-xs text-ink-3">{t("No changes since that version.")}</p>;
   return (
-    <pre className="overflow-x-auto rounded-xl bg-subtle p-3 font-mono text-[11.5px] leading-5">
+    <pre className="overflow-x-auto rounded-xl bg-subtle p-3 font-mono text-xs leading-5">
       {text.split("\n").map((l, i) => (
         <div key={i} className={l.startsWith("+") && !l.startsWith("+++") ? "text-ok" : l.startsWith("-") && !l.startsWith("---") ? "text-bad" : "text-ink-2"}>
           {l || " "}
@@ -60,7 +60,7 @@ function Diff({ text }: { text: string }) {
 }
 
 function Body({ doc, mode, diff }: { doc: DocumentView; mode: Mode; diff: string | null }) {
-  if (mode === "source") return <pre className="font-mono text-[12px] leading-5 whitespace-pre-wrap text-ink">{doc.source}</pre>;
+  if (mode === "source") return <pre className="font-mono text-xs leading-5 whitespace-pre-wrap text-ink">{doc.source}</pre>;
   if (mode === "diff") return diff === null ? <p className="text-xs text-ink-3">{t("Loading diff…")}</p> : <Diff text={diff} />;
   // react-markdown renders no raw HTML, so a document can't inject script into the webview.
   return (
@@ -100,7 +100,7 @@ export function DocumentScreen({ id, bots = {} }: { id: string; bots?: Bots }) {
       </Toolbar>
       <div className="flex h-11 shrink-0 items-center gap-3.5 border-b border-line px-6 text-xs">
         <Steps doc={doc} />
-        {doc.version && <span className="font-mono text-[11px] font-semibold">v{doc.version}</span>}
+        {doc.version && <span className="font-mono text-2xs font-semibold">v{doc.version}</span>}
         {base && <span className="text-ink-3">{t("Last commit")}{" "}{base.date}</span>}
         <span className="flex-1" />
         {doc.grey_zones > 0 && <Pill tone="needs-po">{plural(doc.grey_zones, "{0} grey zone", "{0} grey zones")}</Pill>}

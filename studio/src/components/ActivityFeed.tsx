@@ -6,7 +6,7 @@ import { ROLES, activityVerb, ago } from "../lib/format";
 import { useReducedMotion } from "../lib/motion";
 import type { Activity, Role } from "../lib/types";
 import { Avatar } from "./Avatar";
-import { BotText } from "./ui";
+import { BotText } from "./shared";
 import { plural, t } from "../lib/i18n";
 
 function FeedItem({ item, now }: { item: Activity; now: number }) {
@@ -18,12 +18,12 @@ function FeedItem({ item, now }: { item: Activity; now: number }) {
       <div className="flex min-w-0 flex-1 flex-col gap-[3px]">
         <div className="flex items-center">
           <span className="flex-1 text-xs font-semibold text-ink">{ROLES[h.from].name}</span>
-          <span className="font-mono text-[10.5px] text-ink-3">{ago(h.at_ms, now)}</span>
+          <span className="font-mono text-2xs text-ink-3">{ago(h.at_ms, now)}</span>
         </div>
         <p className={`text-xs ${toYou ? "text-needs-po" : "text-ink-2"}`}>{activityVerb(item)}</p>
         <div className="flex items-center gap-1.5">
-          <span className="rounded bg-hover px-[5px] py-px font-mono text-[10.5px] text-ink">{h.artifact}</span>
-          <span className="truncate text-[11.5px] text-ink-2">{item.title}</span>
+          <span className="shrink-0 whitespace-nowrap rounded bg-hover px-[5px] py-px font-mono text-2xs text-ink">{h.artifact}</span>
+          <span className="truncate text-xs text-ink-2">{item.title}</span>
         </div>
       </div>
     </li>
@@ -57,14 +57,14 @@ function LiveItem({ role, text, streaming, label }: Live) {
       <div className="flex min-w-0 flex-1 flex-col gap-1">
         <div className="flex items-center gap-2">
           <span className="text-xs font-semibold text-ink">{ROLES[role].name}</span>
-          <span className={`min-w-0 flex-1 truncate text-right text-[11px] ${streaming ? "text-busy" : "text-ink-3"}`}>{streaming ? label : t("said")}</span>
+          <span className={`min-w-0 flex-1 truncate text-right text-2xs ${streaming ? "text-busy" : "text-ink-3"}`}>{streaming ? label : t("said")}</span>
         </div>
-        <div className={`relative rounded-[9px] border border-line bg-surface px-2.5 py-2 ${long && !open ? "max-h-[92px] overflow-hidden" : ""}`}>
+        <div className={`relative rounded-lg border border-line bg-surface px-2.5 py-2 ${long && !open ? "max-h-[92px] overflow-hidden" : ""}`}>
           <BotText text={shown} className={`text-ink-2 ${streaming ? "caret" : ""}`} />
           {long && !open && <div className="pointer-events-none absolute inset-x-0 bottom-0 h-8 rounded-b-[9px] bg-gradient-to-t from-surface to-transparent" />}
         </div>
         {long && (
-          <button onClick={() => setOpen(!open)} aria-expanded={open} className="self-start text-[11px] font-medium text-ink-2 hover:text-ink">
+          <button onClick={() => setOpen(!open)} aria-expanded={open} className="self-start text-2xs font-medium text-ink-2 hover:text-ink">
             {open ? t("Show less") : t("Show more")}
           </button>
         )}
@@ -94,8 +94,8 @@ function Composer({ onSend }: { onSend?: (text: string) => Promise<void> }) {
   };
   return (
     <div className="shrink-0 border-t border-line px-4 py-3">
-      {error && <p role="alert" className="pb-1.5 text-[11px] text-bad">{error}</p>}
-      <label className="flex h-8 items-center gap-2 rounded-[10px] border border-line bg-subtle px-2.5 text-[12.5px] text-ink-3 focus-within:border-accent">
+      {error && <p role="alert" className="pb-1.5 text-2xs text-bad">{error}</p>}
+      <label className="flex h-8 items-center gap-2 rounded-lg border border-line bg-subtle px-2.5 text-sm text-ink-3 focus-within:border-primary">
         <input
           id="composer"
           aria-label={t("Message to the PM bot")}
@@ -133,22 +133,22 @@ export function ActivityFeed({ activity, now, bots = {}, onSend }: { activity: A
     <aside aria-label={t("Activity")} style={{ width: panel.width }} className="relative flex shrink-0 flex-col border-l border-line">
       <Resizer panel={panel} edge="left" label={t("Resize activity")} />
       <header className="flex h-11 shrink-0 items-center gap-2 px-4">
-        <h2 className="flex-1 text-[13px] font-semibold">{t("Activity")}</h2>
+        <h2 className="flex-1 text-sm font-semibold">{t("Activity")}</h2>
         <span className={`h-[7px] w-[7px] rounded-full ${working ? "busy-dot bg-busy" : "bg-ok"}`} />
-        <span className="text-[11px] text-ink-2">{working ? t("{0} working", working) : t("Live")}</span>
+        <span className="text-2xs text-ink-2">{working ? t("{0} working", working) : t("Live")}</span>
         <HidePanel onClick={panel.toggle} label={t("Hide activity")} />
       </header>
       {/* One scroll area for everything, so the composer below always stays on screen. */}
       <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
         {live.length > 0 && (
           <>
-            <h3 className="px-4 pt-1 pb-1.5 text-[11px] font-semibold text-ink-3">{t("From the bots")}</h3>
+            <h3 className="px-4 pt-1 pb-1.5 text-2xs font-semibold text-ink-3">{t("From the bots")}</h3>
             <ul aria-label={t("Live")}>
               {live.map((i) => (
                 <LiveItem key={i.role} {...i} />
               ))}
             </ul>
-            <h3 className="px-4 pt-3 pb-1.5 text-[11px] font-semibold text-ink-3">{t("Handoffs")}</h3>
+            <h3 className="px-4 pt-3 pb-1.5 text-2xs font-semibold text-ink-3">{t("Handoffs")}</h3>
           </>
         )}
         {activity.length === 0 ? (
@@ -161,7 +161,7 @@ export function ActivityFeed({ activity, now, bots = {}, onSend }: { activity: A
           </ul>
         )}
         {shown.length < activity.length && (
-          <button onClick={() => setAll(true)} className="flex items-center gap-1.5 px-4 py-2.5 text-[11.5px] font-medium text-ink-2 hover:text-ink">
+          <button onClick={() => setAll(true)} className="flex items-center gap-1.5 px-4 py-2.5 text-xs font-medium text-ink-2 hover:text-ink">
             <ChevronDown size={12} />{" "}{plural(activity.length - shown.length, "Show {0} earlier event", "Show {0} earlier events")}
           </button>
         )}

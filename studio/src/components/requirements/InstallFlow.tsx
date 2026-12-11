@@ -66,7 +66,7 @@ export function InstallFlow({ api, tool, recheck, onClose }: InstallFlowProps) {
   }, [api, tool]);
   if (!plan) {
     return error ? (
-      <div role="alert" onClick={onClose} className="fixed inset-x-0 top-3 z-20 mx-auto w-fit cursor-pointer rounded-[9px] border border-bad bg-surface px-3 py-1.5 text-xs text-bad">
+      <div role="alert" onClick={onClose} className="fixed inset-x-0 top-3 z-20 mx-auto w-fit cursor-pointer rounded-lg border border-bad bg-surface px-3 py-1.5 text-xs text-bad">
         {error}
       </div>
     ) : null;

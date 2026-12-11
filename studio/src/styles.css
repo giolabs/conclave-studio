@@ -1,4 +1,6 @@
 @import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
 @import "@fontsource/geist-sans/400.css";
 @import "@fontsource/geist-sans/500.css";
 @import "@fontsource/geist-sans/600.css";
@@ -6,17 +8,50 @@
 @import "@fontsource/geist-mono/600.css";
 @import "./tokens.css";
 
+/* The theme follows `data-theme` on <html>, or the system when no theme is forced. */
+@custom-variant dark {
+  &:where([data-theme="dark"], [data-theme="dark"] *) {
+    @slot;
+  }
+  @media (prefers-color-scheme: dark) {
+    &:where(:root:not([data-theme="light"]), :root:not([data-theme="light"]) *) {
+      @slot;
+    }
+  }
+}
+
 :root {
   /* Items waiting for the PO pulse in this color (SPEC-0004, PO decision 2026-12-10). */
   --pulse: #ff8912;
+  /* Rounded corners on a crisp look (PO decisions 2026-12-11). */
+  --radius: 10px;
 }
 
 @theme inline {
   /* The .pen names the fonts "Geist" and "Geist Mono"; fontsource ships them as below. */
   --font-sans: "Geist Sans", system-ui, sans-serif;
   --font-mono: "Geist Mono", ui-monospace, monospace;
+
+  /* One type scale for the whole app. */
+  --text-2xs: 11px;
+  --text-2xs--line-height: 16px;
+  --text-xs: 12px;
+  --text-xs--line-height: 16px;
+  --text-sm: 13px;
+  --text-sm--line-height: 18px;
+  --text-base: 14px;
+  --text-base--line-height: 20px;
+
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+  --radius-3xl: calc(var(--radius) * 2.2);
+  --radius-4xl: calc(var(--radius) * 2.6);
+
+  /* Studio's own names, used across the screens. */
   --color-window: var(--bg-window);
-  --color-sidebar: var(--bg-sidebar);
   --color-toolbar: var(--bg-toolbar);
   --color-subtle: var(--bg-subtle);
   --color-surface: var(--bg-surface);
@@ -26,10 +61,8 @@
   --color-ink: var(--text-primary);
   --color-ink-2: var(--text-secondary);
   --color-ink-3: var(--text-tertiary);
-  --color-accent: var(--accent);
-  --color-accent-soft: var(--accent-soft);
-  --color-accent-text: var(--accent-text);
-  --color-on-accent: var(--on-accent);
+  --color-primary-soft: var(--accent-soft);
+  --color-primary-text: var(--accent-text);
   --color-ok: var(--st-green);
   --color-ok-soft: var(--st-green-soft);
   --color-bad: var(--st-red);
@@ -40,8 +73,36 @@
   --color-idle-soft: var(--st-idle-soft);
   --color-needs-po: var(--st-needs-po);
   --color-needs-po-soft: var(--st-needs-po-soft);
-  --color-ring: var(--ring);
   --color-pulse: var(--pulse);
+
+  /* shadcn/ui names. The design's `--accent` is the brand color, so it maps to `primary`;
+     shadcn's `accent` is the hover surface. */
+  --color-background: var(--bg-surface);
+  --color-foreground: var(--text-primary);
+  --color-card: var(--bg-surface);
+  --color-card-foreground: var(--text-primary);
+  --color-popover: var(--bg-surface);
+  --color-popover-foreground: var(--text-primary);
+  --color-primary: var(--accent);
+  --color-primary-foreground: var(--on-accent);
+  --color-secondary: var(--bg-hover);
+  --color-secondary-foreground: var(--text-primary);
+  --color-muted: var(--bg-hover);
+  --color-muted-foreground: var(--text-tertiary);
+  --color-accent: var(--bg-hover);
+  --color-accent-foreground: var(--text-primary);
+  --color-destructive: var(--st-red);
+  --color-border: var(--border);
+  --color-input: var(--border-strong);
+  --color-ring: var(--accent);
+  --color-sidebar: var(--bg-sidebar);
+  --color-sidebar-foreground: var(--text-primary);
+  --color-sidebar-primary: var(--accent);
+  --color-sidebar-primary-foreground: var(--on-accent);
+  --color-sidebar-accent: var(--bg-hover);
+  --color-sidebar-accent-foreground: var(--text-primary);
+  --color-sidebar-border: var(--border);
+  --color-sidebar-ring: var(--accent);
 }
 
 html,
@@ -51,48 +112,56 @@ body,
   margin: 0;
 }
 
-/* The window keeps the design's glow (the .pen fills each screen with a mesh gradient of
-   --glow-0..3). Panels that hold text are solid instead of the .pen's translucent whites, which
-   read as haze in the real window (PO feedback on the bundled app, 2026-12-10). Columns and
-   other --bg-subtle areas stay translucent so the glow shows through them.
-   design/tokens.json stays the snapshot of the design file. */
+/* The window keeps the .pen's glow mesh (--glow-0..3). Panels that hold text are solid, with
+   hairline borders and stronger text (PO decisions 2026-12-11): the .pen's translucent whites
+   read as haze in the real window. Columns and other --bg-subtle areas stay translucent so the
+   glow shows through them. design/tokens.json stays the snapshot of the design file. */
 :root {
-  --bg-sidebar: #f4f4f7;
-  --bg-toolbar: #f8f8fa;
+  --bg-sidebar: #f4f4f5;
+  --bg-toolbar: #ffffff;
   --bg-surface: #ffffff;
-  --border: #0000001a;
-  --border-strong: #0000002e;
-  --text-tertiary: #6b6c74;
+  --bg-hover: #0000000a;
+  --border: #e4e4e7;
+  --border-strong: #d4d4d8;
+  --text-primary: #09090b;
+  --text-secondary: #3f3f46;
+  --text-tertiary: #52525b;
 }
 :root[data-theme="dark"] {
-  --bg-sidebar: #1f1f24;
-  --bg-toolbar: #1d1d22;
-  --bg-surface: #16161a;
-  --bg-hover: #ffffff12;
-  --border: #ffffff1a;
-  --border-strong: #ffffff33;
-  --text-primary: #f4f4f6;
-  --text-secondary: #c2c2cb;
-  --text-tertiary: #9a9aa4;
-  --ring: #1f1f24;
+  --bg-sidebar: #121214;
+  --bg-toolbar: #0f0f11;
+  --bg-surface: #18181b;
+  --bg-hover: #ffffff0f;
+  --border: #27272a;
+  --border-strong: #3f3f46;
+  --text-primary: #fafafa;
+  --text-secondary: #d4d4d8;
+  --text-tertiary: #a1a1aa;
+  --ring: #18181b;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --bg-sidebar: #1f1f24;
-    --bg-toolbar: #1d1d22;
-    --bg-surface: #16161a;
-    --bg-hover: #ffffff12;
-    --border: #ffffff1a;
-    --border-strong: #ffffff33;
-    --text-primary: #f4f4f6;
-    --text-secondary: #c2c2cb;
-    --text-tertiary: #9a9aa4;
-    --ring: #1f1f24;
+      --bg-sidebar: #121214;
+    --bg-toolbar: #0f0f11;
+      --bg-surface: #18181b;
+    --bg-hover: #ffffff0f;
+    --border: #27272a;
+    --border-strong: #3f3f46;
+    --text-primary: #fafafa;
+    --text-secondary: #d4d4d8;
+    --text-tertiary: #a1a1aa;
+    --ring: #18181b;
+  }
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
   }
 }
 
 body {
-  font-family: "Geist Sans", system-ui, sans-serif;
+  font-family: var(--font-sans);
   color: var(--text-primary);
   background:
     radial-gradient(60% 50% at 70% 85%, var(--glow-3), transparent 70%),
@@ -140,7 +209,7 @@ body {
   padding-left: 18px;
 }
 .prose-doc code {
-  font-family: "Geist Mono", ui-monospace, monospace;
+  font-family: var(--font-mono);
   font-size: 11.5px;
   background: var(--bg-hover);
   border-radius: 4px;
