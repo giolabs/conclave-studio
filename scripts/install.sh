@@ -15,7 +15,7 @@
 # CONCLAVE_REPO (owner/name), CONCLAVE_RELEASE_URL (mirror of .../releases/download).
 set -euo pipefail
 
-repo="${CONCLAVE_REPO:-giolabs/conclave-sdd}"
+repo="${CONCLAVE_REPO:-giolabs/conclave-studio}"
 dest="${CONCLAVE_HOME:-$HOME/.local/share/conclave}/bin"
 
 die() { echo "conclave: $*" >&2; exit 1; }

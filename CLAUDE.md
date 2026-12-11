@@ -1,6 +1,6 @@
-# conclave-sdd
+# Conclave Studio
 
-Claude Code plugin + `conclave` Rust binary for ADRs and specs with no grey zones.
+Conclave Studio: a macOS desktop app (`studio/`) and the `conclave` Rust CLI + Claude Code plugin (plugin id `conclave@giolabs`) for ADRs and specs with no grey zones.
 
 - Decisions: `docs/adr/`. Before touching `src/`, `bin/`, `skills/` or `hooks/`, run `conclave context <files>` and follow the rules.
 - MVP scope: `docs/specs/SPEC-0001-conclave-sdd-mvp.md`.

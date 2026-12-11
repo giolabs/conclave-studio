@@ -5,7 +5,7 @@
 
 use crate::install::Tool;
 use crate::onboarding::version_of;
-use crate::repair;
+use crate::repair::{self, PluginState};
 use crate::runner;
 use crate::setup::{self, RuntimeCheck};
 use crate::team::{self, Runtime};
@@ -202,8 +202,13 @@ fn team_row(root: &Path) -> Requirement {
 
 fn plugin_row(root: &Path, home: Option<&Path>) -> Result<Requirement> {
     let name = "conclave plugin for Claude Code";
-    if repair::plugin_enabled(root, home)? {
-        return Ok(ready("plugin", Scope::Project, name, "Enabled: bots on Claude Code get the conclave skills".into()));
+    match repair::plugin_state(root, home)? {
+        PluginState::Enabled => return Ok(ready("plugin", Scope::Project, name, "Enabled: bots on Claude Code get the conclave skills".into())),
+        PluginState::Legacy => {
+            let detail = format!("Enabled under its old name {}. Install renames it to {}", repair::LEGACY_PLUGIN_ID, repair::PLUGIN_ID);
+            return Ok(row("plugin", Scope::Project, name, detail, Status::Outdated, "Old name", Some(Action::Install)));
+        }
+        PluginState::Off => {}
     }
     Ok(row("plugin", Scope::Project, name, "Skills for ADRs, specs and checks, for bots running on Claude Code".into(), Status::Missing, "Not installed", Some(Action::Install)))
 }

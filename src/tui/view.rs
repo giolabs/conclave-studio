@@ -91,7 +91,7 @@ fn board(app: &App, f: &mut Frame, area: Rect) {
         let text = vec![
             Line::from("No ADRs, specs or sprints yet.").bold(),
             Line::from(""),
-            Line::from("In Claude Code: /conclave-sdd:adr or /conclave-sdd:spec"),
+            Line::from("In Claude Code: /conclave:adr or /conclave:spec"),
             Line::from("In the terminal: conclave new adr \"title\""),
             Line::from(""),
             Line::from(Span::styled("This dashboard updates on its own when they show up.", Style::new().fg(DIM))),
