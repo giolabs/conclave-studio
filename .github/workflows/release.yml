@@ -96,13 +96,23 @@ jobs:
             export APPLE_SIGNING_IDENTITY="-"
           fi
           npx tauri build --target universal-apple-darwin --bundles app,dmg --features app
+      # The bundler notarizes and staples the .app. The .dmg around it is only signed, and
+      # Gatekeeper rejects a downloaded disk image that has no ticket of its own.
+      - name: Notarize and staple the dmg
+        if: steps.mode.outputs.signed == 'true'
+        run: |
+          dmg="$(ls target/universal-apple-darwin/release/bundle/dmg/*.dmg)"
+          xcrun notarytool submit "$dmg" --apple-id "$SECRET_APPLE_ID" --password "$SECRET_APPLE_PASSWORD" --team-id "$SECRET_APPLE_TEAM_ID" --wait
+          xcrun stapler staple "$dmg"
       - name: Gatekeeper accepts the app and the dmg
         if: steps.mode.outputs.signed == 'true'
         run: |
           bundle=target/universal-apple-darwin/release/bundle
           spctl -a -vv "$bundle/macos/Conclave Studio.app"
           xcrun stapler validate "$bundle/macos/Conclave Studio.app"
-          spctl -a -t open --context context:primary-signature -vv "$(ls "$bundle"/dmg/*.dmg)"
+          dmg="$(ls "$bundle"/dmg/*.dmg)"
+          xcrun stapler validate "$dmg"
+          spctl -a -t open --context context:primary-signature -vv "$dmg"
       - name: The ad-hoc signature is valid
         if: steps.mode.outputs.signed != 'true'
         run: codesign --verify --deep --strict --verbose=2 "target/universal-apple-darwin/release/bundle/macos/Conclave Studio.app"
