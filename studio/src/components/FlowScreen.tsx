@@ -8,6 +8,7 @@ import type { Activity, BotStatus, Role } from "../lib/types";
 import { Avatar } from "./Avatar";
 import { Toolbar } from "./Toolbar";
 import { BotText, ContextMeter, Pill, Segmented, button, primary } from "./ui";
+import { plural, t } from "../lib/i18n";
 
 // Node positions from the Handoff flow frame of conclave-studio.pen (972 × 460 graph area).
 const NODE_W = 156;
@@ -180,7 +181,7 @@ function Node({ role, bots, pending }: { role: Role; bots: Bots; pending: number
   const [x, y] = NODES[role];
   const live = bots[role];
   const tone = role === "po" ? { border: pending ? "border-needs-po" : "border-line-strong", text: pending ? "text-needs-po" : "text-ink-2" } : nodeTone(live?.status ?? "idle");
-  const label = role !== "po" ? statusLabel(live) : pending ? `${pending} decision${pending === 1 ? "" : "s"} pending` : "Human";
+  const label = role !== "po" ? statusLabel(live) : pending ? plural(pending, "{0} decision pending", "{0} decisions pending") : t("Human");
   return (
     <foreignObject x={x} y={y} width={NODE_W} height={NODE_H}>
       <div className={`flex h-full items-center gap-2 rounded-xl border bg-surface px-2 ${tone.border} ${role === "po" && pending ? "needs-po" : ""} ${isBusy(live) ? "node-live" : ""}`} data-live={isBusy(live) || undefined} data-testid={`node-${role}`}>
@@ -219,7 +220,7 @@ function Graph({ activity, bots, pending }: { activity: Activity[]; bots: Bots; 
   const work = liveWork(activity, bots);
   const isLive = (from: Role, to: Role) => work[to]?.handoff.from === from && from !== to;
   return (
-    <svg viewBox="0 0 972 460" className="h-[460px] w-full shrink-0 bg-subtle" role="img" aria-label="Handoff graph">
+    <svg viewBox="0 0 972 460" className="h-[460px] w-full shrink-0 bg-subtle" role="img" aria-label={t("Handoff graph")}>
       {EDGES.map(([from, to]) => (
         <Edge key={`${from}-${to}`} from={from} to={to} activity={activity} bots={bots} flowing={flashing && !reduced} live={isLive(from, to)} />
       ))}
@@ -249,11 +250,11 @@ function Log({ activity, all, bots, now, selected, onSelect }: LogProps) {
     <table className="w-full table-fixed text-left text-xs">
       <thead className="sticky top-0 border-b border-line bg-toolbar text-[11px] text-ink-3 backdrop-blur">
         <tr>
-          <th className={`${th} w-[76px] pl-6`}>Time</th>
-          <th className={`${th} w-[84px]`}>From → To</th>
-          <th className={`${th} w-[124px]`}>Artifact</th>
-          <th className={th}>Handed off</th>
-          <th className={`${th} w-[132px] pr-6`}>State</th>
+          <th className={`${th} w-[76px] pl-6`}>{t("Time")}</th>
+          <th className={`${th} w-[84px]`}>{t("From → To")}</th>
+          <th className={`${th} w-[124px]`}>{t("Artifact")}</th>
+          <th className={th}>{t("Handed off")}</th>
+          <th className={`${th} w-[132px] pr-6`}>{t("State")}</th>
         </tr>
       </thead>
       <tbody>
@@ -299,11 +300,11 @@ const TAIL = 280;
 function LiveNow({ activity, bots }: { activity: Activity[]; bots: Bots }) {
   const rows = (Object.entries(bots) as [Role, BotLive][]).filter(([, b]) => SHOWN.includes(b.status));
   return (
-    <section aria-label="Live now" className="flex flex-col gap-3 border-b border-line px-4 py-4">
+    <section aria-label={t("Live now")} className="flex flex-col gap-3 border-b border-line px-4 py-4">
       <h2 className="flex items-center gap-1.5 text-[11px] font-semibold text-ink-3">
-        <span className={`h-1.5 w-1.5 rounded-full ${rows.length ? "busy-dot bg-busy" : "bg-idle"}`} /> Live now
+        <span className={`h-1.5 w-1.5 rounded-full ${rows.length ? "busy-dot bg-busy" : "bg-idle"}`} />{" "}{t("Live now")}
       </h2>
-      {rows.length === 0 && <p className="text-xs leading-[1.45] text-ink-3">Nobody is working. Send an idea or assign a task and you will see it move here.</p>}
+      {rows.length === 0 && <p className="text-xs leading-[1.45] text-ink-3">{t("Nobody is working. Send an idea or assign a task and you will see it move here.")}</p>}
       {rows.map(([role, b]) => {
         const task = activity.find((a) => a.handoff.to === role);
         const words = b.streaming || b.lastText || "";
@@ -339,14 +340,14 @@ interface InspectorProps {
 /** The right rail: everything Studio knows about the handoff picked in the log. */
 function Inspector({ item, state, now, onOpen, onInbox }: InspectorProps) {
   if (!item || !state) {
-    return <section aria-label="Selected handoff" className="px-4 py-4 text-xs text-ink-3">Pick a handoff in the log to see its details.</section>;
+    return <section aria-label={t("Selected handoff")} className="px-4 py-4 text-xs text-ink-3">{t("Pick a handoff in the log to see its details.")}</section>;
   }
   const h = item.handoff;
   // Tasks ("SPEC-0002 · T1") have no document of their own.
   const isDocument = !h.artifact.includes(" · ");
   return (
-    <section aria-label="Selected handoff" className="flex flex-col gap-3.5 px-4 py-4">
-      <h2 className="text-[11px] font-semibold text-ink-3">Selected handoff</h2>
+    <section aria-label={t("Selected handoff")} className="flex flex-col gap-3.5 px-4 py-4">
+      <h2 className="text-[11px] font-semibold text-ink-3">{t("Selected handoff")}</h2>
       <div className="flex items-center gap-2 text-xs font-medium text-ink">
         <Avatar role={h.from} size={22} /> {ROLES[h.from].name} <ArrowRight size={12} className="text-ink-3" /> <Avatar role={h.to} size={22} /> {ROLES[h.to].name}
       </div>
@@ -359,19 +360,19 @@ function Inspector({ item, state, now, onOpen, onInbox }: InspectorProps) {
         {h.note && <p className="text-xs leading-[1.45] text-ink-2">{h.note}</p>}
       </div>
       <dl className="border-t border-line">
-        <Fact label="Sent">{`${ago(h.at_ms, now)}${ago(h.at_ms, now) === "now" ? "" : " ago"} · ${new Date(h.at_ms).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`}</Fact>
-        <Fact label="Stage">{STAGE_LABELS[h.stage]}</Fact>
-        <Fact label="What">{`${ROLES[h.from].name} ${activityVerb(item)}`}</Fact>
+        <Fact label={t("Sent")}>{`${ago(h.at_ms, now)}${ago(h.at_ms, now) === "now" ? "" : " ago"} · ${new Date(h.at_ms).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`}</Fact>
+        <Fact label={t("Stage")}>{STAGE_LABELS[h.stage]}</Fact>
+        <Fact label={t("What")}>{`${ROLES[h.from].name} ${activityVerb(item)}`}</Fact>
       </dl>
       <div className="flex gap-2">
         {state === "needs_po" && onInbox && (
           <button className={primary} onClick={onInbox}>
-            Decide in inbox
+            {t("Decide in inbox")}
           </button>
         )}
         {isDocument && onOpen && (
           <button className={button} onClick={() => onOpen(h.artifact)}>
-            Open document <ArrowUpRight size={12} />
+            {t("Open document")}{" "}<ArrowUpRight size={12} />
           </button>
         )}
       </div>
@@ -402,12 +403,12 @@ export function FlowScreen({ activity, bots, now, repo, pending = 0, onOpen, onI
   const running = Object.values(bots).some((b) => b && ["thinking", "working", "waiting_for_po"].includes(b.status));
   return (
     <main className="flex min-w-0 flex-1 flex-col">
-      <Toolbar title="Handoff flow" breadcrumb={repo}>
-        <Pill tone={working ? "busy" : "idle"}>{working ? `Live · ${working} working` : "Live · idle"}</Pill>
-        <Segmented label="Range" value={range} onChange={setRange} options={[["all", "All"], ["day", "Last 24h"]]} />
+      <Toolbar title={t("Handoff flow")} breadcrumb={repo}>
+        <Pill tone={working ? "busy" : "idle"}>{working ? t("Live · {0} working", working) : t("Live · idle")}</Pill>
+        <Segmented label={t("Range")} value={range} onChange={setRange} options={[["all", t("All")], ["day", t("Last 24h")]]} />
         {onPauseAll && (
           <button className={button} disabled={!running} onClick={() => onPauseAll(true)}>
-            <Pause size={13} className="text-ink-2" /> Pause bots
+            <Pause size={13} className="text-ink-2" />{" "}{t("Pause bots")}
           </button>
         )}
       </Toolbar>
@@ -415,7 +416,7 @@ export function FlowScreen({ activity, bots, now, repo, pending = 0, onOpen, onI
         <div className="flex min-w-0 flex-1 flex-col">
           <Graph activity={activity} bots={bots} pending={pending} />
           <div className="min-h-0 flex-1 overflow-y-auto border-t border-line">
-            {rows.length === 0 ? <p className="px-6 py-6 text-xs text-ink-3">No handoffs yet.</p> : <Log activity={rows} all={activity} bots={bots} now={now} selected={selected} onSelect={(a) => setPicked(handoffKey(a))} />}
+            {rows.length === 0 ? <p className="px-6 py-6 text-xs text-ink-3">{t("No handoffs yet.")}</p> : <Log activity={rows} all={activity} bots={bots} now={now} selected={selected} onSelect={(a) => setPicked(handoffKey(a))} />}
           </div>
         </div>
         <aside className="flex w-[300px] shrink-0 flex-col overflow-y-auto border-l border-line">

@@ -1,4 +1,5 @@
 import type { Activity, BotStatus, Role, Stage } from "./types";
+import { t } from "./i18n";
 
 interface RoleInfo {
   initials: string;
@@ -8,42 +9,42 @@ interface RoleInfo {
 }
 
 export const ROLES: Record<Role, RoleInfo> = {
-  po: { initials: "PO", name: "You", color: "var(--role-po)" },
-  pm: { initials: "PM", name: "PM bot", color: "var(--role-pm)" },
-  tech_lead: { initials: "TL", name: "Tech Lead bot", color: "var(--role-tl)" },
-  backend: { initials: "BE", name: "Backend bot", color: "var(--role-be)" },
-  frontend: { initials: "FE", name: "Frontend bot", color: "var(--role-fe)" },
-  designer: { initials: "DS", name: "Designer bot", color: "var(--role-ds)" },
-  qa: { initials: "QA", name: "QA bot", color: "var(--role-qa)" },
+  po: { initials: "PO", name: t("You"), color: "var(--role-po)" },
+  pm: { initials: "PM", name: t("PM bot"), color: "var(--role-pm)" },
+  tech_lead: { initials: "TL", name: t("Tech Lead bot"), color: "var(--role-tl)" },
+  backend: { initials: "BE", name: t("Backend bot"), color: "var(--role-be)" },
+  frontend: { initials: "FE", name: t("Frontend bot"), color: "var(--role-fe)" },
+  designer: { initials: "DS", name: t("Designer bot"), color: "var(--role-ds)" },
+  qa: { initials: "QA", name: t("QA bot"), color: "var(--role-qa)" },
 };
 
 export const TEAM: Role[] = ["po", "pm", "tech_lead", "backend", "frontend", "designer", "qa"];
 
 export const STAGE_LABELS: Record<Stage, string> = {
-  idea: "Idea",
+  idea: t("Idea"),
   adr: "ADR",
-  spec: "Spec",
-  tasks: "Tasks",
-  code: "Code",
-  review: "Review",
-  done: "Done",
+  spec: t("Spec"),
+  tasks: t("Tasks"),
+  code: t("Code"),
+  review: t("Review"),
+  done: t("Done"),
 };
 
 export const STATUS_LABELS: Record<BotStatus, string> = {
-  idle: "Idle",
-  thinking: "Thinking",
-  working: "Working",
-  paused: "Paused",
-  blocked: "Blocked",
-  waiting_for_po: "Waiting for PO",
+  idle: t("Idle"),
+  thinking: t("Thinking"),
+  working: t("Working"),
+  paused: t("Paused"),
+  blocked: t("Blocked"),
+  waiting_for_po: t("Waiting for PO"),
 };
 
 /** The feed line for a handoff, from the sender's point of view. */
 export function activityVerb({ handoff: h }: Activity): string {
-  if (h.from === "po" && h.note) return `requested changes: ${h.note}`;
-  if (h.stage === "done") return h.from === "po" ? "approved it" : "finished it";
-  if (h.to === "po") return "handed it to you";
-  return `handed it to the ${ROLES[h.to].name}`;
+  if (h.from === "po" && h.note) return t("requested changes: {0}", h.note);
+  if (h.stage === "done") return h.from === "po" ? t("approved it") : t("finished it");
+  if (h.to === "po") return t("handed it to you");
+  return t("handed it to the {0}", ROLES[h.to].name);
 }
 
 /** "now", "4m", "2h", "3d" between `then` and `now` (milliseconds). */

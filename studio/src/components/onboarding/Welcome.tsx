@@ -1,10 +1,11 @@
 import { FileText, type LucideIcon, Terminal, UserRoundCheck, Workflow } from "lucide-react";
 import { CARD, NextButton } from "./Frame";
+import { t } from "../../lib/i18n";
 
 const POINTS: [LucideIcon, string, string][] = [
-  [UserRoundCheck, "You stay in charge", "Bots never accept an ADR or mark a spec ready. That takes your click."],
-  [Terminal, "Runs on your own CLIs", "Claude Code and Codex, with the login you already have. Studio never sees credentials."],
-  [FileText, "Your repo is the source of truth", "ADRs, specs and tasks are markdown files in git. Nothing lives only in the app."],
+  [UserRoundCheck, t("You stay in charge"), t("Bots never accept an ADR or mark a spec ready. That takes your click.")],
+  [Terminal, t("Runs on your own CLIs"), t("Claude Code and Codex, with the login you already have. Studio never sees credentials.")],
+  [FileText, t("Your repo is the source of truth"), t("ADRs, specs and tasks are markdown files in git. Nothing lives only in the app.")],
 ];
 
 /** Step 1: what Studio is and the three things that hold everywhere in it. */
@@ -15,8 +16,8 @@ export function Welcome({ onNext }: { onNext: () => void }) {
         <span className="mb-1.5 flex h-16 w-16 items-center justify-center rounded-[18px] bg-accent text-on-accent">
           <Workflow size={30} />
         </span>
-        <h1 className="text-[28px] leading-9 font-semibold">Welcome to Conclave Studio</h1>
-        <p className="text-sm leading-[21px] text-ink-2">Your software team of bots. You are the Product Owner: they propose ADRs, specs and code, and only you decide what gets accepted.</p>
+        <h1 className="text-[28px] leading-9 font-semibold">{t("Welcome to Conclave Studio")}</h1>
+        <p className="text-sm leading-[21px] text-ink-2">{t("Your software team of bots. You are the Product Owner: they propose ADRs, specs and code, and only you decide what gets accepted.")}</p>
       </header>
       <ul className="flex flex-col gap-2.5">
         {POINTS.map(([Icon, title, body]) => (
@@ -33,9 +34,9 @@ export function Welcome({ onNext }: { onNext: () => void }) {
       </ul>
       <div className="flex flex-col gap-3">
         <NextButton onClick={onNext} wide>
-          Get started
+          {t("Get started")}
         </NextButton>
-        <p className="text-center text-[11.5px] text-ink-3">Takes about two minutes. Nothing is written to a repo until you confirm.</p>
+        <p className="text-center text-[11.5px] text-ink-3">{t("Takes about two minutes. Nothing is written to a repo until you confirm.")}</p>
       </div>
     </section>
   );

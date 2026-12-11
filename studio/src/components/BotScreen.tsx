@@ -9,11 +9,12 @@ import { Avatar } from "./Avatar";
 import { EDGES } from "./FlowScreen";
 import { Toolbar } from "./Toolbar";
 import { BotText, ContextMeter, Pill, SectionHead, type Tone, button, primary } from "./ui";
+import { t } from "../lib/i18n";
 
 
 const RUNTIMES: { value: Runtime; label: string }[] = [
-  { value: "claude", label: "Claude Code" },
-  { value: "codex", label: "Codex" },
+  { value: "claude", label: t("Claude Code") },
+  { value: "codex", label: t("Codex") },
 ];
 
 const field = "rounded-[9px] border border-line bg-surface px-2.5 py-1.5 text-[12.5px] text-ink outline-none focus:border-accent";
@@ -34,10 +35,10 @@ function RunControls({ role, paused, onError }: { role: Role; paused: boolean; o
   return (
     <>
       <button className={button} onClick={() => api.setPaused(role, !paused).catch(fail)}>
-        {paused ? <Play size={13} className="text-ink-2" /> : <Pause size={13} className="text-ink-2" />} {paused ? "Resume" : "Pause"}
+        {paused ? <Play size={13} className="text-ink-2" /> : <Pause size={13} className="text-ink-2" />} {paused ? t("Resume") : t("Pause")}
       </button>
       <button className={button} onClick={() => api.stopBot(role).catch(fail)}>
-        <Square size={12} className="text-ink-2" /> Stop
+        <Square size={12} className="text-ink-2" />{" "}{t("Stop")}
       </button>
     </>
   );
@@ -52,23 +53,23 @@ function Start({ role, tasks, onError }: { role: Role; tasks: BoardCard[]; onErr
   if (CODERS.includes(role)) {
     return (
       <div className="flex items-center gap-2">
-        <select aria-label="Task to assign" value={task} onChange={(e) => setTask(e.target.value)} className={`${field} min-w-0 flex-1`}>
-          <option value="">{tasks.length ? "Pick a ready task" : "No ready tasks"}</option>
+        <select aria-label={t("Task to assign")} value={task} onChange={(e) => setTask(e.target.value)} className={`${field} min-w-0 flex-1`}>
+          <option value="">{tasks.length ? t("Pick a ready task") : t("No ready tasks")}</option>
           {tasks.map((t) => (
             <option key={t.id} value={t.id}>{`${t.id} · ${t.title}`}</option>
           ))}
         </select>
         <button className={primary} disabled={!task} onClick={() => api.assignTask(task, role).then(() => setTask(""), fail)}>
-          <Play size={12} /> Assign task
+          <Play size={12} />{" "}{t("Assign task")}
         </button>
       </div>
     );
   }
   return (
     <div className="flex items-center gap-2">
-      <input aria-label={`Message to ${ROLES[role].name}`} value={prompt} onChange={(e) => setPrompt(e.target.value)} placeholder="What should it do?" className={`${field} min-w-0 flex-1`} />
+      <input aria-label={t("Message to {0}", ROLES[role].name)} value={prompt} onChange={(e) => setPrompt(e.target.value)} placeholder={t("What should it do?")} className={`${field} min-w-0 flex-1`} />
       <button className={primary} disabled={!prompt.trim()} onClick={() => api.runBot(role, prompt.trim()).then(() => setPrompt(""), fail)}>
-        <Play size={12} /> Run
+        <Play size={12} />{" "}{t("Run")}
       </button>
     </div>
   );
@@ -84,10 +85,10 @@ export function Approval({ role, live, onError }: { role: Role; live: BotLive; o
   return (
     <div role="alert" className="needs-po flex items-center gap-3 rounded-xl border border-needs-po bg-needs-po-soft px-4 py-2.5 text-[12.5px]">
       <span className="flex-1 text-ink">
-        {ROLES[role].name} asks to <b>{a.action}</b>
+        {ROLES[role].name}{" "}{t("asks to")}{" "}<b>{a.action}</b>
       </span>
-      <button className={button} onClick={() => answer(false)}>Decline</button>
-      <button className={primary} onClick={() => answer(true)}>Approve</button>
+      <button className={button} onClick={() => answer(false)}>{t("Decline")}</button>
+      <button className={primary} onClick={() => answer(true)}>{t("Approve")}</button>
     </div>
   );
 }
@@ -105,10 +106,10 @@ function Settings({ def, onSaved, onError }: { def: BotDef; onSaved: (d: BotDef)
   const dirty = JSON.stringify(draft) !== JSON.stringify(def);
   const set = (patch: Partial<BotDef>) => setDraft((d) => ({ ...d, ...patch }));
   return (
-    <Section title="Settings" aside={<span className="text-[11.5px] font-normal text-ink-2">{def.customized ? def.path : `Default · saving writes ${def.path}`}</span>}>
+    <Section title={t("Settings")} aside={<span className="text-[11.5px] font-normal text-ink-2">{def.customized ? def.path : `Default · saving writes ${def.path}`}</span>}>
       <div className="flex items-center gap-3 text-[12.5px]">
-        <span className="w-20 text-ink-2">Runtime</span>
-        <div role="radiogroup" aria-label="Runtime" className="flex rounded-[9px] border border-line p-0.5">
+        <span className="w-20 text-ink-2">{t("Runtime")}</span>
+        <div role="radiogroup" aria-label={t("Runtime")} className="flex rounded-[9px] border border-line p-0.5">
           {RUNTIMES.map((r) => (
             <button key={r.value} role="radio" aria-checked={draft.runtime === r.value} onClick={() => set({ runtime: r.value })} className={`rounded-[7px] px-2.5 py-1 ${draft.runtime === r.value ? "bg-accent-soft font-semibold text-accent-text" : "text-ink-2"}`}>
               {r.label}
@@ -117,20 +118,20 @@ function Settings({ def, onSaved, onError }: { def: BotDef; onSaved: (d: BotDef)
         </div>
       </div>
       <label className="flex items-center gap-3 text-[12.5px]">
-        <span className="w-20 text-ink-2">Model</span>
-        <input value={draft.model ?? ""} onChange={(e) => set({ model: e.target.value.trim() || null })} placeholder="Runtime default" className={`${field} w-[280px] font-mono`} />
+        <span className="w-20 text-ink-2">{t("Model")}</span>
+        <input value={draft.model ?? ""} onChange={(e) => set({ model: e.target.value.trim() || null })} placeholder={t("Runtime default")} className={`${field} w-[280px] font-mono`} />
       </label>
       <label className="flex items-center gap-3 text-[12.5px]">
-        <span className="w-20 text-ink-2">Tools</span>
-        <input value={draft.tools.join(", ")} onChange={(e) => set({ tools: e.target.value.split(",").map((t) => t.trim()).filter(Boolean) })} placeholder="Runtime default (Claude Code tool names)" className={`${field} flex-1 font-mono`} />
+        <span className="w-20 text-ink-2">{t("Tools")}</span>
+        <input value={draft.tools.join(", ")} onChange={(e) => set({ tools: e.target.value.split(",").map((t) => t.trim()).filter(Boolean) })} placeholder={t("Runtime default (Claude Code tool names)")} className={`${field} flex-1 font-mono`} />
       </label>
       <label className="flex flex-col gap-1.5 text-[12.5px]">
-        <span className="text-ink-2">Instructions</span>
-        <textarea id="bot-instructions" aria-label="Instructions" value={draft.instructions} onChange={(e) => set({ instructions: e.target.value })} rows={9} className={`${field} rounded-xl bg-subtle px-3.5 py-3 font-mono text-[11.5px] leading-5`} />
+        <span className="text-ink-2">{t("Instructions")}</span>
+        <textarea id="bot-instructions" aria-label={t("Instructions")} value={draft.instructions} onChange={(e) => set({ instructions: e.target.value })} rows={9} className={`${field} rounded-xl bg-subtle px-3.5 py-3 font-mono text-[11.5px] leading-5`} />
       </label>
       <div className="flex justify-end gap-2">
-        <button className={button} disabled={!dirty} onClick={() => setDraft(def)}>Discard</button>
-        <button className={primary} disabled={!dirty} onClick={() => api.saveBot(draft).then(onSaved, (e: unknown) => onError(String(e)))}>Save</button>
+        <button className={button} disabled={!dirty} onClick={() => setDraft(def)}>{t("Discard")}</button>
+        <button className={primary} disabled={!dirty} onClick={() => api.saveBot(draft).then(onSaved, (e: unknown) => onError(String(e)))}>{t("Save")}</button>
       </div>
     </Section>
   );
@@ -140,14 +141,14 @@ function Worktrees({ role, list, onRemoved, onError }: { role: Role; list: Workt
   const api = useApi();
   const mine = list.filter((w) => w.role === role);
   return (
-    <Section title="Worktrees" aside={<span className="text-[11.5px] font-normal text-ink-2">one branch per task</span>}>
-      {mine.length === 0 && <p className="text-xs text-ink-3">No worktrees. Assigning a task creates one.</p>}
+    <Section title={t("Worktrees")} aside={<span className="text-[11.5px] font-normal text-ink-2">{t("one branch per task")}</span>}>
+      {mine.length === 0 && <p className="text-xs text-ink-3">{t("No worktrees. Assigning a task creates one.")}</p>}
       {mine.map((w) => (
         <div key={w.task} className="flex items-center gap-2.5 text-[12.5px]">
           <GitBranch size={13} className="text-ink-3" />
           <span className="font-mono text-[11.5px]">{w.branch}</span>
           <span className="flex-1 truncate font-mono text-[11px] text-ink-3" title={w.path}>{w.path}</span>
-          <button className={button} onClick={() => api.removeWorktree(role, w.task).then(onRemoved, (e: unknown) => onError(String(e)))}>Remove</button>
+          <button className={button} onClick={() => api.removeWorktree(role, w.task).then(onRemoved, (e: unknown) => onError(String(e)))}>{t("Remove")}</button>
         </div>
       ))}
     </Section>
@@ -167,18 +168,18 @@ function ToolRow({ name, scope, first = false, children }: { name: string; scope
 /** What the bot may do: its allowed tools, what it must ask for, and what only the PO does. */
 function Tools({ def }: { def: BotDef }) {
   return (
-    <Section title="Tools">
+    <Section title={t("Tools")}>
       <ul className="rounded-xl border border-line">
-        {def.tools.map((t, i) => (
-          <ToolRow key={t} name={t} scope="allowed without asking" first={i === 0}>
-            <Pill tone="idle"><Check size={10} /> Allowed</Pill>
+        {def.tools.map((tool, i) => (
+          <ToolRow key={tool} name={tool} scope={t("allowed without asking")} first={i === 0}>
+            <Pill tone="idle"><Check size={10} />{" "}{t("Allowed")}</Pill>
           </ToolRow>
         ))}
-        <ToolRow name={def.tools.length ? "anything else" : "runtime tools"} scope={def.tools.length ? "outside the list above" : "risky calls wait for your approval"} first={def.tools.length === 0}>
-          <Pill tone="needs-po"><Hand size={10} /> Asks you</Pill>
+        <ToolRow name={def.tools.length ? t("anything else") : t("runtime tools")} scope={def.tools.length ? t("outside the list above") : t("risky calls wait for your approval")} first={def.tools.length === 0}>
+          <Pill tone="needs-po"><Hand size={10} />{" "}{t("Asks you")}</Pill>
         </ToolRow>
-        <ToolRow name="conclave accept" scope="ADRs and specs">
-          <Pill tone="bad"><Lock size={10} /> PO only</Pill>
+        <ToolRow name="conclave accept" scope={t("ADRs and specs")}>
+          <Pill tone="bad"><Lock size={10} />{" "}{t("PO only")}</Pill>
         </ToolRow>
       </ul>
     </Section>
@@ -197,10 +198,10 @@ function Handoffs({ role }: { role: Role }) {
     </div>
   );
   return (
-    <section aria-label="Handoffs" className="flex flex-col gap-2.5 border-b border-line px-4 pt-4 pb-3.5">
-      <h2 className="text-[13px] font-semibold text-ink">Handoffs</h2>
-      {row("Receives from", from)}
-      {row("Hands off to", to)}
+    <section aria-label={t("Handoffs")} className="flex flex-col gap-2.5 border-b border-line px-4 pt-4 pb-3.5">
+      <h2 className="text-[13px] font-semibold text-ink">{t("Handoffs")}</h2>
+      {row(t("Receives from"), from)}
+      {row(t("Hands off to"), to)}
     </section>
   );
 }
@@ -213,9 +214,9 @@ function History({ role, activity, now }: { role: Role; activity: Activity[]; no
   const mine = activity.filter((a) => a.handoff.from === role || a.handoff.to === role);
   const shown = all ? mine : mine.slice(0, RECENT);
   return (
-    <section aria-label="History" className="flex flex-col">
-      <h2 className="px-4 pt-3.5 pb-1.5 text-[13px] font-semibold text-ink">History</h2>
-      {mine.length === 0 && <p className="px-4 py-2 text-xs text-ink-3">No handoffs yet.</p>}
+    <section aria-label={t("History")} className="flex flex-col">
+      <h2 className="px-4 pt-3.5 pb-1.5 text-[13px] font-semibold text-ink">{t("History")}</h2>
+      {mine.length === 0 && <p className="px-4 py-2 text-xs text-ink-3">{t("No handoffs yet.")}</p>}
       <ul className="flex flex-col px-4">
         {shown.map((a) => {
           const toYou = a.handoff.from === role && a.handoff.to === "po" && a.handoff.stage !== "done";
@@ -223,7 +224,7 @@ function History({ role, activity, now }: { role: Role; activity: Activity[]; no
             <li key={`${a.handoff.artifact}-${a.handoff.at_ms}`} className="flex gap-2.5 border-b border-line py-[7px]">
               <span className="w-10 shrink-0 pt-px font-mono text-[10.5px] text-ink-3">{ago(a.handoff.at_ms, now)}</span>
               <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                <span className={`text-[12.5px] first-letter:uppercase ${toYou ? "text-needs-po" : "text-ink"}`}>{a.handoff.from === role ? activityVerb(a) : `received it from ${ROLES[a.handoff.from].name}`}</span>
+                <span className={`text-[12.5px] first-letter:uppercase ${toYou ? "text-needs-po" : "text-ink"}`}>{a.handoff.from === role ? activityVerb(a) : t("received it from {0}", ROLES[a.handoff.from].name)}</span>
                 <span className="truncate font-mono text-[10.5px] text-ink-2">{`${a.handoff.artifact} · ${a.title}`}</span>
               </span>
             </li>
@@ -232,7 +233,7 @@ function History({ role, activity, now }: { role: Role; activity: Activity[]; no
       </ul>
       {shown.length < mine.length && (
         <button onClick={() => setAll(true)} className="flex items-center gap-1.5 px-4 py-2.5 text-[11.5px] font-medium text-ink-2 hover:text-ink">
-          <ChevronDown size={12} /> Show older history
+          <ChevronDown size={12} />{" "}{t("Show older history")}
         </button>
       )}
     </section>
@@ -265,13 +266,13 @@ function Header({ role, live, def, activity }: { role: Role; live: BotLive | und
           </span>
         </div>
         <p className="text-[12.5px] leading-[1.4] text-ink-2">{def?.description}</p>
-        {def && <p className="truncate font-mono text-[10.5px] text-ink-3">{`${def.runtime === "codex" ? "Codex" : "Claude Code"} · ${def.model ?? "default model"} · ${def.path}`}</p>}
+        {def && <p className="truncate font-mono text-[10.5px] text-ink-3">{`${def.runtime === "codex" ? t("Codex") : t("Claude Code")} · ${def.model ?? "default model"} · ${def.path}`}</p>}
       </div>
       <ContextMeter context={live?.context} className="w-[190px]" />
       <div className="flex gap-7">
-        <Stat value={sent.length} label="handoffs sent" />
-        <Stat value={activity.filter((a) => a.handoff.to === role).length} label="received" />
-        <Stat value={sent.filter((a) => a.handoff.to === "po").length} label="sent to you" />
+        <Stat value={sent.length} label={t("handoffs sent")} />
+        <Stat value={activity.filter((a) => a.handoff.to === role).length} label={t("received")} />
+        <Stat value={sent.filter((a) => a.handoff.to === "po").length} label={t("sent to you")} />
       </div>
     </header>
   );
@@ -290,13 +291,13 @@ export interface BotScreenProps {
 /** What the bot is on right now, and the controls to give it work. */
 function Current({ role, live, running, tasks, onSetup, onError }: { role: Role; live: BotLive | undefined; running: boolean; tasks: BoardCard[]; onSetup?: () => void; onError: (e: string) => void }) {
   return (
-    <Section title="Current task" aside={<span className="text-[11.5px] text-ink-2">{running ? statusLabel(live) : "Nothing running"}</span>}>
+    <Section title={t("Current task")} aside={<span className="text-[11.5px] text-ink-2">{running ? statusLabel(live) : "Nothing running"}</span>}>
       {live?.status === "blocked" && (
         <div role="alert" className="flex items-center gap-3 rounded-xl border border-bad bg-bad-soft px-4 py-2.5 text-[12.5px]">
-          <span className="flex-1 text-ink">{live.action ?? "The last run failed."}</span>
+          <span className="flex-1 text-ink">{live.action ?? t("The last run failed.")}</span>
           {onSetup && (
             <button className={button} onClick={onSetup}>
-              <Settings2 size={12} /> Open setup
+              <Settings2 size={12} />{" "}{t("Open setup")}
             </button>
           )}
         </div>
@@ -324,10 +325,10 @@ export function BotScreen({ role, live, cards, activity, now, onSetup }: BotScre
   const ready = cards.filter((c) => c.stage === "tasks" && c.holder === "po" && c.status === null);
   return (
     <main className="flex min-w-0 flex-1 flex-col">
-      <Toolbar title={ROLES[role].name} breadcrumb={`team / ${role.replace("_", "-")}`}>
+      <Toolbar title={ROLES[role].name} breadcrumb={t("team / {0}", role.replace("_", "-"))}>
         {running && <RunControls role={role} paused={status === "paused"} onError={setError} />}
         <button className={button} onClick={() => document.getElementById("bot-instructions")?.focus()}>
-          <Pencil size={13} className="text-ink-2" /> Edit instructions
+          <Pencil size={13} className="text-ink-2" />{" "}{t("Edit instructions")}
         </button>
       </Toolbar>
       {error && <p role="alert" className="bg-bad-soft px-6 py-1.5 text-xs text-bad">{error}</p>}
@@ -342,7 +343,7 @@ export function BotScreen({ role, live, cards, activity, now, onSetup }: BotScre
           </div>
         </div>
         <aside style={{ width: panel.width }} className="relative shrink-0 border-l border-line">
-          <Resizer panel={panel} edge="left" label="Resize handoffs" />
+          <Resizer panel={panel} edge="left" label={t("Resize handoffs")} />
           <div className="h-full overflow-y-auto">
             <Handoffs role={role} />
             <History role={role} activity={activity} now={now} />

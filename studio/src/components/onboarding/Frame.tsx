@@ -1,11 +1,13 @@
 import { ArrowRight, Check, CircleAlert, CircleCheck, type LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { STEPS } from "../../lib/onboarding";
+import { t } from "../../lib/i18n";
+import { LangToggle } from "../LangToggle";
 
 /** Where the PO is in the four steps: done ones get a check, the current one is highlighted. */
 function Stepper({ step }: { step: number }) {
   return (
-    <ol aria-label="Setup steps" className="flex items-center gap-2">
+    <ol aria-label={t("Setup steps")} className="flex items-center gap-2">
       {STEPS.map((label, i) => {
         const state = i < step ? "done" : i === step ? "current" : "todo";
         return (
@@ -35,7 +37,8 @@ export function Frame({ step, version, children }: { step: number; version: stri
       </div>
       <footer className="flex h-11 shrink-0 items-center gap-4 px-6 text-[11.5px] text-ink-3">
         <span className="font-mono text-[10.5px]">{`conclave ${version}`}</span>
-        <span>Shown on first launch only</span>
+        <span className="flex-1">{t("Shown on first launch only")}</span>
+        <LangToggle />
       </footer>
     </main>
   );
@@ -69,7 +72,7 @@ export const SECONDARY = "flex h-[30px] shrink-0 items-center gap-1.5 rounded-lg
 export function BackButton({ onClick }: { onClick: () => void }) {
   return (
     <button onClick={onClick} className="h-10 shrink-0 rounded-[10px] border border-line bg-surface px-4 text-[13.5px] font-medium text-ink hover:border-line-strong">
-      Back
+      {t("Back")}
     </button>
   );
 }

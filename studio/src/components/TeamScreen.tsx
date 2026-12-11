@@ -8,12 +8,13 @@ import type { BotDef, Role, Runtime, RuntimeCheck } from "../lib/types";
 import { Avatar } from "./Avatar";
 import { Toolbar } from "./Toolbar";
 import { Pill, Segmented, button, primary } from "./ui";
+import { plural, t } from "../lib/i18n";
 
 const RUNTIMES: [Runtime, string][] = [
-  ["claude", "Claude Code"],
-  ["codex", "Codex"],
+  ["claude", t("Claude Code")],
+  ["codex", t("Codex")],
 ];
-const NAMES: Record<Runtime, string> = { claude: "Claude Code", codex: "Codex" };
+const NAMES: Record<Runtime, string> = { claude: t("Claude Code"), codex: t("Codex") };
 const field = "h-7 min-w-0 rounded-[9px] border border-line bg-surface px-2.5 font-mono text-[11.5px] text-ink outline-none placeholder:text-ink-3 focus:border-accent";
 
 function ready(checks: RuntimeCheck[] | null, runtime: Runtime): boolean | null {
@@ -24,22 +25,22 @@ function ready(checks: RuntimeCheck[] | null, runtime: Runtime): boolean | null 
 /** Whether each CLI can run bots right now, with the way to fix the one that can't. */
 function Runtimes({ checks, team, onSetup }: { checks: RuntimeCheck[] | null; team: BotDef[]; onSetup?: () => void }) {
   return (
-    <section aria-label="Runtimes" className="flex items-center gap-2.5 border-b border-line px-6 py-3 text-xs">
+    <section aria-label={t("Runtimes")} className="flex items-center gap-2.5 border-b border-line px-6 py-3 text-xs">
       {RUNTIMES.map(([runtime, name]) => {
         const ok = ready(checks, runtime);
         const bots = team.filter((d) => d.runtime === runtime).length;
         return (
           <span key={runtime} data-testid={`team-runtime-${runtime}`} className="flex items-center gap-2 rounded-[9px] border border-line bg-surface px-2.5 py-1.5">
             <span className="font-semibold text-ink">{name}</span>
-            <span className="text-ink-2">{`${bots} bot${bots === 1 ? "" : "s"}`}</span>
-            {ok === null ? <Pill tone="idle">Checking</Pill> : ok ? <Pill tone="ok"><Check size={10} /> Ready</Pill> : <Pill tone="needs-po"><TriangleAlert size={10} /> Not signed in</Pill>}
+            <span className="text-ink-2">{plural(bots, "{0} bot", "{0} bots")}</span>
+            {ok === null ? <Pill tone="idle">{t("Checking")}</Pill> : ok ? <Pill tone="ok"><Check size={10} />{" "}{t("Ready")}</Pill> : <Pill tone="needs-po"><TriangleAlert size={10} />{" "}{t("Not signed in")}</Pill>}
           </span>
         );
       })}
       <span className="flex-1" />
       {onSetup && (
         <button className={button} onClick={onSetup}>
-          <SquareTerminal size={13} className="text-ink-2" /> Runtimes and sign-in
+          <SquareTerminal size={13} className="text-ink-2" />{" "}{t("Runtimes and sign-in")}
         </button>
       )}
     </section>
@@ -75,23 +76,23 @@ function BotRow({ def, usable, onSaved, onOpenBot, onError }: RowProps) {
           <span className="text-[13px] font-semibold text-ink">{name}</span>
           <span className="truncate text-[11.5px] text-ink-2">{def.description}</span>
         </div>
-        {usable === false && <Pill tone="needs-po">{`${NAMES[draft.runtime]} is not signed in`}</Pill>}
+        {usable === false && <Pill tone="needs-po">{t("{0} is not signed in", NAMES[draft.runtime])}</Pill>}
         <span className="font-mono text-[10.5px] text-ink-3">{def.customized ? def.path : "built-in default"}</span>
         {onOpenBot && (
           <button className={button} onClick={() => onOpenBot(def.role)}>
-            <Pencil size={12} className="text-ink-2" /> Instructions
+            <Pencil size={12} className="text-ink-2" />{" "}{t("Instructions")}
           </button>
         )}
       </div>
       <div className="flex items-center gap-2.5 pl-10">
-        <Segmented label={`Runtime of ${name}`} value={draft.runtime} onChange={(runtime) => set({ runtime })} options={RUNTIMES} />
-        <input aria-label={`Model of ${name}`} value={draft.model ?? ""} onChange={(e) => set({ model: e.target.value.trim() || null })} placeholder="Runtime default model" className={`${field} w-[200px]`} />
-        <input aria-label={`Tools of ${name}`} value={draft.tools.join(", ")} onChange={(e) => set({ tools: e.target.value.split(",").map((t) => t.trim()).filter(Boolean) })} placeholder="Runtime default tools" className={`${field} flex-1`} />
+        <Segmented label={t("Runtime of {0}", name)} value={draft.runtime} onChange={(runtime) => set({ runtime })} options={RUNTIMES} />
+        <input aria-label={t("Model of {0}", name)} value={draft.model ?? ""} onChange={(e) => set({ model: e.target.value.trim() || null })} placeholder={t("Runtime default model")} className={`${field} w-[200px]`} />
+        <input aria-label={t("Tools of {0}", name)} value={draft.tools.join(", ")} onChange={(e) => set({ tools: e.target.value.split(",").map((t) => t.trim()).filter(Boolean) })} placeholder={t("Runtime default tools")} className={`${field} flex-1`} />
         <button className={button} disabled={!dirty} onClick={() => setDraft(def)}>
-          Discard
+          {t("Discard")}
         </button>
         <button className={primary} disabled={!dirty} onClick={() => api.saveBot(draft).then(onSaved, (e: unknown) => onError(String(e)))}>
-          Save
+          {t("Save")}
         </button>
       </div>
     </li>
@@ -111,25 +112,25 @@ export function TeamScreen({ onOpenBot, onSetup }: { onOpenBot?: (role: Role) =>
   const saved = (d: BotDef) => setTeam((t) => t?.map((x) => (x.role === d.role ? d : x)) ?? null);
   return (
     <main className="flex min-w-0 flex-1 flex-col">
-      <Toolbar title="Team settings" breadcrumb=".conclave/team" />
+      <Toolbar title={t("Team settings")} breadcrumb=".conclave/team" />
       {error && <p role="alert" className="bg-bad-soft px-6 py-1.5 text-xs text-bad">{error}</p>}
       <Runtimes checks={checks} team={team ?? []} onSetup={onSetup} />
       <div className="min-h-0 flex-1 overflow-y-auto">
         <div className="flex items-center gap-3 border-b border-line px-6 py-3">
           <Avatar role="po" size={28} />
           <div className="flex flex-1 flex-col gap-px">
-            <span className="text-[13px] font-semibold text-ink">You</span>
-            <span className="text-[11.5px] text-ink-2">Product Owner. The only one who accepts ADRs and specs and approves reviewed work.</span>
+            <span className="text-[13px] font-semibold text-ink">{t("You")}</span>
+            <span className="text-[11.5px] text-ink-2">{t("Product Owner. The only one who accepts ADRs and specs and approves reviewed work.")}</span>
           </div>
-          <Pill tone="idle">Human</Pill>
+          <Pill tone="idle">{t("Human")}</Pill>
         </div>
-        <ul aria-label="Bots">
+        <ul aria-label={t("Bots")}>
           {team?.map((d) => (
             <BotRow key={d.role} def={d} usable={ready(checks, d.runtime)} onSaved={saved} onOpenBot={onOpenBot} onError={setError} />
           ))}
         </ul>
         <p className="px-6 py-4 text-[11.5px] text-ink-3">
-          Saving writes the bot's file under <code className="font-mono">.conclave/team/</code>, so the team's setup is versioned with the repo. No bot can run <code className="font-mono">conclave accept</code>.
+          {t("Saving writes the bot's file under")}{" "}<code className="font-mono">.conclave/team/</code>{t(", so the team's setup is versioned with the repo. No bot can run")}{" "}<code className="font-mono">conclave accept</code>.
         </p>
       </div>
     </main>

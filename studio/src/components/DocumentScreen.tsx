@@ -8,12 +8,13 @@ import { AskBot, authorOf } from "./AskBot";
 import { DecisionBar, ImpactPanel, VerifyPanel } from "./Decide";
 import { Toolbar } from "./Toolbar";
 import { Pill, Segmented } from "./ui";
+import { plural, t } from "../lib/i18n";
 
 type Mode = "rendered" | "source" | "diff";
 
 function Steps({ doc }: { doc: DocumentView }) {
   return (
-    <ol aria-label="Status" className="flex items-center gap-1.5 text-[11px]">
+    <ol aria-label={t("Status")} className="flex items-center gap-1.5 text-[11px]">
       {doc.steps.map((s, i) => (
         <li key={s} className="flex items-center gap-1.5 capitalize">
           {i > 0 && <ChevronRight size={11} className="text-ink-3" />}
@@ -33,8 +34,8 @@ function Outline({ body }: { body: string }) {
   const headings = [...body.matchAll(/^## +(.+)$/gm)].map((m) => m[1].trim());
   if (headings.length === 0) return null;
   return (
-    <nav aria-label="On this page" className="flex flex-col gap-2">
-      <h3 className="text-[11px] font-semibold text-ink-3">On this page</h3>
+    <nav aria-label={t("On this page")} className="flex flex-col gap-2">
+      <h3 className="text-[11px] font-semibold text-ink-3">{t("On this page")}</h3>
       {headings.map((h) => (
         <button key={h} onClick={() => document.getElementById(slug(h))?.scrollIntoView({ block: "start" })} className="truncate text-left text-xs text-ink-2 hover:text-ink">
           {h}
@@ -45,7 +46,7 @@ function Outline({ body }: { body: string }) {
 }
 
 function Diff({ text }: { text: string }) {
-  if (!text.trim()) return <p className="text-xs text-ink-3">No changes since that version.</p>;
+  if (!text.trim()) return <p className="text-xs text-ink-3">{t("No changes since that version.")}</p>;
   return (
     <pre className="overflow-x-auto rounded-xl bg-subtle p-3 font-mono text-[11.5px] leading-5">
       {text.split("\n").map((l, i) => (
@@ -59,7 +60,7 @@ function Diff({ text }: { text: string }) {
 
 function Body({ doc, mode, diff }: { doc: DocumentView; mode: Mode; diff: string | null }) {
   if (mode === "source") return <pre className="font-mono text-[12px] leading-5 whitespace-pre-wrap text-ink">{doc.source}</pre>;
-  if (mode === "diff") return diff === null ? <p className="text-xs text-ink-3">Loading diff…</p> : <Diff text={diff} />;
+  if (mode === "diff") return diff === null ? <p className="text-xs text-ink-3">{t("Loading diff…")}</p> : <Diff text={diff} />;
   // react-markdown renders no raw HTML, so a document can't inject script into the webview.
   return (
     <div className="prose-doc">
@@ -88,20 +89,20 @@ export function DocumentScreen({ id, bots = {} }: { id: string; bots?: Bots }) {
   if (error) return <p role="alert" className="p-6 text-xs text-bad">{error}</p>;
   if (!doc) return null;
   const acceptable = ACCEPTABLE_FROM[doc.kind] === doc.status;
-  const blockedBy = doc.errors[0] ?? (doc.grey_zones > 0 ? `${doc.grey_zones} grey zone(s) left: answer them in the Decision inbox first.` : null);
-  const modes: [Mode, string][] = [["rendered", "Rendered"], ["source", "Source"]];
-  if (base) modes.push(["diff", `Diff vs ${base.commit}`]);
+  const blockedBy = doc.errors[0] ?? (doc.grey_zones > 0 ? t("{0} grey zone(s) left: answer them in the Decision inbox first.", doc.grey_zones) : null);
+  const modes: [Mode, string][] = [["rendered", t("Rendered")], ["source", t("Source")]];
+  if (base) modes.push(["diff", t("Diff vs {0}", base.commit)]);
   return (
     <main className="flex min-w-0 flex-1 flex-col">
       <Toolbar title={doc.id} breadcrumb={doc.path}>
-        <Segmented label="View" value={mode} onChange={setMode} options={modes} />
+        <Segmented label={t("View")} value={mode} onChange={setMode} options={modes} />
       </Toolbar>
       <div className="flex h-11 shrink-0 items-center gap-3.5 border-b border-line px-6 text-xs">
         <Steps doc={doc} />
         {doc.version && <span className="font-mono text-[11px] font-semibold">v{doc.version}</span>}
-        {base && <span className="text-ink-3">Last commit {base.date}</span>}
+        {base && <span className="text-ink-3">{t("Last commit")}{" "}{base.date}</span>}
         <span className="flex-1" />
-        {doc.grey_zones > 0 && <Pill tone="needs-po">{`${doc.grey_zones} grey zone${doc.grey_zones === 1 ? "" : "s"}`}</Pill>}
+        {doc.grey_zones > 0 && <Pill tone="needs-po">{plural(doc.grey_zones, "{0} grey zone", "{0} grey zones")}</Pill>}
       </div>
       <div className="flex min-h-0 flex-1">
         <div className="flex min-w-0 flex-1 gap-8 overflow-y-auto px-6 py-[22px]">

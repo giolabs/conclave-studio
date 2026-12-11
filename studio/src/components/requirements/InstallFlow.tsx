@@ -3,6 +3,7 @@ import type { RequirementsApi } from "../../lib/requirements";
 import type { InstallMethod, InstallPlan, Requirement } from "../../lib/types";
 import { InstallSheet } from "./InstallSheet";
 import { ProgressSheet, type RunState } from "./ProgressSheet";
+import { t } from "../../lib/i18n";
 
 interface Run {
   method: InstallMethod;
@@ -32,7 +33,7 @@ function useRun(api: RequirementsApi, tool: string, recheck: () => Promise<Requi
     try {
       rows = await recheck();
     } catch (e) {
-      addLine(`Could not check again: ${String(e)}`);
+      addLine(t("Could not check again: {0}", String(e)));
     }
     patch({ state: "done", row: rows.find((r) => r.id === tool) });
   };
@@ -54,7 +55,7 @@ interface InstallFlowProps {
 /** Install or update one tool: choose the method, watch it run, see whether it worked. */
 export function InstallFlow({ api, tool, recheck, onClose }: InstallFlowProps) {
   const [plan, setPlan] = useState<InstallPlan | null>(null);
-  const [logPath, setLogPath] = useState("the install log");
+  const [logPath, setLogPath] = useState(t("the install log"));
   const [error, setError] = useState<string | null>(null);
   const fail = (e: unknown) => setError(String(e));
   const { run, start, stop } = useRun(api, tool, recheck);

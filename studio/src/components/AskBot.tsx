@@ -9,8 +9,9 @@ import { ROLES } from "../lib/format";
 import { BotText } from "./ui";
 import type { DocumentView, Role } from "../lib/types";
 import { Avatar } from "./Avatar";
+import { t } from "../lib/i18n";
 
-const SUGGESTIONS = ["Explain the rules", "Alternatives considered"];
+const SUGGESTIONS = [t("Explain the rules"), t("Alternatives considered")];
 
 /** Ideas come from the PM bot; ADRs, specs and sprints from the Tech Lead bot. */
 export function authorOf(doc: DocumentView): Role {
@@ -18,6 +19,7 @@ export function authorOf(doc: DocumentView): Role {
 }
 
 export function questionPrompt(doc: DocumentView, question: string): string {
+  // The prompt goes to the bot, so it stays in English whatever the app's language.
   return `Answer the Product Owner's question about ${doc.id} (${doc.path}). Reply in a few sentences and do not edit any file.\n\nQuestion: ${question}`;
 }
 
@@ -46,24 +48,24 @@ export function AskBot({ doc, live }: { doc: DocumentView; live: BotLive | undef
   const answer = asked.length > 0 ? live?.streaming || live?.lastText : null;
   if (panel.collapsed) {
     return (
-      <Rail panel={panel} side="right" label="chat">
+      <Rail panel={panel} side="right" label={t("Show chat")}>
         <PanelRight size={15} />
       </Rail>
     );
   }
   return (
-    <aside aria-label={`Ask ${name}`} style={{ width: panel.width }} className="relative flex shrink-0 flex-col border-l border-line">
-      <Resizer panel={panel} edge="left" label="Resize chat" />
+    <aside aria-label={t("Ask {0}", name)} style={{ width: panel.width }} className="relative flex shrink-0 flex-col border-l border-line">
+      <Resizer panel={panel} edge="left" label={t("Resize chat")} />
       <header className="flex h-11 shrink-0 items-center gap-[9px] border-b border-line px-4">
         <Avatar role={role} size={22} status={live?.status ?? "idle"} />
         <div className="flex min-w-0 flex-1 flex-col gap-px">
           <span className="text-xs font-semibold text-ink">{name}</span>
-          <span className="text-[10.5px] text-ink-3">Author</span>
+          <span className="text-[10.5px] text-ink-3">{t("Author")}</span>
         </div>
-        <HidePanel onClick={panel.toggle} label="Hide chat" />
+        <HidePanel onClick={panel.toggle} label={t("Hide chat")} />
       </header>
       <div className="flex min-h-0 flex-1 flex-col gap-3.5 overflow-y-auto p-4">
-        {asked.length === 0 && <p className="text-xs leading-[1.45] text-ink-3">{`Ask ${name} why it wrote ${doc.id} this way. It answers here and changes nothing.`}</p>}
+        {asked.length === 0 && <p className="text-xs leading-[1.45] text-ink-3">{t("Ask {0} why it wrote {1} this way. It answers here and changes nothing.", name, doc.id)}</p>}
         {asked.map((q, i) => (
           <p key={i} className="max-w-[85%] self-end rounded-[14px] bg-accent-soft px-2.5 py-[7px] text-[12.5px] leading-[1.45] text-ink">
             {q}
@@ -86,7 +88,7 @@ export function AskBot({ doc, live }: { doc: DocumentView; live: BotLive | undef
           ))}
         </div>
         <label className="flex h-[34px] items-center gap-2 rounded-[10px] border border-line bg-surface px-2.5 text-ink-3 focus-within:border-accent">
-          <input aria-label={`Ask ${name} about ${doc.id}`} disabled={busy} value={text} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => e.key === "Enter" && send(text)} placeholder={busy ? `${name} is working…` : `Ask ${name} about this ${doc.kind === "adr" ? "ADR" : doc.kind}`} className="min-w-0 flex-1 bg-transparent text-[12.5px] text-ink outline-none placeholder:text-ink-3" />
+          <input aria-label={t("Ask {0} about {1}", name, doc.id)} disabled={busy} value={text} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => e.key === "Enter" && send(text)} placeholder={busy ? t("{0} is working…", name) : t("Ask {0} about this document", name)} className="min-w-0 flex-1 bg-transparent text-[12.5px] text-ink outline-none placeholder:text-ink-3" />
           <CornerDownLeft size={13} />
         </label>
       </div>

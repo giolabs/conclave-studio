@@ -1,13 +1,14 @@
 import { Plus, Search } from "lucide-react";
 import type { ReactNode } from "react";
 import { primary } from "./ui";
+import { t } from "../lib/i18n";
 
 /** Opens the search palette (also on ⌘K). */
 export function SearchField() {
   return (
     <button onClick={() => window.dispatchEvent(new Event("conclave:search"))} className="flex h-7 w-[200px] shrink-0 items-center gap-1.5 rounded-[9px] bg-hover px-2 text-left text-[12.5px] text-ink-3 hover:text-ink-2">
       <Search size={13} />
-      <span className="flex-1">Search</span>
+      <span className="flex-1">{t("Search")}</span>
       <span className="font-mono text-[10.5px]">⌘K</span>
     </button>
   );
@@ -15,9 +16,9 @@ export function SearchField() {
 
 export function NewIdea({ onClick }: { onClick: () => void }) {
   return (
-    <button onClick={onClick} className={primary} title="Tell the PM bot your idea">
+    <button onClick={onClick} className={primary} title={t("Tell the PM bot your idea")}>
       <Plus size={13} />
-      New idea
+      {t("New idea")}
     </button>
   );
 }

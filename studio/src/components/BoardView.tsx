@@ -8,6 +8,7 @@ import { Avatar } from "./Avatar";
 import type { Bots } from "../lib/bots";
 import type { BotStatus, DocRow } from "../lib/types";
 import { Pill } from "./ui";
+import { plural, t } from "../lib/i18n";
 
 
 /** Who works on the card now: the holder, or the implementer once a task is assigned. */
@@ -16,8 +17,8 @@ function owner(card: BoardCard) {
 }
 
 function cardStatus(card: BoardCard): string {
-  if (card.stage === "done") return card.status === "accepted" ? "Accepted" : "Done";
-  if (card.grey_zones > 0) return `${card.grey_zones} grey zone${card.grey_zones === 1 ? "" : "s"}`;
+  if (card.stage === "done") return card.status === "accepted" ? t("Accepted") : t("Done");
+  if (card.grey_zones > 0) return plural(card.grey_zones, "{0} grey zone", "{0} grey zones");
   return card.status ?? ROLES[card.holder].name;
 }
 
@@ -59,7 +60,7 @@ export function Card({ card, onOpen, reduced = false, live = "idle" }: CardProps
       <h3 className="text-xs leading-[1.3] font-medium text-ink">{card.title}</h3>
       <div className="flex items-center gap-1.5">
         <Avatar role={owner(card)} size={16} />
-        {card.needs_you ? <Pill tone="needs-po">Needs you</Pill> : <span className="text-[10.5px] text-ink-2 first-letter:uppercase">{cardStatus(card)}</span>}
+        {card.needs_you ? <Pill tone="needs-po">{t("Needs you")}</Pill> : <span className="text-[10.5px] text-ink-2 first-letter:uppercase">{cardStatus(card)}</span>}
       </div>
     </article>
   );
@@ -91,7 +92,7 @@ export function sprintDay(sprint: DocRow, now: number): string | null {
   if (Number.isNaN(start) || Number.isNaN(end) || end < start) return null;
   const total = Math.round((end - start) / DAY_MS) + 1;
   const day = Math.min(total, Math.max(1, Math.floor((now - start) / DAY_MS) + 1));
-  return `Day ${day} of ${total}`;
+  return t("Day {0} of {1}", day, total);
 }
 
 interface SummaryProps {
@@ -112,15 +113,15 @@ export function Summary({ cards, bots = {}, sprint, now = Date.now() }: SummaryP
     <div className="flex h-11 shrink-0 items-center gap-2.5 overflow-hidden px-6 text-xs whitespace-nowrap">
       {sprint && <span className="min-w-0 truncate font-semibold text-ink">{sprint.title}</span>}
       {sprint && sprintDay(sprint, now) && <span className="text-ink-2">{sprintDay(sprint, now)}</span>}
-      <span className={sprint ? "text-ink-2" : "font-semibold text-ink"}>{cards.length} cards</span>
-      <span className="text-ink-2">{done} done</span>
-      <span role="progressbar" aria-label="Done" aria-valuenow={share} aria-valuemin={0} aria-valuemax={100} className="h-1 w-[120px] shrink-0 overflow-hidden rounded-full bg-hover">
+      <span className={sprint ? "text-ink-2" : "font-semibold text-ink"}>{plural(cards.length, "{0} card", "{0} cards")}</span>
+      <span className="text-ink-2">{t("{0} done", done)}</span>
+      <span role="progressbar" aria-label={t("Done")} aria-valuenow={share} aria-valuemin={0} aria-valuemax={100} className="h-1 w-[120px] shrink-0 overflow-hidden rounded-full bg-hover">
         <span className="block h-full rounded-full bg-accent" style={{ width: `${share}%` }} />
       </span>
       <span className="flex-1" />
-      {needYou > 0 && <Pill tone="needs-po">{`${needYou} need${needYou === 1 ? "s" : ""} you`}</Pill>}
+      {needYou > 0 && <Pill tone="needs-po">{plural(needYou, "{0} needs you", "{0} need you")}</Pill>}
       {blocked > 0 && <Pill tone="bad">{`${blocked} blocked`}</Pill>}
-      {inProgress > 0 && <Pill tone="busy">{`${inProgress} in progress`}</Pill>}
+      {inProgress > 0 && <Pill tone="busy">{t("{0} in progress", inProgress)}</Pill>}
     </div>
   );
 }
@@ -130,14 +131,14 @@ function ListView({ cards, onOpen }: { cards: BoardCard[]; onOpen?: (id: string)
   const th = "h-[34px] font-semibold";
   return (
     <div className="min-h-0 flex-1 overflow-y-auto border-t border-line">
-      <table aria-label="Cards" className="w-full table-fixed text-left text-xs">
+      <table aria-label={t("Cards")} className="w-full table-fixed text-left text-xs">
         <thead className="sticky top-0 border-b border-line bg-toolbar text-[11px] text-ink-3 backdrop-blur">
           <tr>
             <th className={`${th} w-[150px] pl-6`}>ID</th>
-            <th className={th}>Title</th>
-            <th className={`${th} w-[90px]`}>Stage</th>
-            <th className={`${th} w-[160px]`}>Owner</th>
-            <th className={`${th} w-[140px] pr-6`}>Status</th>
+            <th className={th}>{t("Title")}</th>
+            <th className={`${th} w-[90px]`}>{t("Stage")}</th>
+            <th className={`${th} w-[160px]`}>{t("Owner")}</th>
+            <th className={`${th} w-[140px] pr-6`}>{t("Status")}</th>
           </tr>
         </thead>
         <tbody>
@@ -153,7 +154,7 @@ function ListView({ cards, onOpen }: { cards: BoardCard[]; onOpen?: (id: string)
                     <Avatar role={owner(c)} size={16} /> {ROLES[owner(c)].name}
                   </span>
                 </td>
-                <td className="pr-6">{c.needs_you ? <Pill tone="needs-po">Needs you</Pill> : <span className="inline-block text-ink-2 first-letter:uppercase">{cardStatus(c)}</span>}</td>
+                <td className="pr-6">{c.needs_you ? <Pill tone="needs-po">{t("Needs you")}</Pill> : <span className="inline-block text-ink-2 first-letter:uppercase">{cardStatus(c)}</span>}</td>
               </tr>
             );
           })}

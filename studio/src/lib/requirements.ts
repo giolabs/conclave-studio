@@ -1,5 +1,6 @@
 // What the requirements screen needs from the backend. Tests and a plain browser pass a sample.
 import * as backend from "./backend";
+import { t } from "./i18n";
 import type { InstallPlan, RepairChange, Requirement } from "./types";
 
 export interface RequirementsApi {
@@ -25,6 +26,20 @@ export const tauriRequirements: RequirementsApi = {
   changes: backend.repairChanges,
   apply: backend.repairApply,
 };
+
+/** The same API with the text the backend wrote (in English) shown in the app's language. */
+export function localized(api: RequirementsApi): RequirementsApi {
+  return {
+    ...api,
+    check: async () => (await api.check()).map((row) => ({ ...row, name: t(row.name), detail: t(row.detail), pill: t(row.pill) })),
+    plan: async (tool) => {
+      const plan = await api.plan(tool);
+      const methods = plan.methods.map((m) => ({ ...m, title: t(m.title), note: t(m.note), run_label: t(m.run_label) }));
+      return { ...plan, title: t(plan.title), summary: t(plan.summary), methods };
+    },
+    changes: async () => (await api.changes()).map((change) => ({ ...change, title: t(change.title) })),
+  };
+}
 
 /** Rows that keep bots from working: optional ones and ready ones do not count. */
 export function needsAttention(row: Requirement): boolean {

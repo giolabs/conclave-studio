@@ -7,6 +7,8 @@ import { useTheme } from "../lib/theme";
 import type { BotStatus, Project, Role, Runtime, RuntimeCheck } from "../lib/types";
 import { Avatar } from "./Avatar";
 import { ContextMeter, PlanMeter } from "./ui";
+import { t } from "../lib/i18n";
+import { LangToggle } from "./LangToggle";
 
 export type Screen = "board" | "inbox" | "flow" | "documents" | "sprints" | "team" | "requirements";
 
@@ -16,7 +18,7 @@ function NavItem({ icon, label, active, badge, onClick }: { icon: ReactNode; lab
       onClick={onClick}
       disabled={!onClick}
       aria-current={active ? "page" : undefined}
-      title={onClick ? undefined : "Coming in a later version"}
+      title={onClick ? undefined : t("Coming in a later version")}
       className={`flex h-7 items-center gap-[7px] rounded-[9px] pr-2 pl-[25px] text-left text-[12.5px] text-ink disabled:opacity-60 ${active ? "bg-accent-soft font-semibold" : "hover:bg-hover"}`}
     >
       <span className={active ? "text-accent" : "text-ink-2"}>{icon}</span>
@@ -36,7 +38,7 @@ function statusColor(status: BotStatus): string {
 /** Switches between light and dark. The icon shows the theme you would switch to. */
 function ThemeToggle() {
   const [theme, toggle] = useTheme();
-  const label = theme === "dark" ? "Switch to light theme" : "Switch to dark theme";
+  const label = theme === "dark" ? t("Switch to light theme") : t("Switch to dark theme");
   return (
     <button onClick={toggle} aria-label={label} title={label} className="rounded p-0.5 text-ink-3 hover:bg-hover hover:text-ink">
       {theme === "dark" ? <Sun size={13} /> : <Moon size={13} />}
@@ -44,14 +46,14 @@ function ThemeToggle() {
   );
 }
 
-const RUNTIME_NAMES: [Runtime, string][] = [["claude", "Claude Code"], ["codex", "Codex"]];
+const RUNTIME_NAMES: [Runtime, string][] = [["claude", t("Claude Code")], ["codex", t("Codex")]];
 
 /** One gauge per installed runtime: the fullest context window among the bots that run on it. */
 /** What a gauge says before any bot ran on the runtime: the meter fills from bot runs, not from the account. */
 function beforeFirstRun(check: RuntimeCheck | undefined): string {
-  if (!check) return "No run yet";
-  if (!check.installed) return "Not installed";
-  return check.logged_in ? "Signed in · no run yet" : "Not signed in";
+  if (!check) return t("No run yet");
+  if (!check.installed) return t("Not installed");
+  return check.logged_in ? t("Signed in · no run yet") : t("Not signed in");
 }
 
 /** Shown first, in this order; other windows follow by name. */
@@ -68,7 +70,7 @@ function RuntimeMeters({ runtimes, bots, accounts, now }: { runtimes: Partial<Re
   const plan = (runtime: Runtime): Plan => Object.assign({}, ...on(runtime).map((b) => b?.plan ?? {}));
   const rank = (w: string) => (WINDOW_ORDER.includes(w) ? WINDOW_ORDER.indexOf(w) : WINDOW_ORDER.length);
   return (
-    <section aria-label="Usage" className="flex flex-col gap-3 border-t border-line px-4 py-3">
+    <section aria-label={t("Usage")} className="flex flex-col gap-3 border-t border-line px-4 py-3">
       {RUNTIME_NAMES.map(([runtime, name]) => {
         const limits = plan(runtime);
         const windows = Object.keys(limits).sort((a, b) => rank(a) - rank(b) || a.localeCompare(b));
@@ -90,13 +92,13 @@ type ProjectActions = Pick<SidebarProps, "onSwitch" | "onAdd" | "onForget">;
 /** The other repositories, collapsed, and the way to add one. Studio shows one repo at a time. */
 function OtherProjects({ projects, onSwitch, onAdd, onForget }: { projects: Project[] } & ProjectActions) {
   return (
-    <ul className="flex flex-col gap-px px-2 pt-px" aria-label="Other repositories">
+    <ul className="flex flex-col gap-px px-2 pt-px" aria-label={t("Other repositories")}>
       {projects.map((p) => (
         <li key={p.path} className="group flex h-7 items-center rounded-[9px] hover:bg-hover">
           <button
             onClick={() => onSwitch?.(p.path)}
             disabled={!p.exists}
-            title={p.exists ? p.path : `${p.path} (folder not found)`}
+            title={p.exists ? p.path : t("{0} (folder not found)", p.path)}
             className="flex h-full min-w-0 flex-1 items-center gap-1.5 px-2 text-left disabled:opacity-50"
           >
             <ChevronRight size={11} className="shrink-0 text-ink-3" />
@@ -104,7 +106,7 @@ function OtherProjects({ projects, onSwitch, onAdd, onForget }: { projects: Proj
             <span className="truncate font-mono text-xs text-ink-2">{p.name}</span>
           </button>
           {onForget && (
-            <button onClick={() => onForget(p.path)} aria-label={`Remove ${p.name} from the list`} title="Remove from the list" className="mr-1 rounded p-0.5 text-ink-3 opacity-0 hover:text-ink focus:opacity-100 group-hover:opacity-100">
+            <button onClick={() => onForget(p.path)} aria-label={t("Remove {0} from the list", p.name)} title={t("Remove from the list")} className="mr-1 rounded p-0.5 text-ink-3 opacity-0 hover:text-ink focus:opacity-100 group-hover:opacity-100">
               <X size={11} />
             </button>
           )}
@@ -114,7 +116,7 @@ function OtherProjects({ projects, onSwitch, onAdd, onForget }: { projects: Proj
         <li>
           <button onClick={onAdd} className="flex h-7 w-full items-center gap-1.5 rounded-[9px] px-2 text-left text-xs text-ink-2 hover:bg-hover hover:text-ink">
             <Plus size={11} className="text-ink-3" />
-            Add repository…
+            {t("Add repository…")}
           </button>
         </li>
       )}
@@ -159,48 +161,48 @@ export function Sidebar({ repo, path, projects = [], onSwitch, onAdd, onForget, 
   const panel = usePanel("sidebar", 240, 200, 420);
   if (panel.collapsed) {
     return (
-      <Rail panel={panel} side="left" label="sidebar">
+      <Rail panel={panel} side="left" label={t("Show sidebar")}>
         <PanelLeft size={15} />
       </Rail>
     );
   }
   return (
     <aside style={{ width: panel.width }} className="relative flex shrink-0 flex-col border-r border-line bg-sidebar" data-tauri-drag-region>
-      <Resizer panel={panel} edge="right" label="Resize sidebar" />
+      <Resizer panel={panel} edge="right" label={t("Resize sidebar")} />
       <div className="flex h-[52px] items-center justify-end px-[18px] text-ink-3" data-tauri-drag-region>
-        <button onClick={panel.toggle} aria-label="Hide sidebar" title="Hide sidebar" className="rounded-md p-1 hover:bg-hover hover:text-ink">
+        <button onClick={panel.toggle} aria-label={t("Hide sidebar")} title={t("Hide sidebar")} className="rounded-md p-1 hover:bg-hover hover:text-ink">
           <PanelLeft size={15} />
         </button>
       </div>
-      <div className="px-4 pt-3.5 pb-1.5 text-[11px] font-semibold text-ink-3">Projects</div>
+      <div className="px-4 pt-3.5 pb-1.5 text-[11px] font-semibold text-ink-3">{t("Projects")}</div>
       <nav className="flex flex-col gap-px px-2">
         <div className="flex h-7 items-center gap-1.5 px-2">
           <ChevronDown size={11} className="text-ink-3" />
           <FolderGit2 size={14} className="text-ink-2" />
           <span className="font-mono text-xs font-semibold">{repo}</span>
         </div>
-        <NavItem icon={<Kanban size={14} />} label="Team board" active={screen === "board"} onClick={() => onNavigate("board")} />
-        <NavItem icon={<Workflow size={14} />} label="Handoff flow" active={screen === "flow"} onClick={() => onNavigate("flow")} />
-        <NavItem icon={<Inbox size={14} />} label="Decision inbox" badge={inbox} active={screen === "inbox"} onClick={() => onNavigate("inbox")} />
-        <NavItem icon={<FileText size={14} />} label="Documents" active={screen === "documents"} onClick={() => onNavigate("documents")} />
-        <NavItem icon={<Timer size={14} />} label="Sprints" active={screen === "sprints"} onClick={() => onNavigate("sprints")} />
-        <NavItem icon={<Users size={14} />} label="Team settings" active={screen === "team"} onClick={() => onNavigate("team")} />
-        <NavItem icon={<Wrench size={14} />} label="Requirements" badge={attention} active={screen === "requirements"} onClick={() => onNavigate("requirements")} />
+        <NavItem icon={<Kanban size={14} />} label={t("Team board")} active={screen === "board"} onClick={() => onNavigate("board")} />
+        <NavItem icon={<Workflow size={14} />} label={t("Handoff flow")} active={screen === "flow"} onClick={() => onNavigate("flow")} />
+        <NavItem icon={<Inbox size={14} />} label={t("Decision inbox")} badge={inbox} active={screen === "inbox"} onClick={() => onNavigate("inbox")} />
+        <NavItem icon={<FileText size={14} />} label={t("Documents")} active={screen === "documents"} onClick={() => onNavigate("documents")} />
+        <NavItem icon={<Timer size={14} />} label={t("Sprints")} active={screen === "sprints"} onClick={() => onNavigate("sprints")} />
+        <NavItem icon={<Users size={14} />} label={t("Team settings")} active={screen === "team"} onClick={() => onNavigate("team")} />
+        <NavItem icon={<Wrench size={14} />} label={t("Requirements")} badge={attention} active={screen === "requirements"} onClick={() => onNavigate("requirements")} />
       </nav>
       <OtherProjects projects={projects.filter((p) => p.path !== path)} onSwitch={onSwitch} onAdd={onAdd} onForget={onForget} />
       <div className="flex items-center px-4 pt-[22px] pb-1.5 text-[11px] font-semibold text-ink-3">
-        <span className="flex-1">Team</span>
+        <span className="flex-1">{t("Team")}</span>
         {onPauseAll && active + paused > 0 && (
           <button onClick={() => onPauseAll(active > 0)} className="flex items-center gap-1 rounded px-1 font-medium text-ink-2 hover:bg-hover hover:text-ink">
-            {active > 0 ? <Pause size={10} /> : <Play size={10} />} {active > 0 ? "Pause all" : "Resume all"}
+            {active > 0 ? <Pause size={10} /> : <Play size={10} />} {active > 0 ? t("Pause all") : t("Resume all")}
           </button>
         )}
       </div>
-      <ul className="flex flex-col gap-px px-2" aria-label="Team">
+      <ul className="flex flex-col gap-px px-2" aria-label={t("Team")}>
         {TEAM.map((role) => {
           const live = bots[role];
           const status = live?.status ?? "idle";
-          const label = role === "po" ? "Human" : statusLabel(live);
+          const label = role === "po" ? t("Human") : statusLabel(live);
           return (
             <li key={role}>
               <button
@@ -223,9 +225,10 @@ export function Sidebar({ repo, path, projects = [], onSwitch, onAdd, onForget, 
       <div className="flex items-center gap-1.5 border-t border-line px-4 py-2.5 text-[11px]">
         <GitBranch size={12} className="text-ink-3" />
         <span className="min-w-0 flex-1 truncate font-mono text-ink-2" title={path}>{path}</span>
+        <LangToggle />
         <ThemeToggle />
         {onSetup && (
-          <button onClick={onSetup} aria-label="Runtimes and sign-in" title="Runtimes and sign-in" className="rounded p-0.5 text-ink-3 hover:bg-hover hover:text-ink">
+          <button onClick={onSetup} aria-label={t("Runtimes and sign-in")} title={t("Runtimes and sign-in")} className="rounded p-0.5 text-ink-3 hover:bg-hover hover:text-ink">
             <Settings2 size={13} />
           </button>
         )}

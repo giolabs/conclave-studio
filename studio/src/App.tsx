@@ -23,9 +23,10 @@ import { type Bots, reduce } from "./lib/bots";
 import { sampleApi } from "./lib/sampleApi";
 import { SAMPLE_BOARD, SAMPLE_NOW } from "./lib/sample";
 import { tauriOnboarding } from "./lib/onboarding";
-import { needsAttention, sampleRequirements, tauriRequirements } from "./lib/requirements";
+import { localized, needsAttention, sampleRequirements, tauriRequirements } from "./lib/requirements";
 import { SAMPLE_ONBOARDING, sampleOnboarding } from "./lib/sampleOnboarding";
 import type { DocRow, OnboardingState, Opened, Project, Role, Runtime, RuntimeCheck } from "./lib/types";
+import { t } from "./lib/i18n";
 
 const SAMPLE_PROJECTS: Project[] = [
   { path: "~/sample/checkout-api", name: "checkout-api", exists: true },
@@ -175,7 +176,7 @@ type View = { screen: Screen } | { document: string } | { bot: Role };
 
 const api = backend.inTauri() ? tauriApi : sampleApi();
 const onboardingApi = backend.inTauri() ? tauriOnboarding : sampleOnboarding();
-const requirementsApi = backend.inTauri() ? tauriRequirements : sampleRequirements();
+const requirementsApi = localized(backend.inTauri() ? tauriRequirements : sampleRequirements());
 
 export default function App() {
   const { opened, projects, error, opening, pick, switchTo, forget, init, adopt, clearError } = useRepo();
@@ -316,8 +317,8 @@ export default function App() {
           <FlowScreen activity={opened.board.activity} bots={bots} now={now} repo={repo} pending={inbox} onOpen={open} onInbox={() => setView({ screen: "inbox" })} onPauseAll={pauseAll} />
         ) : (
           <main className="flex min-w-0 flex-1 flex-col">
-            <Toolbar title="Team board" breadcrumb={sprint ? `${repo} / ${sprint.id}` : repo}>
-              <Segmented label="Layout" value={layout} onChange={setLayout} options={[["board", "Board"], ["list", "List"]]} />
+            <Toolbar title={t("Team board")} breadcrumb={sprint ? `${repo} / ${sprint.id}` : repo}>
+              <Segmented label={t("Layout")} value={layout} onChange={setLayout} options={[["board", t("Board")], ["list", t("List")]]} />
               <SearchField />
               <NewIdea onClick={() => document.getElementById("composer")?.focus()} />
             </Toolbar>

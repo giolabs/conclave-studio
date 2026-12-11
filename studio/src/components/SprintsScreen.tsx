@@ -6,6 +6,7 @@ import type { BoardCard, DocRow } from "../lib/types";
 import { statusTone } from "./DocumentsScreen";
 import { Toolbar } from "./Toolbar";
 import { Pill, button } from "./ui";
+import { plural, t } from "../lib/i18n";
 
 /** The tasks of one spec on the board ("SPEC-0002 · T1"), and how many are done. */
 function progress(spec: string, cards: BoardCard[]): { done: number; total: number } {
@@ -36,7 +37,7 @@ function SpecRow({ spec, docs, cards, onOpen }: { spec: string; docs: DocRow[]; 
           </Pill>
         )}
         <span className="w-[76px] shrink-0 text-right font-mono text-[11px] text-ink-2">{total ? `${done}/${total} tasks` : "no tasks"}</span>
-        <Bar done={done} total={total} label={`${spec} tasks done`} />
+        <Bar done={done} total={total} label={t("{0} tasks done", spec)} />
       </button>
     </li>
   );
@@ -54,17 +55,17 @@ function Sprint({ sprint, docs, cards, onOpen }: { sprint: DocRow; docs: DocRow[
         <Pill tone={statusTone("sprint", sprint.status)}>
           <span className="capitalize">{sprint.status}</span>
         </Pill>
-        {sprint.grey_zones > 0 && <Pill tone="needs-po">{`${sprint.grey_zones} grey zone${sprint.grey_zones === 1 ? "" : "s"}`}</Pill>}
+        {sprint.grey_zones > 0 && <Pill tone="needs-po">{plural(sprint.grey_zones, "{0} grey zone", "{0} grey zones")}</Pill>}
         <span className="flex-1" />
-        <span className="font-mono text-[11px] text-ink-2">{`${sprint.start ?? "no start"} → ${sprint.end ?? "no end"}`}</span>
+        <span className="font-mono text-[11px] text-ink-2">{`${sprint.start ?? t("no start")} → ${sprint.end ?? t("no end")}`}</span>
         <span className="font-mono text-[11px] text-ink-2">{`${done}/${total} tasks`}</span>
-        <Bar done={done} total={total} label={`${sprint.id} tasks done`} />
+        <Bar done={done} total={total} label={t("{0} tasks done", sprint.id)} />
         <button className={button} onClick={() => onOpen(sprint.id)}>
-          Open <ArrowUpRight size={12} />
+          {t("Open")}{" "}<ArrowUpRight size={12} />
         </button>
       </header>
       {sprint.specs.length === 0 ? (
-        <p className="border-t border-line px-3 py-2.5 text-xs text-ink-3">This sprint names no specs yet. List them under its Specs section.</p>
+        <p className="border-t border-line px-3 py-2.5 text-xs text-ink-3">{t("This sprint names no specs yet. List them under its Specs section.")}</p>
       ) : (
         <ul>
           {sprint.specs.map((s) => (
@@ -86,7 +87,7 @@ export function SprintsScreen({ cards, onOpen }: { cards: BoardCard[]; onOpen: (
   const sprints = docs?.filter((d) => d.kind === "sprint").reverse() ?? [];
   return (
     <main className="flex min-w-0 flex-1 flex-col">
-      <Toolbar title="Sprints" breadcrumb={`${sprints.length} sprint${sprints.length === 1 ? "" : "s"}`} />
+      <Toolbar title={t("Sprints")} breadcrumb={plural(sprints.length, "{0} sprint", "{0} sprints")} />
       {error && <p role="alert" className="bg-bad-soft px-6 py-1.5 text-xs text-bad">{error}</p>}
       <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-6 py-5">
         {sprints.map((s) => (
@@ -94,7 +95,7 @@ export function SprintsScreen({ cards, onOpen }: { cards: BoardCard[]; onOpen: (
         ))}
         {docs && sprints.length === 0 && (
           <p className="text-xs text-ink-3">
-            No sprints yet. Run <code className="font-mono">conclave new sprint "Sprint 1"</code> in the repo and list its specs.
+            {t("No sprints yet. Run")}{" "}<code className="font-mono">conclave new sprint "Sprint 1"</code>{" "}{t("in the repo and list its specs.")}
           </p>
         )}
       </div>
