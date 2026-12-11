@@ -60,4 +60,17 @@ describe("other repositories", () => {
     expect(others.getByText("checkout-api")).toBeInTheDocument();
     expect(others.queryByText("storefront-web")).toBeNull();
   });
+
+  it("switches between light and dark and remembers the choice", () => {
+    localStorage.clear();
+    delete document.documentElement.dataset.theme;
+    const { unmount } = render(<Sidebar repo="acme" path="/code/acme" inbox={0} bots={{}} screen="board" onNavigate={() => {}} />);
+    fireEvent.click(screen.getByRole("button", { name: "Switch to dark theme" }));
+    expect(document.documentElement.dataset.theme).toBe("dark");
+    fireEvent.click(screen.getByRole("button", { name: "Switch to light theme" }));
+    expect(document.documentElement.dataset.theme).toBe("light");
+    unmount();
+    fireEvent.click(render(<Sidebar repo="acme" path="/code/acme" inbox={0} bots={{}} screen="board" onNavigate={() => {}} />).getByRole("button", { name: "Switch to dark theme" }));
+    expect(localStorage.getItem("conclave-studio-theme")).toBe("dark");
+  });
 });

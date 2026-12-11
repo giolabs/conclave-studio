@@ -1,7 +1,8 @@
-import { ChevronDown, ChevronRight, FileText, FolderGit2, GitBranch, Inbox, Kanban, PanelLeft, Pause, Play, Plus, Settings2, Timer, Users, Workflow, X } from "lucide-react";
+import { ChevronDown, ChevronRight, FileText, FolderGit2, GitBranch, Inbox, Kanban, Moon, PanelLeft, Pause, Play, Plus, Settings2, Sun, Timer, Users, Workflow, X } from "lucide-react";
 import type { ReactNode } from "react";
 import { ROLES, TEAM } from "../lib/format";
 import { type Bots, statusLabel } from "../lib/bots";
+import { useTheme } from "../lib/theme";
 import type { BotStatus, Project, Role } from "../lib/types";
 import { Avatar } from "./Avatar";
 
@@ -28,6 +29,17 @@ function statusColor(status: BotStatus): string {
   if (status === "thinking" || status === "working") return "text-busy";
   if (status === "waiting_for_po") return "text-needs-po";
   return "text-ink-3";
+}
+
+/** Switches between light and dark. The icon shows the theme you would switch to. */
+function ThemeToggle() {
+  const [theme, toggle] = useTheme();
+  const label = theme === "dark" ? "Switch to light theme" : "Switch to dark theme";
+  return (
+    <button onClick={toggle} aria-label={label} title={label} className="rounded p-0.5 text-ink-3 hover:bg-hover hover:text-ink">
+      {theme === "dark" ? <Sun size={13} /> : <Moon size={13} />}
+    </button>
+  );
 }
 
 type ProjectActions = Pick<SidebarProps, "onSwitch" | "onAdd" | "onForget">;
@@ -147,6 +159,7 @@ export function Sidebar({ repo, path, projects = [], onSwitch, onAdd, onForget, 
       <div className="flex items-center gap-1.5 border-t border-line px-4 py-2.5 text-[11px]">
         <GitBranch size={12} className="text-ink-3" />
         <span className="min-w-0 flex-1 truncate font-mono text-ink-2" title={path}>{path}</span>
+        <ThemeToggle />
         {onSetup && (
           <button onClick={onSetup} aria-label="Runtimes and sign-in" title="Runtimes and sign-in" className="rounded p-0.5 text-ink-3 hover:bg-hover hover:text-ink">
             <Settings2 size={13} />
