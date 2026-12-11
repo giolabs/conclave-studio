@@ -21,10 +21,12 @@ pub enum Tool {
     Gh,
     /// The conclave plugin for Claude Code, enabled for the open repository.
     Plugin,
+    /// The `conclave` command in the PO's terminal: a link to Studio's own executable.
+    Conclave,
 }
 
 impl Tool {
-    pub const ALL: [Tool; 5] = [Tool::Claude, Tool::Codex, Tool::Git, Tool::Gh, Tool::Plugin];
+    pub const ALL: [Tool; 6] = [Tool::Claude, Tool::Codex, Tool::Git, Tool::Gh, Tool::Plugin, Tool::Conclave];
 
     pub fn id(self) -> &'static str {
         match self {
@@ -33,6 +35,7 @@ impl Tool {
             Tool::Git => "git",
             Tool::Gh => "gh",
             Tool::Plugin => "plugin",
+            Tool::Conclave => "conclave",
         }
     }
 
@@ -43,6 +46,7 @@ impl Tool {
             Tool::Git => "git",
             Tool::Gh => "GitHub CLI",
             Tool::Plugin => "the conclave plugin",
+            Tool::Conclave => "the conclave command",
         }
     }
 }
@@ -68,12 +72,29 @@ pub fn origin_of(real_path: &str) -> Origin {
 }
 
 /// What this Mac has that decides which methods are offered.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct Env {
     pub brew: bool,
     pub npm: bool,
     /// Set when the tool is installed: the plan is then an update.
     pub origin: Option<Origin>,
+    /// Studio's own executable, which answers as `conclave` when started under that name.
+    pub exe: Option<PathBuf>,
+    /// Whether `~/.local/bin` is on the PO's PATH.
+    pub local_bin_on_path: bool,
+}
+
+/// The folder the link goes in: in the PO's home, so no password is needed.
+pub const LOCAL_BIN: &str = "$HOME/.local/bin";
+
+/// Whether this process was started as `conclave` (through the link) and not as Studio.
+pub fn invoked_as_conclave(argv0: &str) -> bool {
+    Path::new(argv0).file_name().is_some_and(|name| name == "conclave")
+}
+
+fn on_path(dir: &Path) -> bool {
+    let path = runner::search_path().or_else(|| std::env::var("PATH").ok()).unwrap_or_default();
+    std::env::split_paths(&path).any(|entry| entry == dir)
 }
 
 fn find(program: &str) -> Option<PathBuf> {
@@ -84,7 +105,8 @@ fn find(program: &str) -> Option<PathBuf> {
 /// Look at this Mac for `tool`.
 pub fn env_for(tool: Tool) -> Env {
     let origin = find(tool.id()).and_then(|path| std::fs::canonicalize(path).ok()).map(|real| origin_of(&real.to_string_lossy()));
-    Env { brew: find("brew").is_some(), npm: find("npm").is_some(), origin }
+    let local_bin = std::env::var_os("HOME").map(|home| Path::new(&home).join(".local").join("bin"));
+    Env { brew: find("brew").is_some(), npm: find("npm").is_some(), origin, exe: std::env::current_exe().ok(), local_bin_on_path: local_bin.is_some_and(|dir| on_path(&dir)) }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -157,6 +179,19 @@ fn plugin_methods() -> Vec<(Origin, Method)> {
     vec![(Origin::Script, method("project", "Enable for this project", note, &command, "code.claude.com/docs/en/plugins/cli-reference", "Run install"))]
 }
 
+/// A link named `conclave` to Studio's executable. Nothing is copied, so the command is
+/// always the version of the installed app.
+fn conclave_methods(env: &Env) -> Vec<(Origin, Method)> {
+    let Some(exe) = &env.exe else { return vec![] };
+    let command = format!("mkdir -p \"{LOCAL_BIN}\" && ln -sfn {} \"{LOCAL_BIN}/conclave\"", quote(exe));
+    let note = if env.local_bin_on_path {
+        "Links ~/.local/bin/conclave to the command built into Studio. No password needed. Remove the link to undo it."
+    } else {
+        "Links ~/.local/bin/conclave to the command built into Studio. ~/.local/bin is not on your PATH yet: add it in your shell profile yourself with export PATH=\"$HOME/.local/bin:$PATH\". Studio never edits that file."
+    };
+    vec![(Origin::Script, method("link", "Link in ~/.local/bin", note, &command, "Conclave Studio, this app", "Add to PATH"))]
+}
+
 /// Keep the methods this Mac can use. An update keeps only the way the tool was installed.
 fn usable(all: Vec<(Origin, Method)>, env: &Env) -> Vec<Method> {
     let fits = |origin: Origin| match (env.origin, origin) {
@@ -182,24 +217,31 @@ fn summary(tool: Tool, env: &Env) -> String {
         (Tool::Codex, None) => format!("A second runtime you can pick per bot. {brew}"),
         (Tool::Gh, None) => format!("Coding bots use gh to open pull requests. {brew}"),
         (Tool::Git, None) => "Bots work on branches and worktrees, and git comes with Apple's Command Line Tools.".to_string(),
+        (Tool::Conclave, None) => "Optional. Lets you run conclave in your own terminal, and gives the Claude Code plugin the same version Studio uses.".to_string(),
         (Tool::Plugin, None) => "Gives bots on Claude Code the conclave skills. Nothing is committed: you will see the change in git status.".to_string(),
     }
 }
 
 /// The plan for `tool` on a Mac described by `env`.
 pub fn plan(tool: Tool, env: &Env) -> Plan {
-    let update = env.origin.is_some() && tool != Tool::Plugin;
-    // git and the plugin have one method each, whatever is installed.
-    let env = if tool == Tool::Plugin || tool == Tool::Git { Env { origin: None, ..*env } } else { *env };
+    let single = matches!(tool, Tool::Plugin | Tool::Git | Tool::Conclave);
+    let update = env.origin.is_some() && !single;
+    // These have one method each, whatever is installed.
+    let env = if single { Env { origin: None, ..env.clone() } } else { env.clone() };
     let all = match tool {
         Tool::Claude => claude_methods(update),
         Tool::Codex => codex_methods(update),
         Tool::Gh => gh_methods(update),
         Tool::Git => git_methods(),
         Tool::Plugin => plugin_methods(),
+        Tool::Conclave => conclave_methods(&env),
     };
-    let verb = if update { "Update" } else { "Install" };
-    Plan { tool: tool.id().to_string(), title: format!("{verb} {}", tool.name()), summary: summary(tool, &env), update, methods: usable(all, &env) }
+    let title = match (tool, update) {
+        (Tool::Conclave, _) => "Add conclave to your PATH".to_string(),
+        (_, true) => format!("Update {}", tool.name()),
+        (_, false) => format!("Install {}", tool.name()),
+    };
+    Plan { tool: tool.id().to_string(), title, summary: summary(tool, &env), update, methods: usable(all, &env) }
 }
 
 /// The command of one method of a plan, looked up again on this side so the webview never
@@ -265,7 +307,7 @@ pub fn login_command(tool: Tool) -> Result<&'static str> {
         Tool::Claude => Ok("claude auth login"),
         Tool::Codex => Ok("codex login"),
         Tool::Gh => Ok("gh auth login"),
-        Tool::Git | Tool::Plugin => bail!("{} has no sign-in", tool.id()),
+        Tool::Git | Tool::Plugin | Tool::Conclave => bail!("{} has no sign-in", tool.id()),
     }
 }
 
@@ -293,20 +335,20 @@ mod tests {
         assert_eq!(ids(&with_brew), ["brew", "pkg"]);
         assert!(with_brew.methods[0].recommended && !with_brew.methods[1].recommended);
         assert_eq!(with_brew.methods[0].command, "brew install gh");
-        let claude = plan(Tool::Claude, &Env { brew: true, npm: true, origin: None });
+        let claude = plan(Tool::Claude, &Env { brew: true, npm: true, ..Env::default() });
         assert_eq!(ids(&claude), ["script", "brew", "npm"]);
         assert_eq!(claude.methods[0].command, "curl -fsSL https://claude.ai/install.sh | bash");
     }
 
     #[test]
     fn an_update_goes_the_way_the_tool_was_installed() {
-        let codex = plan(Tool::Codex, &Env { brew: true, npm: true, origin: Some(Origin::Brew) });
+        let codex = plan(Tool::Codex, &Env { brew: true, npm: true, origin: Some(Origin::Brew), ..Env::default() });
         assert!(codex.update);
         assert_eq!(codex.title, "Update Codex");
         assert_eq!(codex.methods.iter().map(|m| m.command.as_str()).collect::<Vec<_>>(), ["brew upgrade --cask codex"]);
-        let npm = plan(Tool::Codex, &Env { brew: true, npm: true, origin: Some(Origin::Npm) });
+        let npm = plan(Tool::Codex, &Env { brew: true, npm: true, origin: Some(Origin::Npm), ..Env::default() });
         assert_eq!(npm.methods[0].command, "npm install -g @openai/codex@latest");
-        let claude = plan(Tool::Claude, &Env { brew: false, npm: false, origin: Some(Origin::Script) });
+        let claude = plan(Tool::Claude, &Env { origin: Some(Origin::Script), ..Env::default() });
         assert_eq!(claude.methods[0].command, "claude update");
     }
 
@@ -314,11 +356,38 @@ mod tests {
     fn no_command_uses_sudo_or_touches_a_shell_profile() {
         for tool in Tool::ALL {
             for origin in [None, Some(Origin::Brew), Some(Origin::Npm), Some(Origin::Script)] {
-                for m in plan(tool, &Env { brew: true, npm: true, origin }).methods {
+                for m in plan(tool, &Env { brew: true, npm: true, origin, exe: Some("/Applications/Conclave Studio.app/Contents/MacOS/conclave-studio".into()), local_bin_on_path: false }).methods {
                     assert!(!m.command.contains("sudo") && !m.command.contains("zshrc") && !m.command.contains("Homebrew/install"), "{}", m.command);
                 }
             }
         }
+    }
+
+    #[test]
+    fn the_conclave_command_is_a_link_to_studio_itself() {
+        let exe = PathBuf::from("/Applications/Conclave Studio.app/Contents/MacOS/conclave-studio");
+        let linked = plan(Tool::Conclave, &Env { exe: Some(exe.clone()), local_bin_on_path: true, ..Env::default() });
+        assert_eq!(linked.title, "Add conclave to your PATH");
+        assert_eq!(linked.methods[0].command, "mkdir -p \"$HOME/.local/bin\" && ln -sfn '/Applications/Conclave Studio.app/Contents/MacOS/conclave-studio' \"$HOME/.local/bin/conclave\"");
+        assert!(!linked.methods[0].note.contains("shell profile"));
+        let off_path = plan(Tool::Conclave, &Env { exe: Some(exe), ..Env::default() });
+        assert!(off_path.methods[0].note.contains("Studio never edits that file"));
+        assert!(plan(Tool::Conclave, &Env::default()).methods.is_empty(), "no executable, no link");
+        assert!(invoked_as_conclave("conclave") && invoked_as_conclave("/Users/po/.local/bin/conclave"));
+        assert!(!invoked_as_conclave("/Applications/Conclave Studio.app/Contents/MacOS/conclave-studio"));
+    }
+
+    #[test]
+    fn the_link_runs_and_points_at_the_executable() {
+        let home = std::env::temp_dir().join(format!("conclave-link-{}", std::process::id()));
+        std::fs::create_dir_all(&home).unwrap();
+        let exe = home.join("Conclave Studio's app");
+        std::fs::write(&exe, "").unwrap();
+        let command = plan(Tool::Conclave, &Env { exe: Some(exe.clone()), ..Env::default() }).methods.remove(0).command;
+        let mut child = spawn(&format!("HOME={}\n{command}", quote(&home)), None).unwrap();
+        assert!(follow(&mut child, &command, &home.join("log"), |_| {}).unwrap());
+        assert_eq!(std::fs::read_link(home.join(".local/bin/conclave")).unwrap(), exe);
+        std::fs::remove_dir_all(&home).unwrap();
     }
 
     #[test]

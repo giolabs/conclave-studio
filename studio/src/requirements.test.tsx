@@ -67,6 +67,20 @@ describe("Requirements screen", () => {
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 
+  it("links the conclave command only after showing the exact line", async () => {
+    const api = sampleRequirements();
+    const run = vi.spyOn(api, "run");
+    show(api);
+    fireEvent.click(within(await row("conclave")).getByRole("button", { name: "Add to PATH" }));
+    const sheet = await screen.findByRole("dialog", { name: "Add conclave to your PATH" });
+    expect(within(sheet).getByTestId("command")).toHaveTextContent("ln -sfn '/Applications/Conclave Studio.app/Contents/MacOS/conclave-studio' \"$HOME/.local/bin/conclave\"");
+    expect(run).not.toHaveBeenCalled();
+    fireEvent.click(within(sheet).getByRole("button", { name: "Add to PATH" }));
+    expect(run).toHaveBeenCalledWith("conclave", "link", expect.any(Function));
+    click(await screen.findByRole("button", { name: "Done" }).then(() => "Done"));
+    expect(await row("conclave")).toHaveAttribute("data-status", "ready");
+  });
+
   it("reports a failed run with its output and lets the PO retry or stop", async () => {
     const api = sampleRequirements();
     let finish: (ok: boolean) => void = () => undefined;

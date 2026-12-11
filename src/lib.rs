@@ -2,6 +2,10 @@
 //!
 //! The `conclave` CLI and Conclave Studio both link this crate (ADR-0003, R-0003-1).
 
+// The command line and the TUI name the crate the way other crates do.
+extern crate self as conclave;
+
+pub mod cli;
 pub mod config;
 pub mod detect;
 pub mod doc;

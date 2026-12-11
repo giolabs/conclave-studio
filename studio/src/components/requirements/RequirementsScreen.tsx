@@ -8,7 +8,7 @@ import { RepairSheet } from "./RepairSheet";
 
 const ICONS: Record<string, LucideIcon> = { claude: TerminalSquare, codex: TerminalSquare, git: GitBranch, gh: GitBranch, conclave: SquareTerminal, config: FileCog, team: Users, plugin: Puzzle, gitignore: FileCog };
 const PILL: Record<RequirementStatus, string> = { ready: "bg-ok-soft text-ok", outdated: "bg-needs-po-soft text-needs-po", incomplete: "bg-needs-po-soft text-needs-po", missing: "bg-bad-soft text-bad", optional: "bg-idle-soft text-ink-2" };
-const LABELS: Record<RequirementAction, string> = { install: "Install…", update: "Update", sign_in: "Sign in…", review: "Review…", setup: "Set up…" };
+const LABELS: Record<RequirementAction, string> = { install: "Install…", update: "Update", sign_in: "Sign in…", review: "Review…", setup: "Set up…", add_to_path: "Add to PATH" };
 
 function Row({ row, onAct }: { row: Requirement; onAct: (row: Requirement) => void }) {
   const Icon = ICONS[row.id] ?? CircleAlert;
@@ -64,7 +64,7 @@ function Banner({ count, onFixAll }: { count: number; onFixAll: () => void }) {
 type Open = { sheet: "install"; tool: string } | { sheet: "repair" };
 
 function sheetFor(row: Requirement): Open | null {
-  if (row.action === "install" || row.action === "update") return { sheet: "install", tool: row.id };
+  if (row.action === "install" || row.action === "update" || row.action === "add_to_path") return { sheet: "install", tool: row.id };
   return row.action === "review" ? { sheet: "repair" } : null;
 }
 

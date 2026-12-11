@@ -36,7 +36,7 @@ const SAMPLE_ROWS: Requirement[] = [
   { id: "codex", scope: "mac", name: "Codex", detail: "codex 0.174.0 · Studio needs 0.175.0 or newer", status: "outdated", pill: "Outdated", action: "update" },
   { id: "git", scope: "mac", name: "git", detail: "git 2.47.1 · user.name and user.email set", status: "ready", pill: "Ready", action: null },
   { id: "gh", scope: "mac", name: "GitHub CLI (gh)", detail: "Needed to open pull requests for coding bots", status: "missing", pill: "Missing", action: "install" },
-  { id: "conclave", scope: "mac", name: "conclave command", detail: "Optional: only needed to run conclave in your own terminal. Studio has it built in", status: "optional", pill: "Not on PATH", action: null },
+  { id: "conclave", scope: "mac", name: "conclave command", detail: "Built into Studio. Optional: adds conclave to your terminal and to Claude Code", status: "optional", pill: "Not on PATH", action: "add_to_path" },
   { id: "config", scope: "project", name: "conclave config", detail: ".conclave/config.toml · lang en · no SDD framework", status: "ready", pill: "Ready", action: null },
   { id: "team", scope: "project", name: "Bot definitions", detail: ".conclave/team/ has 4 of 6 bots (missing designer, qa)", status: "incomplete", pill: "Incomplete", action: "review" },
   { id: "plugin", scope: "project", name: "conclave plugin for Claude Code", detail: "Skills for ADRs, specs and checks, for bots running on Claude Code", status: "missing", pill: "Not installed", action: "install" },
@@ -60,6 +60,13 @@ const SAMPLE_PLANS: Record<string, InstallPlan> = {
     summary: "It was installed with Homebrew, so it updates the same way.",
     update: true,
     methods: [{ id: "brew", title: "Homebrew", note: "No password needed. Update later with brew upgrade --cask codex.", recommended: true, command: "brew upgrade --cask codex", source: "formulae.brew.sh/cask/codex", run_label: "Run update" }],
+  },
+  conclave: {
+    tool: "conclave",
+    title: "Add conclave to your PATH",
+    summary: "Optional. Lets you run conclave in your own terminal, and gives the Claude Code plugin the same version Studio uses.",
+    update: false,
+    methods: [{ id: "link", title: "Link in ~/.local/bin", note: "Links ~/.local/bin/conclave to the command built into Studio. No password needed. Remove the link to undo it.", recommended: true, command: "mkdir -p \"$HOME/.local/bin\" && ln -sfn '/Applications/Conclave Studio.app/Contents/MacOS/conclave-studio' \"$HOME/.local/bin/conclave\"", source: "Conclave Studio, this app", run_label: "Add to PATH" }],
   },
   plugin: {
     tool: "plugin",
