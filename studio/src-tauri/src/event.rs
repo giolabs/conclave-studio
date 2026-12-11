@@ -4,8 +4,8 @@
 use serde::{Deserialize, Serialize};
 
 /// Bump when a variant is added, or a variant or field changes meaning. Readers skip envelopes
-/// with a newer version. v2 added `Paused` and `Resumed`.
-pub const BOT_EVENT_VERSION: u32 = 2;
+/// with a newer version. v2 added `Paused` and `Resumed`; v3 added `ContextUsage`.
+pub const BOT_EVENT_VERSION: u32 = 3;
 
 /// What a bot run reports, whatever runtime it runs on.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -29,6 +29,9 @@ pub enum BotEvent {
     PermissionDenied { tool: String, detail: String },
     /// The turn ended. `ok` is false when the runtime reported an error.
     TurnCompleted { ok: bool, summary: String, duration_ms: Option<u64>, cost_usd: Option<f64> },
+    /// How full the run's context window is. Each runtime reports the two numbers at different
+    /// moments, so either can be missing: the reader keeps the last value it saw for each.
+    ContextUsage { used_tokens: Option<u64>, window_tokens: Option<u64> },
     /// The PO paused the run: its processes are suspended, nothing is lost.
     Paused,
     /// The PO resumed a paused run.

@@ -38,7 +38,7 @@ pub fn map_line(line: &str) -> Vec<BotEvent> {
     match msg["type"].as_str().unwrap_or("") {
         "system" => system(&msg),
         "stream_event" => stream_event(&msg["event"]),
-        "assistant" => blocks(&msg["message"]["content"]).filter_map(assistant_block).collect(),
+        "assistant" => blocks(&msg["message"]["content"]).filter_map(assistant_block).chain(step_usage(&msg)).collect(),
         "user" => blocks(&msg["message"]["content"]).filter_map(tool_result).collect(),
         "result" => result(&msg),
         other => vec![warning(format!("claude: unknown message type `{other}`"))],
@@ -110,6 +110,25 @@ fn result_text(content: &Value) -> String {
     }
 }
 
+/// Tokens the model read and wrote in this step: what the conversation occupies in its context
+/// window now. Subagent steps have a context of their own and are left out.
+fn step_usage(msg: &Value) -> Option<BotEvent> {
+    if !msg["parent_tool_use_id"].is_null() {
+        return None;
+    }
+    let usage = &msg["message"]["usage"];
+    let used: u64 = ["input_tokens", "cache_creation_input_tokens", "cache_read_input_tokens", "output_tokens"].iter().filter_map(|k| usage[k].as_u64()).sum();
+    (used > 0).then_some(BotEvent::ContextUsage { used_tokens: Some(used), window_tokens: None })
+}
+
+/// The context window of the model that did most of the run, from the result's `modelUsage`.
+fn window(msg: &Value) -> Option<BotEvent> {
+    let read = |m: &Value| ["inputTokens", "cacheReadInputTokens", "cacheCreationInputTokens"].iter().filter_map(|k| m[k].as_u64()).sum::<u64>();
+    let main = msg["modelUsage"].as_object()?.values().max_by_key(|m| read(m))?;
+    let window_tokens = main["contextWindow"].as_u64().filter(|w| *w > 0)?;
+    Some(BotEvent::ContextUsage { used_tokens: None, window_tokens: Some(window_tokens) })
+}
+
 fn result(msg: &Value) -> Vec<BotEvent> {
     let mut out: Vec<BotEvent> = msg["permission_denials"]
         .as_array()
@@ -120,6 +139,7 @@ fn result(msg: &Value) -> Vec<BotEvent> {
             detail: denial_detail(&d["tool_input"]),
         })
         .collect();
+    out.extend(window(msg));
     let ok = msg["subtype"] == "success" && !msg["is_error"].as_bool().unwrap_or(false);
     let summary = match str_field(msg, "result") {
         Some(text) if !text.is_empty() => text,
@@ -177,6 +197,16 @@ mod tests {
         assert!(*ok);
         assert_eq!((summary.as_str(), *duration_ms), ("Fixed the token check; tests pass.", Some(18342)));
         assert!(!events.iter().any(|e| matches!(e, BotEvent::Warning { .. })), "{events:?}");
+    }
+
+    #[test]
+    fn claude_adapter_reports_context_usage_and_the_window() {
+        let events = replay(include_str!("../fixtures/claude/edit-file.jsonl"));
+        let usage: Vec<&BotEvent> = events.iter().filter(|e| matches!(e, BotEvent::ContextUsage { .. })).collect();
+        assert_eq!(usage.first(), Some(&&BotEvent::ContextUsage { used_tokens: Some(21_450), window_tokens: None }));
+        assert_eq!(usage.last(), Some(&&BotEvent::ContextUsage { used_tokens: None, window_tokens: Some(200_000) }));
+        let subagent = r#"{"type":"assistant","parent_tool_use_id":"toolu_9","message":{"content":[],"usage":{"input_tokens":900}}}"#;
+        assert!(map_line(subagent).is_empty());
     }
 
     #[test]

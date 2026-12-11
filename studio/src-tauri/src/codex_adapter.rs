@@ -78,6 +78,7 @@ impl CodexAdapter {
             "item/started" => self.item_started(&p["item"]).into_iter().collect(),
             "item/completed" => self.item_completed(&p["item"]),
             "turn/completed" => vec![turn_completed(&p["turn"])],
+            "thread/tokenUsage/updated" => token_usage(&p["tokenUsage"]).into_iter().collect(),
             "error" if p["willRetry"] != true => vec![warning(format!("codex: {}", text(&p["error"]["message"])))],
             "warning" | "configWarning" | "deprecationNotice" => vec![warning(format!("codex: {}", text(&p["message"])))],
             _ if SERVER_NOTIFICATIONS.contains(&method) => vec![],
@@ -152,6 +153,13 @@ fn describe(action: Action) -> String {
     }
 }
 
+/// `last` is the newest request: what the thread occupies in the model's context window now.
+fn token_usage(usage: &Value) -> Option<BotEvent> {
+    let used_tokens = usage["last"]["totalTokens"].as_u64().filter(|t| *t > 0);
+    let window_tokens = usage["modelContextWindow"].as_u64().filter(|w| *w > 0);
+    (used_tokens.is_some() || window_tokens.is_some()).then_some(BotEvent::ContextUsage { used_tokens, window_tokens })
+}
+
 fn turn_completed(turn: &Value) -> BotEvent {
     let ok = turn["status"] == "completed";
     let summary = turn["error"]["message"].as_str().or(turn["status"].as_str()).unwrap_or("turn ended").to_string();
@@ -216,6 +224,7 @@ mod tests {
         for e in &expected {
             assert!(events.contains(e), "missing {e:?} in {events:?}");
         }
+        assert!(events.contains(&BotEvent::ContextUsage { used_tokens: Some(18_420), window_tokens: Some(272_000) }));
         assert_eq!(events.last(), Some(&BotEvent::TurnCompleted { ok: true, summary: "completed".into(), duration_ms: Some(9300), cost_usd: None }));
         assert!(!events.iter().any(|e| matches!(e, BotEvent::Warning { .. })), "{events:?}");
     }

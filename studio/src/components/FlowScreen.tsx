@@ -7,7 +7,7 @@ import { useFlash, useReducedMotion } from "../lib/motion";
 import type { Activity, BotStatus, Role } from "../lib/types";
 import { Avatar } from "./Avatar";
 import { Toolbar } from "./Toolbar";
-import { BotText, Pill, Segmented, button, primary } from "./ui";
+import { BotText, ContextMeter, Pill, Segmented, button, primary } from "./ui";
 
 // Node positions from the Handoff flow frame of conclave-studio.pen (972 × 460 graph area).
 const NODE_W = 156;
@@ -319,6 +319,7 @@ function LiveNow({ activity, bots }: { activity: Activity[]; bots: Bots }) {
                 <span className="font-mono font-semibold text-ink">{task.handoff.artifact}</span> {task.title}
               </p>
             )}
+            {b.context && <ContextMeter context={b.context} />}
             {words && <BotText text={words.length > TAIL ? `…${words.slice(-TAIL)}` : words} className={`rounded-[9px] border border-line bg-subtle px-2.5 py-2 text-ink-2 ${b.streaming ? "caret" : ""}`} />}
           </div>
         );
