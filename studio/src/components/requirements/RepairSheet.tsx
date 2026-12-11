@@ -3,8 +3,9 @@ import { useEffect, useMemo, useState } from "react";
 import { diffLines, diffSummary } from "../../lib/diff";
 import type { RequirementsApi } from "../../lib/requirements";
 import type { FileChange, RepairChange } from "../../lib/types";
-import { Actions, Note, SHEET_BUTTON, SHEET_PRIMARY, Sheet } from "./Sheet";
+import { Actions, Note, Sheet } from "./Sheet";
 import { plural, t } from "../../lib/i18n";
+import { Button } from "@/components/ui/button";
 
 const LINE_TONE = { add: "bg-ok-soft", del: "bg-bad-soft", same: "" };
 const LINE_MARK = { add: "+", del: "−", same: " " };
@@ -82,7 +83,7 @@ export function RepairSheet({ api, repo, onClose }: RepairSheetProps) {
   };
   const applyLabel = plural(picked.length, "Apply {0} change", "Apply {0} changes");
   return (
-    <Sheet icon={Wrench} title={t("Finish setting up {0}", repo)} summary={t("These changes write files in the repo. Review them first: Studio leaves them uncommitted.")} width={720}>
+    <Sheet icon={Wrench} title={t("Finish setting up {0}", repo)} summary={t("These changes write files in the repo. Review them first: Studio leaves them uncommitted.")} width={720} onDismiss={() => onClose(false)}>
       {error && <p role="alert" className="text-xs text-bad">{error}</p>}
       {changes?.length === 0 && <p className="text-sm text-ink-2">{t("Nothing to write: this repository has every file it needs.")}</p>}
       {changes && changes.length > 0 && (
@@ -97,13 +98,13 @@ export function RepairSheet({ api, repo, onClose }: RepairSheetProps) {
       )}
       <Note>{t("Nothing is committed or pushed. You'll see the changes in git status.")}</Note>
       <Actions>
-        <button onClick={() => onClose(false)} className={SHEET_BUTTON}>
+        <Button variant="outline" size="lg" onClick={() => onClose(false)}>
           {t("Cancel")}
-        </button>
+        </Button>
         <span className="flex-1" />
-        <button onClick={apply} disabled={busy || picked.length === 0} className={SHEET_PRIMARY}>
+        <Button size="lg" onClick={apply} disabled={busy || picked.length === 0}>
           {applyLabel}
-        </button>
+        </Button>
       </Actions>
     </Sheet>
   );

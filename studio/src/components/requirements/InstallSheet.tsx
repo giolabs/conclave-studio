@@ -1,8 +1,9 @@
 import { Check, Copy, Download, SquareTerminal } from "lucide-react";
 import { useState } from "react";
 import type { InstallMethod, InstallPlan } from "../../lib/types";
-import { Actions, Note, SHEET_BUTTON, SHEET_PRIMARY, Sheet } from "./Sheet";
+import { Actions, Note, Sheet } from "./Sheet";
 import { t } from "../../lib/i18n";
+import { Button } from "@/components/ui/button";
 
 /** The PO runs the command in their own terminal: Studio only shows it. */
 const MYSELF = "myself";
@@ -54,7 +55,7 @@ export function InstallSheet({ plan, error, onCancel, onTerminal, onRun }: Insta
   const method = plan.methods.find((m) => m.id === choice) ?? plan.methods[0];
   const myself = choice === MYSELF;
   return (
-    <Sheet icon={Download} title={plan.title} summary={plan.summary} width={580}>
+    <Sheet icon={Download} title={plan.title} summary={plan.summary} width={580} onDismiss={onCancel}>
       <div role="radiogroup" aria-label={t("How to install")} className="flex flex-col gap-2">
         {plan.methods.map((m) => (
           <Option key={m.id} id={m.id} title={m.title} note={m.note} recommended={m.recommended && plan.methods.length > 1} selected={choice === m.id} onSelect={setChoice} />
@@ -65,18 +66,18 @@ export function InstallSheet({ plan, error, onCancel, onTerminal, onRun }: Insta
       {error && <p role="alert" className="text-xs text-bad">{error}</p>}
       <Note>{t("Studio never uses sudo, never edits your shell profile and never installs Homebrew for you.")}</Note>
       <Actions>
-        <button onClick={onCancel} className={SHEET_BUTTON}>
+        <Button variant="outline" size="lg" onClick={onCancel}>
           {myself ? t("Close") : t("Cancel")}
-        </button>
+        </Button>
         <span className="flex-1" />
         {method && !myself && (
           <>
-            <button onClick={() => onTerminal(method)} className={SHEET_BUTTON}>
+            <Button variant="outline" size="lg" onClick={() => onTerminal(method)}>
               <SquareTerminal size={14} />{" "}{t("Open in Terminal")}
-            </button>
-            <button onClick={() => onRun(method)} className={SHEET_PRIMARY}>
+            </Button>
+            <Button size="lg" onClick={() => onRun(method)}>
               {method.run_label}
-            </button>
+            </Button>
           </>
         )}
       </Actions>

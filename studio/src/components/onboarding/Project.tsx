@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import type { InitOptions, Project as Remembered, RepoInfo } from "../../lib/types";
 import { BackButton, CARD, NextButton, SECONDARY, StatusPill, StepHeader } from "./Frame";
 import { plural, t } from "../../lib/i18n";
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 
 const FRAMEWORKS: [string, string][] = [["none", t("None")], ["openspec", "OpenSpec"], ["spec-kit", t("Spec Kit")], ["gsd", "GSD"]];
 const LANGS: [string, string][] = [["en", t("English")], ["es", t("Spanish")]];
@@ -55,13 +56,13 @@ function Choice({ label, value, options, onChange }: { label: string; value: str
   return (
     <label className="flex min-w-0 flex-1 flex-col gap-1.5 text-xs font-medium text-ink-2">
       {label}
-      <select value={value} onChange={(e) => onChange(e.target.value)} className="h-9 rounded-lg border border-line bg-surface px-2.5 text-sm font-normal text-ink">
+      <NativeSelect value={value} onChange={(e) => onChange(e.target.value)} className="w-full font-normal text-ink [&_select]:h-9">
         {options.map(([key, text]) => (
-          <option key={key} value={key}>
+          <NativeSelectOption key={key} value={key}>
             {text}
-          </option>
+          </NativeSelectOption>
         ))}
-      </select>
+      </NativeSelect>
     </label>
   );
 }

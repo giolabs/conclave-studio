@@ -1,34 +1,34 @@
 import type { LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
-
-export const SHEET_BUTTON = "flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-lg border border-line bg-surface px-3.5 text-sm font-medium text-ink hover:border-line-strong disabled:opacity-50";
-export const SHEET_PRIMARY = "flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground hover:brightness-110 disabled:opacity-60";
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 
 interface SheetProps {
   icon: LucideIcon;
   title: string;
   summary: ReactNode;
   width: number;
+  /** Escape or a click outside calls it; without it the sheet stays until one of its buttons. */
+  onDismiss?: () => void;
   children: ReactNode;
 }
 
 /** A dialog over the screen: icon, title, one line of context, then the sheet's own content. */
-export function Sheet({ icon: Icon, title, summary, width, children }: SheetProps) {
+export function Sheet({ icon: Icon, title, summary, width, onDismiss, children }: SheetProps) {
   return (
-    <div className="fixed inset-0 z-20 flex items-center justify-center bg-black/30 p-6">
-      <div role="dialog" aria-modal="true" aria-label={title} style={{ maxWidth: width }} className="flex max-h-full w-full flex-col gap-5 overflow-y-auto rounded-2xl border border-line bg-surface p-6 shadow-xl">
+    <Dialog open onOpenChange={(open) => !open && onDismiss?.()}>
+      <DialogContent showCloseButton={false} style={{ maxWidth: width }} className="flex max-h-[calc(100%-3rem)] w-full flex-col gap-5 overflow-y-auto rounded-xl border border-line bg-surface p-6 shadow-lg ring-0 sm:max-w-none">
         <header className="flex items-center gap-3.5">
-          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-primary-soft text-primary-text">
-            <Icon size={20} />
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-primary-soft text-primary-text">
+            <Icon size={18} />
           </span>
-          <div className="flex min-w-0 flex-col gap-0.5">
-            <h2 className="text-lg font-semibold text-ink">{title}</h2>
-            <p className="text-sm leading-[18px] text-ink-2">{summary}</p>
+          <div className="flex min-w-0 flex-col gap-1">
+            <DialogTitle className="text-lg leading-tight font-semibold text-ink">{title}</DialogTitle>
+            <DialogDescription className="text-sm text-ink-2">{summary}</DialogDescription>
           </div>
         </header>
         {children}
-      </div>
-    </div>
+      </DialogContent>
+    </Dialog>
   );
 }
 

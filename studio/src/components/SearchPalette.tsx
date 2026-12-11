@@ -6,6 +6,7 @@ import { useApi } from "../lib/api";
 import type { SearchHit } from "../lib/types";
 import { statusTone } from "./DocumentsScreen";
 import { Pill } from "./shared";
+import { Dialog, DialogContent } from "./ui/dialog";
 import { t } from "../lib/i18n";
 
 /** Any toolbar's search field asks for the palette with this window event. */
@@ -62,14 +63,13 @@ export function SearchPalette({ onOpen, onClose }: { onOpen: (id: string) => voi
     onClose();
   };
   const onKey = (e: React.KeyboardEvent) => {
-    if (e.key === "Escape") onClose();
     if (e.key === "Enter") pick(hits[active]);
     if (e.key === "ArrowDown") setActive((a) => Math.min(a + 1, hits.length - 1));
     if (e.key === "ArrowUp") setActive((a) => Math.max(a - 1, 0));
   };
   return (
-    <div className="absolute inset-0 z-20 flex justify-center bg-black/25 pt-[120px]" onClick={onClose}>
-      <div role="dialog" aria-label={t("Search")} onClick={(e) => e.stopPropagation()} className="flex max-h-[460px] w-[560px] flex-col self-start overflow-hidden rounded-xl border border-line-strong bg-window shadow-2xl">
+    <Dialog open onOpenChange={(open) => !open && onClose()}>
+      <DialogContent showCloseButton={false} aria-label={t("Search")} className="top-[120px] flex max-h-[460px] w-[560px] translate-y-0 flex-col gap-0 overflow-hidden rounded-xl border border-line-strong bg-surface p-0 shadow-lg ring-0 sm:max-w-none">
         <label className="flex h-11 shrink-0 items-center gap-2.5 border-b border-line px-4 text-ink-3">
           <Search size={14} />
           <input autoFocus aria-label={t("Search documents")} value={query} onChange={(e) => setQuery(e.target.value)} onKeyDown={onKey} placeholder={t("Search ADRs, specs, ideas and notes")} className="min-w-0 flex-1 bg-transparent text-sm text-ink outline-none placeholder:text-ink-3" />
@@ -82,7 +82,7 @@ export function SearchPalette({ onOpen, onClose }: { onOpen: (id: string) => voi
           ))}
         </ul>
         {query.trim().length >= 2 && hits.length === 0 && !error && <p className="px-4 py-3 text-xs text-ink-3">{t("No matches.")}</p>}
-      </div>
-    </div>
+      </DialogContent>
+    </Dialog>
   );
 }

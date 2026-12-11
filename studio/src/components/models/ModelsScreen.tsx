@@ -13,6 +13,7 @@ import { Toolbar } from "../Toolbar";
 import { windowName } from "../shared";
 import { plural, t } from "../../lib/i18n";
 import { ModelPicker } from "./ModelPicker";
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 
 const SHORT: Record<Exclude<Role, "po">, string> = { pm: t("PM"), tech_lead: t("Tech Lead"), backend: t("Backend"), frontend: t("Frontend"), designer: t("Designer"), qa: t("QA") };
 const BLURB: Record<Exclude<Role, "po">, string> = { pm: t("ideas → specs"), tech_lead: t("ADRs, reviews"), backend: t("code + PRs"), frontend: t("code + PRs"), designer: t("screens, tokens"), qa: t("scenarios") };
@@ -51,9 +52,9 @@ function Templates({ view, onPick }: { view: ModelsView; onPick: (t: Template) =
 
 function EffortSelect({ label, value, options, onChange }: { label: string; value: string; options: string[]; onChange: (v: string) => void }) {
   return (
-    <select aria-label={label} value={value} onChange={(e) => onChange(e.target.value)} className="h-7 rounded-lg border border-line bg-surface px-2 text-xs text-ink">
-      {options.map((o) => <option key={o} value={o}>{o}</option>)}
-    </select>
+    <NativeSelect size="sm" aria-label={label} value={value} onChange={(e) => onChange(e.target.value)} className="text-xs">
+      {options.map((o) => <NativeSelectOption key={o} value={o}>{o}</NativeSelectOption>)}
+    </NativeSelect>
   );
 }
 
@@ -87,9 +88,9 @@ function GuardRow({ settings, onSave }: { settings: TeamModels; onSave: (s: Team
         <span className="flex items-center gap-1.5 text-sm font-semibold text-ink"><Gauge size={13} className="text-ink-3" />{t("Usage guard")}</span>
         <span className="text-xs text-ink-2">{t("Above {0}% of a plan limit, step support bots down one level. Tech Lead and Backend never change.", g.threshold)}</span>
       </div>
-      <select aria-label={t("Guard threshold")} value={g.threshold} onChange={(e) => set({ threshold: Number(e.target.value) })} className="h-7 rounded-lg border border-line bg-surface px-2 text-xs text-ink">
-        {[70, 80, 90].map((v) => <option key={v} value={v}>{t("at {0}%", v)}</option>)}
-      </select>
+      <NativeSelect size="sm" aria-label={t("Guard threshold")} value={g.threshold} onChange={(e) => set({ threshold: Number(e.target.value) })}>
+        {[70, 80, 90].map((v) => <NativeSelectOption key={v} value={v}>{t("at {0}%", v)}</NativeSelectOption>)}
+      </NativeSelect>
     </div>
   );
 }

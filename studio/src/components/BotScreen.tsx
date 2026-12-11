@@ -14,6 +14,7 @@ import { withRuntime } from "../lib/models";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 
 
 const RUNTIMES: { value: Runtime; label: string }[] = [
@@ -21,7 +22,6 @@ const RUNTIMES: { value: Runtime; label: string }[] = [
   { value: "codex", label: t("Codex") },
 ];
 
-const field = "rounded-lg border border-line bg-surface px-2.5 py-1.5 text-sm text-ink outline-none focus:border-primary";
 
 function Section({ title, aside, children }: { title: string; aside?: ReactNode; children: ReactNode }) {
   return (
@@ -57,12 +57,12 @@ function Start({ role, tasks, onError }: { role: Role; tasks: BoardCard[]; onErr
   if (CODERS.includes(role)) {
     return (
       <div className="flex items-center gap-2">
-        <select aria-label={t("Task to assign")} value={task} onChange={(e) => setTask(e.target.value)} className={`${field} min-w-0 flex-1`}>
-          <option value="">{tasks.length ? t("Pick a ready task") : t("No ready tasks")}</option>
+        <NativeSelect aria-label={t("Task to assign")} value={task} onChange={(e) => setTask(e.target.value)} className="min-w-0 flex-1">
+          <NativeSelectOption value="">{tasks.length ? t("Pick a ready task") : t("No ready tasks")}</NativeSelectOption>
           {tasks.map((t) => (
-            <option key={t.id} value={t.id}>{`${t.id} · ${t.title}`}</option>
+            <NativeSelectOption key={t.id} value={t.id}>{`${t.id} · ${t.title}`}</NativeSelectOption>
           ))}
-        </select>
+        </NativeSelect>
         <Button size="sm" disabled={!task} onClick={() => api.assignTask(task, role).then(() => setTask(""), fail)}>
           <Play size={12} />{" "}{t("Assign task")}
         </Button>

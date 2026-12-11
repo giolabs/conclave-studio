@@ -1,8 +1,9 @@
 import { Check, LoaderCircle, RefreshCw, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import type { InstallMethod, InstallPlan, Requirement } from "../../lib/types";
-import { Actions, Note, SHEET_BUTTON, SHEET_PRIMARY, Sheet } from "./Sheet";
+import { Actions, Note, Sheet } from "./Sheet";
 import { t } from "../../lib/i18n";
+import { Button } from "@/components/ui/button";
 
 export type RunState = "running" | "checking" | "done" | "failed" | "stopped";
 
@@ -91,7 +92,7 @@ export function ProgressSheet({ plan, method, state, lines, row, logPath, onStop
   const checked: StepState = state === "checking" ? "active" : state === "done" && row ? (fixed ? "done" : "failed") : "todo";
   const said = outcome(state, row, row?.name ?? plan.title);
   return (
-    <Sheet icon={RefreshCw} title={running ? `${plan.title}…` : plan.title} summary={plan.summary} width={620}>
+    <Sheet icon={RefreshCw} title={running ? `${plan.title}…` : plan.title} summary={plan.summary} width={620} onDismiss={running ? undefined : onClose}>
       <ol aria-label={t("Steps")} className="flex flex-col gap-2.5">
         <Step state="done" title={plan.update ? t("Found how it was installed") : t("Method chosen")} detail={method.title} />
         <Step state={ran} title={plan.update ? t("Running the update") : t("Running the install")} detail={method.command} />
@@ -102,25 +103,25 @@ export function ProgressSheet({ plan, method, state, lines, row, logPath, onStop
       <Note>{t("Saved to {0}.", logPath)}</Note>
       <Actions>
         {running ? (
-          <button onClick={onStop} disabled={state !== "running"} className={SHEET_BUTTON}>
+          <Button variant="outline" size="lg" onClick={onStop} disabled={state !== "running"}>
             {t("Stop")}
-          </button>
+          </Button>
         ) : (
           state !== "done" && (
-            <button onClick={onTerminal} className={SHEET_BUTTON}>
+            <Button variant="outline" size="lg" onClick={onTerminal}>
               {t("Open in Terminal")}
-            </button>
+            </Button>
           )
         )}
         <span className="flex-1" />
         {!running && state !== "done" && (
-          <button onClick={onRetry} className={SHEET_BUTTON}>
+          <Button variant="outline" size="lg" onClick={onRetry}>
             {t("Try again")}
-          </button>
+          </Button>
         )}
-        <button onClick={onClose} disabled={running} className={SHEET_PRIMARY}>
+        <Button size="lg" onClick={onClose} disabled={running}>
           {running ? (plan.update ? t("Updating…") : t("Installing…")) : t("Done")}
-        </button>
+        </Button>
       </Actions>
     </Sheet>
   );
