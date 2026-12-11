@@ -13,6 +13,7 @@ pub mod dispatch;
 pub mod event;
 pub mod impact;
 pub mod inbox;
+pub mod onboarding;
 pub mod library;
 pub mod pipeline;
 pub mod projects;

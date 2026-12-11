@@ -172,3 +172,42 @@ export interface Project {
   name: string;
   exists: boolean;
 }
+
+/** The open repository and its board. */
+export interface Opened {
+  path: string;
+  board: Board;
+}
+
+/** A command line tool the team relies on next to the runtimes (git, gh). */
+export interface ToolCheck {
+  name: string;
+  ok: boolean;
+  detail: string;
+}
+
+/** What the first-project step shows about a folder before anything is written to it. */
+export interface RepoInfo {
+  path: string;
+  name: string;
+  is_git: boolean;
+  branch: string | null;
+  stack: string[];
+  /** none | openspec | spec-kit | gsd | multiple */
+  framework: string;
+  initialized: boolean;
+}
+
+/** The choices of the first-project step, written to the conclave config. */
+export interface InitOptions {
+  lang: string;
+  framework: string;
+  team_mode: string;
+}
+
+/** Whether the first-launch screens were finished, and what an earlier install remembered. */
+export interface OnboardingState {
+  done: boolean;
+  version: string;
+  previous: Project[];
+}

@@ -4,6 +4,7 @@ use conclave_studio::board::{self, Board};
 use conclave_studio::document::{self, DocumentView};
 use conclave_studio::inbox::{self, InboxItem};
 use conclave_studio::library;
+use conclave_studio::onboarding::{self, InitOptions, RepoInfo, ToolCheck};
 use conclave::verify::{self, Outcome};
 use conclave_studio::bridge;
 use conclave_studio::dispatch;
@@ -52,17 +53,50 @@ fn open_repo(app: AppHandle, repo: State<Repo>, runs: State<Runs>, path: String)
     Ok(snapshot)
 }
 
-/// Set the open repository up for conclave with the defaults for what is detected in it, as
-/// `conclave init --yes` does. Runs only from the PO's click.
+/// Set the open repository up for conclave: the config (with the PO's choices, or what
+/// `conclave init --yes` picks), the document folders and the six bot definitions. Runs
+/// only from the PO's click.
 #[tauri::command(async)]
-fn init_repo(repo: State<Repo>) -> Result<Board, String> {
+fn init_repo(repo: State<Repo>, options: Option<InitOptions>) -> Result<Board, String> {
     let root = root(&repo)?;
-    if root.join(conclave::config::CONFIG_FILE).exists() {
-        return Err("this repository already has a conclave config".to_string());
-    }
-    let found = conclave::detect::run(&root);
-    conclave::config::Config::defaults(&found.framework, found.stack).install(&root).map_err(|e| format!("cannot set up conclave: {e:#}"))?;
+    onboarding::init(&root, options.unwrap_or_default()).map_err(|e| format!("cannot set up conclave: {e:#}"))?;
     board::snapshot(&root).map_err(|e| format!("{e:#}"))
+}
+
+/// What the first-launch screens need to start: whether they were finished before, the
+/// app's version and the repositories an earlier install remembered.
+#[derive(serde::Serialize)]
+struct OnboardingState {
+    done: bool,
+    version: &'static str,
+    previous: Vec<Project>,
+}
+
+#[tauri::command]
+fn onboarding_state(app: AppHandle) -> Result<OnboardingState, String> {
+    let dir = data_dir(&app)?;
+    Ok(OnboardingState { done: onboarding::is_done(&dir), version: env!("CARGO_PKG_VERSION"), previous: projects::list(&dir).map_err(text)? })
+}
+
+/// git and gh, next to the runtimes. Runs the tools, so it is async.
+#[tauri::command]
+async fn onboarding_tools() -> Result<Vec<ToolCheck>, String> {
+    Ok(onboarding::check_tools())
+}
+
+/// Look at a folder before opening it: git, stack, and whether conclave is set up.
+#[tauri::command(async)]
+fn repo_inspect(path: String) -> Result<RepoInfo, String> {
+    onboarding::inspect(Path::new(&path)).map_err(|e| format!("{e:#}"))
+}
+
+/// End the first-launch screens. Unless `import_previous`, only the open repository stays
+/// in the list. Returns the list as it is now.
+#[tauri::command]
+fn onboarding_finish(app: AppHandle, repo: State<Repo>, import_previous: bool) -> Result<Vec<Project>, String> {
+    let dir = data_dir(&app)?;
+    onboarding::finish(&dir, current(&repo)?.as_deref(), import_previous).map_err(|e| format!("{e:#}"))?;
+    projects::list(&dir).map_err(text)
 }
 
 fn data_dir(app: &AppHandle) -> Result<PathBuf, String> {
@@ -289,11 +323,13 @@ fn approve(runs: State<Runs>, role: Role, request_id: String, approve: bool) -> 
     run.approve(&request_id, approve).map_err(text)
 }
 
-/// `--repo <path>`, else the last repo opened, else none (the webview asks for one).
+/// `--repo <path>`, else the last repo opened, else none (the webview asks for one). Until the
+/// first-launch screens are finished nothing is reopened: a fresh install starts empty.
 fn initial_repo(app: &AppHandle) -> Result<Option<PathBuf>, String> {
     let args: Vec<String> = std::env::args().collect();
     let from_args = args.windows(2).find(|w| w[0] == "--repo").map(|w| PathBuf::from(&w[1]));
-    let last = projects::paths(&data_dir(app)?).map_err(text)?.into_iter().next();
+    let dir = data_dir(app)?;
+    let last = if onboarding::is_done(&dir) { projects::paths(&dir).map_err(text)?.into_iter().next() } else { None };
     Ok(from_args.or(last).filter(|p| p.is_dir()))
 }
 
@@ -365,6 +401,10 @@ fn main() {
             repo_path,
             open_repo,
             init_repo,
+            onboarding_state,
+            onboarding_tools,
+            repo_inspect,
+            onboarding_finish,
             repo_list,
             repo_forget,
             board_snapshot,

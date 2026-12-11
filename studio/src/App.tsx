@@ -6,6 +6,7 @@ import { DocumentScreen } from "./components/DocumentScreen";
 import { FlowScreen } from "./components/FlowScreen";
 import { InboxScreen } from "./components/InboxScreen";
 import { OpenRepo } from "./components/OpenRepo";
+import { Onboarding } from "./components/onboarding/Onboarding";
 import { Opening, SetupRepo } from "./components/RepoStates";
 import { SetupScreen } from "./components/SetupScreen";
 import { type Screen, Sidebar } from "./components/Sidebar";
@@ -20,12 +21,9 @@ import { Segmented } from "./components/ui";
 import { type Bots, reduce } from "./lib/bots";
 import { sampleApi } from "./lib/sampleApi";
 import { SAMPLE_BOARD, SAMPLE_NOW } from "./lib/sample";
-import type { Board, DocRow, Project, Role, Runtime, RuntimeCheck } from "./lib/types";
-
-interface Opened {
-  path: string;
-  board: Board;
-}
+import { tauriOnboarding } from "./lib/onboarding";
+import { SAMPLE_ONBOARDING, sampleOnboarding } from "./lib/sampleOnboarding";
+import type { DocRow, OnboardingState, Opened, Project, Role, Runtime, RuntimeCheck } from "./lib/types";
 
 const SAMPLE_PROJECTS: Project[] = [
   { path: "~/sample/checkout-api", name: "checkout-api", exists: true },
@@ -86,7 +84,31 @@ function useRepo() {
     if (!live) return setProjects((all) => all.filter((p) => p.path !== path));
     backend.forgetRepo(path).then(setProjects).catch(fail);
   };
-  return { opened, projects, error, opening, pick, switchTo, forget, init, clearError: () => setError(null) };
+  // The first-launch screens open the repo themselves and hand it over with the list to show.
+  const adopt = (repo: Opened, list: Project[]) => {
+    setOpened(repo);
+    setProjects(list);
+  };
+  return { opened, projects, error, opening, pick, switchTo, forget, init, adopt, clearError: () => setError(null) };
+}
+
+/** Whether the first-launch screens are still due: undefined while asking, null once they are not. */
+function useOnboarding(onError: (e: string) => void): [OnboardingState | null | undefined, () => void] {
+  // A plain browser shows them on sample data with `?onboarding` in the address.
+  const preview = new URLSearchParams(window.location.search).has("onboarding") ? SAMPLE_ONBOARDING : null;
+  const [state, setState] = useState<OnboardingState | null | undefined>(backend.inTauri() ? undefined : preview);
+  useEffect(() => {
+    if (!backend.inTauri()) return;
+    // An install that cannot tell still opens: the PO gets the app and the reason, not a blank window.
+    backend.onboardingState().then(
+      (s) => setState(s.done ? null : s),
+      (e: unknown) => {
+        setState(null);
+        onError(String(e));
+      },
+    );
+  }, [onError]);
+  return [state, () => setState(null)];
 }
 
 /** Which runtime each bot runs on. Read again on every screen change, since Team settings edits it. */
@@ -139,9 +161,10 @@ function name(path: string): string {
 type View = { screen: Screen } | { document: string } | { bot: Role };
 
 const api = backend.inTauri() ? tauriApi : sampleApi();
+const onboardingApi = backend.inTauri() ? tauriOnboarding : sampleOnboarding();
 
 export default function App() {
-  const { opened, projects, error, opening, pick, switchTo, forget, init, clearError } = useRepo();
+  const { opened, projects, error, opening, pick, switchTo, forget, init, adopt, clearError } = useRepo();
   const [view, setView] = useState<View>({ screen: "board" });
   const [bots, setBots] = useState<Bots>({});
 
@@ -154,6 +177,7 @@ export default function App() {
   // The setup screen opens on start when no runtime is ready, and from a blocked bot.
   const [setup, setSetup] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
+  const [onboarding, endOnboarding] = useOnboarding(setFailure);
   const [accounts, setAccounts] = useState<RuntimeCheck[]>([]);
   useEffect(() => {
     if (!backend.inTauri()) return;
@@ -188,6 +212,15 @@ export default function App() {
     return () => clearInterval(t);
   }, []);
 
+  if (onboarding === undefined) return <Opening name={null} />;
+  if (onboarding) {
+    const done = (repo: Opened, list: Project[]) => {
+      adopt(repo, list);
+      endOnboarding();
+      leaveSetup();
+    };
+    return <Onboarding api={onboardingApi} state={onboarding} onDone={done} />;
+  }
   if (setup) {
     return (
       <ApiContext.Provider value={api}>
