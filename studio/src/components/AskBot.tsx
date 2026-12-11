@@ -1,6 +1,7 @@
 // The chat column of Document detail: the PO asks the document's author about it. Each
 // question is a bot run that answers without editing files; the answer streams in live.
-import { CornerDownLeft } from "lucide-react";
+import { HidePanel, Rail, Resizer, usePanel } from "../lib/resize";
+import { CornerDownLeft, PanelRight } from "lucide-react";
 import { useState } from "react";
 import { useApi } from "../lib/api";
 import type { BotLive } from "../lib/bots";
@@ -40,21 +41,31 @@ export function AskBot({ doc, live }: { doc: DocumentView; live: BotLive | undef
       (e: unknown) => setError(String(e)),
     );
   };
+  const panel = usePanel("ask", 300, 260, 560);
   // Only what the bot said after the first question belongs to this conversation.
   const answer = asked.length > 0 ? live?.streaming || live?.lastText : null;
+  if (panel.collapsed) {
+    return (
+      <Rail panel={panel} side="right" label="chat">
+        <PanelRight size={15} />
+      </Rail>
+    );
+  }
   return (
-    <aside aria-label={`Ask ${name}`} className="flex w-[300px] shrink-0 flex-col border-l border-line">
+    <aside aria-label={`Ask ${name}`} style={{ width: panel.width }} className="relative flex shrink-0 flex-col border-l border-line">
+      <Resizer panel={panel} edge="left" label="Resize chat" />
       <header className="flex h-11 shrink-0 items-center gap-[9px] border-b border-line px-4">
         <Avatar role={role} size={22} status={live?.status ?? "idle"} />
-        <div className="flex flex-col gap-px">
+        <div className="flex min-w-0 flex-1 flex-col gap-px">
           <span className="text-xs font-semibold text-ink">{name}</span>
           <span className="text-[10.5px] text-ink-3">Author</span>
         </div>
+        <HidePanel onClick={panel.toggle} label="Hide chat" />
       </header>
       <div className="flex min-h-0 flex-1 flex-col gap-3.5 overflow-y-auto p-4">
         {asked.length === 0 && <p className="text-xs leading-[1.45] text-ink-3">{`Ask ${name} why it wrote ${doc.id} this way. It answers here and changes nothing.`}</p>}
         {asked.map((q, i) => (
-          <p key={i} className="max-w-[250px] self-end rounded-[14px] bg-accent-soft px-2.5 py-[7px] text-[12.5px] leading-[1.45] text-ink">
+          <p key={i} className="max-w-[85%] self-end rounded-[14px] bg-accent-soft px-2.5 py-[7px] text-[12.5px] leading-[1.45] text-ink">
             {q}
           </p>
         ))}

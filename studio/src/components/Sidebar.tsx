@@ -1,3 +1,4 @@
+import { Rail, Resizer, usePanel } from "../lib/resize";
 import { ChevronDown, ChevronRight, FileText, FolderGit2, GitBranch, Inbox, Kanban, Moon, PanelLeft, Pause, Play, Plus, Settings2, Sun, Timer, Users, Workflow, X } from "lucide-react";
 import type { ReactNode } from "react";
 import { ROLES, TEAM } from "../lib/format";
@@ -153,10 +154,21 @@ export function Sidebar({ repo, path, projects = [], onSwitch, onAdd, onForget, 
   const live = Object.values(bots);
   const active = live.filter((b) => b && ["thinking", "working", "waiting_for_po"].includes(b.status)).length;
   const paused = live.filter((b) => b?.status === "paused").length;
-  return (
-    <aside className="flex w-60 shrink-0 flex-col border-r border-line bg-sidebar" data-tauri-drag-region>
-      <div className="flex h-[52px] items-center justify-end px-[18px] text-ink-3" data-tauri-drag-region>
+  const panel = usePanel("sidebar", 240, 200, 420);
+  if (panel.collapsed) {
+    return (
+      <Rail panel={panel} side="left" label="sidebar">
         <PanelLeft size={15} />
+      </Rail>
+    );
+  }
+  return (
+    <aside style={{ width: panel.width }} className="relative flex shrink-0 flex-col border-r border-line bg-sidebar" data-tauri-drag-region>
+      <Resizer panel={panel} edge="right" label="Resize sidebar" />
+      <div className="flex h-[52px] items-center justify-end px-[18px] text-ink-3" data-tauri-drag-region>
+        <button onClick={panel.toggle} aria-label="Hide sidebar" title="Hide sidebar" className="rounded-md p-1 hover:bg-hover hover:text-ink">
+          <PanelLeft size={15} />
+        </button>
       </div>
       <div className="px-4 pt-3.5 pb-1.5 text-[11px] font-semibold text-ink-3">Projects</div>
       <nav className="flex flex-col gap-px px-2">
