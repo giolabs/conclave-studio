@@ -1,3 +1,4 @@
+import { Resizer, usePanel } from "../lib/resize";
 import { Check, ChevronDown, GitBranch, Hand, Lock, Pause, Pencil, Play, Settings2, Square } from "lucide-react";
 import { type ReactNode, useCallback, useEffect, useState } from "react";
 import { useApi } from "../lib/api";
@@ -317,6 +318,7 @@ export function BotScreen({ role, live, cards, activity, now, onSetup }: BotScre
     api.worktrees().then(setTrees, (e: unknown) => setError(String(e)));
   }, [api, role]);
   useEffect(load, [load]);
+  const panel = usePanel("bot-handoffs", 380, 280, 640);
   const status = live?.status ?? "idle";
   const running = status === "thinking" || status === "working" || status === "waiting_for_po" || status === "paused";
   const ready = cards.filter((c) => c.stage === "tasks" && c.holder === "po" && c.status === null);
@@ -339,9 +341,12 @@ export function BotScreen({ role, live, cards, activity, now, onSetup }: BotScre
             {CODERS.includes(role) && <Worktrees role={role} list={trees} onRemoved={load} onError={setError} />}
           </div>
         </div>
-        <aside className="w-[380px] shrink-0 overflow-y-auto border-l border-line">
-          <Handoffs role={role} />
-          <History role={role} activity={activity} now={now} />
+        <aside style={{ width: panel.width }} className="relative shrink-0 border-l border-line">
+          <Resizer panel={panel} edge="left" label="Resize handoffs" />
+          <div className="h-full overflow-y-auto">
+            <Handoffs role={role} />
+            <History role={role} activity={activity} now={now} />
+  </div>
         </aside>
       </div>
     </main>

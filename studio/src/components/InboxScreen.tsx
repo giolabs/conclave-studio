@@ -1,3 +1,4 @@
+import { Resizer, usePanel } from "../lib/resize";
 import { ArrowUpRight, CircleAlert } from "lucide-react";
 import { type ReactNode, useCallback, useEffect, useState } from "react";
 import { useApi } from "../lib/api";
@@ -194,6 +195,7 @@ export function InboxScreen({ now, onOpen, bots = {}, activity = [] }: { now: nu
   const [items, setItems] = useState<InboxItem[] | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
   const [tab, setTab] = useState<Tab>("pending");
+  const panel = usePanel("inbox-list", 330, 260, 560);
   const [error, setError] = useState<string | null>(null);
   const load = useCallback(() => {
     api.inbox().then(setItems, (e: unknown) => setError(String(e)));
@@ -209,20 +211,23 @@ export function InboxScreen({ now, onOpen, bots = {}, activity = [] }: { now: nu
       {error && <p role="alert" className="bg-bad-soft px-6 py-1.5 text-xs text-bad">{error}</p>}
       <Approvals bots={bots} onError={setError} />
       <div className="flex min-h-0 flex-1">
-        <section aria-label={tab === "pending" ? "Needs your decision" : "Decided"} className="w-[330px] shrink-0 overflow-y-auto border-r border-line">
-          <h2 className="flex items-center gap-1.5 px-4 pt-3.5 pb-1.5 text-[11px] font-semibold text-ink-3">
-            {tab === "pending" ? "Needs your decision" : "Decided"} {tab === "pending" && <span className="font-mono text-[10.5px] font-normal">{items?.length ?? 0}</span>}
-          </h2>
-          {tab === "decided" ? (
-            <Decided activity={activity} now={now} onOpen={onOpen} />
-          ) : (
-            <ul>
-              {items?.map((i) => (
-                <ListItem key={i.card.id} item={i} now={now} selected={i === current} onSelect={() => setSelected(i.card.id)} />
-              ))}
-            </ul>
-          )}
-          {tab === "pending" && items?.length === 0 && <p className="px-4 py-6 text-xs text-ink-3">Nothing waits for you. Bots hand you work here when it needs a decision.</p>}
+        <section aria-label={tab === "pending" ? "Needs your decision" : "Decided"} style={{ width: panel.width }} className="relative shrink-0 border-r border-line">
+          <Resizer panel={panel} edge="right" label="Resize list" />
+          <div className="h-full overflow-y-auto">
+            <h2 className="flex items-center gap-1.5 px-4 pt-3.5 pb-1.5 text-[11px] font-semibold text-ink-3">
+              {tab === "pending" ? "Needs your decision" : "Decided"} {tab === "pending" && <span className="font-mono text-[10.5px] font-normal">{items?.length ?? 0}</span>}
+            </h2>
+            {tab === "decided" ? (
+              <Decided activity={activity} now={now} onOpen={onOpen} />
+            ) : (
+              <ul>
+                {items?.map((i) => (
+                  <ListItem key={i.card.id} item={i} now={now} selected={i === current} onSelect={() => setSelected(i.card.id)} />
+                ))}
+              </ul>
+            )}
+            {tab === "pending" && items?.length === 0 && <p className="px-4 py-6 text-xs text-ink-3">Nothing waits for you. Bots hand you work here when it needs a decision.</p>}
+  </div>
         </section>
         {current && <Detail key={current.card.id} item={current} now={now} onOpen={onOpen} onDone={load} />}
       </div>

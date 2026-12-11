@@ -109,12 +109,12 @@ export function Summary({ cards, bots = {}, sprint, now = Date.now() }: SummaryP
   const done = cards.filter((c) => c.stage === "done").length;
   const share = cards.length ? Math.round((done / cards.length) * 100) : 0;
   return (
-    <div className="flex h-11 shrink-0 items-center gap-2.5 px-6 text-xs">
-      {sprint && <span className="font-semibold text-ink">{sprint.title}</span>}
+    <div className="flex h-11 shrink-0 items-center gap-2.5 overflow-hidden px-6 text-xs whitespace-nowrap">
+      {sprint && <span className="min-w-0 truncate font-semibold text-ink">{sprint.title}</span>}
       {sprint && sprintDay(sprint, now) && <span className="text-ink-2">{sprintDay(sprint, now)}</span>}
       <span className={sprint ? "text-ink-2" : "font-semibold text-ink"}>{cards.length} cards</span>
       <span className="text-ink-2">{done} done</span>
-      <span role="progressbar" aria-label="Done" aria-valuenow={share} aria-valuemin={0} aria-valuemax={100} className="h-1 w-[120px] overflow-hidden rounded-full bg-hover">
+      <span role="progressbar" aria-label="Done" aria-valuenow={share} aria-valuemin={0} aria-valuemax={100} className="h-1 w-[120px] shrink-0 overflow-hidden rounded-full bg-hover">
         <span className="block h-full rounded-full bg-accent" style={{ width: `${share}%` }} />
       </span>
       <span className="flex-1" />
@@ -181,7 +181,7 @@ export function BoardView({ cards, onOpen, bots = {}, layout = "board", sprint, 
     <div className="flex min-w-0 flex-1 flex-col">
       <Summary cards={cards} bots={bots} sprint={sprint} now={now} />
       {layout === "list" && <ListView cards={cards} onOpen={onOpen} />}
-      <div ref={columns} className={`min-h-0 flex-1 gap-2 px-6 pb-6 ${layout === "list" ? "hidden" : "flex"}`}>
+      <div ref={columns} className={`min-h-0 flex-1 gap-2 overflow-x-auto px-6 pb-6 ${layout === "list" ? "hidden" : "flex"}`}>
         {STAGES.map((s) => (
           <Column key={s} stage={s} cards={cards.filter((c) => c.stage === s)} onOpen={onOpen} reduced={reduced} bots={bots} />
         ))}

@@ -1,4 +1,5 @@
-import { ChevronDown, CornerDownLeft } from "lucide-react";
+import { HidePanel, Rail, Resizer, usePanel } from "../lib/resize";
+import { ChevronDown, CornerDownLeft, PanelRight } from "lucide-react";
 import { useState } from "react";
 import { type Bots, statusLabel } from "../lib/bots";
 import { ROLES, activityVerb, ago } from "../lib/format";
@@ -119,12 +120,22 @@ export function ActivityFeed({ activity, now, bots = {}, onSend }: { activity: A
   const [all, setAll] = useState(false);
   const shown = all ? activity : activity.slice(0, RECENT);
   const working = Object.values(bots).filter((b) => b && (b.status === "thinking" || b.status === "working")).length;
+  const panel = usePanel("activity", 292, 240, 560);
+  if (panel.collapsed) {
+    return (
+      <Rail panel={panel} side="right" label="activity">
+        <PanelRight size={15} />
+      </Rail>
+    );
+  }
   return (
-    <aside aria-label="Activity" className="flex w-[292px] shrink-0 flex-col border-l border-line">
+    <aside aria-label="Activity" style={{ width: panel.width }} className="relative flex shrink-0 flex-col border-l border-line">
+      <Resizer panel={panel} edge="left" label="Resize activity" />
       <header className="flex h-11 shrink-0 items-center gap-2 px-4">
         <h2 className="flex-1 text-[13px] font-semibold">Activity</h2>
         <span className={`h-[7px] w-[7px] rounded-full ${working ? "busy-dot bg-busy" : "bg-ok"}`} />
         <span className="text-[11px] text-ink-2">{working ? `${working} working` : "Live"}</span>
+        <HidePanel onClick={panel.toggle} label="Hide activity" />
       </header>
       {/* One scroll area for everything, so the composer below always stays on screen. */}
       <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
