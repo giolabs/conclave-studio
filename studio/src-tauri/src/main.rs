@@ -3,6 +3,9 @@
 use conclave_studio::board::{self, Board};
 use conclave_studio::document::{self, DocumentView};
 use conclave_studio::inbox::{self, InboxItem};
+use conclave_studio::install::{self, Plan, Tool};
+use conclave_studio::repair::{self, Change};
+use conclave_studio::requirements::{self, Requirement};
 use conclave_studio::library;
 use conclave_studio::onboarding::{self, InitOptions, RepoInfo, ToolCheck};
 use conclave::verify::{self, Outcome};
@@ -316,6 +319,107 @@ async fn setup_fix(runtime: team::Runtime) -> Result<Option<String>, String> {
     setup::fix_in_terminal(runtime).map_err(text)
 }
 
+/// The install or update that is running, if any: one at a time.
+#[derive(Default)]
+struct Job(Mutex<Option<u32>>);
+
+fn home(app: &AppHandle) -> Result<PathBuf, String> {
+    app.path().home_dir().map_err(|e| format!("no home folder: {e}"))
+}
+
+fn tool(id: &str) -> Result<Tool, String> {
+    requirements::tool(id).ok_or_else(|| format!("unknown tool `{id}`"))
+}
+
+/// What Studio needs: the tools on this Mac, then the pieces of the open repository.
+#[tauri::command(async)]
+fn requirements_check(app: AppHandle, repo: State<Repo>) -> Result<Vec<Requirement>, String> {
+    let mut rows = requirements::check_mac().map_err(text)?;
+    if let Some(root) = current(&repo)? {
+        rows.extend(requirements::check_project(&root, Some(&home(&app)?)).map_err(text)?);
+    }
+    Ok(rows)
+}
+
+#[tauri::command(async)]
+fn install_plan(tool_id: String) -> Result<Plan, String> {
+    let tool = tool(&tool_id)?;
+    Ok(install::plan(tool, &install::env_for(tool)))
+}
+
+/// The command of a method, and the folder it runs in: the plugin is enabled inside the repo.
+fn job_for(repo: &State<Repo>, tool_id: &str, method: &str) -> Result<(String, Option<PathBuf>), String> {
+    let tool = tool(tool_id)?;
+    let cwd = if tool == Tool::Plugin { Some(root(repo)?) } else { None };
+    Ok((install::command_for(tool, method).map_err(text)?, cwd))
+}
+
+/// Run one method of a tool's plan, after the PO clicked its button. Each output line is
+/// emitted as `install-output`. Returns whether the command succeeded.
+#[tauri::command(async)]
+fn install_run(app: AppHandle, repo: State<Repo>, job: State<Job>, tool_id: String, method: String) -> Result<bool, String> {
+    let (command, cwd) = job_for(&repo, &tool_id, &method)?;
+    let log = install::log_path(&home(&app)?);
+    let mut child = {
+        let mut running = job.0.lock().map_err(|e| e.to_string())?;
+        if running.is_some() {
+            return Err("another install is still running".to_string());
+        }
+        let child = install::spawn(&command, cwd.as_deref()).map_err(text)?;
+        *running = Some(child.id());
+        child
+    };
+    let emit = |line: &str| {
+        // A closed window has nobody to show the line to; the log file still gets it.
+        if let Err(e) = app.emit("install-output", line) {
+            eprintln!("install-output: {e}");
+        }
+    };
+    let outcome = install::follow(&mut child, &command, &log, emit);
+    *job.0.lock().map_err(|e| e.to_string())? = None;
+    outcome.map_err(text)
+}
+
+#[tauri::command]
+fn install_stop(job: State<Job>) -> Result<(), String> {
+    match *job.0.lock().map_err(|e| e.to_string())? {
+        Some(pid) => install::stop(pid).map_err(text),
+        None => Ok(()),
+    }
+}
+
+/// Open Terminal on a method's command, or on the tool's own sign-in when no method is given.
+/// Returns the command.
+#[tauri::command(async)]
+fn install_terminal(repo: State<Repo>, tool_id: String, method: Option<String>) -> Result<String, String> {
+    let command = match method {
+        Some(method) => {
+            let (command, cwd) = job_for(&repo, &tool_id, &method)?;
+            cwd.map_or(command.clone(), |cwd| format!("cd {} && {command}", install::quote(&cwd)))
+        }
+        None => install::login_command(tool(&tool_id)?).map_err(text)?.to_string(),
+    };
+    setup::open_in_terminal(&tool_id, &command).map_err(text)?;
+    Ok(command)
+}
+
+#[tauri::command]
+fn install_log(app: AppHandle) -> Result<String, String> {
+    Ok(install::log_path(&home(&app)?).to_string_lossy().into_owned())
+}
+
+/// The files the open repository still needs, with their content before and after.
+#[tauri::command(async)]
+fn repair_changes(repo: State<Repo>) -> Result<Vec<Change>, String> {
+    repair::changes(&root(&repo)?).map_err(text)
+}
+
+/// Write the changes the PO ticked. Nothing is committed.
+#[tauri::command(async)]
+fn repair_apply(repo: State<Repo>, ids: Vec<String>) -> Result<Vec<String>, String> {
+    repair::apply(&root(&repo)?, &ids).map_err(text)
+}
+
 #[tauri::command]
 fn approve(runs: State<Runs>, role: Role, request_id: String, approve: bool) -> Result<(), String> {
     let live = runs_lock(&runs)?;
@@ -391,6 +495,7 @@ fn main() {
         .plugin(tauri_plugin_dialog::init())
         .manage(Repo::default())
         .manage(Runs::default())
+        .manage(Job::default())
         .setup(|app| {
             let handle = app.handle().clone();
             *app.state::<Repo>().0.lock().map_err(|e| e.to_string())? = initial_repo(&handle)?;
@@ -427,6 +532,14 @@ fn main() {
             set_paused,
             setup_check,
             setup_fix,
+            requirements_check,
+            install_plan,
+            install_run,
+            install_stop,
+            install_terminal,
+            install_log,
+            repair_changes,
+            repair_apply,
             approve
         ])
         .run(tauri::generate_context!())

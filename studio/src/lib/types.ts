@@ -211,3 +211,49 @@ export interface OnboardingState {
   version: string;
   previous: Project[];
 }
+
+export type RequirementStatus = "ready" | "outdated" | "missing" | "incomplete" | "optional";
+export type RequirementAction = "install" | "update" | "sign_in" | "review" | "setup";
+
+/** One row of the requirements screen: a tool on this Mac or a piece of the open repository. */
+export interface Requirement {
+  id: string;
+  scope: "mac" | "project";
+  name: string;
+  detail: string;
+  status: RequirementStatus;
+  pill: string;
+  action: RequirementAction | null;
+}
+
+/** One way to install or update a tool, with the exact command Studio would run. */
+export interface InstallMethod {
+  id: string;
+  title: string;
+  note: string;
+  recommended: boolean;
+  command: string;
+  source: string;
+  run_label: string;
+}
+
+export interface InstallPlan {
+  tool: string;
+  title: string;
+  summary: string;
+  update: boolean;
+  methods: InstallMethod[];
+}
+
+/** A file a repair would write. `before` is null for a new file. */
+export interface FileChange {
+  path: string;
+  before: string | null;
+  after: string;
+}
+
+export interface RepairChange {
+  id: string;
+  title: string;
+  files: FileChange[];
+}

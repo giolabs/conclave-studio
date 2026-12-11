@@ -32,8 +32,8 @@ impl RuntimeCheck {
 
 fn install_command(runtime: Runtime) -> &'static str {
     match runtime {
-        Runtime::Claude => "npm install -g @anthropic-ai/claude-code",
-        Runtime::Codex => "npm install -g @openai/codex",
+        Runtime::Claude => "curl -fsSL https://claude.ai/install.sh | bash",
+        Runtime::Codex => "curl -fsSL https://chatgpt.com/codex/install.sh | sh",
     }
 }
 
@@ -92,26 +92,36 @@ pub fn check_all() -> Vec<RuntimeCheck> {
 
 /// A double-clickable script that runs `command` in the user's login shell. Terminal opens
 /// `.command` files, so the CLI's own login runs there and Studio never sees a credential.
-pub fn write_fix_script(dir: &Path, runtime: Runtime, command: &str) -> Result<PathBuf> {
+pub fn write_script(dir: &Path, name: &str, command: &str) -> Result<PathBuf> {
     use std::os::unix::fs::PermissionsExt;
-    let path = dir.join(format!("conclave-studio-{}.command", runtime.program()));
+    let path = dir.join(format!("conclave-studio-{name}.command"));
     let script = format!("#!/bin/zsh -l\n{command}\necho\necho 'Done. Go back to Conclave Studio and check again.'\n");
     std::fs::write(&path, script).with_context(|| format!("cannot write {}", path.display()))?;
     std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o700)).with_context(|| format!("cannot make {} executable", path.display()))?;
     Ok(path)
 }
 
-/// Open Terminal on what fixes `runtime`: its install command, or its own login. Returns the
-/// command it ran, or `None` when the runtime is already ready.
-pub fn fix_in_terminal(runtime: Runtime) -> Result<Option<String>> {
-    let Some(command) = check_program(runtime, Path::new(runtime.program())).fix else { return Ok(None) };
+pub fn write_fix_script(dir: &Path, runtime: Runtime, command: &str) -> Result<PathBuf> {
+    write_script(dir, runtime.program(), command)
+}
+
+/// Open Terminal on `command`, for the PO to run and answer there.
+pub fn open_in_terminal(name: &str, command: &str) -> Result<()> {
     if !cfg!(target_os = "macos") {
         bail!("Studio opens Terminal only on macOS; run `{command}` in your terminal");
     }
-    let script = write_fix_script(&std::env::temp_dir(), runtime, &command)?;
+    let script = write_script(&std::env::temp_dir(), name, command)?;
     let status = runner::command(Path::new("open")).arg(&script).status().context("could not run `open`")?;
     if !status.success() {
         bail!("`open {}` failed; run `{command}` in your terminal", script.display());
     }
+    Ok(())
+}
+
+/// Open Terminal on what fixes `runtime`: its install command, or its own login. Returns the
+/// command it ran, or `None` when the runtime is already ready.
+pub fn fix_in_terminal(runtime: Runtime) -> Result<Option<String>> {
+    let Some(command) = check_program(runtime, Path::new(runtime.program())).fix else { return Ok(None) };
+    open_in_terminal(runtime.program(), &command)?;
     Ok(Some(command))
 }

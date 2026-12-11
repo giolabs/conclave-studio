@@ -358,6 +358,11 @@ pub fn login_shell_path(shell: &str) -> Result<String> {
     Ok(path.trim().to_string())
 }
 
+/// The PATH set at startup, if any.
+pub fn search_path() -> Option<String> {
+    SEARCH_PATH.get().cloned()
+}
+
 /// A command that finds `program` the way bot runs do (the login shell's PATH when set).
 pub fn command(program: &Path) -> Command {
     let mut cmd = Command::new(program);
@@ -375,7 +380,7 @@ fn spawn(spec: &RunSpec) -> std::io::Result<Child> {
 }
 
 /// Send `signal` to the process group led by `pid`, with the system's `kill`.
-fn signal_group(pid: u32, signal: &str) -> Result<()> {
+pub fn signal_group(pid: u32, signal: &str) -> Result<()> {
     let out = Command::new("kill").args([format!("-{signal}"), "--".to_string(), format!("-{pid}")]).output().context("run kill")?;
     if !out.status.success() {
         bail!("kill -{signal}: {}", String::from_utf8_lossy(&out.stderr).trim());

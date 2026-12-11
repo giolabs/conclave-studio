@@ -31,7 +31,7 @@ fn setup_reports_a_missing_cli_with_the_install_command() {
     let c = check_program(Runtime::Claude, std::path::Path::new("conclave-test-no-such-cli"));
     assert!(!c.installed && !c.ready());
     assert_eq!(c.detail.as_deref(), Some("claude CLI not found"));
-    assert_eq!(c.fix.as_deref(), Some("npm install -g @anthropic-ai/claude-code"));
+    assert_eq!(c.fix.as_deref(), Some("curl -fsSL https://claude.ai/install.sh | bash"));
 }
 
 #[test]

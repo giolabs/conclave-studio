@@ -1,5 +1,5 @@
 import { Rail, Resizer, usePanel } from "../lib/resize";
-import { ChevronDown, ChevronRight, FileText, FolderGit2, GitBranch, Inbox, Kanban, Moon, PanelLeft, Pause, Play, Plus, Settings2, Sun, Timer, Users, Workflow, X } from "lucide-react";
+import { ChevronDown, ChevronRight, FileText, FolderGit2, GitBranch, Inbox, Kanban, Moon, PanelLeft, Pause, Play, Plus, Settings2, Sun, Timer, Users, Workflow, Wrench, X } from "lucide-react";
 import type { ReactNode } from "react";
 import { ROLES, TEAM } from "../lib/format";
 import { type Bots, type ContextUse, type Plan, fullness, statusLabel } from "../lib/bots";
@@ -8,7 +8,7 @@ import type { BotStatus, Project, Role, Runtime, RuntimeCheck } from "../lib/typ
 import { Avatar } from "./Avatar";
 import { ContextMeter, PlanMeter } from "./ui";
 
-export type Screen = "board" | "inbox" | "flow" | "documents" | "sprints" | "team";
+export type Screen = "board" | "inbox" | "flow" | "documents" | "sprints" | "team" | "requirements";
 
 function NavItem({ icon, label, active, badge, onClick }: { icon: ReactNode; label: string; active?: boolean; badge?: number; onClick?: () => void }) {
   return (
@@ -148,9 +148,11 @@ interface SidebarProps {
   now?: number;
   /** Opens the runtimes screen (sign in to claude and codex). */
   onSetup?: () => void;
+  /** How many requirements need the PO, shown next to the Requirements entry. */
+  attention?: number;
 }
 
-export function Sidebar({ repo, path, projects = [], onSwitch, onAdd, onForget, inbox, bots, screen, onNavigate, bot = null, onOpenBot, onPauseAll, onSetup, runtimes, accounts = [], now = Date.now() }: SidebarProps) {
+export function Sidebar({ repo, path, projects = [], onSwitch, onAdd, onForget, inbox, bots, screen, onNavigate, bot = null, onOpenBot, onPauseAll, onSetup, runtimes, accounts = [], now = Date.now(), attention = 0 }: SidebarProps) {
   const live = Object.values(bots);
   const active = live.filter((b) => b && ["thinking", "working", "waiting_for_po"].includes(b.status)).length;
   const paused = live.filter((b) => b?.status === "paused").length;
@@ -183,6 +185,7 @@ export function Sidebar({ repo, path, projects = [], onSwitch, onAdd, onForget, 
         <NavItem icon={<FileText size={14} />} label="Documents" active={screen === "documents"} onClick={() => onNavigate("documents")} />
         <NavItem icon={<Timer size={14} />} label="Sprints" active={screen === "sprints"} onClick={() => onNavigate("sprints")} />
         <NavItem icon={<Users size={14} />} label="Team settings" active={screen === "team"} onClick={() => onNavigate("team")} />
+        <NavItem icon={<Wrench size={14} />} label="Requirements" badge={attention} active={screen === "requirements"} onClick={() => onNavigate("requirements")} />
       </nav>
       <OtherProjects projects={projects.filter((p) => p.path !== path)} onSwitch={onSwitch} onAdd={onAdd} onForget={onForget} />
       <div className="flex items-center px-4 pt-[22px] pb-1.5 text-[11px] font-semibold text-ink-3">

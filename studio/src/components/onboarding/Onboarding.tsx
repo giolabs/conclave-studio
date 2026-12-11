@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { type OnboardingApi, ready } from "../../lib/onboarding";
+import type { RequirementsApi } from "../../lib/requirements";
+import { InstallFlow } from "../requirements/InstallFlow";
 import type { BotDef, InitOptions, OnboardingState, Opened, Project as Remembered, RepoInfo, Runtime, RuntimeCheck, ToolCheck } from "../../lib/types";
 import { Frame } from "./Frame";
 import { Project, defaultsFor } from "./Project";
@@ -41,18 +43,21 @@ function useProject(api: OnboardingApi, onError: (e: string | null) => void) {
 
 interface OnboardingProps {
   api: OnboardingApi;
+  /** Lets step 2 install a runtime that is missing. Without it the step only shows the command. */
+  requirements?: RequirementsApi;
   state: OnboardingState;
   onDone: (opened: Opened, projects: Remembered[]) => void;
 }
 
 /** The four first-launch steps. Nothing is written to a repository before "Initialize and continue". */
-export function Onboarding({ api, state, onDone }: OnboardingProps) {
+export function Onboarding({ api, requirements, state, onDone }: OnboardingProps) {
   const [step, setStep] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [importPrevious, setImportPrevious] = useState(false);
   const [opened, setOpened] = useState<Opened | null>(null);
   const [team, setTeam] = useState<BotDef[] | null>(null);
+  const [installing, setInstalling] = useState<Runtime | null>(null);
   const { checks, tools, reload } = useChecks(api, setError);
   const project = useProject(api, setError);
   const go = (to: number) => {
@@ -85,7 +90,18 @@ export function Onboarding({ api, state, onDone }: OnboardingProps) {
   return (
     <Frame step={step} version={state.version}>
       {step === 0 && <Welcome onNext={() => go(1)} />}
-      {step === 1 && <Runtimes api={api} checks={checks} tools={tools} error={error} onRetry={reload} onError={setError} onBack={() => go(0)} onNext={() => go(2)} />}
+      {step === 1 && <Runtimes api={api} checks={checks} tools={tools} error={error} onRetry={reload} onError={setError} onInstall={requirements ? setInstalling : undefined} onBack={() => go(0)} onNext={() => go(2)} />}
+      {requirements && installing && (
+        <InstallFlow
+          api={requirements}
+          tool={installing}
+          recheck={() => {
+            reload();
+            return requirements.check();
+          }}
+          onClose={() => setInstalling(null)}
+        />
+      )}
       {step === 2 && (
         <Project info={project.info} options={project.options} onOptions={project.setOptions} previous={state.previous} importPrevious={importPrevious} onImport={setImportPrevious} busy={busy} error={error} onPick={project.pick} onBack={() => go(1)} onNext={start} />
       )}

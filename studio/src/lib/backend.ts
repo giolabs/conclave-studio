@@ -1,7 +1,7 @@
 // The only module that talks to the Tauri backend. In a plain browser (vite dev, tests) it
 // reports that there is no backend, and the app shows its sample board instead.
 import type { Envelope } from "./bots";
-import type { Board, InitOptions, OnboardingState, Project, RepoInfo, ToolCheck } from "./types";
+import type { Board, InitOptions, InstallPlan, OnboardingState, Project, RepairChange, RepoInfo, Requirement, ToolCheck } from "./types";
 
 export function inTauri(): boolean {
   return typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
@@ -87,4 +87,52 @@ export async function onBoard(update: (b: Board) => void, fail: (message: string
 export async function onBotEvent(handle: (env: Envelope) => void): Promise<() => void> {
   const { listen } = await import("@tauri-apps/api/event");
   return listen<Envelope>("bot-event", (e) => handle(e.payload));
+}
+
+export async function requirementsCheck(): Promise<Requirement[]> {
+  const { invoke } = await import("@tauri-apps/api/core");
+  return invoke<Requirement[]>("requirements_check");
+}
+
+export async function installPlan(tool: string): Promise<InstallPlan> {
+  const { invoke } = await import("@tauri-apps/api/core");
+  return invoke<InstallPlan>("install_plan", { toolId: tool });
+}
+
+/** Run one method of a tool's plan. Resolves with whether it succeeded, after its last line. */
+export async function installRun(tool: string, method: string, onLine: (line: string) => void): Promise<boolean> {
+  const { invoke } = await import("@tauri-apps/api/core");
+  const { listen } = await import("@tauri-apps/api/event");
+  const stop = await listen<string>("install-output", (e) => onLine(e.payload));
+  try {
+    return await invoke<boolean>("install_run", { toolId: tool, method });
+  } finally {
+    stop();
+  }
+}
+
+export async function installStop(): Promise<void> {
+  const { invoke } = await import("@tauri-apps/api/core");
+  return invoke<void>("install_stop");
+}
+
+/** Open Terminal on a method's command, or on the tool's sign-in when `method` is null. */
+export async function installTerminal(tool: string, method: string | null): Promise<string> {
+  const { invoke } = await import("@tauri-apps/api/core");
+  return invoke<string>("install_terminal", { toolId: tool, method });
+}
+
+export async function installLog(): Promise<string> {
+  const { invoke } = await import("@tauri-apps/api/core");
+  return invoke<string>("install_log");
+}
+
+export async function repairChanges(): Promise<RepairChange[]> {
+  const { invoke } = await import("@tauri-apps/api/core");
+  return invoke<RepairChange[]>("repair_changes");
+}
+
+export async function repairApply(ids: string[]): Promise<string[]> {
+  const { invoke } = await import("@tauri-apps/api/core");
+  return invoke<string[]>("repair_apply", { ids });
 }

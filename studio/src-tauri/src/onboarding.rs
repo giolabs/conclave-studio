@@ -187,6 +187,10 @@ pub fn init(root: &Path, options: InitOptions) -> Result<Vec<PathBuf>> {
     }
     let cfg = config_for(root, options)?;
     cfg.install(root)?;
+    // Studio's own state stays out of git too (R-0003-6).
+    if !crate::repair::missing_ignores(root)?.is_empty() {
+        crate::repair::apply(root, &["gitignore".to_string()])?;
+    }
     let mut written = vec![root.join(CONFIG_FILE)];
     for dir in [&cfg.idea_dir, &cfg.adr_dir, &cfg.spec_dir, &cfg.sprint_dir] {
         let path = root.join(dir);
