@@ -18,8 +18,8 @@
 :root {
   /* Items waiting for the PO pulse in this color (SPEC-0004, PO decision 2026-12-10). */
   --pulse: #ff8912;
-  /* A crisp look (PO decision 2026-12-11): small radii, solid surfaces, hairline borders. */
-  --radius: 6px;
+  /* Rounded corners on a crisp look (PO decisions 2026-12-11). */
+  --radius: 10px;
 }
 
 @theme inline {
@@ -72,7 +72,7 @@
 
   /* shadcn/ui names. The design's `--accent` is the brand color, so it maps to `primary`;
      shadcn's `accent` is the hover surface. */
-  --color-background: var(--bg-window);
+  --color-background: var(--bg-surface);
   --color-foreground: var(--text-primary);
   --color-card: var(--bg-surface);
   --color-card-foreground: var(--text-primary);
@@ -107,14 +107,13 @@ body,
   margin: 0;
 }
 
-/* Solid, opaque surfaces with hairline borders and stronger text (PO decision 2026-12-11).
-   They replace the .pen's translucent whites and glow mesh, which read as haze in the real
-   window. design/tokens.json stays the snapshot of the design file. */
+/* The window keeps the .pen's glow mesh (--glow-0..3). Panels that hold text are solid, with
+   hairline borders and stronger text (PO decisions 2026-12-11): the .pen's translucent whites
+   read as haze in the real window. Columns and other --bg-subtle areas stay translucent so the
+   glow shows through them. design/tokens.json stays the snapshot of the design file. */
 :root {
-  --bg-window: #fafafa;
   --bg-sidebar: #f4f4f5;
   --bg-toolbar: #ffffff;
-  --bg-subtle: #f4f4f5;
   --bg-surface: #ffffff;
   --bg-hover: #0000000a;
   --border: #e4e4e7;
@@ -124,10 +123,8 @@ body,
   --text-tertiary: #52525b;
 }
 :root[data-theme="dark"] {
-  --bg-window: #0c0c0e;
   --bg-sidebar: #121214;
   --bg-toolbar: #0f0f11;
-  --bg-subtle: #141416;
   --bg-surface: #18181b;
   --bg-hover: #ffffff0f;
   --border: #27272a;
@@ -139,11 +136,9 @@ body,
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --bg-window: #0c0c0e;
-    --bg-sidebar: #121214;
+      --bg-sidebar: #121214;
     --bg-toolbar: #0f0f11;
-    --bg-subtle: #141416;
-    --bg-surface: #18181b;
+      --bg-surface: #18181b;
     --bg-hover: #ffffff0f;
     --border: #27272a;
     --border-strong: #3f3f46;
@@ -163,7 +158,12 @@ body,
 body {
   font-family: var(--font-sans);
   color: var(--text-primary);
-  background: var(--bg-window);
+  background:
+    radial-gradient(60% 50% at 70% 85%, var(--glow-3), transparent 70%),
+    radial-gradient(50% 40% at 40% 45%, var(--glow-2), transparent 70%),
+    radial-gradient(70% 60% at 50% 60%, var(--glow-1), transparent 80%),
+    var(--glow-0);
+  background-attachment: fixed;
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
   user-select: none;
