@@ -288,6 +288,19 @@ export interface BotScreenProps {
   onSetup?: () => void;
 }
 
+/** What a cut-off bot is told when the PO continues its conversation. The bot reads English. */
+const CONTINUE_PROMPT = "Conclave Studio was closed while you were working. Continue where you left off.";
+
+/** Picks up the bot's last conversation, after the app was closed or the run failed. */
+function ContinueRun({ role, onError }: { role: Role; onError: (e: string) => void }) {
+  const api = useApi();
+  return (
+    <button className={primary} onClick={() => api.continueBot(role, CONTINUE_PROMPT).catch((e: unknown) => onError(String(e)))}>
+      <Play size={12} />{" "}{t("Continue")}
+    </button>
+  );
+}
+
 /** What the bot is on right now, and the controls to give it work. */
 function Current({ role, live, running, tasks, onSetup, onError }: { role: Role; live: BotLive | undefined; running: boolean; tasks: BoardCard[]; onSetup?: () => void; onError: (e: string) => void }) {
   return (
@@ -295,6 +308,7 @@ function Current({ role, live, running, tasks, onSetup, onError }: { role: Role;
       {live?.status === "blocked" && (
         <div role="alert" className="flex items-center gap-3 rounded-xl border border-bad bg-bad-soft px-4 py-2.5 text-[12.5px]">
           <span className="flex-1 text-ink">{live.action ?? t("The last run failed.")}</span>
+          {live.sessionId && !CODERS.includes(role) && <ContinueRun role={role} onError={onError} />}
           {onSetup && (
             <button className={button} onClick={onSetup}>
               <Settings2 size={12} />{" "}{t("Open setup")}

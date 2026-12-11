@@ -102,5 +102,24 @@ describe("Pause and resume", () => {
     );
     fireEvent.click(await screen.findByRole("button", { name: /Open setup/ }));
     expect(opened).toBe(true);
+    expect(screen.queryByRole("button", { name: "Continue" })).toBeNull();
+  });
+
+  it("continues the conversation of a run cut off by closing the app", async () => {
+    const api = sampleApi();
+    const env = (event: Envelope["event"]): Envelope => ({ v: 5, bot: "pm", event });
+    const bots = [
+      env({ type: "session_started", session_id: "s-42", model: null }),
+      env({ type: "turn_completed", ok: false, summary: "Conclave Studio closed while this run was working. Its conversation is kept: continue it from Bot detail.", duration_ms: null, cost_usd: null }),
+    ].reduce(reduce, {} as Bots);
+    expect(bots.pm?.sessionId).toBe("s-42");
+    render(
+      <ApiContext.Provider value={api}>
+        <BotScreen role="pm" live={bots.pm} cards={[]} activity={[]} now={SAMPLE_NOW} />
+      </ApiContext.Provider>,
+    );
+    expect(screen.getByRole("alert")).toHaveTextContent("Conclave Studio closed");
+    fireEvent.click(await screen.findByRole("button", { name: "Continue" }));
+    await waitFor(() => expect(api.calls.some((c) => c.startsWith("continue pm Conclave Studio was closed"))).toBe(true));
   });
 });

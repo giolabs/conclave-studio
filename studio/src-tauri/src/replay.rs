@@ -4,9 +4,24 @@
 //! (a language switch, a reload) that state is gone, and an approval a bot is still waiting
 //! for would vanish with it. The app keeps the events here and the webview asks for them
 //! when it starts.
+//!
+//! Each turn is also written to `.conclave/studio/bots/<bot>.jsonl` (ignored by git,
+//! R-0003-6), so a bot's last messages and its session survive quitting the app. A turn the
+//! app was closed in the middle of is marked as interrupted when it is read back: its
+//! process is gone, but its Claude Code session can be continued.
 
-use crate::event::{BotEvent, Envelope};
+use crate::event::{BOT_EVENT_VERSION, BotEvent, Envelope};
+use anyhow::{Context, Result};
 use std::collections::BTreeMap;
+use std::path::{Path, PathBuf};
+
+/// What an interrupted turn says, in the run's own failed `TurnCompleted`.
+pub const INTERRUPTED: &str = "Conclave Studio closed while this run was working. Its conversation is kept: continue it from Bot detail.";
+
+/// Where the turns of a repository's bots are kept.
+pub fn dir(studio: &Path) -> PathBuf {
+    studio.join("bots")
+}
 
 /// Events kept per bot. A turn that reports more keeps its most recent ones.
 const KEEP: usize = 400;
@@ -44,6 +59,66 @@ impl Replay {
     /// Forget everything: another repository has its own bots.
     pub fn clear(&mut self) {
         self.turns.clear();
+    }
+
+    /// The kept events of `bot`'s current turn.
+    pub fn turn(&self, bot: &str) -> &[Envelope] {
+        self.turns.get(bot).map_or(&[], Vec::as_slice)
+    }
+
+    /// The Claude Code or Codex session of `bot`'s last turn, to continue it.
+    pub fn session(&self, bot: &str) -> Option<String> {
+        self.turn(bot).iter().rev().find_map(|e| match &e.event {
+            BotEvent::SessionStarted { session_id, .. } if !session_id.is_empty() => Some(session_id.clone()),
+            _ => None,
+        })
+    }
+
+    /// Write `bot`'s current turn to `dir`, one envelope per line.
+    pub fn save(&self, dir: &Path, bot: &str) -> Result<()> {
+        std::fs::create_dir_all(dir).with_context(|| format!("cannot create {}", dir.display()))?;
+        let mut text = String::new();
+        for env in self.turn(bot) {
+            text.push_str(&serde_json::to_string(env).context("cannot write a bot event as JSON")?);
+            text.push('\n');
+        }
+        let path = dir.join(format!("{bot}.jsonl"));
+        std::fs::write(&path, text).with_context(|| format!("cannot write {}", path.display()))
+    }
+
+    /// Read the turns kept in `dir`. A turn without its `TurnCompleted` was cut off when the
+    /// app closed: it gets a failed one saying so. Envelopes from a newer Studio are skipped.
+    pub fn load(dir: &Path) -> Result<Replay> {
+        let mut replay = Replay::default();
+        let entries = match std::fs::read_dir(dir) {
+            Ok(entries) => entries,
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(replay),
+            Err(e) => return Err(e).with_context(|| format!("cannot read {}", dir.display())),
+        };
+        for entry in entries {
+            let path = entry.with_context(|| format!("cannot read {}", dir.display()))?.path();
+            if path.extension().is_some_and(|ext| ext == "jsonl") {
+                replay.load_turn(&path)?;
+            }
+        }
+        Ok(replay)
+    }
+
+    fn load_turn(&mut self, path: &Path) -> Result<()> {
+        let text = std::fs::read_to_string(path).with_context(|| format!("cannot read {}", path.display()))?;
+        let mut turn = Vec::new();
+        for line in text.lines().filter(|l| !l.trim().is_empty()) {
+            let env: Envelope = serde_json::from_str(line).with_context(|| format!("{} has a line that is not a bot event", path.display()))?;
+            if env.v <= BOT_EVENT_VERSION {
+                turn.push(env);
+            }
+        }
+        let Some(bot) = turn.first().map(|e| e.bot.clone()) else { return Ok(()) };
+        if !turn.iter().any(|e| matches!(e.event, BotEvent::TurnCompleted { .. })) {
+            turn.push(Envelope::new(&bot, BotEvent::TurnCompleted { ok: false, summary: INTERRUPTED.into(), duration_ms: None, cost_usd: None }));
+        }
+        self.turns.insert(bot, turn);
+        Ok(())
     }
 }
 
@@ -85,6 +160,28 @@ mod tests {
         assert_eq!(kept.iter().filter(|e| e.bot == "qa").count(), 1);
         replay.clear();
         assert!(replay.events().is_empty());
+    }
+
+    #[test]
+    fn a_turn_cut_off_by_quitting_is_read_back_as_interrupted_with_its_session() {
+        let dir = std::env::temp_dir().join(format!("conclave-replay-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let mut replay = Replay::default();
+        replay.record(&env("pm", BotEvent::SessionStarted { session_id: "s-pm".into(), model: None }));
+        replay.record(&env("pm", BotEvent::Text { text: "Two questions first.".into() }));
+        replay.record(&env("qa", BotEvent::Text { text: "done".into() }));
+        replay.record(&env("qa", done()));
+        replay.save(&dir, "pm").unwrap();
+        replay.save(&dir, "qa").unwrap();
+
+        let back = Replay::load(&dir).unwrap();
+        assert_eq!(back.session("pm").as_deref(), Some("s-pm"));
+        let pm = back.turn("pm");
+        assert_eq!(pm.len(), 3);
+        assert!(matches!(&pm[2].event, BotEvent::TurnCompleted { ok: false, summary, .. } if summary == INTERRUPTED));
+        assert_eq!(back.turn("qa").len(), 2, "a finished turn is read back as it was");
+        assert!(Replay::load(&dir.join("missing")).unwrap().events().is_empty());
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 
     #[test]

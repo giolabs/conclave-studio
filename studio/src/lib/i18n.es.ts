@@ -67,6 +67,7 @@ export const ES: Record<string, string> = {
   "Connect your runtimes": "Conectá tus runtimes",
   "Context window": "Ventana de contexto",
   "Continue": "Continuar",
+  "Conclave Studio closed while this run was working. Its conversation is kept: continue it from Bot detail.": "Conclave Studio se cerró mientras esta ejecución trabajaba. Su conversación quedó guardada: continuala desde el detalle del bot.",
   "Continue without bots": "Continuar sin bots",
   "Copy": "Copiar",
   "Copy command": "Copiar comando",

@@ -8,7 +8,8 @@ use conclave_studio::repair::{self, Change};
 use conclave_studio::requirements::{self, Requirement};
 use conclave_studio::library;
 use conclave_studio::logs;
-use conclave_studio::replay::Replay;
+use conclave_studio::pipeline::log::studio_dir;
+use conclave_studio::replay::{self, Replay};
 use conclave_studio::onboarding::{self, InitOptions, RepoInfo, ToolCheck};
 use conclave::verify::{self, Outcome};
 use conclave_studio::bridge;
@@ -54,8 +55,8 @@ fn open_repo(app: AppHandle, repo: State<Repo>, runs: State<Runs>, live: State<L
     let snapshot = board::snapshot(&root).map_err(|e| format!("{e:#}"))?;
     let dir = data_dir(&app)?;
     projects::remember(&dir, &root).map_err(|e| format!("cannot remember {path}: {e:#}"))?;
-    if switching {
-        live_lock(&live)?.clear();
+    if current(&repo)?.as_ref() != Some(&root) {
+        *live_lock(&live)? = kept_turns(&root);
     }
     *repo.0.lock().map_err(|e| format!("repo state is poisoned: {e}"))? = Some(root);
     Ok(snapshot)
@@ -242,6 +243,16 @@ fn live_lock<'a>(live: &'a State<'a, Live>) -> Result<std::sync::MutexGuard<'a, 
     live.0.lock().map_err(|e| format!("live bot state is poisoned: {e}"))
 }
 
+/// The turns a repository's bots left the last time Studio had it open. A repository whose
+/// turns cannot be read starts with none, and the log says why.
+fn kept_turns(root: &Path) -> Replay {
+    let loaded = studio_dir(root).map_err(|e| format!("{e:#}")).and_then(|dir| Replay::load(&replay::dir(&dir)).map_err(|e| format!("{e:#}")));
+    loaded.unwrap_or_else(|e| {
+        logs::warn("app", &format!("the bots' last turns in {} are not shown: {e}", root.display()));
+        Replay::default()
+    })
+}
+
 /// The events of each bot's current turn. The webview reads them when it starts, so a
 /// pending approval or a bot's last message survives a reload.
 #[tauri::command]
@@ -261,10 +272,16 @@ fn log_event(env: &Envelope) {
 }
 
 /// Keep the event for a webview that loads later, then send it to the one that is open.
-fn deliver(app: &AppHandle, env: &Envelope) {
+fn deliver(app: &AppHandle, root: &Path, env: &Envelope) {
     log_event(env);
     match app.state::<Live>().0.lock() {
-        Ok(mut replay) => replay.record(env),
+        Ok(mut replay) => {
+            replay.record(env);
+            let saved = studio_dir(root).and_then(|dir| replay.save(&replay::dir(&dir), &env.bot));
+            if let Err(e) = saved {
+                logs::warn("app", &format!("{}'s turn is not kept for the next launch: {e:#}", env.bot));
+            }
+        }
         Err(e) => logs::error("app", &format!("live bot state is poisoned, a reload will not show this event: {e}")),
     }
     if let Err(e) = app.emit("bot-event", env) {
@@ -284,23 +301,28 @@ fn emitter(app: AppHandle, root: PathBuf, task: Option<String>) -> impl FnMut(En
             events.push(Envelope::new(&bot, BotEvent::Warning { message: format!("{task} stays where it is: {e:#}") }));
         }
         for env in &events {
-            deliver(&app, env);
+            deliver(&app, &root, env);
         }
     }
 }
 
-fn launch(app: AppHandle, runs: &State<Runs>, root: PathBuf, def: &BotDef, cwd: &Path, prompt: &str, task: Option<String>) -> Result<(), String> {
-    let mut live = runs_lock(runs)?;
-    live.retain(|_, run| !run.is_finished());
-    if live.contains_key(&def.role) {
-        return Err(format!("{} is already running; stop it first", team::key(def.role)));
-    }
+/// The run for `def` in `cwd`, with Claude's permission prompts routed to Studio.
+fn prepare(root: &Path, def: &BotDef, cwd: &Path, prompt: &str) -> Result<runner::RunSpec, String> {
     // Claude asks for permissions through Studio's own executable, started as the bridge.
     let exe = std::env::current_exe().map_err(|e| format!("cannot find Studio's executable: {e}"))?;
-    let socket = bridge::socket_path(&root, def.role).map_err(text)?;
-    let target = runner::BridgeTarget { exe: &exe, socket };
-    let run = runner::start(runner::spec_for(def, cwd, prompt, Some(target)), emitter(app, root, task));
-    live.insert(def.role, run);
+    let socket = bridge::socket_path(root, def.role).map_err(text)?;
+    Ok(runner::spec_for(def, cwd, prompt, Some(runner::BridgeTarget { exe: &exe, socket })))
+}
+
+fn launch(app: AppHandle, runs: &State<Runs>, root: PathBuf, spec: runner::RunSpec, task: Option<String>) -> Result<(), String> {
+    let mut live = runs_lock(runs)?;
+    live.retain(|_, run| !run.is_finished());
+    let role = spec.bot;
+    if live.contains_key(&role) {
+        return Err(format!("{} is already running; stop it first", team::key(role)));
+    }
+    let run = runner::start(spec, emitter(app, root, task));
+    live.insert(role, run);
     Ok(())
 }
 
@@ -314,7 +336,8 @@ fn assign_task(app: AppHandle, repo: State<Repo>, runs: State<Runs>, task: Strin
         return Err(format!("{} is already running; stop it first", team::key(role)));
     }
     let wt = dispatch::assign(&root, &task, role, now_ms()).map_err(text)?;
-    launch(app, &runs, root, &def, Path::new(&wt.path), &prompt, Some(task))
+    let spec = prepare(&root, &def, Path::new(&wt.path), &prompt)?;
+    launch(app, &runs, root, spec, Some(task))
 }
 
 /// Run a bot on the repo itself with the PO's words (the PM writing an idea, the Tech Lead
@@ -326,7 +349,23 @@ fn run_bot(app: AppHandle, repo: State<Repo>, runs: State<Runs>, role: Role, pro
     }
     let root = root(&repo)?;
     let def = team::load(&root, role).map_err(text)?;
-    launch(app, &runs, root.clone(), &def, &root, &prompt, None)
+    let spec = prepare(&root, &def, &root, &prompt)?;
+    launch(app, &runs, root, spec, None)
+}
+
+/// Continue a bot's last Claude Code session with the PO's words, for a run that Studio's
+/// closing cut off. Like `run_bot`, only for bots that don't write code.
+#[tauri::command]
+fn continue_bot(app: AppHandle, repo: State<Repo>, runs: State<Runs>, live: State<Live>, role: Role, prompt: String) -> Result<(), String> {
+    if role.implements_tasks() || role == Role::Po {
+        return Err(format!("{} works on tasks: assign it one from the board", team::key(role)));
+    }
+    let session = live_lock(&live)?.session(&team::key(role)).ok_or_else(|| format!("{} has no conversation to continue", team::key(role)))?;
+    let root = root(&repo)?;
+    let def = team::load(&root, role).map_err(text)?;
+    let mut spec = prepare(&root, &def, &root, &prompt)?;
+    runner::resume(&mut spec, &session).map_err(text)?;
+    launch(app, &runs, root, spec, None)
 }
 
 #[tauri::command]
@@ -556,6 +595,57 @@ fn use_login_shell_path() {
     }
 }
 
+/// The bots whose runs quitting would stop.
+fn running_bots(app: &AppHandle) -> Vec<String> {
+    match app.state::<Runs>().0.lock() {
+        Ok(runs) => runs.iter().filter(|(_, run)| !run.is_finished()).map(|(role, _)| team::key(*role)).collect(),
+        Err(e) => {
+            logs::error("app", &format!("run state is poisoned, quitting without asking: {e}"));
+            Vec::new()
+        }
+    }
+}
+
+/// Quitting stops every bot run. Ask first when one is working; `app.exit` from the answer
+/// is not asked again.
+fn confirm_quit(app: &AppHandle, bots: &[String]) {
+    let handle = app.clone();
+    app.dialog()
+        .message(format!("{} still working. Quitting stops their runs; their last messages are kept, and a conversation can be continued from Bot detail.", bots.join(", ") + if bots.len() == 1 { " is" } else { " are" }))
+        .title("Quit Conclave Studio?")
+        .kind(MessageDialogKind::Warning)
+        .buttons(MessageDialogButtons::OkCancelCustom("Quit".into(), "Keep working".into()))
+        .show(move |quit| {
+            if quit {
+                handle.exit(0);
+            }
+        });
+}
+
+/// A close or quit the PO asked for, held while bots work.
+fn on_run_event(app: &AppHandle, event: tauri::RunEvent) {
+    let asked = match &event {
+        tauri::RunEvent::ExitRequested { code: None, api, .. } => {
+            let bots = running_bots(app);
+            (!bots.is_empty()).then(|| {
+                api.prevent_exit();
+                bots
+            })
+        }
+        tauri::RunEvent::WindowEvent { event: tauri::WindowEvent::CloseRequested { api, .. }, .. } => {
+            let bots = running_bots(app);
+            (!bots.is_empty()).then(|| {
+                api.prevent_close();
+                bots
+            })
+        }
+        _ => None,
+    };
+    if let Some(bots) = asked {
+        confirm_quit(app, &bots);
+    }
+}
+
 /// A panic ends the app or one of its threads: leave where and why in the log first.
 fn log_panics() {
     let default = std::panic::take_hook();
@@ -585,7 +675,11 @@ fn main() {
         .manage(Live::default())
         .setup(|app| {
             let handle = app.handle().clone();
-            *app.state::<Repo>().0.lock().map_err(|e| e.to_string())? = initial_repo(&handle)?;
+            let opened = initial_repo(&handle)?;
+            if let Some(root) = &opened {
+                *app.state::<Live>().0.lock().map_err(|e| e.to_string())? = kept_turns(root);
+            }
+            *app.state::<Repo>().0.lock().map_err(|e| e.to_string())? = opened;
             std::thread::spawn(move || watch(handle));
             Ok(())
         })
@@ -631,8 +725,10 @@ fn main() {
             log_error,
             logs_open,
             approve,
-            answer_questions
+            answer_questions,
+            continue_bot
         ])
-        .run(tauri::generate_context!())
-        .expect("error while running Conclave Studio");
+        .build(tauri::generate_context!())
+        .expect("error while building Conclave Studio")
+        .run(on_run_event);
 }
