@@ -117,3 +117,14 @@ describe("found on a real run", () => {
     expect(within(screen.getByTestId("usage-codex")).getByTestId("plan-five_hour")).toHaveTextContent("100%");
   });
 });
+
+describe("A bot's questions", () => {
+  it("wait for the PO, and end when the tool call finishes", () => {
+    const questions = [{ question: "Which store?", header: "Store", options: [{ label: "Postgres", description: "" }], multiSelect: false }];
+    let bots: Bots = reduce({}, { v: 5, bot: "pm", event: { type: "question_asked", request_id: "p1", questions } });
+    expect(bots.pm?.status).toBe("waiting_for_po");
+    expect(bots.pm?.question).toEqual({ requestId: "p1", questions });
+    bots = reduce(bots, { v: 5, bot: "pm", event: { type: "action_finished", call_id: "c1", ok: true, output: "" } });
+    expect(bots.pm?.question).toBeNull();
+  });
+});

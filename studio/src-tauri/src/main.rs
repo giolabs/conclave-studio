@@ -490,6 +490,14 @@ fn approve(runs: State<Runs>, role: Role, request_id: String, approve: bool) -> 
     run.approve(&request_id, approve).map_err(text)
 }
 
+/// The PO's answers to a bot's questions: question text → chosen label(s) or own words.
+#[tauri::command]
+fn answer_questions(runs: State<Runs>, role: Role, request_id: String, answers: serde_json::Map<String, serde_json::Value>) -> Result<(), String> {
+    let live = runs_lock(&runs)?;
+    let run = live.get(&role).ok_or_else(|| format!("{} is not running", team::key(role)))?;
+    run.answer_questions(&request_id, answers).map_err(text)
+}
+
 /// `--repo <path>`, else the last repo opened, else none (the webview asks for one). Until the
 /// first-launch screens are finished nothing is reopened: a fresh install starts empty.
 fn initial_repo(app: &AppHandle) -> Result<Option<PathBuf>, String> {
@@ -622,7 +630,8 @@ fn main() {
             bot_replay,
             log_error,
             logs_open,
-            approve
+            approve,
+            answer_questions
         ])
         .run(tauri::generate_context!())
         .expect("error while running Conclave Studio");

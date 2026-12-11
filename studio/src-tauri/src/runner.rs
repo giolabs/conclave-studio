@@ -4,10 +4,10 @@
 //! A run is one turn. It ends with exactly one `TurnCompleted`: the runtime's own, or one with
 //! `ok: false` and the reason when the CLI is missing, exits early or is stopped (BR-6).
 
-use crate::bridge::{self, Asked, Listener};
+use crate::bridge::{self, Asked, Listener, Verdict};
 use crate::claude_adapter;
 use crate::codex_adapter::{self, CodexAdapter};
-use crate::event::{Action, BotEvent, Envelope};
+use crate::event::{Action, BotEvent, Envelope, Question};
 use crate::pipeline::Role;
 use crate::team::{self, BotDef, Runtime};
 use anyhow::{Context, Result, bail};
@@ -76,6 +76,7 @@ enum Input {
     Line(String),
     Eof,
     Approve { request_id: String, approve: bool },
+    Answer { request_id: String, answers: serde_json::Map<String, Value> },
     Asked(Asked),
     Pause,
     Resume,
@@ -92,6 +93,11 @@ impl RunHandle {
     /// Pass the PO's decision on an approval request to the runtime.
     pub fn approve(&self, request_id: &str, approve: bool) -> Result<()> {
         self.tx.send(Input::Approve { request_id: request_id.to_string(), approve }).context("the run has ended")
+    }
+
+    /// Pass the PO's answers to the questions of `request_id` to the runtime.
+    pub fn answer_questions(&self, request_id: &str, answers: serde_json::Map<String, Value>) -> Result<()> {
+        self.tx.send(Input::Answer { request_id: request_id.to_string(), answers }).context("the run has ended")
     }
 
     /// Suspend the run's processes until [`RunHandle::resume`]. Nothing is lost.
@@ -135,7 +141,7 @@ struct Run<F> {
     codex: CodexAdapter,
     thread_id: Option<String>,
     /// Claude permission requests waiting for the PO, by request id.
-    pending: HashMap<String, Sender<bool>>,
+    pending: HashMap<String, Sender<Verdict>>,
     /// The CLI's process id, which is also its process group.
     pid: Option<u32>,
     paused: bool,
@@ -213,6 +219,7 @@ impl<F: FnMut(Envelope)> Run<F> {
             match input {
                 Input::Line(line) => self.line(&line, stdin)?,
                 Input::Approve { request_id, approve } => self.answer(stdin, &request_id, approve)?,
+                Input::Answer { request_id, answers } => self.reply(&request_id, Verdict::Answer(answers)),
                 Input::Asked(asked) => self.asked(asked),
                 Input::Pause => self.set_paused(true)?,
                 Input::Resume => self.set_paused(false)?,
@@ -308,8 +315,15 @@ impl<F: FnMut(Envelope)> Run<F> {
             && is_accept(command)
         {
             // The bridge may have hung up already; then there is nobody to tell.
-            let _bridge_gone = asked.reply.send(false);
+            let _bridge_gone = asked.reply.send(Verdict::Deny);
             self.send(BotEvent::PermissionDenied { tool: "conclave accept".into(), detail: format!("only the PO accepts: `{command}` was denied") });
+            return;
+        }
+        if asked.tool == bridge::ASK_TOOL
+            && let Ok(questions) = serde_json::from_value::<Vec<Question>>(asked.input["questions"].clone())
+        {
+            self.pending.insert(asked.request_id.clone(), asked.reply);
+            self.send(BotEvent::QuestionAsked { request_id: asked.request_id, questions });
             return;
         }
         self.pending.insert(asked.request_id.clone(), asked.reply);
@@ -320,11 +334,16 @@ impl<F: FnMut(Envelope)> Run<F> {
         if self.spec.runtime == Runtime::Codex {
             return write_line(stdin, &codex_adapter::approval_response(request_id, approve));
         }
-        let delivered = self.pending.remove(request_id).is_some_and(|reply| reply.send(approve).is_ok());
-        if !delivered {
-            self.send(BotEvent::Warning { message: format!("permission request {request_id} is no longer waiting") });
-        }
+        self.reply(request_id, if approve { Verdict::Allow } else { Verdict::Deny });
         Ok(())
+    }
+
+    /// Hand the PO's verdict to the Claude request that waits for it.
+    fn reply(&mut self, request_id: &str, verdict: Verdict) {
+        let delivered = self.pending.remove(request_id).is_some_and(|reply| reply.send(verdict).is_ok());
+        if !delivered {
+            self.send(BotEvent::Warning { message: format!("request {request_id} is no longer waiting") });
+        }
     }
 }
 

@@ -57,8 +57,12 @@ fn bridge_denies_when_studio_is_not_listening() {
 fn bridge_returns_the_po_answer_from_the_socket() {
     let path = socket("answer");
     let _listener = bridge::listen(&path, |asked| {
-        let allow = asked.tool == "Edit";
-        asked.reply.send(allow).unwrap();
+        let verdict = match asked.tool.as_str() {
+            "Edit" => bridge::Verdict::Allow,
+            "AskUserQuestion" => bridge::Verdict::Answer(json!({"Which store?": "Postgres"}).as_object().unwrap().clone()),
+            _ => bridge::Verdict::Deny,
+        };
+        asked.reply.send(verdict).unwrap();
     })
     .unwrap();
     let input = json!({"file_path": "src/auth.rs", "old_string": "a", "new_string": "b"});
@@ -66,6 +70,11 @@ fn bridge_returns_the_po_answer_from_the_socket() {
     assert_eq!(allowed, json!({"behavior": "allow", "updatedInput": input}));
     let denied = verdict(&mcp(&path, &[call("Bash", json!({"command": "rm -rf target"}))])[0]);
     assert_eq!(denied["behavior"], "deny");
+    let questions = json!({"questions": [{"question": "Which store?", "header": "Store", "options": [{"label": "Postgres", "description": ""}, {"label": "SQLite", "description": ""}], "multiSelect": false}]});
+    let answered = verdict(&mcp(&path, &[call("AskUserQuestion", questions.clone())])[0]);
+    assert_eq!(answered["behavior"], "allow");
+    assert_eq!(answered["updatedInput"]["questions"], questions["questions"]);
+    assert_eq!(answered["updatedInput"]["answers"], json!({"Which store?": "Postgres"}));
 }
 
 #[test]

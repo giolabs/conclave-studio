@@ -105,3 +105,52 @@ describe("Approvals in the Decision inbox", () => {
     await waitFor(() => expect(api.calls).toContain("approve tech_lead p1 false"));
   });
 });
+
+describe("Questions from a bot in the Decision inbox", () => {
+  const questions = [
+    { question: "Which store should ideas use?", header: "Store", options: [{ label: "Postgres", description: "Shared, needs a server" }, { label: "SQLite", description: "One file" }], multiSelect: false },
+    { question: "Which exports?", header: "Export", options: [{ label: "PDF", description: "" }, { label: "CSV", description: "" }], multiSelect: true },
+  ];
+
+  async function ask() {
+    const { InboxScreen } = await import("./components/InboxScreen");
+    const api = sampleApi();
+    const live: BotLive = { ...idle, status: "waiting_for_po", action: "asks you a question", question: { requestId: "p7", questions } };
+    render(
+      <ApiContext.Provider value={api}>
+        <InboxScreen now={SAMPLE_NOW} onOpen={() => {}} bots={{ pm: live }} />
+      </ApiContext.Provider>,
+    );
+    await screen.findByRole("region", { name: "Questions from the bots" });
+    return api;
+  }
+
+  it("shows the questions and options, and sends the answers only when all are answered", async () => {
+    const api = await ask();
+    expect(screen.getByText("Which store should ideas use?")).toBeInTheDocument();
+    expect(screen.getByText("Shared, needs a server")).toBeInTheDocument();
+    const send = screen.getByRole("button", { name: "Send answer" });
+    expect(send).toBeDisabled();
+    fireEvent.click(screen.getByRole("radio", { name: /SQLite/ }));
+    fireEvent.click(screen.getByRole("checkbox", { name: /PDF/ }));
+    fireEvent.click(screen.getByRole("checkbox", { name: /CSV/ }));
+    expect(send).toBeEnabled();
+    fireEvent.click(send);
+    await waitFor(() => expect(api.calls).toContain(`answer pm p7 ${JSON.stringify({ "Which store should ideas use?": "SQLite", "Which exports?": "PDF, CSV" })}`));
+    await waitFor(() => expect(screen.queryByRole("region", { name: "Questions from the bots" })).not.toBeInTheDocument());
+  });
+
+  it("takes the PO's own words over the options, and can decline to answer", async () => {
+    const api = await ask();
+    fireEvent.change(screen.getByRole("textbox", { name: "Your own answer to: Which store should ideas use?" }), { target: { value: "Whatever the team uses" } });
+    fireEvent.change(screen.getByRole("textbox", { name: "Your own answer to: Which exports?" }), { target: { value: "None for now" } });
+    fireEvent.click(screen.getByRole("button", { name: "Send answer" }));
+    await waitFor(() => expect(api.calls.some((c) => c.includes("Whatever the team uses") && c.includes("None for now"))).toBe(true));
+  });
+
+  it("declines when the PO chooses not to answer", async () => {
+    const api = await ask();
+    fireEvent.click(screen.getByRole("button", { name: "Don't answer" }));
+    await waitFor(() => expect(api.calls).toContain("approve pm p7 false"));
+  });
+});

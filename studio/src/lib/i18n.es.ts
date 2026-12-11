@@ -463,6 +463,13 @@ export const ES: Record<string, string> = {
   "planned": "planificado",
   "active": "activo",
   "closed": "cerrado",
+  "asks you a question": "te hace una pregunta",
+  "{0} asks you": "{0} te pregunta",
+  "Your own answer to: {0}": "Tu propia respuesta a: {0}",
+  "Or write your own answer": "O escribí tu propia respuesta",
+  "Don't answer": "No responder",
+  "Send answer": "Enviar respuesta",
+  "Questions from the bots": "Preguntas de los bots",
 
   // Text written by the Rust side: requirement rows, install plans and repair changes.
   "Missing": "Falta",

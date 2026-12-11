@@ -163,6 +163,9 @@ export function sampleApi(): Api & { calls: string[] } {
     approve: async (role, requestId, ok) => {
       calls.push(`approve ${role} ${requestId} ${ok}`);
     },
+    answerQuestions: async (role, requestId, answers) => {
+      calls.push(`answer ${role} ${requestId} ${JSON.stringify(answers)}`);
+    },
     setPaused: async (role, paused) => {
       calls.push(`${paused ? "pause" : "resume"} ${role ?? "all"}`);
     },
