@@ -51,52 +51,43 @@ body,
   margin: 0;
 }
 
-/* Solid surfaces. The .pen's translucent whites over a strong glow read as haze in the real
-   window (PO feedback on the bundled app, 2026-12-10), so the app uses opaque equivalents and
-   keeps only a faint glow. design/tokens.json stays the snapshot of the design file. */
+/* The window keeps the design's glow (the .pen fills each screen with a mesh gradient of
+   --glow-0..3). Panels that hold text are solid instead of the .pen's translucent whites, which
+   read as haze in the real window (PO feedback on the bundled app, 2026-12-10). Columns and
+   other --bg-subtle areas stay translucent so the glow shows through them.
+   design/tokens.json stays the snapshot of the design file. */
 :root {
-  --bg-window: #f3f3f5;
-  --bg-sidebar: #ebebee;
-  --bg-toolbar: #f8f8f9;
-  --bg-subtle: #eeeef1;
+  --bg-sidebar: #f4f4f7;
+  --bg-toolbar: #f8f8fa;
   --bg-surface: #ffffff;
   --border: #0000001a;
   --border-strong: #0000002e;
   --text-tertiary: #6b6c74;
-  --glow: #4f46e50f;
 }
 :root[data-theme="dark"] {
-  --bg-window: #0e0e11;
-  --bg-sidebar: #131316;
-  --bg-toolbar: #111114;
-  --bg-subtle: #0a0a0c;
-  --bg-surface: #18181c;
-  --bg-hover: #ffffff0f;
-  --border: #ffffff17;
-  --border-strong: #ffffff2e;
+  --bg-sidebar: #1f1f24;
+  --bg-toolbar: #1d1d22;
+  --bg-surface: #16161a;
+  --bg-hover: #ffffff12;
+  --border: #ffffff1a;
+  --border-strong: #ffffff33;
   --text-primary: #f4f4f6;
-  --text-secondary: #b9b9c2;
-  --text-tertiary: #8a8a94;
-  --ring: #18181c;
-  --chip: #1f1f24;
-  --glow: #5b5bea14;
+  --text-secondary: #c2c2cb;
+  --text-tertiary: #9a9aa4;
+  --ring: #1f1f24;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --bg-window: #0e0e11;
-    --bg-sidebar: #131316;
-    --bg-toolbar: #111114;
-    --bg-subtle: #0a0a0c;
-    --bg-surface: #18181c;
-    --bg-hover: #ffffff0f;
-    --border: #ffffff17;
-    --border-strong: #ffffff2e;
+    --bg-sidebar: #1f1f24;
+    --bg-toolbar: #1d1d22;
+    --bg-surface: #16161a;
+    --bg-hover: #ffffff12;
+    --border: #ffffff1a;
+    --border-strong: #ffffff33;
     --text-primary: #f4f4f6;
-    --text-secondary: #b9b9c2;
-    --text-tertiary: #8a8a94;
-    --ring: #18181c;
-    --chip: #1f1f24;
-    --glow: #5b5bea14;
+    --text-secondary: #c2c2cb;
+    --text-tertiary: #9a9aa4;
+    --ring: #1f1f24;
   }
 }
 
@@ -104,8 +95,11 @@ body {
   font-family: "Geist Sans", system-ui, sans-serif;
   color: var(--text-primary);
   background:
-    radial-gradient(55% 45% at 85% 100%, var(--glow), transparent 70%),
-    var(--bg-window);
+    radial-gradient(60% 50% at 70% 85%, var(--glow-3), transparent 70%),
+    radial-gradient(50% 40% at 40% 45%, var(--glow-2), transparent 70%),
+    radial-gradient(70% 60% at 50% 60%, var(--glow-1), transparent 80%),
+    var(--glow-0);
+  background-attachment: fixed;
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
   user-select: none;
