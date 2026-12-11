@@ -21,18 +21,32 @@ export type BotEvent =
   | { type: "permission_denied"; tool: string; detail: string }
   | { type: "turn_completed"; ok: boolean; summary: string; duration_ms: number | null; cost_usd: number | null }
   | { type: "context_usage"; used_tokens: number | null; window_tokens: number | null }
+  | { type: "plan_usage"; window: string; used_percent: number | null; resets_at_ms: number | null; status: LimitStatus }
   | { type: "paused" }
   | { type: "resumed" }
   | { type: "warning"; message: string };
 
 /** Must match BOT_EVENT_VERSION in studio/src-tauri/src/event.rs. */
-export const BOT_EVENT_VERSION = 3;
+export const BOT_EVENT_VERSION = 4;
 
 export interface Envelope {
   v: number;
   bot: Role;
   event: BotEvent;
 }
+
+export type LimitStatus = "allowed" | "warning" | "rejected";
+
+/** Where the account stands against one limit of its plan. */
+export interface PlanLimit {
+  /** 0 to 100, or null when the runtime only says the limit is not reached. */
+  percent: number | null;
+  resetsAt: number | null;
+  status: LimitStatus;
+}
+
+/** Plan limits by window: `five_hour`, `seven_day` or the runtime's own name. */
+export type Plan = Record<string, PlanLimit>;
 
 export interface ContextUse {
   /** Tokens the conversation occupies now. */
@@ -53,6 +67,8 @@ export interface BotLive {
   approval: { requestId: string; action: string } | null;
   /** How full the run's context window is. Either number can be unknown for a while. */
   context?: ContextUse;
+  /** The plan limits of the account this bot's runtime is signed in with, as last reported. */
+  plan?: Plan;
   /** While paused: the status to go back to on resume. */
   before?: BotStatus;
 }
@@ -88,6 +104,8 @@ function next(bot: BotLive, e: BotEvent): BotLive {
       return { ...bot, status: "thinking", action: null, context: bot.context ? { used: null, window: bot.context.window } : undefined };
     case "thinking":
       return { ...bot, status: "thinking", action: null };
+    case "plan_usage":
+      return { ...bot, plan: { ...bot.plan, [e.window]: { percent: e.used_percent, resetsAt: e.resets_at_ms, status: e.status } } };
     case "context_usage":
       return { ...bot, context: { used: e.used_tokens ?? bot.context?.used ?? null, window: e.window_tokens ?? bot.context?.window ?? null } };
     case "text_delta":

@@ -6,7 +6,7 @@
 //! [`crate::codex_protocol`].
 
 use crate::codex_protocol::{SERVER_NOTIFICATIONS, SERVER_REQUESTS};
-use crate::event::{Action, BotEvent};
+use crate::event::{Action, BotEvent, LimitStatus};
 use serde_json::{Value, json};
 use std::collections::HashMap;
 
@@ -78,6 +78,7 @@ impl CodexAdapter {
             "item/started" => self.item_started(&p["item"]).into_iter().collect(),
             "item/completed" => self.item_completed(&p["item"]),
             "turn/completed" => vec![turn_completed(&p["turn"])],
+            "account/rateLimits/updated" => plan_usage(&p["rateLimits"]),
             "thread/tokenUsage/updated" => token_usage(&p["tokenUsage"]).into_iter().collect(),
             "error" if p["willRetry"] != true => vec![warning(format!("codex: {}", text(&p["error"]["message"])))],
             "warning" | "configWarning" | "deprecationNotice" => vec![warning(format!("codex: {}", text(&p["message"])))],
@@ -158,6 +159,33 @@ fn token_usage(usage: &Value) -> Option<BotEvent> {
     let used_tokens = usage["last"]["totalTokens"].as_u64().filter(|t| *t > 0);
     let window_tokens = usage["modelContextWindow"].as_u64().filter(|w| *w > 0);
     (used_tokens.is_some() || window_tokens.is_some()).then_some(BotEvent::ContextUsage { used_tokens, window_tokens })
+}
+
+/// From this percentage on a window counts as close to its limit.
+const WARN_PERCENT: f64 = 80.0;
+
+/// The account's primary and secondary limits. Codex names them by length, not by name.
+fn plan_usage(limits: &Value) -> Vec<BotEvent> {
+    let reached = limits["rateLimitReachedType"].is_string();
+    ["primary", "secondary"].iter().filter_map(|k| limit_window(&limits[*k], reached)).collect()
+}
+
+fn limit_window(w: &Value, reached: bool) -> Option<BotEvent> {
+    let used = w["usedPercent"].as_f64()?.clamp(0.0, 100.0);
+    let window = match w["windowDurationMins"].as_u64() {
+        Some(300) => "five_hour".to_string(),
+        Some(10_080) => "seven_day".to_string(),
+        Some(mins) => format!("{mins}_minutes"),
+        None => "plan".to_string(),
+    };
+    let status = if reached && used >= 100.0 {
+        LimitStatus::Rejected
+    } else if used >= WARN_PERCENT {
+        LimitStatus::Warning
+    } else {
+        LimitStatus::Allowed
+    };
+    Some(BotEvent::PlanUsage { window, used_percent: Some(used), resets_at_ms: w["resetsAt"].as_u64().map(|s| s * 1000), status })
 }
 
 fn turn_completed(turn: &Value) -> BotEvent {
@@ -248,6 +276,14 @@ mod tests {
         assert!(matches!(a.map_line(r#"{"id":5,"method":"item/tool/requestUserInput","params":{}}"#).as_slice(), [BotEvent::Warning { message }] if message.contains("not supported")));
         assert!(matches!(a.map_line(r#"{"id":3,"error":{"code":-32600,"message":"bad thread"}}"#).as_slice(), [BotEvent::Warning { message }] if message.contains("bad thread")));
         assert!(a.map_line(r#"{"method":"account/rateLimits/updated","params":{}}"#).is_empty());
+        let limits = r#"{"method":"account/rateLimits/updated","params":{"rateLimits":{"planType":"plus","primary":{"usedPercent":41,"windowDurationMins":300,"resetsAt":1796960000},"secondary":{"usedPercent":88,"windowDurationMins":10080,"resetsAt":1797400000}}}}"#;
+        assert_eq!(
+            a.map_line(limits),
+            vec![
+                BotEvent::PlanUsage { window: "five_hour".into(), used_percent: Some(41.0), resets_at_ms: Some(1_796_960_000_000), status: LimitStatus::Allowed },
+                BotEvent::PlanUsage { window: "seven_day".into(), used_percent: Some(88.0), resets_at_ms: Some(1_797_400_000_000), status: LimitStatus::Warning },
+            ]
+        );
         assert!(a.map_line("  ").is_empty());
     }
 

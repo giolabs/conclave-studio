@@ -1,6 +1,6 @@
 [
   {
-    "v": 3,
+    "v": 4,
     "bot": "tech_lead",
     "event": {
       "type": "session_started",
@@ -9,14 +9,14 @@
     }
   },
   {
-    "v": 3,
+    "v": 4,
     "bot": "tech_lead",
     "event": {
       "type": "thinking"
     }
   },
   {
-    "v": 3,
+    "v": 4,
     "bot": "tech_lead",
     "event": {
       "type": "text_delta",
@@ -24,7 +24,7 @@
     }
   },
   {
-    "v": 3,
+    "v": 4,
     "bot": "tech_lead",
     "event": {
       "type": "text_delta",
@@ -32,7 +32,7 @@
     }
   },
   {
-    "v": 3,
+    "v": 4,
     "bot": "tech_lead",
     "event": {
       "type": "text",
@@ -40,7 +40,7 @@
     }
   },
   {
-    "v": 3,
+    "v": 4,
     "bot": "tech_lead",
     "event": {
       "type": "action_started",
@@ -52,7 +52,7 @@
     }
   },
   {
-    "v": 3,
+    "v": 4,
     "bot": "tech_lead",
     "event": {
       "type": "context_usage",
@@ -61,7 +61,7 @@
     }
   },
   {
-    "v": 3,
+    "v": 4,
     "bot": "tech_lead",
     "event": {
       "type": "action_finished",
@@ -71,7 +71,7 @@
     }
   },
   {
-    "v": 3,
+    "v": 4,
     "bot": "tech_lead",
     "event": {
       "type": "action_started",
@@ -83,7 +83,7 @@
     }
   },
   {
-    "v": 3,
+    "v": 4,
     "bot": "tech_lead",
     "event": {
       "type": "action_finished",
@@ -93,7 +93,7 @@
     }
   },
   {
-    "v": 3,
+    "v": 4,
     "bot": "tech_lead",
     "event": {
       "type": "text",
@@ -101,7 +101,7 @@
     }
   },
   {
-    "v": 3,
+    "v": 4,
     "bot": "tech_lead",
     "event": {
       "type": "context_usage",
@@ -110,7 +110,7 @@
     }
   },
   {
-    "v": 3,
+    "v": 4,
     "bot": "tech_lead",
     "event": {
       "type": "turn_completed",
@@ -121,7 +121,7 @@
     }
   },
   {
-    "v": 3,
+    "v": 4,
     "bot": "backend",
     "event": {
       "type": "session_started",
@@ -130,14 +130,14 @@
     }
   },
   {
-    "v": 3,
+    "v": 4,
     "bot": "backend",
     "event": {
       "type": "thinking"
     }
   },
   {
-    "v": 3,
+    "v": 4,
     "bot": "backend",
     "event": {
       "type": "text_delta",
@@ -145,7 +145,7 @@
     }
   },
   {
-    "v": 3,
+    "v": 4,
     "bot": "backend",
     "event": {
       "type": "text_delta",
@@ -153,7 +153,7 @@
     }
   },
   {
-    "v": 3,
+    "v": 4,
     "bot": "backend",
     "event": {
       "type": "text",
@@ -161,7 +161,7 @@
     }
   },
   {
-    "v": 3,
+    "v": 4,
     "bot": "backend",
     "event": {
       "type": "action_started",
@@ -173,7 +173,7 @@
     }
   },
   {
-    "v": 3,
+    "v": 4,
     "bot": "backend",
     "event": {
       "type": "approval_requested",
@@ -186,7 +186,7 @@
     }
   },
   {
-    "v": 3,
+    "v": 4,
     "bot": "backend",
     "event": {
       "type": "action_finished",
@@ -196,7 +196,7 @@
     }
   },
   {
-    "v": 3,
+    "v": 4,
     "bot": "backend",
     "event": {
       "type": "action_started",
@@ -208,7 +208,7 @@
     }
   },
   {
-    "v": 3,
+    "v": 4,
     "bot": "backend",
     "event": {
       "type": "action_finished",
@@ -218,7 +218,7 @@
     }
   },
   {
-    "v": 3,
+    "v": 4,
     "bot": "backend",
     "event": {
       "type": "action_started",
@@ -230,7 +230,7 @@
     }
   },
   {
-    "v": 3,
+    "v": 4,
     "bot": "backend",
     "event": {
       "type": "action_finished",
@@ -240,7 +240,7 @@
     }
   },
   {
-    "v": 3,
+    "v": 4,
     "bot": "backend",
     "event": {
       "type": "context_usage",
@@ -249,7 +249,7 @@
     }
   },
   {
-    "v": 3,
+    "v": 4,
     "bot": "backend",
     "event": {
       "type": "text",
@@ -257,7 +257,7 @@
     }
   },
   {
-    "v": 3,
+    "v": 4,
     "bot": "backend",
     "event": {
       "type": "turn_completed",

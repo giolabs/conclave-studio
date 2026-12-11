@@ -1,7 +1,7 @@
 // Small pieces every screen shares, sized after the components in conclave-studio.pen.
 import type { ReactNode } from "react";
 import Markdown from "react-markdown";
-import { type ContextUse, fullness, tokens } from "../lib/bots";
+import { type ContextUse, type PlanLimit, fullness, tokens } from "../lib/bots";
 
 export type Tone = "needs-po" | "bad" | "busy" | "ok" | "idle";
 
@@ -93,6 +93,44 @@ export function ContextMeter({ context, label = "Context window", empty, classNa
       </div>
       <div role="meter" aria-label={label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={full === null ? undefined : Math.round(full * 100)} className="h-1 overflow-hidden rounded-full bg-hover">
         {full !== null && <div className={`h-full rounded-full ${meterColor(full)}`} style={{ width: `${Math.max(2, full * 100)}%` }} />}
+      </div>
+    </div>
+  );
+}
+
+const WINDOW_NAMES: Record<string, string> = { five_hour: "5-hour limit", seven_day: "Weekly limit", seven_day_opus: "Weekly Opus limit", seven_day_sonnet: "Weekly Sonnet limit", overage: "Extra usage", plan: "Plan limit" };
+
+/** "5-hour limit" for `five_hour`; an unknown window keeps the runtime's own name. */
+export function windowName(window: string): string {
+  return WINDOW_NAMES[window] ?? window.replaceAll("_", " ");
+}
+
+/** "resets 3:10 PM" within a day, "resets Mon 3:10 PM" further out. */
+function resetLabel(resetsAt: number | null, now: number): string | null {
+  if (resetsAt === null || resetsAt <= now) return null;
+  const at = new Date(resetsAt);
+  const time = at.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+  return resetsAt - now < 86_400_000 ? `resets ${time}` : `resets ${at.toLocaleDateString([], { weekday: "short" })} ${time}`;
+}
+
+const LIMIT_WORDS = { allowed: "OK", warning: "Close to the limit", rejected: "Limit reached" };
+const LIMIT_COLORS = { allowed: "bg-busy", warning: "bg-pulse", rejected: "bg-bad" };
+
+/** One plan limit of the signed-in account: how much is used and when it resets. */
+export function PlanMeter({ window, limit, now }: { window: string; limit: PlanLimit; now: number }) {
+  const name = windowName(window);
+  const used = limit.percent === null ? LIMIT_WORDS[limit.status] : `${Math.round(limit.percent)}%`;
+  const reset = resetLabel(limit.resetsAt, now);
+  // Without a percentage only a reached limit has a known fill.
+  const fill = limit.percent ?? (limit.status === "rejected" ? 100 : null);
+  return (
+    <div className="flex flex-col gap-1" data-testid={`plan-${window}`}>
+      <div className="flex items-baseline gap-2 text-[11px]">
+        <span className="min-w-0 flex-1 truncate text-ink-3">{name}</span>
+        <span className="font-mono text-[10.5px] text-ink-3">{reset ? `${used} · ${reset}` : used}</span>
+      </div>
+      <div role="meter" aria-label={name} aria-valuemin={0} aria-valuemax={100} aria-valuenow={fill === null ? undefined : Math.round(fill)} className="h-1 overflow-hidden rounded-full bg-hover">
+        {fill !== null && <div className={`h-full rounded-full ${LIMIT_COLORS[limit.status]}`} style={{ width: `${Math.max(2, fill)}%` }} />}
       </div>
     </div>
   );
