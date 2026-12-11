@@ -32,6 +32,8 @@ export interface Activity {
 }
 
 export interface Board {
+  /** False when the repo has no conclave config: the app offers to set it up. */
+  initialized: boolean;
   cards: BoardCard[];
   activity: Activity[];
 }

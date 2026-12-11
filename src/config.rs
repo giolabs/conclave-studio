@@ -78,6 +78,16 @@ impl Config {
         Ok(())
     }
 
+    /// Set the repo up with this config: write it, keep the local memory out of git and build
+    /// the memory. Returns whether `.gitignore` changed, and the memory.
+    pub fn install(&self, root: &Path) -> Result<(bool, crate::index::Index)> {
+        self.save(root)?;
+        let ignored = ensure_gitignore(root)?;
+        let idx = crate::index::Index::build(root)?;
+        idx.save(root)?;
+        Ok((ignored, idx))
+    }
+
     pub fn dir_for(&self, kind: crate::doc::Kind) -> &str {
         match kind {
             crate::doc::Kind::Idea => &self.idea_dir,
@@ -95,6 +105,22 @@ impl Config {
             crate::doc::Kind::Sprint => &self.sprint_prefix,
         }
     }
+}
+
+/// Add the local memory to `.gitignore` unless it is there. Returns whether the file changed.
+fn ensure_gitignore(root: &Path) -> Result<bool> {
+    let p = root.join(".gitignore");
+    let cur = match std::fs::read_to_string(&p) {
+        Ok(cur) => cur,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => String::new(),
+        Err(e) => return Err(e).with_context(|| format!("cannot read {}", p.display())),
+    };
+    if cur.lines().any(|l| l.trim() == INDEX_FILE || l.trim() == "/.conclave/memory.idx") {
+        return Ok(false);
+    }
+    let sep = if cur.is_empty() || cur.ends_with('\n') { "" } else { "\n" };
+    std::fs::write(&p, format!("{cur}{sep}# conclave local memory (regenerate with `conclave scan`)\n{INDEX_FILE}\n"))?;
+    Ok(true)
 }
 
 /// Repo root: nearest ancestor with .git or .conclave, else the current dir.

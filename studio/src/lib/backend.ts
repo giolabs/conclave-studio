@@ -24,11 +24,17 @@ export async function openRepo(path: string): Promise<{ path: string; board: Boa
   return { path, board };
 }
 
-/** Ask for a folder with the native picker and open it. Null when the PO cancels. */
-export async function pickRepo(): Promise<{ path: string; board: Board } | null> {
+/** Ask for a folder with the native picker. Null when the PO cancels. */
+export async function pickFolder(): Promise<string | null> {
   const { open } = await import("@tauri-apps/plugin-dialog");
   const path = await open({ directory: true, title: "Open a repository" });
-  return typeof path === "string" ? openRepo(path) : null;
+  return typeof path === "string" ? path : null;
+}
+
+/** Set the open repository up for conclave with the detected defaults. */
+export async function initRepo(): Promise<Board> {
+  const { invoke } = await import("@tauri-apps/api/core");
+  return invoke<Board>("init_repo");
 }
 
 /** The repositories opened before, most recent first. */

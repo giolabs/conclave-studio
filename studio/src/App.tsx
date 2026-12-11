@@ -6,6 +6,7 @@ import { DocumentScreen } from "./components/DocumentScreen";
 import { FlowScreen } from "./components/FlowScreen";
 import { InboxScreen } from "./components/InboxScreen";
 import { OpenRepo } from "./components/OpenRepo";
+import { Opening, SetupRepo } from "./components/RepoStates";
 import { SetupScreen } from "./components/SetupScreen";
 import { type Screen, Sidebar } from "./components/Sidebar";
 import { DocumentsScreen } from "./components/DocumentsScreen";
@@ -38,6 +39,8 @@ function useRepo() {
   const [opened, setOpened] = useState<Opened | null | undefined>(live ? undefined : { path: SAMPLE_PROJECTS[0].path, board: SAMPLE_BOARD });
   const [projects, setProjects] = useState<Project[]>(live ? [] : SAMPLE_PROJECTS);
   const [error, setError] = useState<string | null>(null);
+  // The repo being read, shown while a large one loads.
+  const [opening, setOpening] = useState<string | null>(null);
   const fail = (e: unknown) => setError(String(e));
 
   useEffect(() => {
@@ -57,25 +60,33 @@ function useRepo() {
   }, [live]);
 
   // Opening a repo also puts it first in the list, so the list is read again.
-  const show = async (o: Opened | null) => {
-    if (!o) return;
-    setOpened(o);
-    setProjects(await backend.repoList());
+  const open = async (path: string) => {
+    setOpening(path);
+    try {
+      setOpened(await backend.openRepo(path));
+      setProjects(await backend.repoList());
+    } finally {
+      setOpening(null);
+    }
   };
   const pick = () => {
     setError(null);
-    backend.pickRepo().then(show).catch(fail);
+    backend.pickFolder().then((path) => (path ? open(path) : undefined)).catch(fail);
   };
   const switchTo = (path: string) => {
     setError(null);
     if (!live) return setOpened({ path, board: SAMPLE_BOARD });
-    backend.openRepo(path).then(show).catch(fail);
+    open(path).catch(fail);
+  };
+  const init = async () => {
+    const board = await backend.initRepo();
+    setOpened((o) => (o ? { ...o, board } : o));
   };
   const forget = (path: string) => {
     if (!live) return setProjects((all) => all.filter((p) => p.path !== path));
     backend.forgetRepo(path).then(setProjects).catch(fail);
   };
-  return { opened, projects, error, pick, switchTo, forget, clearError: () => setError(null) };
+  return { opened, projects, error, opening, pick, switchTo, forget, init, clearError: () => setError(null) };
 }
 
 /** Which runtime each bot runs on. Read again on every screen change, since Team settings edits it. */
@@ -120,12 +131,17 @@ function useActiveSprint(cards: number): DocRow | undefined {
   return sprint;
 }
 
+/** The folder name of a repository path. */
+function name(path: string): string {
+  return path.split("/").filter(Boolean).pop() ?? path;
+}
+
 type View = { screen: Screen } | { document: string } | { bot: Role };
 
 const api = backend.inTauri() ? tauriApi : sampleApi();
 
 export default function App() {
-  const { opened, projects, error, pick, switchTo, forget, clearError } = useRepo();
+  const { opened, projects, error, opening, pick, switchTo, forget, init, clearError } = useRepo();
   const [view, setView] = useState<View>({ screen: "board" });
   const [bots, setBots] = useState<Bots>({});
 
@@ -179,10 +195,18 @@ export default function App() {
       </ApiContext.Provider>
     );
   }
-  if (opened === undefined) return null;
-  if (opened === null) return <OpenRepo onOpen={pick} error={error} projects={projects} onSwitch={switchTo} onForget={forget} />;
+  const loading = opening ? <Opening name={name(opening)} /> : null;
+  if (opened === undefined) return <Opening name={null} />;
+  if (opened === null) {
+    return (
+      <div className="relative h-full">
+        {loading}
+        <OpenRepo onOpen={pick} error={error} projects={projects} onSwitch={switchTo} onForget={forget} />
+      </div>
+    );
+  }
 
-  const repo = opened.path.split("/").filter(Boolean).pop() ?? opened.path;
+  const repo = name(opened.path);
   const inbox = opened.board.cards.filter((c) => c.needs_you).length + Object.values(bots).filter((b) => b?.approval).length;
   const open = (id: string) => setView({ document: id });
   const pauseAll = (paused: boolean) => api.setPaused(null, paused).then(() => setFailure(null), (e: unknown) => setFailure(String(e)));
@@ -201,6 +225,7 @@ export default function App() {
             {notice}
           </p>
         )}
+        {loading}
         {searching && <SearchPalette onOpen={open} onClose={() => setSearching(false)} />}
         <Sidebar
           repo={repo}
@@ -221,7 +246,9 @@ export default function App() {
           accounts={accounts}
           now={now}
         />
-        {"bot" in view ? (
+        {!opened.board.initialized ? (
+          <SetupRepo repo={repo} onInit={init} />
+        ) : "bot" in view ? (
           <BotScreen key={view.bot} role={view.bot} live={bots[view.bot]} cards={opened.board.cards} activity={opened.board.activity} now={now} onSetup={() => setSetup(true)} />
         ) : "document" in view ? (
           <DocumentScreen key={view.document} id={view.document} bots={bots} />

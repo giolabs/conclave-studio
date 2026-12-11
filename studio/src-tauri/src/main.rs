@@ -38,7 +38,7 @@ fn repo_path(repo: State<Repo>) -> Result<Option<String>, String> {
 
 /// Open a repository, or switch to another one. Bots run on the repository they were started
 /// in, so switching waits until none is running.
-#[tauri::command]
+#[tauri::command(async)]
 fn open_repo(app: AppHandle, repo: State<Repo>, runs: State<Runs>, path: String) -> Result<Board, String> {
     let root = PathBuf::from(&path);
     let switching = current(&repo)?.is_some_and(|open| open != root);
@@ -50,6 +50,19 @@ fn open_repo(app: AppHandle, repo: State<Repo>, runs: State<Runs>, path: String)
     projects::remember(&dir, &root).map_err(|e| format!("cannot remember {path}: {e:#}"))?;
     *repo.0.lock().map_err(|e| format!("repo state is poisoned: {e}"))? = Some(root);
     Ok(snapshot)
+}
+
+/// Set the open repository up for conclave with the defaults for what is detected in it, as
+/// `conclave init --yes` does. Runs only from the PO's click.
+#[tauri::command(async)]
+fn init_repo(repo: State<Repo>) -> Result<Board, String> {
+    let root = root(&repo)?;
+    if root.join(conclave::config::CONFIG_FILE).exists() {
+        return Err("this repository already has a conclave config".to_string());
+    }
+    let found = conclave::detect::run(&root);
+    conclave::config::Config::defaults(&found.framework, found.stack).install(&root).map_err(|e| format!("cannot set up conclave: {e:#}"))?;
+    board::snapshot(&root).map_err(|e| format!("{e:#}"))
 }
 
 fn data_dir(app: &AppHandle) -> Result<PathBuf, String> {
@@ -70,7 +83,7 @@ fn repo_forget(app: AppHandle, path: String) -> Result<Vec<Project>, String> {
     projects::list(&dir).map_err(text)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn board_snapshot(repo: State<Repo>) -> Result<Option<Board>, String> {
     match current(&repo)? {
         Some(root) => board::snapshot(&root).map(Some).map_err(|e| format!("{e:#}")),
@@ -90,12 +103,12 @@ fn text(e: anyhow::Error) -> String {
     format!("{e:#}")
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn inbox_items(repo: State<Repo>) -> Result<Vec<InboxItem>, String> {
     inbox::inbox(&root(&repo)?).map_err(text)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn document_view(repo: State<Repo>, id: String) -> Result<DocumentView, String> {
     document::view(&root(&repo)?, &id).map_err(text)
 }
@@ -105,12 +118,12 @@ fn document_diff(repo: State<Repo>, path: String, commit: String) -> Result<Stri
     document::diff(&root(&repo)?, &path, &commit).map_err(text)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn documents(repo: State<Repo>) -> Result<Vec<library::DocRow>, String> {
     library::documents(&root(&repo)?).map_err(text)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn search(repo: State<Repo>, query: String) -> Result<Vec<library::SearchHit>, String> {
     library::search(&root(&repo)?, &query, 20).map_err(text)
 }
@@ -351,6 +364,7 @@ fn main() {
         .invoke_handler(tauri::generate_handler![
             repo_path,
             open_repo,
+            init_repo,
             repo_list,
             repo_forget,
             board_snapshot,

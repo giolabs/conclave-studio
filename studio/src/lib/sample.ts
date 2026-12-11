@@ -27,6 +27,7 @@ const handoff = (from: Handoff["from"], to: Handoff["to"], artifact: string, sta
 });
 
 export const SAMPLE_BOARD: Board = {
+  initialized: true,
   cards: [
     card("IDEA-0014", "Passwordless login for invited users", "idea", "pm", { status: "draft", grey_zones: 2 }),
     card("IDEA-0015", "Export sprint report as PDF", "idea", "pm", { status: "draft" }),

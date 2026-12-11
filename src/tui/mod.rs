@@ -223,8 +223,7 @@ impl App {
                 wizard::Step::Continue => Ok(Action::None),
                 wizard::Step::Cancel => Ok(Action::Quit),
                 wizard::Step::Done(cfg) => {
-                    cfg.save(&self.root)?;
-                    crate::ensure_gitignore(&self.root)?;
+                    cfg.install(&self.root)?;
                     self.wizard = None;
                     self.reload()?;
                     self.msg = Some((format!("config written to {}. Create an ADR with /conclave-sdd:adr in Claude Code.", config::CONFIG_FILE), false));
