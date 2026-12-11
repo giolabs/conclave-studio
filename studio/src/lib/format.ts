@@ -4,18 +4,20 @@ import { t } from "./i18n";
 interface RoleInfo {
   initials: string;
   name: string;
+  /** The role without "bot", where room is short: "Tech Lead". */
+  short: string;
   /** CSS variable with the badge color. */
   color: string;
 }
 
 export const ROLES: Record<Role, RoleInfo> = {
-  po: { initials: "PO", name: t("You"), color: "var(--role-po)" },
-  pm: { initials: "PM", name: t("PM bot"), color: "var(--role-pm)" },
-  tech_lead: { initials: "TL", name: t("Tech Lead bot"), color: "var(--role-tl)" },
-  backend: { initials: "BE", name: t("Backend bot"), color: "var(--role-be)" },
-  frontend: { initials: "FE", name: t("Frontend bot"), color: "var(--role-fe)" },
-  designer: { initials: "DS", name: t("Designer bot"), color: "var(--role-ds)" },
-  qa: { initials: "QA", name: t("QA bot"), color: "var(--role-qa)" },
+  po: { initials: "PO", name: t("You"), short: t("You"), color: "var(--role-po)" },
+  pm: { initials: "PM", name: t("PM bot"), short: t("PM"), color: "var(--role-pm)" },
+  tech_lead: { initials: "TL", name: t("Tech Lead bot"), short: t("Tech Lead"), color: "var(--role-tl)" },
+  backend: { initials: "BE", name: t("Backend bot"), short: t("Backend"), color: "var(--role-be)" },
+  frontend: { initials: "FE", name: t("Frontend bot"), short: t("Frontend"), color: "var(--role-fe)" },
+  designer: { initials: "DS", name: t("Designer bot"), short: t("Designer"), color: "var(--role-ds)" },
+  qa: { initials: "QA", name: t("QA bot"), short: t("QA"), color: "var(--role-qa)" },
 };
 
 export const TEAM: Role[] = ["po", "pm", "tech_lead", "backend", "frontend", "designer", "qa"];

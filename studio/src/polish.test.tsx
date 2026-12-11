@@ -1,7 +1,7 @@
 // What the screens took from conclave-studio.pen beyond layout: handoff states, the handoff
 // inspector, decided items, the page outline and the tools table.
 import { fireEvent, render, screen, within } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { Summary } from "./components/BoardView";
 import { BotScreen } from "./components/BotScreen";
 import { DocumentScreen } from "./components/DocumentScreen";
@@ -38,28 +38,60 @@ describe("handoff states", () => {
     expect(screen.getByTestId("edge-tech_lead-po")).toHaveAttribute("data-tone", "needs_po");
     expect(screen.getByTestId("edge-backend-qa")).toHaveAttribute("data-tone", "active");
     expect(screen.getByTestId("edge-pm-tech_lead")).toHaveAttribute("data-tone", "queued");
-    expect(screen.getByText("2 decisions pending")).toBeInTheDocument();
+    expect(within(screen.getByTestId("node-po")).getByText("2 for you")).toBeInTheDocument();
+    expect(within(screen.getByTestId("node-backend")).getByText("last: SPEC-0001 · T2")).toBeInTheDocument();
   });
 
-  it("shows the picked handoff in the inspector and sends the PO to the inbox", () => {
+  it("filters the live feed and opens a document or the inbox from it", () => {
     const went: string[] = [];
-    render(<FlowScreen activity={ACTIVITY} bots={{}} now={SAMPLE_NOW} repo="acme" onInbox={() => went.push("inbox")} onOpen={(id) => went.push(id)} />);
-    const inspector = screen.getByRole("region", { name: "Selected handoff" });
-    expect(within(inspector).getByText("Auth with Clerk")).toBeInTheDocument();
-    fireEvent.click(within(inspector).getByRole("button", { name: "Decide in inbox" }));
-    fireEvent.click(screen.getByText(/ADR status badges/));
-    expect(within(inspector).getByText("ADR status badges")).toBeInTheDocument();
-    // A task has no document, and it does not wait for the PO.
-    expect(within(inspector).queryByRole("button")).toBeNull();
-    expect(went).toEqual(["inbox"]);
+    const asks: BotLive = { status: "waiting_for_po", action: "asks you a question", streaming: "", lastText: null, approval: null, question: { requestId: "q1", questions: [] } };
+    render(
+      <ApiContext.Provider value={sampleApi()}>
+        <FlowScreen activity={ACTIVITY} bots={{ pm: asks }} now={SAMPLE_NOW} repo="acme" onInbox={() => went.push("inbox")} onOpen={(id) => went.push(id)} />
+      </ApiContext.Provider>,
+    );
+    const feed = screen.getByRole("region", { name: "Live feed" });
+    expect(within(feed).getAllByTestId("feed-handoff")).toHaveLength(5);
+    fireEvent.click(within(feed).getByRole("tab", { name: "Between bots" }));
+    expect(within(feed).getAllByTestId("feed-handoff")).toHaveLength(1);
+    expect(within(feed).queryByTestId("live-pm")).toBeNull();
+    fireEvent.click(within(feed).getByRole("tab", { name: /For you · 3/ }));
+    expect(within(feed).getAllByTestId("feed-handoff")).toHaveLength(2);
+    fireEvent.click(within(within(feed).getByTestId("live-pm")).getByRole("button", { name: "Answer in the inbox" }));
+    fireEvent.click(within(feed).getByRole("button", { name: "ADR-0005 · Auth with Clerk" }));
+    expect(went).toEqual(["inbox", "ADR-0005"]);
   });
 
-  it("filters the log to the last 24 hours", () => {
+  it("draws who handed what to whom on the interaction timeline", () => {
     const old: Activity = { handoff: { ...ACTIVITY[0].handoff, artifact: "IDEA-0001", at_ms: SAMPLE_NOW - 3 * 86_400_000 }, title: "Old idea" };
-    render(<FlowScreen activity={[...ACTIVITY, old]} bots={{}} now={SAMPLE_NOW} repo="acme" />);
-    expect(screen.getByText(/Old idea/)).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("tab", { name: "Last 24h" }));
-    expect(screen.queryByText(/Old idea/)).toBeNull();
+    render(<FlowScreen activity={[...ACTIVITY, old]} bots={{ qa: { status: "working", action: "reviewing", streaming: "", lastText: null, approval: null } }} now={SAMPLE_NOW} repo="acme" />);
+    const timeline = screen.getByRole("region", { name: "Interaction" });
+    expect(within(timeline).getByRole("tab", { name: "15m" })).toHaveAttribute("aria-selected", "true");
+    expect(within(timeline).getByTestId("link-backend-qa")).toHaveTextContent("SPEC-0001 · T2");
+    expect(within(timeline).queryByText("IDEA-0001")).toBeNull();
+    expect(within(timeline).getByTestId("span-qa")).toHaveAttribute("data-live", "true");
+    fireEvent.click(within(timeline).getByRole("tab", { name: "Sprint" }));
+    expect(within(timeline).getByText("IDEA-0001")).toBeInTheDocument();
+  });
+
+  it("puts the views in tabs and announces handoffs between bots when there is little room", () => {
+    const Observer = class {
+      constructor(private cb: (e: { contentRect: { width: number } }[]) => void) {}
+      observe() {
+        this.cb([{ contentRect: { width: 780 } }]);
+      }
+      disconnect() {}
+    };
+    vi.stubGlobal("ResizeObserver", Observer);
+    const { rerender } = render(<FlowScreen activity={ACTIVITY} bots={{}} now={SAMPLE_NOW} repo="acme" />);
+    const sent: Activity = { handoff: { from: "qa", to: "backend", artifact: "SPEC-0001 · T2", stage: "code", note: "Missing a test for an expired token.", at_ms: SAMPLE_NOW + 1000 }, title: "ADR status badges" };
+    rerender(<FlowScreen activity={[sent, ...ACTIVITY]} bots={{}} now={SAMPLE_NOW} repo="acme" />);
+    vi.unstubAllGlobals();
+    expect(screen.getByRole("tab", { name: "Map" })).toHaveAttribute("aria-selected", "true");
+    expect(screen.queryByRole("region", { name: "Live feed" })).toBeNull();
+    expect(screen.getByTestId("flow-toast")).toHaveTextContent("Missing a test for an expired token.");
+    fireEvent.click(screen.getByRole("button", { name: "Open feed" }));
+    expect(screen.getByRole("region", { name: "Live feed" })).toBeInTheDocument();
   });
 });
 

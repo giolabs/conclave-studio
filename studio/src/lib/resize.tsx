@@ -1,5 +1,5 @@
 import { PanelRight } from "lucide-react";
-import { type KeyboardEvent, type PointerEvent, type ReactNode, useRef, useState } from "react";
+import { type KeyboardEvent, type PointerEvent, type ReactNode, type RefObject, useEffect, useRef, useState } from "react";
 import { t } from "./i18n";
 
 const PREFIX = "conclave-studio-width-";
@@ -108,4 +108,29 @@ export function Resizer({ panel, edge, label }: ResizerProps) {
       className={`absolute top-0 bottom-0 z-10 w-[5px] cursor-col-resize outline-none transition-colors hover:bg-accent/40 focus-visible:bg-accent/60 active:bg-accent/60 ${edge === "right" ? "right-0" : "left-0"}`}
     />
   );
+}
+
+/** The window's width, kept current as the PO resizes it. */
+export function useWindowWidth(): number {
+  const [width, setWidth] = useState(() => (typeof window === "undefined" ? 1440 : window.innerWidth));
+  useEffect(() => {
+    const update = () => setWidth(window.innerWidth);
+    window.addEventListener("resize", update);
+    return () => window.removeEventListener("resize", update);
+  }, []);
+  return width;
+}
+
+/** The width of an element, kept current as it resizes. `fallback` until it is measured. */
+export function useWidth<T extends HTMLElement>(fallback: number): [RefObject<T | null>, number] {
+  const ref = useRef<T>(null);
+  const [width, setWidth] = useState(fallback);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const seen = new ResizeObserver(([entry]) => setWidth(entry.contentRect.width));
+    seen.observe(el);
+    return () => seen.disconnect();
+  }, []);
+  return [ref, width];
 }
