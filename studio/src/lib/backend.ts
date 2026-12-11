@@ -1,7 +1,7 @@
 // The only module that talks to the Tauri backend. In a plain browser (vite dev, tests) it
 // reports that there is no backend, and the app shows its sample board instead.
 import type { Envelope } from "./bots";
-import type { Board, Project } from "./types";
+import type { Board, InitOptions, OnboardingState, Project, RepoInfo, ToolCheck } from "./types";
 
 export function inTauri(): boolean {
   return typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
@@ -31,10 +31,33 @@ export async function pickFolder(): Promise<string | null> {
   return typeof path === "string" ? path : null;
 }
 
-/** Set the open repository up for conclave with the detected defaults. */
-export async function initRepo(): Promise<Board> {
+/** Set the open repository up for conclave, with these choices or the detected defaults. */
+export async function initRepo(options?: InitOptions): Promise<Board> {
   const { invoke } = await import("@tauri-apps/api/core");
-  return invoke<Board>("init_repo");
+  return invoke<Board>("init_repo", { options: options ?? null });
+}
+
+export async function onboardingState(): Promise<OnboardingState> {
+  const { invoke } = await import("@tauri-apps/api/core");
+  return invoke<OnboardingState>("onboarding_state");
+}
+
+/** git and gh: version, and whether each is ready for the team. */
+export async function onboardingTools(): Promise<ToolCheck[]> {
+  const { invoke } = await import("@tauri-apps/api/core");
+  return invoke<ToolCheck[]>("onboarding_tools");
+}
+
+/** Look at a folder without opening it: git, stack, and whether conclave is set up. */
+export async function inspectRepo(path: string): Promise<RepoInfo> {
+  const { invoke } = await import("@tauri-apps/api/core");
+  return invoke<RepoInfo>("repo_inspect", { path });
+}
+
+/** End the first-launch screens. Resolves to the list of repositories that is kept. */
+export async function finishOnboarding(importPrevious: boolean): Promise<Project[]> {
+  const { invoke } = await import("@tauri-apps/api/core");
+  return invoke<Project[]>("onboarding_finish", { importPrevious });
 }
 
 /** The repositories opened before, most recent first. */
