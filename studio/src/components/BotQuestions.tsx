@@ -5,7 +5,8 @@ import type { BotLive, BotQuestion, Bots } from "../lib/bots";
 import { ROLES } from "../lib/format";
 import { t } from "../lib/i18n";
 import type { Role } from "../lib/types";
-import { button, primary } from "./ui";
+import { Button } from "@/components/ui/button";
+
 
 type Picks = Record<string, string[]>;
 
@@ -26,11 +27,11 @@ function Options({ q, picks, setPicks }: { q: BotQuestion; picks: Picks; setPick
   return (
     <div role={q.multiSelect ? "group" : "radiogroup"} aria-label={q.question} className="flex flex-col gap-1.5">
       {q.options.map((o) => (
-        <label key={o.label} className={`flex cursor-pointer items-start gap-2.5 rounded-[10px] border px-3 py-2 ${chosen.includes(o.label) ? "border-accent bg-accent-soft" : "border-line bg-surface"}`}>
+        <label key={o.label} className={`flex cursor-pointer items-start gap-2.5 rounded-lg border px-3 py-2 ${chosen.includes(o.label) ? "border-primary bg-primary-soft" : "border-line bg-surface"}`}>
           <input type={q.multiSelect ? "checkbox" : "radio"} name={q.question} checked={chosen.includes(o.label)} onChange={() => toggle(o.label)} className="mt-0.5 accent-[var(--accent)]" />
           <span className="flex min-w-0 flex-col gap-0.5">
-            <span className="text-[12.5px] font-medium text-ink">{o.label}</span>
-            {o.description && <span className="text-[11.5px] text-ink-2">{o.description}</span>}
+            <span className="text-sm font-medium text-ink">{o.label}</span>
+            {o.description && <span className="text-xs text-ink-2">{o.description}</span>}
           </span>
         </label>
       ))}
@@ -52,26 +53,26 @@ function Asking({ role, live, onError, onAnswered }: { role: Role; live: BotLive
   const skip = () => api.approve(role, asked.requestId, false).then(done, (e: unknown) => onError(String(e)));
   return (
     <article aria-label={t("{0} asks you", ROLES[role].name)} className="needs-po flex flex-col gap-3 rounded-xl border border-needs-po bg-needs-po-soft px-4 py-3">
-      <p className="flex items-center gap-2 text-[12.5px] font-semibold text-ink">
+      <p className="flex items-center gap-2 text-sm font-semibold text-ink">
         <MessageCircleQuestion size={14} className="text-needs-po" /> {t("{0} asks you", ROLES[role].name)}
       </p>
       {asked.questions.map((q) => (
         <section key={q.question} className="flex flex-col gap-2">
-          {q.header && <span className="text-[10.5px] font-semibold tracking-wide text-ink-3 uppercase">{q.header}</span>}
-          <p className="text-[13px] text-ink">{q.question}</p>
+          {q.header && <span className="text-2xs font-semibold tracking-wide text-ink-3 uppercase">{q.header}</span>}
+          <p className="text-sm text-ink">{q.question}</p>
           <Options q={q} picks={picks} setPicks={setPicks} />
           <input
             aria-label={t("Your own answer to: {0}", q.question)}
             value={own[q.question] ?? ""}
             onChange={(e) => setOwn({ ...own, [q.question]: e.target.value })}
             placeholder={t("Or write your own answer")}
-            className="h-8 rounded-[9px] border border-line bg-surface px-2.5 text-[12.5px] text-ink outline-none placeholder:text-ink-3"
+            className="h-8 rounded-lg border border-line bg-surface px-2.5 text-sm text-ink outline-none placeholder:text-ink-3"
           />
         </section>
       ))}
       <div className="flex items-center justify-end gap-2">
-        <button className={button} onClick={skip}>{t("Don't answer")}</button>
-        <button className={primary} disabled={!complete} onClick={send}>{t("Send answer")}</button>
+        <Button variant="outline" size="sm" onClick={skip}>{t("Don't answer")}</Button>
+        <Button size="sm" disabled={!complete} onClick={send}>{t("Send answer")}</Button>
       </div>
     </article>
   );

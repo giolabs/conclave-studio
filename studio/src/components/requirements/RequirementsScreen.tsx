@@ -2,7 +2,8 @@ import { CircleAlert, FileCog, GitBranch, type LucideIcon, Puzzle, RefreshCw, Sc
 import { useCallback, useEffect, useState } from "react";
 import { type RequirementsApi, needsAttention } from "../../lib/requirements";
 import type { Requirement, RequirementAction, RequirementStatus } from "../../lib/types";
-import { button, primary } from "../ui";
+import { Button } from "@/components/ui/button";
+
 import { InstallFlow } from "./InstallFlow";
 import { RepairSheet } from "./RepairSheet";
 import { plural, t } from "../../lib/i18n";
@@ -19,15 +20,15 @@ function Row({ row, onAct }: { row: Requirement; onAct: (row: Requirement) => vo
         <Icon size={16} />
       </span>
       <div className="flex min-w-0 flex-1 flex-col gap-px">
-        <span className="text-[13.5px] font-medium text-ink">{row.name}</span>
+        <span className="text-base font-medium text-ink">{row.name}</span>
         <span className="truncate text-xs text-ink-2" title={row.detail}>{row.detail}</span>
       </div>
-      <span className={`flex h-[21px] shrink-0 items-center rounded-full px-2 text-[11.5px] font-medium ${PILL[row.status]}`}>{row.pill}</span>
+      <span className={`flex h-[21px] shrink-0 items-center rounded-full px-2 text-xs font-medium ${PILL[row.status]}`}>{row.pill}</span>
       <span className="flex w-[104px] shrink-0 justify-end">
         {row.action && (
-          <button onClick={() => onAct(row)} className={needsAttention(row) ? primary : button}>
+          <Button size="sm" variant={needsAttention(row) ? "default" : "outline"} onClick={() => onAct(row)}>
             {LABELS[row.action]}
-          </button>
+          </Button>
         )}
       </span>
     </li>
@@ -36,9 +37,9 @@ function Row({ row, onAct }: { row: Requirement; onAct: (row: Requirement) => vo
 
 function Section({ title, note, rows, onAct }: { title: string; note: string; rows: Requirement[]; onAct: (row: Requirement) => void }) {
   return (
-    <section aria-label={title} className="overflow-hidden rounded-[14px] border border-line bg-surface">
+    <section aria-label={title} className="overflow-hidden rounded-xl border border-line bg-surface">
       <header className="flex h-10 items-center gap-2 bg-subtle px-4">
-        <h2 className="text-[12.5px] font-semibold text-ink">{title}</h2>
+        <h2 className="text-sm font-semibold text-ink">{title}</h2>
         <span className="font-mono text-xs text-ink-3">{note}</span>
       </header>
       <ul>{rows.map((row) => <Row key={row.id} row={row} onAct={onAct} />)}</ul>
@@ -48,15 +49,15 @@ function Section({ title, note, rows, onAct }: { title: string; note: string; ro
 
 function Banner({ count, onFixAll }: { count: number; onFixAll: () => void }) {
   return (
-    <div className="flex items-center gap-3 rounded-[14px] bg-needs-po-soft px-4 py-3">
+    <div className="flex items-center gap-3 rounded-xl bg-needs-po-soft px-4 py-3">
       <TriangleAlert size={18} className="shrink-0 text-needs-po" />
       <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <span className="text-[13px] font-semibold text-ink">{plural(count, "{0} item needs attention. Bots that depend on it stay paused.", "{0} items need attention. Bots that depend on them stay paused.")}</span>
+        <span className="text-sm font-semibold text-ink">{plural(count, "{0} item needs attention. Bots that depend on it stay paused.", "{0} items need attention. Bots that depend on them stay paused.")}</span>
         <span className="text-xs leading-[17px] text-ink-2">{t("Studio shows the exact command before running anything. Nothing installs, updates or writes to your repo without your click.")}</span>
       </div>
-      <button onClick={onFixAll} className={primary}>
+      <Button size="sm" onClick={onFixAll}>
         {t("Fix all…")}
-      </button>
+      </Button>
     </div>
   );
 }
@@ -121,19 +122,19 @@ export function RequirementsScreen({ api, repo, onSetup }: RequirementsScreenPro
             <span className="text-xs text-ink-3">{t("Settings › Requirements")}</span>
             <h1 className="text-2xl font-semibold text-ink">{t("What Studio needs to run")}</h1>
           </div>
-          <button onClick={() => api.openLogs().catch(fail)} className={button} title={t("Errors and warnings from Studio and from bot runs")}>
+          <Button variant="outline" size="sm" onClick={() => api.openLogs().catch(fail)} title={t("Errors and warnings from Studio and from bot runs")}>
             <ScrollText size={13} />{" "}{t("Open logs")}
-          </button>
-          <button onClick={() => reload().catch(fail)} className={button}>
+          </Button>
+          <Button variant="outline" size="sm" onClick={() => reload().catch(fail)}>
             <RefreshCw size={13} />{" "}{t("Check again")}
-          </button>
+          </Button>
         </header>
         {error && <p role="alert" className="text-xs text-bad">{error}</p>}
-        {!rows && !error && <p className="text-[13px] text-ink-2">{t("Checking this Mac…")}</p>}
+        {!rows && !error && <p className="text-sm text-ink-2">{t("Checking this Mac…")}</p>}
         {attention > 0 && <Banner count={attention} onFixAll={() => setQueue(fixAllQueue(rows ?? []))} />}
         {rows && <Section title={t("This Mac")} note={t("tools every project uses")} rows={rows.filter((r) => r.scope === "mac")} onAct={act} />}
         {rows && repo && <Section title={t("This project")} note={repo} rows={rows.filter((r) => r.scope === "project")} onAct={act} />}
-        <p className="text-[11.5px] text-ink-3">{t("Nothing installs without your click.")}</p>
+        <p className="text-xs text-ink-3">{t("Nothing installs without your click.")}</p>
       </div>
       {open?.sheet === "install" && <InstallFlow key={open.tool} api={api} tool={open.tool} recheck={reload} onClose={next} />}
       {open?.sheet === "repair" && <RepairSheet api={api} repo={repo ?? t("this repository")} onClose={next} />}

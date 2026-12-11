@@ -13,7 +13,7 @@ export function Welcome({ onNext }: { onNext: () => void }) {
   return (
     <section className="flex w-full max-w-[560px] flex-col gap-7 pt-10">
       <header className="flex flex-col items-center gap-3 text-center">
-        <span className="mb-1.5 flex h-16 w-16 items-center justify-center rounded-[18px] bg-accent text-on-accent">
+        <span className="mb-1.5 flex h-16 w-16 items-center justify-center rounded-2xl bg-primary text-primary-foreground">
           <Workflow size={30} />
         </span>
         <h1 className="text-[28px] leading-9 font-semibold">{t("Welcome to Conclave Studio")}</h1>
@@ -22,12 +22,12 @@ export function Welcome({ onNext }: { onNext: () => void }) {
       <ul className="flex flex-col gap-2.5">
         {POINTS.map(([Icon, title, body]) => (
           <li key={title} className={`flex items-center gap-3.5 px-4 py-3.5 ${CARD} rounded-xl`}>
-            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] bg-accent-soft text-accent-text">
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary-soft text-primary-text">
               <Icon size={18} />
             </span>
             <span className="flex min-w-0 flex-col gap-0.5">
-              <span className="text-[13.5px] font-semibold text-ink">{title}</span>
-              <span className="text-[12.5px] leading-[19px] text-ink-2">{body}</span>
+              <span className="text-base font-semibold text-ink">{title}</span>
+              <span className="text-sm leading-[19px] text-ink-2">{body}</span>
             </span>
           </li>
         ))}
@@ -36,7 +36,7 @@ export function Welcome({ onNext }: { onNext: () => void }) {
         <NextButton onClick={onNext} wide>
           {t("Get started")}
         </NextButton>
-        <p className="text-center text-[11.5px] text-ink-3">{t("Takes about two minutes. Nothing is written to a repo until you confirm.")}</p>
+        <p className="text-center text-xs text-ink-3">{t("Takes about two minutes. Nothing is written to a repo until you confirm.")}</p>
       </div>
     </section>
   );

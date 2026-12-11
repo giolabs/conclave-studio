@@ -4,7 +4,7 @@ import { ActivityFeed } from "./components/ActivityFeed";
 import { FlowScreen } from "./components/FlowScreen";
 import { InboxScreen } from "./components/InboxScreen";
 import { Sidebar } from "./components/Sidebar";
-import { BotText } from "./components/ui";
+import { BotText } from "./components/shared";
 import { ApiContext } from "./lib/api";
 import { type Bots, reduce } from "./lib/bots";
 import { sampleApi } from "./lib/sampleApi";

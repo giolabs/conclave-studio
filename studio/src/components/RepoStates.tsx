@@ -5,9 +5,9 @@ import { t } from "../lib/i18n";
 /** Covers the window while a repository is read: a large one takes a moment. */
 export function Opening({ name }: { name: string | null }) {
   return (
-    <div role="status" aria-live="polite" className="absolute inset-0 z-20 flex flex-col items-center justify-center gap-3 bg-[var(--glow-0)]/80 backdrop-blur-sm" data-tauri-drag-region>
-      <LoaderCircle size={22} className="text-accent motion-safe:animate-spin" />
-      <p className="text-[13px] font-semibold">{name ? t("Opening {0}…", name) : t("Opening…")}</p>
+    <div role="status" aria-live="polite" className="absolute inset-0 z-20 flex flex-col items-center justify-center gap-3 bg-window/90" data-tauri-drag-region>
+      <LoaderCircle size={22} className="text-primary motion-safe:animate-spin" />
+      <p className="text-sm font-semibold">{name ? t("Opening {0}…", name) : t("Opening…")}</p>
       <p className="text-xs text-ink-2">{t("Reading its documents and the handoff log.")}</p>
     </div>
   );
@@ -38,8 +38,8 @@ export function SetupRepo({ repo, onInit }: SetupRepoProps) {
     <main className="flex min-w-0 flex-1 flex-col items-center justify-center gap-4 px-6" data-tauri-drag-region>
       <FolderCog size={28} className="text-ink-3" />
       <h1 className="text-lg font-semibold">{t("Set up conclave in")}{" "}{repo}</h1>
-      <p className="max-w-md text-center text-[13px] text-ink-2">{t("This repository has no conclave config yet, so there are no ideas, ADRs or specs to show. Setting it up changes nothing in your code.")}</p>
-      <dl aria-label={t("What setup writes")} className="w-[460px] overflow-hidden rounded-[9px] border border-line bg-surface">
+      <p className="max-w-md text-center text-sm text-ink-2">{t("This repository has no conclave config yet, so there are no ideas, ADRs or specs to show. Setting it up changes nothing in your code.")}</p>
+      <dl aria-label={t("What setup writes")} className="w-[460px] overflow-hidden rounded-lg border border-line bg-surface">
         {WRITES.map(([file, what]) => (
           <div key={file} className="border-b border-line px-3 py-2 last:border-b-0">
             <dt className="font-mono text-xs font-semibold">{file}</dt>
@@ -47,7 +47,7 @@ export function SetupRepo({ repo, onInit }: SetupRepoProps) {
           </div>
         ))}
       </dl>
-      <button onClick={init} disabled={busy} className="flex h-8 items-center gap-2 rounded-[9px] bg-accent px-4 text-[13px] font-semibold text-on-accent disabled:opacity-60">
+      <button onClick={init} disabled={busy} className="flex h-8 items-center gap-2 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground disabled:opacity-60">
         {busy && <LoaderCircle size={13} className="motion-safe:animate-spin" />}
         {busy ? t("Setting up…") : t("Set up conclave")}
       </button>

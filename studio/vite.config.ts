@@ -6,6 +6,7 @@ import { defineConfig } from "vite";
 // Tauri serves the dev build on a fixed port and expects a relative base in the bundle.
 export default defineConfig({
   plugins: [react(), tailwindcss()],
+  resolve: { alias: { "@": decodeURIComponent(new URL("./src", import.meta.url).pathname) } },
   base: "./",
   clearScreen: false,
   server: { port: 5173, strictPort: true },

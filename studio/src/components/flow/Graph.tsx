@@ -109,7 +109,7 @@ function Chip({ at, text, state }: { at: Point; text: string; state: HandoffStat
   return (
     <g transform={`translate(${at[0] - w / 2} ${at[1] - 9})`}>
       <rect width={w} height={18} rx={9} fill="var(--bg-surface)" stroke={STATE_COLORS[state]} />
-      <text x={w / 2} y={12.5} textAnchor="middle" fontSize={10} fontFamily="Geist Mono, ui-monospace, monospace" fill={STATE_COLORS[state]}>
+      <text x={w / 2} y={12.5} textAnchor="middle" fontSize={10} fontFamily="ui-monospace, SF Mono, Menlo, monospace" fill={STATE_COLORS[state]}>
         {text}
       </text>
     </g>
@@ -172,8 +172,8 @@ const PILL: Record<BotStatus, string> = {
 
 const BORDER: Record<BotStatus, string> = {
   idle: "border-line",
-  thinking: "border-accent",
-  working: "border-accent",
+  thinking: "border-primary",
+  working: "border-primary",
   paused: "border-line",
   blocked: "border-bad",
   waiting_for_po: "border-needs-po",
@@ -196,15 +196,15 @@ function Card({ role, bots, activity, pending }: { role: Role; bots: Bots; activ
   return (
     // Plain HTML over the SVG: WebKit draws positioned content inside <foreignObject> unscaled.
     <div style={{ left: x, top: y, width: NODE_W, height: NODE_H }} className="absolute">
-      <div data-testid={`node-${role}`} data-live={isBusy(live) || undefined} className={`flex h-full flex-col justify-between rounded-[14px] border bg-surface px-3 py-2.5 ${BORDER[status]} ${role === "po" && pending ? "needs-po" : ""} ${isBusy(live) ? "node-live" : ""}`}>
+      <div data-testid={`node-${role}`} data-live={isBusy(live) || undefined} className={`flex h-full flex-col justify-between rounded-xl border bg-surface px-3 py-2.5 ${BORDER[status]} ${role === "po" && pending ? "needs-po" : ""} ${isBusy(live) ? "node-live" : ""}`}>
         <div className="flex items-center gap-2">
           <Avatar role={role} size={22} status={role === "po" ? undefined : status} />
-          <span className="truncate text-[12.5px] font-semibold text-ink">{ROLES[role].short}</span>
+          <span className="truncate text-sm font-semibold text-ink">{ROLES[role].short}</span>
           <span className="flex-1" />
-          <span className={`max-w-[90px] truncate rounded px-1.5 py-px text-[10px] font-semibold ${PILL[status]}`} title={label}>{status === "idle" && role !== "po" ? t("Idle") : role === "po" ? (pending ? t("{0} for you", pending) : t("Human")) : STATUS_SHORT[status]}</span>
+          <span className={`max-w-[90px] truncate rounded px-1.5 py-px text-2xs font-semibold ${PILL[status]}`} title={label}>{status === "idle" && role !== "po" ? t("Idle") : role === "po" ? (pending ? t("{0} for you", pending) : t("Human")) : STATUS_SHORT[status]}</span>
         </div>
-        <span className="truncate font-mono text-[10.5px] text-ink-2" title={line}>{line}</span>
-        <span className="h-[3px] overflow-hidden rounded-full bg-hover">{full !== null && <span className={`block h-full rounded-full ${status === "waiting_for_po" ? "bg-needs-po" : "bg-accent"}`} style={{ width: `${Math.max(2, full * 100)}%` }} />}</span>
+        <span className="truncate font-mono text-2xs text-ink-2" title={line}>{line}</span>
+        <span className="h-[3px] overflow-hidden rounded-full bg-hover">{full !== null && <span className={`block h-full rounded-full ${status === "waiting_for_po" ? "bg-needs-po" : "bg-primary"}`} style={{ width: `${Math.max(2, full * 100)}%` }} />}</span>
       </div>
     </div>
   );
@@ -231,9 +231,9 @@ function Bubble({ activity }: { activity: Activity[] }) {
   const top = Math.max(4, at[1] - 70);
   return (
     <div style={{ left, top, width: 190 }} className="absolute">
-      <div role="status" data-testid="bot-bubble" className="bubble-in flex flex-col gap-0.5 rounded-[10px] border border-bad bg-surface px-2.5 py-1.5 shadow-sm">
-        <span className="text-[10px] font-semibold text-bad">{`${ROLES[h.from].short} → ${ROLES[h.to].short} · ${h.artifact}`}</span>
-        <span className="line-clamp-2 text-[11px] leading-[1.3] text-ink">{h.note}</span>
+      <div role="status" data-testid="bot-bubble" className="bubble-in flex flex-col gap-0.5 rounded-lg border border-bad bg-surface px-2.5 py-1.5 shadow-sm">
+        <span className="text-2xs font-semibold text-bad">{`${ROLES[h.from].short} → ${ROLES[h.to].short} · ${h.artifact}`}</span>
+        <span className="line-clamp-2 text-2xs leading-[1.3] text-ink">{h.note}</span>
       </div>
     </div>
   );

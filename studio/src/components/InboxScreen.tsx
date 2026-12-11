@@ -10,7 +10,7 @@ import { Avatar } from "./Avatar";
 import { Approval } from "./BotScreen";
 import { DecisionBar, ImpactPanel, QuestionCard, ReadyPanel, VerifyPanel } from "./Decide";
 import { SearchField, Toolbar } from "./Toolbar";
-import { Pill, Segmented } from "./ui";
+import { Pill, Segmented } from "./shared";
 import { plural, t } from "../lib/i18n";
 
 function greyLabel(n: number): string {
@@ -31,15 +31,15 @@ interface RowProps {
 function Row({ id, title, when, who, selected = false, onSelect, children }: RowProps) {
   return (
     <li>
-      <button onClick={onSelect} disabled={!onSelect} aria-current={selected} className={`flex w-full border-b border-line text-left ${selected ? "bg-accent-soft" : onSelect ? "hover:bg-hover" : ""}`}>
-        <span className={`w-[3px] self-stretch ${selected ? "bg-accent" : ""}`} />
+      <button onClick={onSelect} disabled={!onSelect} aria-current={selected} className={`flex w-full border-b border-line text-left ${selected ? "bg-primary-soft" : onSelect ? "hover:bg-hover" : ""}`}>
+        <span className={`w-[3px] self-stretch ${selected ? "bg-primary" : ""}`} />
         <span className="flex min-w-0 flex-1 flex-col gap-[5px] py-2.5 pr-4 pl-[13px]">
-          <span className="flex font-mono text-[11px] font-semibold text-ink">
+          <span className="flex font-mono text-2xs font-semibold text-ink">
             <span className="flex-1">{id}</span>
-            {when && <span className="text-[10.5px] font-normal text-ink-3">{when}</span>}
+            {when && <span className="text-2xs font-normal text-ink-3">{when}</span>}
           </span>
-          <span className="truncate text-[13px] font-medium text-ink">{title}</span>
-          <span className="flex items-center gap-1.5 text-[11.5px] text-ink-2">
+          <span className="truncate text-sm font-medium text-ink">{title}</span>
+          <span className="flex items-center gap-1.5 text-xs text-ink-2">
             <Avatar role={who} size={16} />
             <span className="flex-1">{ROLES[who].name}</span>
             {children}
@@ -91,11 +91,11 @@ function Assign({ task, onDone }: { task: string; onDone: () => void }) {
   };
   return (
     <section aria-label={t("Assign this task")} className="flex flex-col gap-3">
-      <div className="border-b border-line pb-2 text-[13px] font-semibold">{t("Who takes it?")}</div>
+      <div className="border-b border-line pb-2 text-sm font-semibold">{t("Who takes it?")}</div>
       <p className="text-xs text-ink-2">{t("The bot you pick starts on this task in its own worktree and hands it to QA when it is done.")}</p>
       <div className="flex gap-2">
         {CODERS.map((role) => (
-          <button key={role} disabled={busy} onClick={() => assign(role)} className="flex h-8 items-center gap-2 rounded-[9px] border border-line bg-surface px-3 text-[12.5px] font-medium hover:bg-hover disabled:opacity-50">
+          <button key={role} disabled={busy} onClick={() => assign(role)} className="flex h-8 items-center gap-2 rounded-lg border border-line bg-surface px-3 text-sm font-medium hover:bg-hover disabled:opacity-50">
             <Avatar role={role} size={18} />{" "}{t("Assign to")}{" "}{ROLES[role].name}
           </button>
         ))}
@@ -145,9 +145,9 @@ function Detail({ item, now, onOpen, onDone }: { item: InboxItem; now: number; o
           </header>
           {unassigned && <Assign task={item.card.id} onDone={onDone} />}
           {!isTask && (
-            <div className="flex items-center border-b border-line pb-2 text-[13px] font-semibold">
+            <div className="flex items-center border-b border-line pb-2 text-sm font-semibold">
               <span className="flex-1">{t("Grey zones")}</span>
-              <span className="text-[11.5px] font-normal text-ink-2">{item.questions.length === 0 ? t("none open") : t("{0} open", item.questions.length)}</span>
+              <span className="text-xs font-normal text-ink-2">{item.questions.length === 0 ? t("none open") : t("{0} open", item.questions.length)}</span>
             </div>
           )}
           {item.questions.map((q, i) => (
@@ -158,9 +158,9 @@ function Detail({ item, now, onOpen, onDone }: { item: InboxItem; now: number; o
           <aside className="flex w-[260px] shrink-0 flex-col gap-[18px] border-l border-line bg-subtle px-4 py-5">
             {item.errors.length > 0 && (
               <section aria-label={t("Before you accept")} className="flex flex-col gap-2">
-                <h3 className="text-[11px] font-semibold text-ink-3">{t("Before you accept")}</h3>
+                <h3 className="text-2xs font-semibold text-ink-3">{t("Before you accept")}</h3>
                 {item.errors.map((e) => (
-                  <p key={e} className="flex gap-2 text-[11.5px] leading-[1.35] text-ink-2">
+                  <p key={e} className="flex gap-2 text-xs leading-[1.35] text-ink-2">
                     <CircleAlert size={13} className="mt-px shrink-0 text-bad" /> {e}
                   </p>
                 ))}
@@ -217,8 +217,8 @@ export function InboxScreen({ now, onOpen, bots = {}, activity = [] }: { now: nu
         <section aria-label={tab === "pending" ? t("Needs your decision") : t("Decided")} style={{ width: panel.width }} className="relative shrink-0 border-r border-line">
           <Resizer panel={panel} edge="right" label={t("Resize list")} />
           <div className="h-full overflow-y-auto">
-            <h2 className="flex items-center gap-1.5 px-4 pt-3.5 pb-1.5 text-[11px] font-semibold text-ink-3">
-              {tab === "pending" ? t("Needs your decision") : t("Decided")} {tab === "pending" && <span className="font-mono text-[10.5px] font-normal">{items?.length ?? 0}</span>}
+            <h2 className="flex items-center gap-1.5 px-4 pt-3.5 pb-1.5 text-2xs font-semibold text-ink-3">
+              {tab === "pending" ? t("Needs your decision") : t("Decided")} {tab === "pending" && <span className="font-mono text-2xs font-normal">{items?.length ?? 0}</span>}
             </h2>
             {tab === "decided" ? (
               <Decided activity={activity} now={now} onOpen={onOpen} />

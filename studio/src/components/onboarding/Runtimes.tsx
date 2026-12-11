@@ -20,8 +20,8 @@ function FixRow({ check, api, onRetry, onError, onInstall }: FixProps & { check:
   const [opened, setOpened] = useState(false);
   const open = () => api.fix(check.runtime).then(() => setOpened(true), (e: unknown) => onError(String(e)));
   return (
-    <div className="flex flex-wrap items-center gap-2.5 rounded-[10px] bg-subtle px-3 py-2.5">
-      <span className="text-[12.5px] text-ink-2">{opened ? t("Terminal is open. Finish there, then:") : t("Run in Terminal:")}</span>
+    <div className="flex flex-wrap items-center gap-2.5 rounded-lg bg-subtle px-3 py-2.5">
+      <span className="text-sm text-ink-2">{opened ? t("Terminal is open. Finish there, then:") : t("Run in Terminal:")}</span>
       <code className="rounded-md bg-hover px-2 py-1 font-mono text-xs text-ink">{check.fix}</code>
       <span className="flex-1" />
       {!check.installed && onInstall ? (
@@ -44,15 +44,15 @@ function RuntimeCard({ check, ...fix }: FixProps & { check: RuntimeCheck }) {
   return (
     <li data-testid={`runtime-${check.runtime}`} className={`flex flex-col gap-3.5 p-[18px] ${CARD}`}>
       <div className="flex items-center gap-3">
-        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[10px] border border-line bg-subtle text-ink-2">
+        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-line bg-subtle text-ink-2">
           <TerminalSquare size={20} />
         </span>
         <div className="flex min-w-0 flex-col gap-0.5">
           <div className="flex items-baseline gap-2">
             <span className="text-[15px] font-semibold text-ink">{RUNTIME_NAMES[check.runtime]}</span>
-            <span className="truncate font-mono text-[11.5px] text-ink-3">{check.version ?? check.runtime}</span>
+            <span className="truncate font-mono text-xs text-ink-3">{check.version ?? check.runtime}</span>
           </div>
-          <span className="text-[12.5px] text-ink-2">{SUBS[check.runtime]}</span>
+          <span className="text-sm text-ink-2">{SUBS[check.runtime]}</span>
         </div>
       </div>
       <div className="flex flex-wrap gap-2">
@@ -73,8 +73,8 @@ function ToolCard({ tool }: { tool: ToolCheck }) {
     <li data-testid={`tool-${tool.name}`} className={`flex min-w-0 flex-1 items-center gap-2.5 px-3.5 py-3 ${CARD} rounded-xl`}>
       <Icon size={16} className={`shrink-0 ${tool.ok ? "text-ok" : "text-needs-po"}`} />
       <span className="flex min-w-0 flex-col gap-px">
-        <span className="font-mono text-[13px] font-semibold text-ink">{tool.name}</span>
-        <span className="truncate text-[11.5px] text-ink-2">{tool.detail}</span>
+        <span className="font-mono text-sm font-semibold text-ink">{tool.name}</span>
+        <span className="truncate text-xs text-ink-2">{tool.detail}</span>
       </span>
     </li>
   );
@@ -104,7 +104,7 @@ export function Runtimes({ api, checks, tools, error, onRetry, onError, onInstal
       <ul aria-label={t("Tools")} className="flex gap-2.5">{tools?.map((tool) => <ToolCard key={tool.name} tool={tool} />)}</ul>
       <div className="flex items-center gap-2.5 pt-1">
         <BackButton onClick={onBack} />
-        <p className="min-w-0 flex-1 text-[11.5px] text-ink-3">{hint}</p>
+        <p className="min-w-0 flex-1 text-xs text-ink-3">{hint}</p>
         <NextButton onClick={onNext} disabled={!any}>
           {t("Continue")}
         </NextButton>

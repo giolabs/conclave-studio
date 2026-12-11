@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { ACCEPTABLE_FROM, useApi } from "../lib/api";
 import type { DocRow, Kind } from "../lib/types";
 import { SearchField, Toolbar } from "./Toolbar";
-import { Pill, Segmented, type Tone } from "./ui";
+import { Pill, Segmented, type Tone } from "./shared";
 import { plural, t } from "../lib/i18n";
 
 type Filter = "all" | Kind;
@@ -28,17 +28,17 @@ export function statusTone(kind: Kind, status: string): Tone {
 function Row({ doc, onOpen }: { doc: DocRow; onOpen: (id: string) => void }) {
   return (
     <tr onClick={() => onOpen(doc.id)} onKeyDown={(e) => e.key === "Enter" && onOpen(doc.id)} tabIndex={0} className="h-9 cursor-pointer border-b border-line hover:bg-hover">
-      <td className="pl-6 font-mono text-[11px] font-semibold text-ink">{doc.id}</td>
-      <td className="truncate pr-3 text-[12.5px] font-medium text-ink">{doc.title}</td>
+      <td className="pl-6 font-mono text-2xs font-semibold text-ink">{doc.id}</td>
+      <td className="truncate pr-3 text-sm font-medium text-ink">{doc.title}</td>
       <td>
         <Pill tone={statusTone(doc.kind, doc.status)}>
           <span className="capitalize">{statusName(doc.status)}</span>
         </Pill>
       </td>
-      <td className="font-mono text-[11px] text-ink-2">{doc.version ? `v${doc.version}` : ""}</td>
+      <td className="font-mono text-2xs text-ink-2">{doc.version ? `v${doc.version}` : ""}</td>
       <td>{doc.grey_zones > 0 && <Pill tone="needs-po">{plural(doc.grey_zones, "{0} grey zone", "{0} grey zones")}</Pill>}</td>
-      <td className="font-mono text-[11px] text-ink-2">{doc.rules > 0 ? plural(doc.rules, "{0} rule", "{0} rules") : ""}</td>
-      <td className="truncate pr-6 font-mono text-[10.5px] text-ink-3">{doc.path}</td>
+      <td className="font-mono text-2xs text-ink-2">{doc.rules > 0 ? plural(doc.rules, "{0} rule", "{0} rules") : ""}</td>
+      <td className="truncate pr-6 font-mono text-2xs text-ink-3">{doc.path}</td>
     </tr>
   );
 }
@@ -62,7 +62,7 @@ export function DocumentsScreen({ onOpen }: { onOpen: (id: string) => void }) {
       {error && <p role="alert" className="bg-bad-soft px-6 py-1.5 text-xs text-bad">{error}</p>}
       <div className="min-h-0 flex-1 overflow-y-auto">
         <table className="w-full table-fixed text-left text-xs">
-          <thead className="sticky top-0 border-b border-line bg-toolbar text-[11px] text-ink-3 backdrop-blur">
+          <thead className="sticky top-0 border-b border-line bg-toolbar text-2xs text-ink-3">
             <tr>
               <th className={`${th} w-[132px] pl-6`}>ID</th>
               <th className={th}>{t("Title")}</th>

@@ -6,7 +6,7 @@ import { useState } from "react";
 import { useApi } from "../lib/api";
 import type { BotLive } from "../lib/bots";
 import { ROLES } from "../lib/format";
-import { BotText } from "./ui";
+import { BotText } from "./shared";
 import type { DocumentView, Role } from "../lib/types";
 import { Avatar } from "./Avatar";
 import { t } from "../lib/i18n";
@@ -60,14 +60,14 @@ export function AskBot({ doc, live }: { doc: DocumentView; live: BotLive | undef
         <Avatar role={role} size={22} status={live?.status ?? "idle"} />
         <div className="flex min-w-0 flex-1 flex-col gap-px">
           <span className="text-xs font-semibold text-ink">{name}</span>
-          <span className="text-[10.5px] text-ink-3">{t("Author")}</span>
+          <span className="text-2xs text-ink-3">{t("Author")}</span>
         </div>
         <HidePanel onClick={panel.toggle} label={t("Hide chat")} />
       </header>
       <div className="flex min-h-0 flex-1 flex-col gap-3.5 overflow-y-auto p-4">
         {asked.length === 0 && <p className="text-xs leading-[1.45] text-ink-3">{t("Ask {0} why it wrote {1} this way. It answers here and changes nothing.", name, doc.id)}</p>}
         {asked.map((q, i) => (
-          <p key={i} className="max-w-[85%] self-end rounded-[14px] bg-accent-soft px-2.5 py-[7px] text-[12.5px] leading-[1.45] text-ink">
+          <p key={i} className="max-w-[85%] self-end rounded-xl bg-primary-soft px-2.5 py-[7px] text-sm leading-[1.45] text-ink">
             {q}
           </p>
         ))}
@@ -79,16 +79,16 @@ export function AskBot({ doc, live }: { doc: DocumentView; live: BotLive | undef
         )}
       </div>
       <div className="flex shrink-0 flex-col gap-2 border-t border-line px-4 py-3">
-        {error && <p role="alert" className="text-[11px] text-bad">{error}</p>}
+        {error && <p role="alert" className="text-2xs text-bad">{error}</p>}
         <div className="flex flex-wrap gap-2">
           {SUGGESTIONS.map((s) => (
-            <button key={s} disabled={busy} onClick={() => send(s)} className="rounded-[10px] border border-line-strong px-2 py-[3px] text-[11px] text-ink-2 hover:text-ink disabled:opacity-50">
+            <button key={s} disabled={busy} onClick={() => send(s)} className="rounded-lg border border-line-strong px-2 py-[3px] text-2xs text-ink-2 hover:text-ink disabled:opacity-50">
               {s}
             </button>
           ))}
         </div>
-        <label className="flex h-[34px] items-center gap-2 rounded-[10px] border border-line bg-surface px-2.5 text-ink-3 focus-within:border-accent">
-          <input aria-label={t("Ask {0} about {1}", name, doc.id)} disabled={busy} value={text} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => e.key === "Enter" && send(text)} placeholder={busy ? t("{0} is working…", name) : t("Ask {0} about this document", name)} className="min-w-0 flex-1 bg-transparent text-[12.5px] text-ink outline-none placeholder:text-ink-3" />
+        <label className="flex h-[34px] items-center gap-2 rounded-lg border border-line bg-surface px-2.5 text-ink-3 focus-within:border-primary">
+          <input aria-label={t("Ask {0} about {1}", name, doc.id)} disabled={busy} value={text} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => e.key === "Enter" && send(text)} placeholder={busy ? t("{0} is working…", name) : t("Ask {0} about this document", name)} className="min-w-0 flex-1 bg-transparent text-sm text-ink outline-none placeholder:text-ink-3" />
           <CornerDownLeft size={13} />
         </label>
       </div>

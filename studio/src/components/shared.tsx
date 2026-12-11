@@ -3,24 +3,13 @@ import type { ReactNode } from "react";
 import Markdown from "react-markdown";
 import { type ContextUse, type PlanLimit, fullness, tokens } from "../lib/bots";
 import { t } from "../lib/i18n";
+import { Badge } from "./ui/badge";
 
 export type Tone = "needs-po" | "bad" | "busy" | "ok" | "idle";
 
-const TONES: Record<Tone, string> = {
-  "needs-po": "bg-needs-po-soft text-needs-po",
-  bad: "bg-bad-soft text-bad",
-  busy: "bg-busy-soft text-busy",
-  ok: "bg-ok-soft text-ok",
-  idle: "bg-idle-soft text-ink-2",
-};
-
 export function Pill({ tone, children, mono = false }: { tone: Tone; children: ReactNode; mono?: boolean }) {
-  return <span className={`inline-flex w-fit shrink-0 items-center gap-1 rounded px-1.5 py-0.5 text-[10.5px] font-semibold whitespace-nowrap ${mono ? "font-mono" : ""} ${TONES[tone]}`}>{children}</span>;
+  return <Badge variant={tone} className={mono ? "font-mono" : undefined}>{children}</Badge>;
 }
-
-/** 28px buttons: `button` is the bordered one, `primary` the accent one. */
-export const button = "flex h-7 shrink-0 items-center justify-center gap-1.5 rounded-[9px] border border-line-strong bg-surface px-[11px] text-[12.5px] font-medium text-ink hover:border-ink-3 disabled:opacity-50";
-export const primary = "flex h-7 shrink-0 items-center justify-center gap-1.5 rounded-[9px] bg-accent px-[11px] text-[12.5px] font-semibold text-on-accent hover:brightness-110 disabled:opacity-50";
 
 interface SegmentedProps<T extends string> {
   label: string;
@@ -31,14 +20,14 @@ interface SegmentedProps<T extends string> {
 
 export function Segmented<T extends string>({ label, value, options, onChange }: SegmentedProps<T>) {
   return (
-    <div role="tablist" aria-label={label} className="flex h-7 shrink-0 items-center rounded-[10px] bg-hover p-0.5">
+    <div role="tablist" aria-label={label} className="flex h-7 shrink-0 items-center rounded-lg bg-hover p-0.5">
       {options.map(([v, text]) => (
         <button
           key={v}
           role="tab"
           aria-selected={value === v}
           onClick={() => onChange(v)}
-          className={`h-full rounded-[7px] border px-2.5 text-xs ${value === v ? "border-line bg-surface font-semibold text-ink" : "border-transparent text-ink-2 hover:text-ink"}`}
+          className={`h-full rounded-md border px-2.5 text-xs ${value === v ? "border-line bg-surface font-semibold text-ink" : "border-transparent text-ink-2 hover:text-ink"}`}
         >
           {text}
         </button>
@@ -51,7 +40,7 @@ export function Segmented<T extends string>({ label, value, options, onChange }:
 export function SectionHead({ title, children }: { title: string; children?: ReactNode }) {
   return (
     <div className="flex items-center gap-2 border-b border-line pb-2">
-      <h2 className="flex-1 text-[13px] font-semibold text-ink">{title}</h2>
+      <h2 className="flex-1 text-sm font-semibold text-ink">{title}</h2>
       {children}
     </div>
   );
@@ -88,9 +77,9 @@ export function ContextMeter({ context, label = t("Context window"), empty, clas
   const full = fullness(context);
   return (
     <div className={`flex flex-col gap-1 ${className}`} data-testid="context-meter">
-      <div className="flex items-baseline gap-2 text-[11px]">
+      <div className="flex items-baseline gap-2 text-2xs">
         <span className="min-w-0 flex-1 truncate text-ink-2">{label}</span>
-        <span className="font-mono text-[10.5px] text-ink-3">{contextLabel(context, empty)}</span>
+        <span className="font-mono text-2xs text-ink-3">{contextLabel(context, empty)}</span>
       </div>
       <div role="meter" aria-label={label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={full === null ? undefined : Math.round(full * 100)} className="h-1 overflow-hidden rounded-full bg-hover">
         {full !== null && <div className={`h-full rounded-full ${meterColor(full)}`} style={{ width: `${Math.max(2, full * 100)}%` }} />}
@@ -126,9 +115,9 @@ export function PlanMeter({ window, limit, now }: { window: string; limit: PlanL
   const fill = limit.percent ?? (limit.status === "rejected" ? 100 : null);
   return (
     <div className="flex flex-col gap-1" data-testid={`plan-${window}`}>
-      <div className="flex items-baseline gap-2 text-[11px]">
+      <div className="flex items-baseline gap-2 text-2xs">
         <span className="min-w-0 flex-1 truncate text-ink-3">{name}</span>
-        <span className="font-mono text-[10.5px] text-ink-3">{reset ? `${used} · ${reset}` : used}</span>
+        <span className="font-mono text-2xs text-ink-3">{reset ? `${used} · ${reset}` : used}</span>
       </div>
       <div role="meter" aria-label={name} aria-valuemin={0} aria-valuemax={100} aria-valuenow={fill === null ? undefined : Math.round(fill)} className="h-1 overflow-hidden rounded-full bg-hover">
         {fill !== null && <div className={`h-full rounded-full ${LIMIT_COLORS[limit.status]}`} style={{ width: `${Math.max(2, fill)}%` }} />}

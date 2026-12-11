@@ -8,7 +8,7 @@ export type RunState = "running" | "checking" | "done" | "failed" | "stopped";
 
 type StepState = "done" | "active" | "todo" | "failed";
 
-const STEP_TONE: Record<StepState, string> = { done: "bg-ok-soft text-ok", active: "bg-accent-soft text-accent-text", todo: "bg-subtle text-ink-3", failed: "bg-bad-soft text-bad" };
+const STEP_TONE: Record<StepState, string> = { done: "bg-ok-soft text-ok", active: "bg-primary-soft text-primary-text", todo: "bg-subtle text-ink-3", failed: "bg-bad-soft text-bad" };
 
 function Step({ state, title, detail }: { state: StepState; title: string; detail: string }) {
   return (
@@ -16,7 +16,7 @@ function Step({ state, title, detail }: { state: StepState; title: string; detai
       <span className={`flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-full ${STEP_TONE[state]}`}>
         {state === "done" ? <Check size={12} /> : state === "failed" ? <X size={12} /> : state === "active" ? <LoaderCircle size={12} className="animate-spin" /> : null}
       </span>
-      <span className={`shrink-0 text-[13px] ${state === "todo" ? "text-ink-3" : "text-ink"}`}>{title}</span>
+      <span className={`shrink-0 text-sm ${state === "todo" ? "text-ink-3" : "text-ink"}`}>{title}</span>
       <span className="min-w-0 truncate font-mono text-xs text-ink-3">{detail}</span>
     </li>
   );
@@ -45,7 +45,7 @@ function LiveLog({ command, lines, elapsed }: { command: string; lines: string[]
   }, [lines.length]);
   return (
     <div aria-label={t("Live output")} className="flex h-40 flex-col gap-1 overflow-y-auto rounded-xl bg-[#0F1014] px-3.5 py-3 font-mono text-xs leading-[18px] text-white/65">
-      <div className="flex font-sans text-[11.5px] text-white/60">
+      <div className="flex font-sans text-xs text-white/60">
         <span className="flex-1">{t("Live output")}</span>
         <span className="text-white/40">{clock(elapsed)}</span>
       </div>
@@ -98,7 +98,7 @@ export function ProgressSheet({ plan, method, state, lines, row, logPath, onStop
         <Step state={checked} title={t("Checking the result")} detail={state === "done" && row ? row.detail : t("Studio looks for it again")} />
       </ol>
       <LiveLog command={method.command} lines={lines} elapsed={elapsed} />
-      {said && <p role="status" className={`text-[12.5px] ${state === "done" && fixed ? "text-ok" : "text-bad"}`}>{said}</p>}
+      {said && <p role="status" className={`text-sm ${state === "done" && fixed ? "text-ok" : "text-bad"}`}>{said}</p>}
       <Note>{t("Saved to {0}.", logPath)}</Note>
       <Actions>
         {running ? (
