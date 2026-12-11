@@ -1,13 +1,21 @@
-import { CircleAlert, CircleCheck, CircleDashed, RefreshCw, SquareTerminal, TerminalSquare } from "lucide-react";
+import { CircleAlert, CircleCheck, CircleDashed, Download, RefreshCw, SquareTerminal, TerminalSquare } from "lucide-react";
 import { useState } from "react";
 import { type OnboardingApi, RUNTIME_NAMES, ready } from "../../lib/onboarding";
-import type { RuntimeCheck, ToolCheck } from "../../lib/types";
+import type { Runtime, RuntimeCheck, ToolCheck } from "../../lib/types";
 import { BackButton, CARD, NextButton, SECONDARY, StatusPill, StepHeader } from "./Frame";
 
 const SUBS = { claude: "Anthropic · used by default for all six bots", codex: "OpenAI · optional, pick it per bot later" };
 
+interface FixProps {
+  api: OnboardingApi;
+  onRetry: () => void;
+  onError: (e: string) => void;
+  /** Opens the install sheet for a runtime that is not on this Mac. */
+  onInstall?: (runtime: Runtime) => void;
+}
+
 /** The command that fixes a runtime, with the buttons to run it in Terminal and look again. */
-function FixRow({ check, api, onRetry, onError }: { check: RuntimeCheck; api: OnboardingApi; onRetry: () => void; onError: (e: string) => void }) {
+function FixRow({ check, api, onRetry, onError, onInstall }: FixProps & { check: RuntimeCheck }) {
   const [opened, setOpened] = useState(false);
   const open = () => api.fix(check.runtime).then(() => setOpened(true), (e: unknown) => onError(String(e)));
   return (
@@ -15,9 +23,15 @@ function FixRow({ check, api, onRetry, onError }: { check: RuntimeCheck; api: On
       <span className="text-[12.5px] text-ink-2">{opened ? "Terminal is open. Finish there, then:" : "Run in Terminal:"}</span>
       <code className="rounded-md bg-hover px-2 py-1 font-mono text-xs text-ink">{check.fix}</code>
       <span className="flex-1" />
-      <button onClick={open} className={SECONDARY}>
-        <SquareTerminal size={14} /> Open Terminal
-      </button>
+      {!check.installed && onInstall ? (
+        <button onClick={() => onInstall(check.runtime)} className={SECONDARY}>
+          <Download size={14} /> Install…
+        </button>
+      ) : (
+        <button onClick={open} className={SECONDARY}>
+          <SquareTerminal size={14} /> Open Terminal
+        </button>
+      )}
       <button onClick={onRetry} className={SECONDARY}>
         <RefreshCw size={14} /> Check again
       </button>
@@ -25,7 +39,7 @@ function FixRow({ check, api, onRetry, onError }: { check: RuntimeCheck; api: On
   );
 }
 
-function RuntimeCard({ check, ...fix }: { check: RuntimeCheck; api: OnboardingApi; onRetry: () => void; onError: (e: string) => void }) {
+function RuntimeCard({ check, ...fix }: FixProps & { check: RuntimeCheck }) {
   return (
     <li data-testid={`runtime-${check.runtime}`} className={`flex flex-col gap-3.5 p-[18px] ${CARD}`}>
       <div className="flex items-center gap-3">
@@ -72,19 +86,20 @@ interface RuntimesProps {
   error: string | null;
   onRetry: () => void;
   onError: (e: string) => void;
+  onInstall?: (runtime: Runtime) => void;
   onBack: () => void;
   onNext: () => void;
 }
 
 /** Step 2: the CLIs the bots run on, and git and gh next to them. One ready runtime is enough. */
-export function Runtimes({ api, checks, tools, error, onRetry, onError, onBack, onNext }: RuntimesProps) {
+export function Runtimes({ api, checks, tools, error, onRetry, onError, onInstall, onBack, onNext }: RuntimesProps) {
   const any = checks?.some(ready) ?? false;
   const hint = !checks ? "Checking claude and codex…" : any ? "One runtime is enough to continue. You can sign in to the other later." : "Sign in to at least one runtime to continue.";
   return (
     <section className="flex w-full max-w-[620px] flex-col gap-6">
       <StepHeader title="Connect your runtimes">Bots run on the agent CLIs installed on this Mac, with the login they already have. Studio checks them and never reads your credentials.</StepHeader>
       {error && <p role="alert" className="text-xs text-bad">{error}</p>}
-      <ul className="flex flex-col gap-6">{checks?.map((c) => <RuntimeCard key={c.runtime} check={c} api={api} onRetry={onRetry} onError={onError} />)}</ul>
+      <ul className="flex flex-col gap-6">{checks?.map((c) => <RuntimeCard key={c.runtime} check={c} api={api} onRetry={onRetry} onError={onError} onInstall={onInstall} />)}</ul>
       <ul aria-label="Tools" className="flex gap-2.5">{tools?.map((t) => <ToolCard key={t.name} tool={t} />)}</ul>
       <div className="flex items-center gap-2.5 pt-1">
         <BackButton onClick={onBack} />

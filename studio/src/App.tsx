@@ -8,6 +8,7 @@ import { InboxScreen } from "./components/InboxScreen";
 import { OpenRepo } from "./components/OpenRepo";
 import { Onboarding } from "./components/onboarding/Onboarding";
 import { Opening, SetupRepo } from "./components/RepoStates";
+import { RequirementsScreen } from "./components/requirements/RequirementsScreen";
 import { SetupScreen } from "./components/SetupScreen";
 import { type Screen, Sidebar } from "./components/Sidebar";
 import { DocumentsScreen } from "./components/DocumentsScreen";
@@ -22,6 +23,7 @@ import { type Bots, reduce } from "./lib/bots";
 import { sampleApi } from "./lib/sampleApi";
 import { SAMPLE_BOARD, SAMPLE_NOW } from "./lib/sample";
 import { tauriOnboarding } from "./lib/onboarding";
+import { needsAttention, sampleRequirements, tauriRequirements } from "./lib/requirements";
 import { SAMPLE_ONBOARDING, sampleOnboarding } from "./lib/sampleOnboarding";
 import type { DocRow, OnboardingState, Opened, Project, Role, Runtime, RuntimeCheck } from "./lib/types";
 
@@ -122,6 +124,17 @@ function useRuntimes(path: string | undefined, view: View): Partial<Record<Role,
   return runtimes;
 }
 
+/** How many requirements need the PO. Read when a repo opens and when the screen is left. */
+function useAttention(path: string | undefined, onScreen: boolean): number {
+  const [count, setCount] = useState(0);
+  useEffect(() => {
+    if (onScreen) return;
+    // Without the count only the sidebar badge is missing; the screen itself reports the error.
+    requirementsApi.check().then((rows) => setCount(rows.filter(needsAttention).length), () => setCount(0));
+  }, [path, onScreen]);
+  return count;
+}
+
 /** Whether the search palette is open: ⌘K or any toolbar's search field opens it. */
 function useSearch(): [boolean, (open: boolean) => void] {
   const [searching, setSearching] = useState(false);
@@ -162,6 +175,7 @@ type View = { screen: Screen } | { document: string } | { bot: Role };
 
 const api = backend.inTauri() ? tauriApi : sampleApi();
 const onboardingApi = backend.inTauri() ? tauriOnboarding : sampleOnboarding();
+const requirementsApi = backend.inTauri() ? tauriRequirements : sampleRequirements();
 
 export default function App() {
   const { opened, projects, error, opening, pick, switchTo, forget, init, adopt, clearError } = useRepo();
@@ -201,6 +215,8 @@ export default function App() {
     setBots({});
   }, [path]);
   const runtimes = useRuntimes(path, view);
+  const onRequirements = "screen" in view && view.screen === "requirements";
+  const attention = useAttention(path, onRequirements);
   const [searching, setSearching] = useSearch();
   const [layout, setLayout] = useState<"board" | "list">("board");
   const sprint = useActiveSprint(opened?.board.cards.length ?? 0);
@@ -219,7 +235,7 @@ export default function App() {
       endOnboarding();
       leaveSetup();
     };
-    return <Onboarding api={onboardingApi} state={onboarding} onDone={done} />;
+    return <Onboarding api={onboardingApi} requirements={requirementsApi} state={onboarding} onDone={done} />;
   }
   if (setup) {
     return (
@@ -278,8 +294,11 @@ export default function App() {
           runtimes={runtimes}
           accounts={accounts}
           now={now}
+          attention={attention}
         />
-        {!opened.board.initialized ? (
+        {onRequirements ? (
+          <RequirementsScreen api={requirementsApi} repo={repo} onSetup={() => setView({ screen: "board" })} />
+        ) : !opened.board.initialized ? (
           <SetupRepo repo={repo} onInit={init} />
         ) : "bot" in view ? (
           <BotScreen key={view.bot} role={view.bot} live={bots[view.bot]} cards={opened.board.cards} activity={opened.board.activity} now={now} onSetup={() => setSetup(true)} />
