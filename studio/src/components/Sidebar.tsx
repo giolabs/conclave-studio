@@ -1,6 +1,6 @@
-import { Rail, Resizer, usePanel } from "../lib/resize";
+import { Rail, Resizer, usePanel, useWindowWidth } from "../lib/resize";
 import { ChevronDown, ChevronRight, FileText, FolderGit2, GitBranch, Inbox, Kanban, Moon, PanelLeft, Pause, Play, Plus, Settings2, Sun, Timer, Users, Workflow, Wrench, X } from "lucide-react";
-import type { ReactNode } from "react";
+import { type ReactNode, useState } from "react";
 import { ROLES, TEAM } from "../lib/format";
 import { type Bots, type ContextUse, type Plan, fullness, statusLabel } from "../lib/bots";
 import { useTheme } from "../lib/theme";
@@ -154,11 +154,18 @@ interface SidebarProps {
   attention?: number;
 }
 
+/** Below this window width the sidebar folds to a rail by itself. */
+const NARROW_WINDOW = 1100;
+
 export function Sidebar({ repo, path, projects = [], onSwitch, onAdd, onForget, inbox, bots, screen, onNavigate, bot = null, onOpenBot, onPauseAll, onSetup, runtimes, accounts = [], now = Date.now(), attention = 0 }: SidebarProps) {
   const live = Object.values(bots);
   const active = live.filter((b) => b && ["thinking", "working", "waiting_for_po"].includes(b.status)).length;
   const paused = live.filter((b) => b?.status === "paused").length;
-  const panel = usePanel("sidebar", 240, 200, 420);
+  const saved = usePanel("sidebar", 240, 200, 420);
+  // In a narrow window the sidebar folds on its own; opening it there lasts until it is hidden again.
+  const [peek, setPeek] = useState(false);
+  const narrow = useWindowWidth() < NARROW_WINDOW;
+  const panel = narrow ? { ...saved, collapsed: !peek, toggle: () => setPeek(!peek) } : saved;
   if (panel.collapsed) {
     return (
       <Rail panel={panel} side="left" label={t("Show sidebar")}>

@@ -235,6 +235,25 @@ body {
   border-color: var(--st-blue);
   animation: node-live 1.6s ease-in-out infinite;
 }
+/* A bot's bar on the interaction timeline grows while it works. */
+@keyframes span-live {
+  50% {
+    filter: brightness(1.25);
+  }
+}
+.span-live {
+  animation: span-live 1.6s ease-in-out infinite;
+}
+/* The note one bot sends another pops in on its route. */
+@keyframes bubble-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.96);
+  }
+}
+.bubble-in {
+  animation: bubble-in 0.25s ease-out;
+}
 .caret::after {
   content: "▍";
   margin-left: 1px;
@@ -261,6 +280,8 @@ body {
   .edge-flow,
   .edge-live,
   .node-live,
+  .span-live,
+  .bubble-in,
   .caret::after {
     animation: none;
   }
