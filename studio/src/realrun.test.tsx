@@ -96,4 +96,11 @@ describe("found on a real run", () => {
     render(<Sidebar repo="acme" path="/code/acme" inbox={0} bots={{}} screen="board" onNavigate={() => {}} runtimes={{ backend: "codex" }} />);
     expect(screen.getAllByText("No run yet")).toHaveLength(2);
   });
+
+  it("tells a signed-in runtime with no run apart from one that is not signed in", () => {
+    const check = (runtime: "claude" | "codex", logged_in: boolean) => ({ runtime, installed: true, version: "1.0.0", logged_in, detail: null, fix: null });
+    render(<Sidebar repo="acme" path="/code/acme" inbox={0} bots={{}} screen="board" onNavigate={() => {}} runtimes={{ backend: "codex" }} accounts={[check("claude", true), check("codex", false)]} />);
+    expect(screen.getByText("Signed in · no run yet")).toBeInTheDocument();
+    expect(screen.getByText("Not signed in")).toBeInTheDocument();
+  });
 });

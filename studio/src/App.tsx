@@ -19,7 +19,7 @@ import { Segmented } from "./components/ui";
 import { type Bots, reduce } from "./lib/bots";
 import { sampleApi } from "./lib/sampleApi";
 import { SAMPLE_BOARD, SAMPLE_NOW } from "./lib/sample";
-import type { Board, DocRow, Project, Role, Runtime } from "./lib/types";
+import type { Board, DocRow, Project, Role, Runtime, RuntimeCheck } from "./lib/types";
 
 interface Opened {
   path: string;
@@ -138,13 +138,22 @@ export default function App() {
   // The setup screen opens on start when no runtime is ready, and from a blocked bot.
   const [setup, setSetup] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
+  const [accounts, setAccounts] = useState<RuntimeCheck[]>([]);
   useEffect(() => {
     if (!backend.inTauri()) return;
     api.setupCheck().then(
-      (checks) => setSetup(!checks.some((c) => c.installed && c.logged_in)),
+      (checks) => {
+        setAccounts(checks);
+        setSetup(!checks.some((c) => c.installed && c.logged_in));
+      },
       () => setSetup(true),
     );
   }, []);
+  // Leaving the runtimes screen may follow a sign-in: read the accounts again for the meters.
+  const leaveSetup = () => {
+    setSetup(false);
+    api.setupCheck().then(setAccounts, (e: unknown) => setFailure(String(e)));
+  };
   // Another repo has its own documents and bots: go back to its board with a clean slate.
   const path = opened?.path;
   useEffect(() => {
@@ -166,7 +175,7 @@ export default function App() {
   if (setup) {
     return (
       <ApiContext.Provider value={api}>
-        <SetupScreen onContinue={() => setSetup(false)} />
+        <SetupScreen onContinue={leaveSetup} />
       </ApiContext.Provider>
     );
   }
@@ -209,6 +218,7 @@ export default function App() {
           onPauseAll={pauseAll}
           onSetup={() => setSetup(true)}
           runtimes={runtimes}
+          accounts={accounts}
         />
         {"bot" in view ? (
           <BotScreen key={view.bot} role={view.bot} live={bots[view.bot]} cards={opened.board.cards} activity={opened.board.activity} now={now} onSetup={() => setSetup(true)} />
