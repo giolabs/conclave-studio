@@ -1,6 +1,7 @@
 // The map of the team: one live card per bot and the routes work takes between them.
-// Positions follow the "Handoff Flow · Live" frame of conclave-studio.pen (952 × 520). The SVG
-// scales with the width it gets; the cards are HTML inside it, so they scale with it.
+// Positions follow the "Handoff Flow · Live" frame of conclave-studio.pen (952 × 520). Routes are
+// SVG and cards are HTML on one fixed-size stage that is scaled as a whole to fit its box.
+import { type RefObject, useEffect, useRef, useState } from "react";
 import { type BotLive, type Bots, statusLabel } from "../../lib/bots";
 import { type HandoffState, LEGEND_STATES, STATE_COLORS, STATE_LABELS, handoffState } from "../../lib/flow";
 import { ROLES } from "../../lib/format";
@@ -193,7 +194,8 @@ function Card({ role, bots, activity, pending }: { role: Role; bots: Bots; activ
   const line = role === "po" ? (pending ? t("decide in the inbox") : t("nothing waits for you")) : cardLine(role, live, activity);
   const full = fullness(live?.context);
   return (
-    <foreignObject x={x} y={y} width={NODE_W} height={NODE_H}>
+    // Plain HTML over the SVG: WebKit draws positioned content inside <foreignObject> unscaled.
+    <div style={{ left: x, top: y, width: NODE_W, height: NODE_H }} className="absolute">
       <div data-testid={`node-${role}`} data-live={isBusy(live) || undefined} className={`flex h-full flex-col justify-between rounded-[14px] border bg-surface px-3 py-2.5 ${BORDER[status]} ${role === "po" && pending ? "needs-po" : ""} ${isBusy(live) ? "node-live" : ""}`}>
         <div className="flex items-center gap-2">
           <Avatar role={role} size={22} status={role === "po" ? undefined : status} />
@@ -204,7 +206,7 @@ function Card({ role, bots, activity, pending }: { role: Role; bots: Bots; activ
         <span className="truncate font-mono text-[10.5px] text-ink-2" title={line}>{line}</span>
         <span className="h-[3px] overflow-hidden rounded-full bg-hover">{full !== null && <span className={`block h-full rounded-full ${status === "waiting_for_po" ? "bg-needs-po" : "bg-accent"}`} style={{ width: `${Math.max(2, full * 100)}%` }} />}</span>
       </div>
-    </foreignObject>
+    </div>
   );
 }
 
@@ -228,12 +230,12 @@ function Bubble({ activity }: { activity: Activity[] }) {
   const left = Math.min(VIEW_W - 200, Math.max(8, at[0] - 95));
   const top = Math.max(4, at[1] - 70);
   return (
-    <foreignObject x={left} y={top} width={190} height={64}>
+    <div style={{ left, top, width: 190 }} className="absolute">
       <div role="status" data-testid="bot-bubble" className="bubble-in flex flex-col gap-0.5 rounded-[10px] border border-bad bg-surface px-2.5 py-1.5 shadow-sm">
         <span className="text-[10px] font-semibold text-bad">{`${ROLES[h.from].short} → ${ROLES[h.to].short} · ${h.artifact}`}</span>
         <span className="line-clamp-2 text-[11px] leading-[1.3] text-ink">{h.note}</span>
       </div>
-    </foreignObject>
+    </div>
   );
 }
 
@@ -260,19 +262,47 @@ export function Graph({ activity, bots, pending, className = "" }: { activity: A
   const flashing = useFlash(key, FLASH_MS);
   const work = liveWork(activity, bots);
   const isLive = (from: Role, to: Role) => work[to]?.handoff.from === from && from !== to;
+  const [stage, scale] = useFitScale();
+  const layer = { width: VIEW_W, height: VIEW_H };
   return (
-    <svg viewBox={`0 0 ${VIEW_W} ${VIEW_H}`} preserveAspectRatio="xMidYMid meet" className={className} role="img" aria-label={t("Handoff graph")}>
-      {EDGES.map(([from, to]) => (
-        <Edge key={`${from}-${to}`} from={from} to={to} activity={activity} bots={bots} flowing={flashing && !reduced} live={isLive(from, to)} />
-      ))}
-      {(Object.keys(NODES) as Role[]).map((role) => (
-        <Card key={role} role={role} bots={bots} activity={activity} pending={pending} />
-      ))}
-      {EDGES.map(([from, to]) => (
-        <Edge key={`${from}-${to}`} from={from} to={to} activity={activity} bots={bots} flowing={false} live={false} chip />
-      ))}
-      {!reduced && <Bubble activity={activity} />}
-      <Legend />
-    </svg>
+    <div ref={stage} className={`relative overflow-hidden ${className}`} role="group" aria-label={t("Handoff graph")}>
+      {/* One fixed-size stage, scaled as a whole, so cards, routes and dots keep their proportions at any window size. */}
+      <div className="absolute top-1/2 left-1/2" style={{ ...layer, transform: `translate(-50%, -50%) scale(${scale})` }}>
+        <svg {...layer} viewBox={`0 0 ${VIEW_W} ${VIEW_H}`} className="absolute inset-0" aria-hidden>
+          {EDGES.map(([from, to]) => (
+            <Edge key={`${from}-${to}`} from={from} to={to} activity={activity} bots={bots} flowing={flashing && !reduced} live={isLive(from, to)} />
+          ))}
+        </svg>
+        {(Object.keys(NODES) as Role[]).map((role) => (
+          <Card key={role} role={role} bots={bots} activity={activity} pending={pending} />
+        ))}
+        <svg {...layer} viewBox={`0 0 ${VIEW_W} ${VIEW_H}`} className="pointer-events-none absolute inset-0" aria-hidden>
+          {EDGES.map(([from, to]) => (
+            <Edge key={`${from}-${to}`} from={from} to={to} activity={activity} bots={bots} flowing={false} live={false} chip />
+          ))}
+          <Legend />
+        </svg>
+        {!reduced && <Bubble activity={activity} />}
+      </div>
+    </div>
   );
+}
+
+/** The scale that fits the whole graph stage inside its box, like SVG's `meet`. */
+function useFitScale(): [RefObject<HTMLDivElement | null>, number] {
+  const ref = useRef<HTMLDivElement>(null);
+  const [scale, setScale] = useState(1);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const fit = () => {
+      const { width, height } = el.getBoundingClientRect();
+      if (width > 0 && height > 0) setScale(Math.min(width / VIEW_W, height / VIEW_H));
+    };
+    fit();
+    const observer = new ResizeObserver(fit);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+  return [ref, scale];
 }
