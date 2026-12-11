@@ -3,7 +3,7 @@ import { ArrowUpRight, CircleAlert } from "lucide-react";
 import { type ReactNode, useCallback, useEffect, useState } from "react";
 import { useApi } from "../lib/api";
 import type { Bots } from "../lib/bots";
-import { CODERS, ROLES, ago } from "../lib/format";
+import { CODERS, ROLES, ago, statusName } from "../lib/format";
 import type { Activity, InboxItem, Role } from "../lib/types";
 import { Avatar } from "./Avatar";
 import { Approval } from "./BotScreen";
@@ -127,7 +127,7 @@ function Detail({ item, now, onOpen, onDone }: { item: InboxItem; now: number; o
               <span className="font-mono font-semibold">{item.card.id}</span>
               {item.card.status && (
                 <Pill tone="needs-po">
-                  <span className="capitalize">{item.card.status}</span>
+                  <span className="capitalize">{statusName(item.card.status)}</span>
                 </Pill>
               )}
               <span className="flex-1" />

@@ -1,3 +1,4 @@
+import { statusName } from "../lib/format";
 import { ChevronRight } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import Markdown from "react-markdown";
@@ -18,7 +19,7 @@ function Steps({ doc }: { doc: DocumentView }) {
       {doc.steps.map((s, i) => (
         <li key={s} className="flex items-center gap-1.5 capitalize">
           {i > 0 && <ChevronRight size={11} className="text-ink-3" />}
-          {s === doc.status ? <Pill tone={ACCEPTABLE_FROM[doc.kind] === s ? "needs-po" : s === "accepted" ? "ok" : "idle"}>{s}</Pill> : <span className="text-ink-3">{s}</span>}
+          {s === doc.status ? <Pill tone={ACCEPTABLE_FROM[doc.kind] === s ? "needs-po" : s === "accepted" ? "ok" : "idle"}>{statusName(s)}</Pill> : <span className="text-ink-3">{statusName(s)}</span>}
         </li>
       ))}
     </ol>

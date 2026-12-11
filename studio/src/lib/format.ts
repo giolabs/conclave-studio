@@ -58,3 +58,25 @@ export function ago(then: number, now: number): string {
 
 /** The bots that take a task and write code in their own worktree (BR-4). */
 export const CODERS: Role[] = ["backend", "frontend", "designer"];
+
+// A document's status as its file writes it, by the words the app shows for it.
+const STATUS_NAMES: Record<string, string> = {
+  draft: t("draft"),
+  ready: t("ready"),
+  dropped: t("dropped"),
+  proposed: t("proposed"),
+  accepted: t("accepted"),
+  superseded: t("superseded"),
+  rejected: t("rejected"),
+  done: t("done"),
+  planned: t("planned"),
+  active: t("active"),
+  closed: t("closed"),
+};
+
+/** A document status in the app's language, with the capital the status came with. A status conclave does not know stays as it is. */
+export function statusName(status: string): string {
+  const name = STATUS_NAMES[status.toLowerCase()];
+  if (!name) return status;
+  return status[0] === status[0].toUpperCase() ? name[0].toUpperCase() + name.slice(1) : name;
+}

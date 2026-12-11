@@ -1,4 +1,5 @@
 // Sprints: each sprint document with its dates and how far the tasks of its specs are.
+import { statusName } from "../lib/format";
 import { ArrowUpRight } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useApi } from "../lib/api";
@@ -33,7 +34,7 @@ function SpecRow({ spec, docs, cards, onOpen }: { spec: string; docs: DocRow[]; 
         <span className="min-w-0 flex-1 truncate text-[12.5px] text-ink">{doc?.title}</span>
         {doc && (
           <Pill tone={statusTone("spec", doc.status)}>
-            <span className="capitalize">{doc.status}</span>
+            <span className="capitalize">{statusName(doc.status)}</span>
           </Pill>
         )}
         <span className="w-[76px] shrink-0 text-right font-mono text-[11px] text-ink-2">{total ? t("{0}/{1} tasks", done, total) : t("no tasks")}</span>
@@ -53,7 +54,7 @@ function Sprint({ sprint, docs, cards, onOpen }: { sprint: DocRow; docs: DocRow[
         <span className="font-mono text-[11px] font-semibold text-ink">{sprint.id}</span>
         <h2 className="min-w-0 truncate text-[13px] font-semibold text-ink">{sprint.title}</h2>
         <Pill tone={statusTone("sprint", sprint.status)}>
-          <span className="capitalize">{sprint.status}</span>
+          <span className="capitalize">{statusName(sprint.status)}</span>
         </Pill>
         {sprint.grey_zones > 0 && <Pill tone="needs-po">{plural(sprint.grey_zones, "{0} grey zone", "{0} grey zones")}</Pill>}
         <span className="flex-1" />

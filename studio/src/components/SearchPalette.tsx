@@ -1,4 +1,5 @@
 // ⌘K: full-text search over the repo's markdown. Enter or a click opens the document.
+import { statusName } from "../lib/format";
 import { Search } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useApi } from "../lib/api";
@@ -19,7 +20,7 @@ function Hit({ hit, active, onPick }: { hit: SearchHit; active: boolean; onPick:
           <span className="min-w-0 flex-1 truncate text-[12.5px] font-medium text-ink">{hit.title}</span>
           {hit.kind && hit.status && (
             <Pill tone={statusTone(hit.kind, hit.status)}>
-              <span className="capitalize">{hit.status}</span>
+              <span className="capitalize">{statusName(hit.status)}</span>
             </Pill>
           )}
         </span>

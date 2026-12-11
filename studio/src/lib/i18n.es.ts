@@ -452,6 +452,17 @@ export const ES: Record<string, string> = {
   "asks to {0}": "pide permiso: {0}",
   "Open logs": "Abrir logs",
   "Errors and warnings from Studio and from bot runs": "Errores y avisos de Studio y de las ejecuciones de los bots",
+  "draft": "borrador",
+  "ready": "listo",
+  "dropped": "descartado",
+  "proposed": "propuesto",
+  "accepted": "aceptado",
+  "superseded": "reemplazado",
+  "rejected": "rechazado",
+  "done": "hecho",
+  "planned": "planificado",
+  "active": "activo",
+  "closed": "cerrado",
 
   // Text written by the Rust side: requirement rows, install plans and repair changes.
   "Missing": "Falta",

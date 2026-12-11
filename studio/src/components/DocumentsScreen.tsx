@@ -1,4 +1,5 @@
 // Documents: every idea, ADR, spec and sprint of the repo, with where it stands.
+import { statusName } from "../lib/format";
 import { useEffect, useState } from "react";
 import { ACCEPTABLE_FROM, useApi } from "../lib/api";
 import type { DocRow, Kind } from "../lib/types";
@@ -31,7 +32,7 @@ function Row({ doc, onOpen }: { doc: DocRow; onOpen: (id: string) => void }) {
       <td className="truncate pr-3 text-[12.5px] font-medium text-ink">{doc.title}</td>
       <td>
         <Pill tone={statusTone(doc.kind, doc.status)}>
-          <span className="capitalize">{doc.status}</span>
+          <span className="capitalize">{statusName(doc.status)}</span>
         </Pill>
       </td>
       <td className="font-mono text-[11px] text-ink-2">{doc.version ? `v${doc.version}` : ""}</td>
