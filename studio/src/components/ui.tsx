@@ -75,21 +75,21 @@ function meterColor(full: number | null): string {
 }
 
 /** "21k / 200k · 11%": what a bot's conversation occupies in its model's context window. */
-export function contextLabel(c: ContextUse | undefined): string {
-  if (!c || (c.used === null && c.window === null)) return "No run yet";
+export function contextLabel(c: ContextUse | undefined, empty = "No run yet"): string {
+  if (!c || (c.used === null && c.window === null)) return empty;
   if (c.used === null) return `${tokens(c.window ?? 0)} window`;
   const full = fullness(c);
   return full === null ? `${tokens(c.used)} tokens` : `${tokens(c.used)} / ${tokens(c.window ?? 0)} · ${Math.round(full * 100)}%`;
 }
 
 /** A context window gauge. Without numbers it shows an empty track. */
-export function ContextMeter({ context, label = "Context window", className = "" }: { context: ContextUse | undefined; label?: string; className?: string }) {
+export function ContextMeter({ context, label = "Context window", empty, className = "" }: { context: ContextUse | undefined; label?: string; empty?: string; className?: string }) {
   const full = fullness(context);
   return (
     <div className={`flex flex-col gap-1 ${className}`} data-testid="context-meter">
       <div className="flex items-baseline gap-2 text-[11px]">
         <span className="min-w-0 flex-1 truncate text-ink-2">{label}</span>
-        <span className="font-mono text-[10.5px] text-ink-3">{contextLabel(context)}</span>
+        <span className="font-mono text-[10.5px] text-ink-3">{contextLabel(context, empty)}</span>
       </div>
       <div role="meter" aria-label={label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={full === null ? undefined : Math.round(full * 100)} className="h-1 overflow-hidden rounded-full bg-hover">
         {full !== null && <div className={`h-full rounded-full ${meterColor(full)}`} style={{ width: `${Math.max(2, full * 100)}%` }} />}
