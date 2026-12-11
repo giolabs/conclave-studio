@@ -1,5 +1,6 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
+import { ActivityFeed } from "./components/ActivityFeed";
 import { FlowScreen } from "./components/FlowScreen";
 import { InboxScreen } from "./components/InboxScreen";
 import { BotText } from "./components/ui";
@@ -54,5 +55,19 @@ describe("found on a real run", () => {
     expect(screen.getByText("Live · idle")).toBeInTheDocument();
     expect(screen.getByTestId("edge-po-backend")).not.toHaveAttribute("data-state", "live");
     expect(screen.getByText(/Nobody is working/)).toBeInTheDocument();
+  });
+
+  it("folds a long bot message in the activity feed and renders its markdown", () => {
+    const long = `**Done.** ${"The filter is in place. ".repeat(20)}`;
+    const bots = { backend: { status: "idle" as const, action: null, streaming: "", lastText: long, approval: null } };
+    render(<ActivityFeed activity={[]} now={0} bots={bots} />);
+    const item = screen.getByTestId("live-backend");
+    expect(item).toHaveTextContent("Done.");
+    expect(item).not.toHaveTextContent("**");
+    const more = screen.getByRole("button", { name: "Show more" });
+    expect(more).toHaveAttribute("aria-expanded", "false");
+    fireEvent.click(more);
+    expect(screen.getByRole("button", { name: "Show less" })).toHaveAttribute("aria-expanded", "true");
+    expect(screen.getByLabelText("Message to the PM bot")).toBeInTheDocument();
   });
 });

@@ -246,7 +246,19 @@ body {
   margin-left: 1px;
   animation: caret 1s steps(1) infinite;
 }
+/* In rendered markdown the caret follows the last block's text, not a line of its own. */
+.prose-bot.caret::after {
+  content: none;
+}
+.prose-bot.caret > :last-child::after {
+  content: "▍";
+  margin-left: 1px;
+  animation: caret 1s steps(1) infinite;
+}
 @media (prefers-reduced-motion: reduce) {
+  .prose-bot.caret > :last-child::after {
+    animation: none;
+  }
   .needs-po {
     animation: none;
     box-shadow: 0 0 0 2px color-mix(in srgb, var(--pulse) 45%, transparent);
