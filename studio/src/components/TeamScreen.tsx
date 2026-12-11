@@ -58,7 +58,12 @@ interface RowProps {
 function BotRow({ def, usable, onSaved, onOpenBot, onError }: RowProps) {
   const api = useApi();
   const [draft, setDraft] = useState(def);
-  useEffect(() => setDraft(def), [def]);
+  // Reset while rendering, not in an effect, which could undo an edit made right after mount.
+  const [saved, setSaved] = useState(def);
+  if (saved !== def) {
+    setSaved(def);
+    setDraft(def);
+  }
   const dirty = JSON.stringify(draft) !== JSON.stringify(def);
   const set = (patch: Partial<BotDef>) => setDraft((d) => ({ ...d, ...patch }));
   const name = ROLES[def.role].name;

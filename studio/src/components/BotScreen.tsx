@@ -94,7 +94,13 @@ export function Approval({ role, live, onError }: { role: Role; live: BotLive; o
 function Settings({ def, onSaved, onError }: { def: BotDef; onSaved: (d: BotDef) => void; onError: (e: string) => void }) {
   const api = useApi();
   const [draft, setDraft] = useState(def);
-  useEffect(() => setDraft(def), [def]);
+  // Start over when the saved definition changes. Done while rendering, not in an effect: an
+  // effect also runs after the first render and could undo an edit made right before it.
+  const [saved, setSaved] = useState(def);
+  if (saved !== def) {
+    setSaved(def);
+    setDraft(def);
+  }
   const dirty = JSON.stringify(draft) !== JSON.stringify(def);
   const set = (patch: Partial<BotDef>) => setDraft((d) => ({ ...d, ...patch }));
   return (
