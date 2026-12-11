@@ -1,4 +1,5 @@
 // Documents: every idea, ADR, spec and sprint of the repo, with where it stands.
+import { statusName } from "../lib/format";
 import { useEffect, useState } from "react";
 import { ACCEPTABLE_FROM, useApi } from "../lib/api";
 import type { DocRow, Kind } from "../lib/types";
@@ -31,7 +32,7 @@ function Row({ doc, onOpen }: { doc: DocRow; onOpen: (id: string) => void }) {
       <td className="truncate pr-3 text-[12.5px] font-medium text-ink">{doc.title}</td>
       <td>
         <Pill tone={statusTone(doc.kind, doc.status)}>
-          <span className="capitalize">{doc.status}</span>
+          <span className="capitalize">{statusName(doc.status)}</span>
         </Pill>
       </td>
       <td className="font-mono text-[11px] text-ink-2">{doc.version ? `v${doc.version}` : ""}</td>
@@ -54,7 +55,7 @@ export function DocumentsScreen({ onOpen }: { onOpen: (id: string) => void }) {
   const th = "h-[34px] font-semibold";
   return (
     <main className="flex min-w-0 flex-1 flex-col">
-      <Toolbar title={t("Documents")} breadcrumb={`${docs?.length ?? 0} documents`}>
+      <Toolbar title={t("Documents")} breadcrumb={plural(docs?.length ?? 0, "{0} document", "{0} documents")}>
         <Segmented label={t("Kind")} value={filter} onChange={setFilter} options={FILTERS} />
         <SearchField />
       </Toolbar>

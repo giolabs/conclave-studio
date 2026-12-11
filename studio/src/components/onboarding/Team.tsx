@@ -26,7 +26,7 @@ function PoCard() {
 /** Which CLI a bot runs on. A runtime that is not signed in cannot be chosen. */
 function RuntimeToggle({ def, usable, onChange }: { def: BotDef; usable: Runtime[]; onChange: (runtime: Runtime) => void }) {
   return (
-    <div role="group" aria-label={`${ROLES[def.role].name} runtime`} className="flex rounded-lg bg-subtle p-0.5">
+    <div role="group" aria-label={t("Runtime of {0}", ROLES[def.role].name)} className="flex rounded-lg bg-subtle p-0.5">
       {RUNTIMES.map((runtime) => {
         const on = def.runtime === runtime;
         return (

@@ -50,7 +50,7 @@ export function activityVerb({ handoff: h }: Activity): string {
 /** "now", "4m", "2h", "3d" between `then` and `now` (milliseconds). */
 export function ago(then: number, now: number): string {
   const s = Math.max(0, Math.round((now - then) / 1000));
-  if (s < 60) return "now";
+  if (s < 60) return t("now");
   if (s < 3600) return `${Math.floor(s / 60)}m`;
   if (s < 86400) return `${Math.floor(s / 3600)}h`;
   return `${Math.floor(s / 86400)}d`;
@@ -58,3 +58,25 @@ export function ago(then: number, now: number): string {
 
 /** The bots that take a task and write code in their own worktree (BR-4). */
 export const CODERS: Role[] = ["backend", "frontend", "designer"];
+
+// A document's status as its file writes it, by the words the app shows for it.
+const STATUS_NAMES: Record<string, string> = {
+  draft: t("draft"),
+  ready: t("ready"),
+  dropped: t("dropped"),
+  proposed: t("proposed"),
+  accepted: t("accepted"),
+  superseded: t("superseded"),
+  rejected: t("rejected"),
+  done: t("done"),
+  planned: t("planned"),
+  active: t("active"),
+  closed: t("closed"),
+};
+
+/** A document status in the app's language, with the capital the status came with. A status conclave does not know stays as it is. */
+export function statusName(status: string): string {
+  const name = STATUS_NAMES[status.toLowerCase()];
+  if (!name) return status;
+  return status[0] === status[0].toUpperCase() ? name[0].toUpperCase() + name.slice(1) : name;
+}

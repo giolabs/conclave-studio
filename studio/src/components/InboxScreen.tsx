@@ -3,7 +3,7 @@ import { ArrowUpRight, CircleAlert } from "lucide-react";
 import { type ReactNode, useCallback, useEffect, useState } from "react";
 import { useApi } from "../lib/api";
 import type { Bots } from "../lib/bots";
-import { CODERS, ROLES, ago } from "../lib/format";
+import { CODERS, ROLES, ago, statusName } from "../lib/format";
 import type { Activity, InboxItem, Role } from "../lib/types";
 import { Avatar } from "./Avatar";
 import { Approval } from "./BotScreen";
@@ -111,7 +111,7 @@ function Detail({ item, now, onOpen, onDone }: { item: InboxItem; now: number; o
   // A task of a ready spec that nobody took yet: the decision is who implements it.
   const unassigned = isTask && item.card.stage === "tasks";
   const blockedBy = item.errors[0] ?? (item.card.grey_zones > 0 ? t("Answer the {0} before accepting.", greyLabel(item.card.grey_zones)) : null);
-  const since = item.since_ms === null || ago(item.since_ms, now) === "now" ? "" : ` ${ago(item.since_ms, now)} ago`;
+  const since = item.since_ms === null || ago(item.since_ms, now) === t("now") ? "" : ` ${t("{0} ago", ago(item.since_ms, now))}`;
   const save = async (note: string) => {
     for (const q of item.questions) {
       const key = picked[q.line];
@@ -127,7 +127,7 @@ function Detail({ item, now, onOpen, onDone }: { item: InboxItem; now: number; o
               <span className="font-mono font-semibold">{item.card.id}</span>
               {item.card.status && (
                 <Pill tone="needs-po">
-                  <span className="capitalize">{item.card.status}</span>
+                  <span className="capitalize">{statusName(item.card.status)}</span>
                 </Pill>
               )}
               <span className="flex-1" />

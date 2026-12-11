@@ -7,6 +7,7 @@
 //! No TCP anywhere: MCP runs over the server's stdio, Studio over the socket.
 
 use crate::pipeline::Role;
+use crate::logs;
 use crate::pipeline::log::studio_dir;
 use crate::team;
 use anyhow::{Context, Result, bail};
@@ -70,7 +71,7 @@ impl Drop for Listener {
         if let Err(e) = std::fs::remove_file(&self.path)
             && e.kind() != std::io::ErrorKind::NotFound
         {
-            eprintln!("conclave-studio: cannot remove {}: {e}", self.path.display());
+            logs::warn("bridge", &format!("cannot remove {}: {e}", self.path.display()));
         }
     }
 }
@@ -94,7 +95,7 @@ pub fn listen(path: &Path, on_ask: impl Fn(Asked) + Send + Sync + 'static) -> Re
             let stream = match stream {
                 Ok(s) => s,
                 Err(e) => {
-                    eprintln!("conclave-studio: permission bridge connection failed: {e}");
+                    logs::warn("bridge", &format!("permission bridge connection failed: {e}"));
                     continue;
                 }
             };
@@ -124,7 +125,7 @@ fn serve_connection(stream: UnixStream, on_ask: &dyn Fn(Asked), ids: &AtomicU64)
     };
     let mut out = &stream;
     if let Err(e) = writeln!(out, "{verdict}") {
-        eprintln!("conclave-studio: the permission bridge left before its answer: {e}");
+        logs::warn("bridge", &format!("the permission bridge left before its answer: {e}"));
     }
 }
 

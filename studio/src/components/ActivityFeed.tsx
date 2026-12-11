@@ -135,7 +135,7 @@ export function ActivityFeed({ activity, now, bots = {}, onSend }: { activity: A
       <header className="flex h-11 shrink-0 items-center gap-2 px-4">
         <h2 className="flex-1 text-[13px] font-semibold">{t("Activity")}</h2>
         <span className={`h-[7px] w-[7px] rounded-full ${working ? "busy-dot bg-busy" : "bg-ok"}`} />
-        <span className="text-[11px] text-ink-2">{working ? `${working} working` : t("Live")}</span>
+        <span className="text-[11px] text-ink-2">{working ? t("{0} working", working) : t("Live")}</span>
         <HidePanel onClick={panel.toggle} label={t("Hide activity")} />
       </header>
       {/* One scroll area for everything, so the composer below always stays on screen. */}

@@ -1,6 +1,7 @@
 /// <reference types="vite/client" />
 import { fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import App from "./App";
 import { LangToggle } from "./components/LangToggle";
 import { translate } from "./lib/i18n";
 import { ES } from "./lib/i18n.es";
@@ -52,6 +53,16 @@ describe("app language", () => {
     expect(translate("es", ".conclave/team/ has 4 of 6 bots (missing designer, qa)")).toBe(".conclave/team/ tiene 4 de 6 bots (faltan designer, qa)");
     expect(translate("es", "Install the conclave plugin")).toBe("Instalar el plugin de conclave");
     expect(translate("es", "Coding bots use gh to open pull requests. Studio found Homebrew on this Mac.")).toBe("Los bots que programan usan gh para abrir pull requests. Studio encontró Homebrew en esta Mac.");
+  });
+
+  it("comes back to the same screen after the window loads again", async () => {
+    const first = render(<App />);
+    fireEvent.click(screen.getByRole("button", { name: /Requirements/ }));
+    expect(await screen.findByText("What Studio needs to run")).toBeInTheDocument();
+    first.unmount();
+    render(<App />);
+    expect(await screen.findByText("What Studio needs to run")).toBeInTheDocument();
+    sessionStorage.clear();
   });
 
   it("stores the other language and reloads the window", () => {

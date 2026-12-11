@@ -106,7 +106,7 @@ function Settings({ def, onSaved, onError }: { def: BotDef; onSaved: (d: BotDef)
   const dirty = JSON.stringify(draft) !== JSON.stringify(def);
   const set = (patch: Partial<BotDef>) => setDraft((d) => ({ ...d, ...patch }));
   return (
-    <Section title={t("Settings")} aside={<span className="text-[11.5px] font-normal text-ink-2">{def.customized ? def.path : `Default · saving writes ${def.path}`}</span>}>
+    <Section title={t("Settings")} aside={<span className="text-[11.5px] font-normal text-ink-2">{def.customized ? def.path : t("Default · saving writes {0}", def.path)}</span>}>
       <div className="flex items-center gap-3 text-[12.5px]">
         <span className="w-20 text-ink-2">{t("Runtime")}</span>
         <div role="radiogroup" aria-label={t("Runtime")} className="flex rounded-[9px] border border-line p-0.5">

@@ -1,6 +1,7 @@
 // Live bot state from the `BotEvent` stream (R-0003-4). The UI never knows which runtime
 // produced an event: it reads the same envelope for Claude Code and Codex.
 import { STATUS_LABELS } from "./format";
+import { t } from "./i18n";
 import type { BotStatus, Role } from "./types";
 
 export type Action =
@@ -85,15 +86,15 @@ function base(path: string): string {
 export function describe(a: Action): string {
   switch (a.kind) {
     case "command":
-      return /\b(test|vitest|jest|pytest|spec)\b/.test(a.command) ? "running tests" : `running ${a.command.split(/\s+/)[0]}`;
+      return /\b(test|vitest|jest|pytest|spec)\b/.test(a.command) ? t("running tests") : t("running {0}", a.command.split(/\s+/)[0]);
     case "edit_file":
-      return `editing ${a.path.split(", ").map(base).join(", ")}`;
+      return t("editing {0}", a.path.split(", ").map(base).join(", "));
     case "read_file":
-      return `reading ${base(a.path)}`;
+      return t("reading {0}", base(a.path));
     case "search":
-      return `searching “${a.query}”`;
+      return t("searching “{0}”", a.query);
     case "other":
-      return `using ${a.name}`;
+      return t("using {0}", a.name);
   }
 }
 
@@ -117,7 +118,7 @@ function next(bot: BotLive, e: BotEvent): BotLive {
     case "action_finished":
       return { ...bot, action: null, approval: null, status: bot.status === "waiting_for_po" ? "working" : bot.status };
     case "approval_requested":
-      return { ...bot, status: "waiting_for_po", action: `asks to ${describe(e.action)}`, approval: { requestId: e.request_id, action: describe(e.action) } };
+      return { ...bot, status: "waiting_for_po", action: t("asks to {0}", describe(e.action)), approval: { requestId: e.request_id, action: describe(e.action) } };
     case "turn_completed":
       return { ...bot, status: e.ok ? "idle" : "blocked", action: e.ok ? null : e.summary, streaming: "", approval: null };
     case "paused":

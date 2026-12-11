@@ -1,7 +1,7 @@
 import { ChevronRight } from "lucide-react";
 import { useRef } from "react";
 import { useFlip, useReducedMotion } from "../lib/motion";
-import { ROLES, STAGE_LABELS } from "../lib/format";
+import { ROLES, STAGE_LABELS, statusName } from "../lib/format";
 import type { BoardCard, Stage } from "../lib/types";
 import { STAGES } from "../lib/types";
 import { Avatar } from "./Avatar";
@@ -19,7 +19,7 @@ function owner(card: BoardCard) {
 function cardStatus(card: BoardCard): string {
   if (card.stage === "done") return card.status === "accepted" ? t("Accepted") : t("Done");
   if (card.grey_zones > 0) return plural(card.grey_zones, "{0} grey zone", "{0} grey zones");
-  return card.status ?? ROLES[card.holder].name;
+  return card.status ? statusName(card.status) : ROLES[card.holder].name;
 }
 
 const DOT: Partial<Record<BotStatus, string>> = {
@@ -120,7 +120,7 @@ export function Summary({ cards, bots = {}, sprint, now = Date.now() }: SummaryP
       </span>
       <span className="flex-1" />
       {needYou > 0 && <Pill tone="needs-po">{plural(needYou, "{0} needs you", "{0} need you")}</Pill>}
-      {blocked > 0 && <Pill tone="bad">{`${blocked} blocked`}</Pill>}
+      {blocked > 0 && <Pill tone="bad">{t("{0} blocked", blocked)}</Pill>}
       {inProgress > 0 && <Pill tone="busy">{t("{0} in progress", inProgress)}</Pill>}
     </div>
   );

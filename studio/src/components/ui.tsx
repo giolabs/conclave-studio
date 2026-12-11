@@ -78,9 +78,9 @@ function meterColor(full: number | null): string {
 /** "21k / 200k · 11%": what a bot's conversation occupies in its model's context window. */
 export function contextLabel(c: ContextUse | undefined, empty = t("No run yet")): string {
   if (!c || (c.used === null && c.window === null)) return empty;
-  if (c.used === null) return `${tokens(c.window ?? 0)} window`;
+  if (c.used === null) return t("{0} window", tokens(c.window ?? 0));
   const full = fullness(c);
-  return full === null ? `${tokens(c.used)} tokens` : `${tokens(c.used)} / ${tokens(c.window ?? 0)} · ${Math.round(full * 100)}%`;
+  return full === null ? t("{0} tokens", tokens(c.used)) : `${tokens(c.used)} / ${tokens(c.window ?? 0)} · ${Math.round(full * 100)}%`;
 }
 
 /** A context window gauge. Without numbers it shows an empty track. */
@@ -99,7 +99,7 @@ export function ContextMeter({ context, label = t("Context window"), empty, clas
   );
 }
 
-const WINDOW_NAMES: Record<string, string> = { five_hour: "5-hour limit", seven_day: t("Weekly limit"), seven_day_opus: t("Weekly Opus limit"), seven_day_sonnet: t("Weekly Sonnet limit"), overage: t("Extra usage"), plan: t("Plan limit") };
+const WINDOW_NAMES: Record<string, string> = { five_hour: t("5-hour limit"), seven_day: t("Weekly limit"), seven_day_opus: t("Weekly Opus limit"), seven_day_sonnet: t("Weekly Sonnet limit"), overage: t("Extra usage"), plan: t("Plan limit") };
 
 /** "5-hour limit" for `five_hour`; an unknown window keeps the runtime's own name. */
 export function windowName(window: string): string {
@@ -111,7 +111,7 @@ function resetLabel(resetsAt: number | null, now: number): string | null {
   if (resetsAt === null || resetsAt <= now) return null;
   const at = new Date(resetsAt);
   const time = at.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
-  return resetsAt - now < 86_400_000 ? `resets ${time}` : `resets ${at.toLocaleDateString([], { weekday: "short" })} ${time}`;
+  return resetsAt - now < 86_400_000 ? t("resets {0}", time) : t("resets {0}", `${at.toLocaleDateString([], { weekday: "short" })} ${time}`);
 }
 
 const LIMIT_WORDS = { allowed: "OK", warning: t("Close to the limit"), rejected: t("Limit reached") };
