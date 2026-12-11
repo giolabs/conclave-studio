@@ -1,6 +1,6 @@
 // Team settings: which runtime, model and tools each bot runs with. Every row is one
 // `.conclave/team/<role>.md`; a bot without a file runs on the built-in default.
-import { Check, Pencil, SquareTerminal, TriangleAlert } from "lucide-react";
+import { Check, Layers, Pencil, SquareTerminal, TriangleAlert } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { useApi } from "../lib/api";
 import { ROLES } from "../lib/format";
@@ -9,6 +9,7 @@ import { Avatar } from "./Avatar";
 import { Toolbar } from "./Toolbar";
 import { Pill, Segmented, button, primary } from "./ui";
 import { plural, t } from "../lib/i18n";
+import { withRuntime } from "../lib/models";
 
 const RUNTIMES: [Runtime, string][] = [
   ["claude", t("Claude Code")],
@@ -78,6 +79,7 @@ function BotRow({ def, usable, onSaved, onOpenBot, onError }: RowProps) {
         </div>
         {usable === false && <Pill tone="needs-po">{t("{0} is not signed in", NAMES[draft.runtime])}</Pill>}
         <span className="font-mono text-[10.5px] text-ink-3">{def.customized ? def.path : "built-in default"}</span>
+        {def.effort && <Pill tone="idle" mono>{`${def.model ?? t("default model")} · ${def.effort}`}</Pill>}
         {onOpenBot && (
           <button className={button} onClick={() => onOpenBot(def.role)}>
             <Pencil size={12} className="text-ink-2" />{" "}{t("Instructions")}
@@ -85,7 +87,7 @@ function BotRow({ def, usable, onSaved, onOpenBot, onError }: RowProps) {
         )}
       </div>
       <div className="flex items-center gap-2.5 pl-10">
-        <Segmented label={t("Runtime of {0}", name)} value={draft.runtime} onChange={(runtime) => set({ runtime })} options={RUNTIMES} />
+        <Segmented label={t("Runtime of {0}", name)} value={draft.runtime} onChange={(runtime) => setDraft((d) => withRuntime(d, runtime))} options={RUNTIMES} />
         <input aria-label={t("Model of {0}", name)} value={draft.model ?? ""} onChange={(e) => set({ model: e.target.value.trim() || null })} placeholder={t("Runtime default model")} className={`${field} w-[200px]`} />
         <input aria-label={t("Tools of {0}", name)} value={draft.tools.join(", ")} onChange={(e) => set({ tools: e.target.value.split(",").map((t) => t.trim()).filter(Boolean) })} placeholder={t("Runtime default tools")} className={`${field} flex-1`} />
         <button className={button} disabled={!dirty} onClick={() => setDraft(def)}>
@@ -99,7 +101,7 @@ function BotRow({ def, usable, onSaved, onOpenBot, onError }: RowProps) {
   );
 }
 
-export function TeamScreen({ onOpenBot, onSetup }: { onOpenBot?: (role: Role) => void; onSetup?: () => void }) {
+export function TeamScreen({ onOpenBot, onSetup, onModels }: { onOpenBot?: (role: Role) => void; onSetup?: () => void; onModels?: () => void }) {
   const api = useApi();
   const [team, setTeam] = useState<BotDef[] | null>(null);
   const [checks, setChecks] = useState<RuntimeCheck[] | null>(null);
@@ -112,7 +114,13 @@ export function TeamScreen({ onOpenBot, onSetup }: { onOpenBot?: (role: Role) =>
   const saved = (d: BotDef) => setTeam((t) => t?.map((x) => (x.role === d.role ? d : x)) ?? null);
   return (
     <main className="flex min-w-0 flex-1 flex-col">
-      <Toolbar title={t("Team settings")} breadcrumb=".conclave/team" />
+      <Toolbar title={t("Team settings")} breadcrumb=".conclave/team">
+        {onModels && (
+          <button className={button} onClick={onModels}>
+            <Layers size={13} className="text-ink-2" />{" "}{t("Models and effort")}
+          </button>
+        )}
+      </Toolbar>
       {error && <p role="alert" className="bg-bad-soft px-6 py-1.5 text-xs text-bad">{error}</p>}
       <Runtimes checks={checks} team={team ?? []} onSetup={onSetup} />
       <div className="min-h-0 flex-1 overflow-y-auto">

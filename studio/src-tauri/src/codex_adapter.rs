@@ -31,9 +31,13 @@ pub fn thread_start(id: u64, cwd: &str) -> String {
     json!({"id": id, "method": "thread/start", "params": {"cwd": cwd}}).to_string()
 }
 
-/// Send `text` to the bot as a new turn.
-pub fn turn_start(id: u64, thread_id: &str, text: &str) -> String {
-    json!({"id": id, "method": "turn/start", "params": {"threadId": thread_id, "input": [{"type": "text", "text": text}]}}).to_string()
+/// Send `text` to the bot as a new turn. `overrides` adds the bot's `model` and `effort`.
+pub fn turn_start(id: u64, thread_id: &str, text: &str, overrides: &Value) -> String {
+    let mut params = json!({"threadId": thread_id, "input": [{"type": "text", "text": text}]});
+    if let (Some(params), Some(extra)) = (params.as_object_mut(), overrides.as_object()) {
+        params.extend(extra.clone());
+    }
+    json!({"id": id, "method": "turn/start", "params": params}).to_string()
 }
 
 /// Answer an approval request with the PO's decision. `request_id` is the JSON id it came with.
@@ -292,8 +296,9 @@ mod tests {
         let init: Value = serde_json::from_str(&initialize(1, "0.1.0")).unwrap();
         assert_eq!((init["id"].as_u64(), init["method"].as_str()), (Some(1), Some("initialize")));
         assert!(init.get("jsonrpc").is_none(), "app-server messages omit the jsonrpc field");
-        let turn: Value = serde_json::from_str(&turn_start(3, "thr", "Implement SPEC-0003 task 2")).unwrap();
+        let turn: Value = serde_json::from_str(&turn_start(3, "thr", "Implement SPEC-0003 task 2", &json!({"model": "gpt-6-luna", "effort": "low"}))).unwrap();
         assert_eq!(turn["params"]["input"][0]["text"], "Implement SPEC-0003 task 2");
+        assert_eq!((turn["params"]["model"].as_str(), turn["params"]["effort"].as_str()), (Some("gpt-6-luna"), Some("low")));
         let thread: Value = serde_json::from_str(&thread_start(2, "/repo/wt")).unwrap();
         assert_eq!(thread["params"]["cwd"], "/repo/wt");
         assert_eq!(initialized(), r#"{"method":"initialized"}"#);

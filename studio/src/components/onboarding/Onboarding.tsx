@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { withRuntime } from "../../lib/models";
 import { type OnboardingApi, ready } from "../../lib/onboarding";
 import type { RequirementsApi } from "../../lib/requirements";
 import { InstallFlow } from "../requirements/InstallFlow";
@@ -79,7 +80,7 @@ export function Onboarding({ api, requirements, state, onDone }: OnboardingProps
     });
   const setRuntime = (def: BotDef, runtime: Runtime) =>
     run(async () => {
-      const saved = await api.saveBot({ ...def, runtime });
+      const saved = await api.saveBot(withRuntime(def, runtime));
       setTeam((all) => all?.map((d) => (d.role === saved.role ? saved : d)) ?? null);
     });
   const finish = () =>

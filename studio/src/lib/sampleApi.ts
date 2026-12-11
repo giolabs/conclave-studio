@@ -1,5 +1,7 @@
 // An in-memory backend with the design's example ADR, for the browser preview and tests.
 import type { Api } from "./api";
+import { type PlanPeak, type TeamModels, templateChoice } from "./models";
+import { SAMPLE_CODEX_MODELS, SAMPLE_TEAM_MODELS, sampleModelsView } from "./sampleModels";
 import { SAMPLE_BOARD, SAMPLE_NOW } from "./sample";
 import type { BotDef, DocRow, DocumentView, Impact, InboxItem, Kind, Question, Role, Worktree } from "./types";
 
@@ -54,7 +56,8 @@ function sampleTeam(): BotDef[] {
     role,
     description: DESCRIPTIONS[role],
     runtime: "claude",
-    model: null,
+    model: templateChoice("balanced", role)[0],
+    effort: templateChoice("balanced", role)[1],
     tools: [],
     instructions: role === "tech_lead" ? "# Tech Lead\n\nYou author ADRs and specs with `conclave new adr` and `conclave new spec`.\n\n- Every claim carries an evidence tag: verified or assumed.\n- You propose. You never write `status: accepted`.\n" : `# ${role}\n`,
     path: `.conclave/team/${role.replace("_", "-")}.md`,
@@ -77,8 +80,11 @@ function sampleDocuments(): DocRow[] {
   return [...docs, ...ready, sprint].sort((a, b) => a.id.localeCompare(b.id));
 }
 
-export function sampleApi(): Api & { calls: string[] } {
+/** The sample backend. `plan` stands for the fullest plan window the runs reported. */
+export function sampleApi(plan: PlanPeak | null = null): Api & { calls: string[] } {
   const calls: string[] = [];
+  let models: TeamModels = structuredClone(SAMPLE_TEAM_MODELS);
+  let keptFull = false;
   let questions = [...QUESTIONS];
   let status = "proposed";
   let team = sampleTeam();
@@ -141,11 +147,32 @@ export function sampleApi(): Api & { calls: string[] } {
     },
     team: async () => team,
     saveBot: async (def) => {
-      calls.push(`save ${def.role} ${def.runtime}`);
+      calls.push(`save ${def.role} ${def.runtime}`, `model ${def.role} ${def.model} ${def.effort}`);
       const saved = { ...def, customized: true };
       team = team.map((d) => (d.role === def.role ? saved : d));
       return saved;
     },
+    teamModels: async () => sampleModelsView(team, models, plan, keptFull),
+    applyTemplate: async (template) => {
+      calls.push(`template ${template}`);
+      team = team.map((d) => {
+        const [model, effort] = templateChoice(template, d.role);
+        return { ...d, runtime: "claude", model, effort, customized: true };
+      });
+      models = { ...models, template };
+      return sampleModelsView(team, models, plan, keptFull);
+    },
+    saveTeamModels: async (settings) => {
+      calls.push(`team models ${JSON.stringify(settings)}`);
+      models = settings;
+      return sampleModelsView(team, models, plan, keptFull);
+    },
+    keepFullModels: async () => {
+      calls.push("keep full models");
+      keptFull = true;
+      return sampleModelsView(team, models, plan, keptFull);
+    },
+    codexModels: async () => SAMPLE_CODEX_MODELS,
     worktrees: async () => worktrees,
     removeWorktree: async (role, task) => {
       calls.push(`remove ${role} ${task}`);
