@@ -1,11 +1,11 @@
 import { ChevronDown, ChevronRight, FileText, FolderGit2, GitBranch, Inbox, Kanban, Moon, PanelLeft, Pause, Play, Plus, Settings2, Sun, Timer, Users, Workflow, X } from "lucide-react";
 import type { ReactNode } from "react";
 import { ROLES, TEAM } from "../lib/format";
-import { type Bots, type ContextUse, fullness, statusLabel } from "../lib/bots";
+import { type Bots, type ContextUse, type Plan, fullness, statusLabel } from "../lib/bots";
 import { useTheme } from "../lib/theme";
 import type { BotStatus, Project, Role, Runtime, RuntimeCheck } from "../lib/types";
 import { Avatar } from "./Avatar";
-import { ContextMeter } from "./ui";
+import { ContextMeter, PlanMeter } from "./ui";
 
 export type Screen = "board" | "inbox" | "flow" | "documents" | "sprints" | "team";
 
@@ -53,16 +53,33 @@ function beforeFirstRun(check: RuntimeCheck | undefined): string {
   return check.logged_in ? "Signed in · no run yet" : "Not signed in";
 }
 
-function RuntimeMeters({ runtimes, bots, accounts }: { runtimes: Partial<Record<Role, Runtime>>; bots: Bots; accounts: RuntimeCheck[] }) {
-  const fullest = (runtime: Runtime): ContextUse | undefined => {
-    const all = (Object.keys(runtimes) as Role[]).filter((r) => runtimes[r] === runtime).map((r) => bots[r]?.context);
-    return all.filter((c): c is ContextUse => c !== undefined).sort((a, b) => (fullness(b) ?? -1) - (fullness(a) ?? -1))[0];
-  };
+/** Shown first, in this order; other windows follow by name. */
+const WINDOW_ORDER = ["five_hour", "seven_day"];
+
+function RuntimeMeters({ runtimes, bots, accounts, now }: { runtimes: Partial<Record<Role, Runtime>>; bots: Bots; accounts: RuntimeCheck[]; now: number }) {
+  const on = (runtime: Runtime) => (Object.keys(runtimes) as Role[]).filter((r) => runtimes[r] === runtime).map((r) => bots[r]);
+  const fullest = (runtime: Runtime): ContextUse | undefined =>
+    on(runtime)
+      .map((b) => b?.context)
+      .filter((c): c is ContextUse => c !== undefined)
+      .sort((a, b) => (fullness(b) ?? -1) - (fullness(a) ?? -1))[0];
+  // Every bot on a runtime uses the same account, so their reports describe the same limits.
+  const plan = (runtime: Runtime): Plan => Object.assign({}, ...on(runtime).map((b) => b?.plan ?? {}));
+  const rank = (w: string) => (WINDOW_ORDER.includes(w) ? WINDOW_ORDER.indexOf(w) : WINDOW_ORDER.length);
   return (
-    <section aria-label="Context windows" className="flex flex-col gap-2.5 border-t border-line px-4 py-3">
-      {RUNTIME_NAMES.map(([runtime, name]) => (
-        <ContextMeter key={runtime} label={name} context={fullest(runtime)} empty={beforeFirstRun(accounts.find((a) => a.runtime === runtime))} />
-      ))}
+    <section aria-label="Usage" className="flex flex-col gap-3 border-t border-line px-4 py-3">
+      {RUNTIME_NAMES.map(([runtime, name]) => {
+        const limits = plan(runtime);
+        const windows = Object.keys(limits).sort((a, b) => rank(a) - rank(b) || a.localeCompare(b));
+        return (
+          <div key={runtime} data-testid={`usage-${runtime}`} className="flex flex-col gap-1.5">
+            <ContextMeter label={name} context={fullest(runtime)} empty={beforeFirstRun(accounts.find((a) => a.runtime === runtime))} />
+            {windows.map((w) => (
+              <PlanMeter key={w} window={w} limit={limits[w]} now={now} />
+            ))}
+          </div>
+        );
+      })}
     </section>
   );
 }
@@ -126,11 +143,13 @@ interface SidebarProps {
   runtimes?: Partial<Record<Role, Runtime>>;
   /** Whether each CLI is installed and signed in, shown until a bot has run on it. */
   accounts?: RuntimeCheck[];
+  /** The current time, to say when a plan limit resets. */
+  now?: number;
   /** Opens the runtimes screen (sign in to claude and codex). */
   onSetup?: () => void;
 }
 
-export function Sidebar({ repo, path, projects = [], onSwitch, onAdd, onForget, inbox, bots, screen, onNavigate, bot = null, onOpenBot, onPauseAll, onSetup, runtimes, accounts = [] }: SidebarProps) {
+export function Sidebar({ repo, path, projects = [], onSwitch, onAdd, onForget, inbox, bots, screen, onNavigate, bot = null, onOpenBot, onPauseAll, onSetup, runtimes, accounts = [], now = Date.now() }: SidebarProps) {
   const live = Object.values(bots);
   const active = live.filter((b) => b && ["thinking", "working", "waiting_for_po"].includes(b.status)).length;
   const paused = live.filter((b) => b?.status === "paused").length;
@@ -185,7 +204,7 @@ export function Sidebar({ repo, path, projects = [], onSwitch, onAdd, onForget, 
         })}
       </ul>
       <div className="flex-1" />
-      {runtimes && <RuntimeMeters runtimes={runtimes} bots={bots} accounts={accounts} />}
+      {runtimes && <RuntimeMeters runtimes={runtimes} bots={bots} accounts={accounts} now={now} />}
       <div className="flex items-center gap-1.5 border-t border-line px-4 py-2.5 text-[11px]">
         <GitBranch size={12} className="text-ink-3" />
         <span className="min-w-0 flex-1 truncate font-mono text-ink-2" title={path}>{path}</span>

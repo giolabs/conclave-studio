@@ -13,7 +13,7 @@ import type { RuntimeCheck } from "./lib/types";
 const idle: BotLive = { status: "idle", action: null, streaming: "", lastText: null, approval: null };
 
 function env(event: Envelope["event"]): Envelope {
-  return { v: 3, bot: "backend", event };
+  return { v: 4, bot: "backend", event };
 }
 
 describe("Setup screen", () => {

@@ -219,6 +219,7 @@ export default function App() {
           onSetup={() => setSetup(true)}
           runtimes={runtimes}
           accounts={accounts}
+          now={now}
         />
         {"bot" in view ? (
           <BotScreen key={view.bot} role={view.bot} live={bots[view.bot]} cards={opened.board.cards} activity={opened.board.activity} now={now} onSetup={() => setSetup(true)} />

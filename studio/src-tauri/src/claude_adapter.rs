@@ -3,7 +3,7 @@
 //! Each stdout line is one JSON message: `system` (init), `stream_event` (partial text),
 //! `assistant` (complete content blocks), `user` (tool results) and `result` (end of turn).
 
-use crate::event::{Action, BotEvent};
+use crate::event::{Action, BotEvent, LimitStatus};
 use serde_json::{Value, json};
 
 /// Flags for every Claude Code bot run. The prompt goes to stdin as stream-json.
@@ -41,6 +41,7 @@ pub fn map_line(line: &str) -> Vec<BotEvent> {
         "assistant" => blocks(&msg["message"]["content"]).filter_map(assistant_block).chain(step_usage(&msg)).collect(),
         "user" => blocks(&msg["message"]["content"]).filter_map(tool_result).collect(),
         "result" => result(&msg),
+        "rate_limit_event" => plan_usage(&msg["rate_limit_info"]).into_iter().collect(),
         other => vec![warning(format!("claude: unknown message type `{other}`"))],
     }
 }
@@ -129,6 +130,23 @@ fn window(msg: &Value) -> Option<BotEvent> {
     Some(BotEvent::ContextUsage { used_tokens: None, window_tokens: Some(window_tokens) })
 }
 
+/// The plan limit the CLI reports with a request: which window, how much is used when it says
+/// so (a 0 to 1 fraction), and when it resets (Unix seconds).
+fn plan_usage(info: &Value) -> Option<BotEvent> {
+    let status = match info["status"].as_str()? {
+        "allowed" => LimitStatus::Allowed,
+        "allowed_warning" => LimitStatus::Warning,
+        "rejected" => LimitStatus::Rejected,
+        _ => return None,
+    };
+    Some(BotEvent::PlanUsage {
+        window: info["rateLimitType"].as_str().unwrap_or("plan").to_string(),
+        used_percent: info["utilization"].as_f64().map(|u| (u * 100.0).clamp(0.0, 100.0)),
+        resets_at_ms: info["resetsAt"].as_u64().map(|s| s * 1000),
+        status,
+    })
+}
+
 fn result(msg: &Value) -> Vec<BotEvent> {
     let mut out: Vec<BotEvent> = msg["permission_denials"]
         .as_array()
@@ -207,6 +225,15 @@ mod tests {
         assert_eq!(usage.last(), Some(&&BotEvent::ContextUsage { used_tokens: None, window_tokens: Some(200_000) }));
         let subagent = r#"{"type":"assistant","parent_tool_use_id":"toolu_9","message":{"content":[],"usage":{"input_tokens":900}}}"#;
         assert!(map_line(subagent).is_empty());
+    }
+
+    #[test]
+    fn claude_adapter_reports_plan_limits() {
+        let warn = r#"{"type":"rate_limit_event","rate_limit_info":{"status":"allowed_warning","resetsAt":1796960000,"rateLimitType":"five_hour","utilization":0.82},"uuid":"u","session_id":"s"}"#;
+        assert_eq!(map_line(warn), vec![BotEvent::PlanUsage { window: "five_hour".into(), used_percent: Some(82.0), resets_at_ms: Some(1_796_960_000_000), status: LimitStatus::Warning }]);
+        let bare = r#"{"type":"rate_limit_event","rate_limit_info":{"status":"allowed","resetsAt":1796960000,"rateLimitType":"seven_day"}}"#;
+        assert_eq!(map_line(bare), vec![BotEvent::PlanUsage { window: "seven_day".into(), used_percent: None, resets_at_ms: Some(1_796_960_000_000), status: LimitStatus::Allowed }]);
+        assert!(map_line(r#"{"type":"rate_limit_event","rate_limit_info":{}}"#).is_empty());
     }
 
     #[test]

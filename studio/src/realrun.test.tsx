@@ -75,20 +75,20 @@ describe("found on a real run", () => {
 
   it("meters each runtime's context window from the bot events", () => {
     const send = (bots: Bots, bot: "backend" | "tech_lead", used_tokens: number | null, window_tokens: number | null) =>
-      reduce(bots, { v: 3, bot, event: { type: "context_usage", used_tokens, window_tokens } });
+      reduce(bots, { v: 4, bot, event: { type: "context_usage", used_tokens, window_tokens } });
     // Claude Code reports the tokens during the turn and the window when it ends; Codex both at once.
     let bots = send({}, "tech_lead", 150_000, null);
     expect(bots.tech_lead?.context).toEqual({ used: 150_000, window: null });
     bots = send(bots, "tech_lead", null, 200_000);
     bots = send(bots, "backend", 18_420, 272_000);
     render(<Sidebar repo="acme" path="/code/acme" inbox={0} bots={bots} screen="board" onNavigate={() => {}} runtimes={{ tech_lead: "claude", pm: "claude", backend: "codex" }} />);
-    const meters = within(screen.getByRole("region", { name: "Context windows" }));
+    const meters = within(screen.getByRole("region", { name: "Usage" }));
     expect(meters.getByText("150k / 200k · 75%")).toBeInTheDocument();
     expect(meters.getByText("18k / 272k · 7%")).toBeInTheDocument();
     expect(meters.getByRole("meter", { name: "Claude Code" })).toHaveAttribute("aria-valuenow", "75");
 
     // A new session starts empty but keeps the model's window.
-    bots = reduce(bots, { v: 3, bot: "tech_lead", event: { type: "session_started", session_id: "s2", model: null } });
+    bots = reduce(bots, { v: 4, bot: "tech_lead", event: { type: "session_started", session_id: "s2", model: null } });
     expect(bots.tech_lead?.context).toEqual({ used: null, window: 200_000 });
   });
 
@@ -102,5 +102,18 @@ describe("found on a real run", () => {
     render(<Sidebar repo="acme" path="/code/acme" inbox={0} bots={{}} screen="board" onNavigate={() => {}} runtimes={{ backend: "codex" }} accounts={[check("claude", true), check("codex", false)]} />);
     expect(screen.getByText("Signed in · no run yet")).toBeInTheDocument();
     expect(screen.getByText("Not signed in")).toBeInTheDocument();
+  });
+
+  it("shows the account's plan limits per runtime", () => {
+    const now = Date.UTC(2026, 11, 11, 1, 0);
+    let bots: Bots = reduce({}, { v: 4, bot: "tech_lead", event: { type: "plan_usage", window: "five_hour", used_percent: 82, resets_at_ms: now + 2 * 3_600_000, status: "warning" } });
+    bots = reduce(bots, { v: 4, bot: "pm", event: { type: "plan_usage", window: "seven_day", used_percent: null, resets_at_ms: null, status: "allowed" } });
+    bots = reduce(bots, { v: 4, bot: "backend", event: { type: "plan_usage", window: "five_hour", used_percent: 100, resets_at_ms: null, status: "rejected" } });
+    render(<Sidebar repo="acme" path="/code/acme" inbox={0} bots={bots} screen="board" onNavigate={() => {}} runtimes={{ tech_lead: "claude", pm: "claude", backend: "codex" }} now={now} />);
+    const claude = within(screen.getByTestId("usage-claude"));
+    expect(claude.getByTestId("plan-five_hour")).toHaveTextContent(/5-hour limit\s*82% · resets/);
+    expect(claude.getByRole("meter", { name: "5-hour limit" })).toHaveAttribute("aria-valuenow", "82");
+    expect(claude.getByTestId("plan-seven_day")).toHaveTextContent("Weekly limitOK");
+    expect(within(screen.getByTestId("usage-codex")).getByTestId("plan-five_hour")).toHaveTextContent("100%");
   });
 });
