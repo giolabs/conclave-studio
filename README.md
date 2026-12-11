@@ -8,7 +8,7 @@
 
 Conclave Studio is a desktop app on top of the same documents: a team board, a handoff flow and a decision inbox for a team of bots (PM, Tech Lead, Backend, Frontend, Designer, QA) with you as product owner. Bots draft and build; only you accept an ADR or mark a spec ready.
 
-1. Download `Conclave-Studio-<version>-universal.dmg` from the [latest release](https://github.com/giolabs/conclave-sdd/releases/latest) and drag the app to Applications. It needs macOS 13 or later.
+1. Download the Conclave Studio `.dmg` from the [releases page](https://github.com/giolabs/conclave-sdd/releases) and drag the app to Applications. It needs macOS 13 or later. A file ending in `-unsigned.dmg` is not notarized: after the first launch attempt, allow it under System Settings → Privacy & Security → Open Anyway.
 2. Install [Claude Code](https://code.claude.com/docs) or the Codex CLI (or both) and sign in to each from your terminal. Studio checks this on first launch and shows what is missing.
 3. Open a repository. If it has no conclave config yet, Studio offers to set it up.
 

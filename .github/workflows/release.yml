@@ -43,28 +43,37 @@ jobs:
           name: conclave-${{ matrix.target }}
           path: conclave-${{ matrix.target }}.tar.gz
 
-  # Conclave Studio: one universal .dmg, signed with the Developer ID certificate and
-  # notarized by Apple (SPEC-0004 task 12). The bundler imports APPLE_CERTIFICATE into a
-  # temporary keychain, signs with the hardened runtime, notarizes and staples.
+  # Conclave Studio: one universal .dmg (SPEC-0004 task 12). With the six Apple secrets it is
+  # signed with the Developer ID certificate, notarized and stapled. With none of them it gets
+  # an ad-hoc signature and the release is published as a pre-release: macOS then asks the
+  # user to allow the app in Privacy & Security on first launch.
   studio:
     needs: check-version
     runs-on: macos-latest
+    outputs:
+      signed: ${{ steps.mode.outputs.signed }}
     env:
-      APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
-      APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
-      APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
-      APPLE_ID: ${{ secrets.APPLE_ID }}
-      APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
-      APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+      SECRET_APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
+      SECRET_APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+      SECRET_APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
+      SECRET_APPLE_ID: ${{ secrets.APPLE_ID }}
+      SECRET_APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
+      SECRET_APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
     steps:
       - uses: actions/checkout@v4
-      - name: Signing and notarization secrets are set
+      - name: Signed with all six secrets, ad-hoc with none
+        id: mode
         run: |
-          missing=0
+          set=0
           for v in APPLE_CERTIFICATE APPLE_CERTIFICATE_PASSWORD APPLE_SIGNING_IDENTITY APPLE_ID APPLE_PASSWORD APPLE_TEAM_ID; do
-            [ -n "${!v}" ] || { echo "::error::repository secret $v is not set (see studio/README.md)"; missing=1; }
+            name="SECRET_$v"
+            if [ -n "${!name}" ]; then set=$((set + 1)); else echo "repository secret $v is not set"; fi
           done
-          exit $missing
+          case "$set" in
+            6) echo "signed=true" >> "$GITHUB_OUTPUT" ;;
+            0) echo "signed=false" >> "$GITHUB_OUTPUT"; echo "::warning::no Apple secrets: building an ad-hoc signed, not notarized app" ;;
+            *) echo "::error::only $set of the 6 Apple secrets are set (see studio/README.md)"; exit 1 ;;
+          esac
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: aarch64-apple-darwin,x86_64-apple-darwin
@@ -75,17 +84,34 @@ jobs:
           cache-dependency-path: studio/package-lock.json
       - run: npm ci
         working-directory: studio
-      - run: npx tauri build --target universal-apple-darwin --bundles app,dmg --features app
+      - name: Build the app and the dmg
         working-directory: studio
+        run: |
+          if [ "${{ steps.mode.outputs.signed }}" = "true" ]; then
+            export APPLE_CERTIFICATE="$SECRET_APPLE_CERTIFICATE" APPLE_CERTIFICATE_PASSWORD="$SECRET_APPLE_CERTIFICATE_PASSWORD"
+            export APPLE_SIGNING_IDENTITY="$SECRET_APPLE_SIGNING_IDENTITY"
+            export APPLE_ID="$SECRET_APPLE_ID" APPLE_PASSWORD="$SECRET_APPLE_PASSWORD" APPLE_TEAM_ID="$SECRET_APPLE_TEAM_ID"
+          else
+            # "-" is the ad-hoc identity: Apple Silicon refuses to run code with no signature at all.
+            export APPLE_SIGNING_IDENTITY="-"
+          fi
+          npx tauri build --target universal-apple-darwin --bundles app,dmg --features app
       - name: Gatekeeper accepts the app and the dmg
+        if: steps.mode.outputs.signed == 'true'
         run: |
           bundle=target/universal-apple-darwin/release/bundle
           spctl -a -vv "$bundle/macos/Conclave Studio.app"
           xcrun stapler validate "$bundle/macos/Conclave Studio.app"
-          dmg="$(ls "$bundle"/dmg/*.dmg)"
-          spctl -a -t open --context context:primary-signature -vv "$dmg"
+          spctl -a -t open --context context:primary-signature -vv "$(ls "$bundle"/dmg/*.dmg)"
+      - name: The ad-hoc signature is valid
+        if: steps.mode.outputs.signed != 'true'
+        run: codesign --verify --deep --strict --verbose=2 "target/universal-apple-darwin/release/bundle/macos/Conclave Studio.app"
+      - name: Name the dmg
+        run: |
+          suffix=""
+          [ "${{ steps.mode.outputs.signed }}" = "true" ] || suffix="-unsigned"
           mkdir -p dist
-          cp "$dmg" "dist/Conclave-Studio-${GITHUB_REF_NAME#v}-universal.dmg"
+          cp "$(ls target/universal-apple-darwin/release/bundle/dmg/*.dmg)" "dist/Conclave-Studio-${GITHUB_REF_NAME#v}-universal${suffix}.dmg"
       - uses: actions/upload-artifact@v4
         with:
           name: conclave-studio-dmg
@@ -102,9 +128,23 @@ jobs:
           merge-multiple: true
       - name: Checksums
         run: cd dist && sha256sum conclave-*.tar.gz Conclave-Studio-*.dmg > SHA256SUMS && cat SHA256SUMS
+      - name: Note for an unsigned Conclave Studio
+        if: needs.studio.outputs.signed != 'true'
+        run: |
+          cat > unsigned.md <<'NOTE'
+          > **Conclave Studio in this pre-release is not signed with an Apple Developer ID or notarized.**
+          > macOS blocks it on first launch: open it once, then go to System Settings → Privacy & Security and choose "Open Anyway".
+          > Check the download against `SHA256SUMS` first.
+
+          NOTE
+      - name: Notes for a signed release
+        if: needs.studio.outputs.signed == 'true'
+        run: ": > unsigned.md"
       - uses: softprops/action-gh-release@v2
         with:
           generate_release_notes: true
+          body_path: unsigned.md
+          prerelease: ${{ needs.studio.outputs.signed != 'true' }}
           files: |
             dist/conclave-*.tar.gz
             dist/Conclave-Studio-*.dmg

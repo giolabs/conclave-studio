@@ -16,7 +16,7 @@ cargo test -p conclave-studio      # backend library
 
 ## Release
 
-A `v*` tag builds one universal `Conclave-Studio-<version>-universal.dmg` on macOS. It is signed with a Developer ID Application certificate, notarized and stapled, and must pass `spctl` before it is attached to the GitHub release. The job needs these repository secrets:
+A `v*` tag builds one universal `Conclave-Studio-<version>-universal.dmg` on macOS. It is signed with a Developer ID Application certificate, notarized and stapled, and must pass `spctl` before it is attached to the GitHub release. For that the job needs these repository secrets. With none of them set, it builds `Conclave-Studio-<version>-universal-unsigned.dmg` with an ad-hoc signature and publishes the release as a pre-release: macOS then asks the user to allow the app under Privacy & Security on first launch. With only some of them set, the job fails.
 
 | Secret | Value |
 | --- | --- |
