@@ -14,6 +14,7 @@ use conclave_studio::replay::{self, Replay};
 use conclave_studio::onboarding::{self, InitOptions, InitPreview, RepoInfo, ToolCheck};
 use conclave::verify::{self, Outcome};
 use conclave_studio::bridge;
+use conclave_studio::discovery::{self, Brief, DiscoveryState};
 use conclave_studio::dispatch;
 use conclave_studio::event::{BotEvent, Envelope};
 use conclave_studio::pipeline::Role;
@@ -388,6 +389,49 @@ fn assign_task(app: AppHandle, repo: State<Repo>, runs: State<Runs>, task: Strin
     let wt = dispatch::assign(&root, &task, role, now_ms()).map_err(text)?;
     let spec = prepare(&root, &def, Path::new(&wt.path), &prompt)?;
     launch(app, &runs, root, spec, Some(task))
+}
+
+/// Every markdown file of the open repo, grouped by whether Studio reads it, and whether the
+/// repo says enough to plan without a discovery.
+#[tauri::command(async)]
+fn doc_map(repo: State<Repo>) -> Result<conclave::docmap::DocMap, String> {
+    conclave::docmap::map(&root(&repo)?).map_err(text)
+}
+
+/// The folder new projects go in by default.
+#[tauri::command]
+fn projects_dir() -> Result<String, String> {
+    Ok(discovery::projects_dir().map_err(text)?.to_string_lossy().into_owned())
+}
+
+/// A new project folder for an idea with no code yet. Returns its path, to open next.
+#[tauri::command(async)]
+fn project_create(parent: String, name: String, git_init: bool) -> Result<String, String> {
+    let dir = discovery::create_project(Path::new(&parent), &name, git_init).map_err(text)?;
+    Ok(dir.to_string_lossy().into_owned())
+}
+
+/// Start the PM on a discovery with the PO's brief. A repo with no conclave config gets the
+/// defaults first, since the discovery writes an idea and ADRs.
+#[tauri::command]
+fn discovery_start(app: AppHandle, repo: State<Repo>, runs: State<Runs>, brief: Brief) -> Result<(), String> {
+    let root = root(&repo)?;
+    let prompt = discovery::prompt(&root, &brief).map_err(text)?;
+    if runs_lock(&runs)?.get(&Role::Pm).is_some_and(|r| !r.is_finished()) {
+        return Err("the PM is already running; stop it first".to_string());
+    }
+    if discovery::ensure_setup(&root, &brief.lang).map_err(text)? {
+        logs::info("app", &format!("discovery: set up conclave with defaults in {}", root.display()));
+    }
+    let def = discovery::pm_for_discovery(bot_for_run(&app, &root, Role::Pm)?);
+    let spec = prepare(&root, &def, &root, &prompt)?;
+    launch(app, &runs, root, spec, None)
+}
+
+/// What the discovery has written so far.
+#[tauri::command(async)]
+fn discovery_state(repo: State<Repo>) -> Result<DiscoveryState, String> {
+    discovery::state(&root(&repo)?).map_err(text)
 }
 
 /// Run a bot on the repo itself with the PO's words (the PM writing an idea, the Tech Lead
@@ -871,7 +915,12 @@ fn main() {
             open_link,
             approve,
             answer_questions,
-            continue_bot
+            continue_bot,
+            doc_map,
+            projects_dir,
+            project_create,
+            discovery_start,
+            discovery_state
         ])
         .build(tauri::generate_context!())
         .expect("error while building Conclave Studio")

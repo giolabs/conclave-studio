@@ -9,6 +9,7 @@ pub mod claude_adapter;
 pub mod document;
 pub mod codex_adapter;
 pub mod codex_protocol;
+pub mod discovery;
 pub mod dispatch;
 pub mod event;
 pub mod impact;
