@@ -18,6 +18,11 @@ jobs:
           tauri_v="$(sed -n 's/.*"version": *"\([^"]*\)".*/\1/p' studio/src-tauri/tauri.conf.json | head -1)"
           echo "tag=$tag Cargo.toml=$cargo_v plugin.json=$plugin_v studio=$studio_v tauri.conf=$tauri_v"
           [ "$tag" = "$cargo_v" ] && [ "$tag" = "$plugin_v" ] && [ "$tag" = "$studio_v" ] && [ "$tag" = "$tauri_v" ]
+      # ADR-0004, R-0004-7: later releases are tested against what this one leaves on disk.
+      - name: The release has its upgrade snapshot
+        run: |
+          snapshot="studio/src-tauri/fixtures/upgrade/${GITHUB_REF_NAME}"
+          [ -f "$snapshot/expected/read-back.json" ] || { echo "::error::no $snapshot: run UPDATE_UPGRADE_FIXTURE=${GITHUB_REF_NAME} cargo test -p conclave-studio --test upgrade and commit it"; exit 1; }
 
   build:
     needs: check-version

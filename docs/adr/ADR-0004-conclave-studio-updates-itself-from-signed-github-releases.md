@@ -25,7 +25,9 @@ Studio checks `latest.json` on the latest GitHub release at launch and once a da
 - R-0004-2 MUST install only after a click in Studio ("Update and restart", or "Install when I quit"). Checking is automatic; installing never is.
 - R-0004-3 MUST back up the app data folder to `backups/` before installing and before a data migration, and keep the last 3 backups.
 - R-0004-4 MUST number the data folder's layout in `data-version` and change it only through numbered migrations in `upgrade.rs`, each tested from data the previous release wrote. A build MUST NOT touch a layout newer than its own.
-- R-0004-5 MUST stop running bots before installing, only after the PO confirms, and keep their turns so they can be continued.
+- R-0004-5 MUST NOT cut off a bot's turn unless the PO chooses to. With bots running, the PO picks "Update when they finish" (Studio waits until no bot runs) or "Stop them and update now" (turns are kept and each bot can be continued).
+- R-0004-7 MUST keep a snapshot of what each release leaves on disk in `studio/src-tauri/fixtures/upgrade/<tag>/` (app data plus a repository in the middle of the flow), and `tests/upgrade.rs` MUST pass for every earlier snapshot: same board columns and holders, same team definitions and models, same remembered projects, cut-off turns still continuable. A release is not tagged without its own snapshot.
+- R-0004-8 MUST read the open repository back (board, team, models, bot turns) on the first launch after an update, and show the PO the result before a bot is started.
 - R-0004-6 MUST keep the private update key only in the `TAURI_SIGNING_PRIVATE_KEY` repository secret. The public key goes in `tauri.conf.json`.
 
 ## Verify
@@ -35,6 +37,8 @@ Studio checks `latest.json` on the latest GitHub release at launch and once a da
 grep -q 'releases/latest/download/latest.json' studio/src-tauri/tauri.conf.json
 grep -q 'secrets.TAURI_SIGNING_PRIVATE_KEY }}' .github/workflows/release.yml
 cargo test -q -p conclave-studio --lib upgrade
+cargo test -q -p conclave-studio --test upgrade
+grep -q 'fixtures/upgrade/\${GITHUB_REF_NAME}' .github/workflows/release.yml
 ```
 
 ## Alternatives
@@ -45,9 +49,11 @@ cargo test -q -p conclave-studio --lib upgrade
 
 ## Consequences
 - Good: one click to update; the data folder is backed up and migrated by tested code, so an update loses nothing.
+- Good: a release that changes how bots work cannot silently break a repository in the middle of the flow: the snapshots of every earlier release must still read the same, or the release adds a migration and says so.
 - Good: a tampered download is refused, because the signature is checked with a key that is not in the repo.
 - Bad: Studio now makes network requests, one a day. A PO offline just sees no update.
 - Bad: losing the private key means no build can update the installed ones; the PO would ship a release with a new key that users install by hand once.
+- Bad: every release adds a snapshot to the repo (a few KB) and must keep the older ones passing.
 - Bad: 0.1.4 and older have no updater: the first release with it is installed by hand once.
 
 ## Out of scope
@@ -56,3 +62,4 @@ cargo test -q -p conclave-studio --lib upgrade
 
 ## Open questions
 - [x] 1. Should Studio install updates itself or only point to the download? → a) Install itself, after a click, with a backup and versioned migrations (PO decision, 2026-12-12)
+- [x] 2. What has to hold after an update that changes how the bots work? → a) The bots' flow continues where it was and the new feature works: snapshots per release, a read-back on first launch, and no turn cut off without the PO choosing it (PO, 2026-12-12)

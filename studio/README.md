@@ -37,6 +37,14 @@ Installed Studios check `latest.json` on the latest release at launch and once a
 
 Without `TAURI_SIGNING_PRIVATE_KEY` the release has no `latest.json` and installed Studios are not offered it. A pre-release is never offered.
 
-Before installing, Studio stops running bots (after asking), backs up its data folder (`~/Library/Application Support/uy.com.giolabs.conclave-studio`) to `backups/`, and keeps the last 3 backups. The layout of that folder is numbered in `data-version`; a change to it is a new migration in `src-tauri/src/upgrade.rs`, with a test that starts from the data the previous release wrote.
+With bots running, the PO picks "Update when they finish" (Studio waits until no bot runs) or "Stop them and update now" (their turns are kept and each can be continued). Before installing, Studio backs up its data folder (`~/Library/Application Support/uy.com.giolabs.conclave-studio`) to `backups/`, and keeps the last 3 backups. The layout of that folder is numbered in `data-version`; a change to it is a new migration in `src-tauri/src/upgrade.rs`, with a test that starts from the data the previous release wrote.
+
+Every release keeps a snapshot of what it leaves on disk in `src-tauri/fixtures/upgrade/<tag>/`: the app data and a repository in the middle of the flow (an ADR waiting for the PO, tasks in code and review, a bot turn cut off by the app closing). `tests/upgrade.rs` checks that every earlier snapshot reads the same in the new build, so a release that changes how the bots work can't break a repository halfway through. Write the snapshot before tagging (the release fails without it):
+
+```bash
+UPDATE_UPGRADE_FIXTURE=v0.1.5 cargo test -p conclave-studio --test upgrade
+```
+
+On the first launch after an update, Studio reads the open repository back (board, team, models, bot turns) and shows the result before a bot starts.
 
 Bots run the `claude` and `codex` CLIs the user already installed and signed in to. An app opened from Finder gets a minimal `PATH`, so Studio takes the `PATH` from the user's login shell at startup.

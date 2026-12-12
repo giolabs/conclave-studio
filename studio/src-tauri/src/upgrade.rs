@@ -167,6 +167,35 @@ fn write(file: &Path, text: &str) -> Result<()> {
     std::fs::write(file, format!("{text}\n")).with_context(|| format!("cannot write {}", file.display()))
 }
 
+/// One thing the first launch after an update reads back from the open repository.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct Check {
+    pub name: &'static str,
+    pub ok: bool,
+    /// What was read, or the error that stops the bots' flow.
+    pub detail: String,
+}
+
+/// Read back what the bots' flow needs from `repo` with this build: the board, the team's
+/// definitions and models, and the kept bot turns. Run after an update, so a format the new
+/// version cannot read shows up before a bot is started.
+pub fn self_check(repo: &Path) -> Vec<Check> {
+    let studio = crate::pipeline::log::studio_dir(repo);
+    vec![
+        check("Board", crate::board::snapshot(repo).map(|b| format!("{} cards", b.cards.len()))),
+        check("Team", crate::team::load_all(repo).map(|defs| format!("{} bots", defs.len()))),
+        check("Team models", crate::models::load(repo).map(|m| format!("{:?} template", m.template))),
+        check("Bot sessions", studio.and_then(|dir| crate::replay::Replay::load(&crate::replay::dir(&dir))).map(|r| format!("{} kept events", r.events().len()))),
+    ]
+}
+
+fn check(name: &'static str, outcome: Result<String>) -> Check {
+    match outcome {
+        Ok(detail) => Check { name, ok: true, detail },
+        Err(e) => Check { name, ok: false, detail: format!("{e:#}") },
+    }
+}
+
 /// A version or label as a folder name: letters, digits, dots and dashes only.
 fn safe(label: &str) -> String {
     label.chars().map(|c| if c.is_ascii_alphanumeric() || c == '.' || c == '-' { c } else { '_' }).collect()
@@ -244,6 +273,16 @@ mod tests {
         let err = prepare(&dir, "0.1.5", 0).unwrap_err().to_string();
         assert!(err.contains("newer than this build"), "{err}");
         assert!(!dir.join(LAST_RUN_FILE).exists());
+    }
+
+    #[test]
+    fn the_self_check_names_what_cannot_be_read() {
+        let repo = temp("self-check");
+        crate::onboarding::init(&repo, crate::onboarding::InitOptions::default()).unwrap();
+        assert!(self_check(&repo).iter().all(|c| c.ok), "{:?}", self_check(&repo));
+        std::fs::write(crate::team::team_dir(&repo).join("models.toml"), "template = 7\n").unwrap();
+        let failed: Vec<&str> = self_check(&repo).iter().filter(|c| !c.ok).map(|c| c.name).collect();
+        assert_eq!(failed, ["Team models"]);
     }
 
     #[test]

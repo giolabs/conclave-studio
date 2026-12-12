@@ -18,6 +18,8 @@ use tauri_plugin_updater::{Update, UpdaterExt};
 
 /// How often a running Studio looks for a new release.
 const RECHECK: Duration = Duration::from_secs(24 * 3600);
+/// How often "Update when they finish" looks at the bots.
+const IDLE_POLL: Duration = Duration::from_secs(2);
 /// How long stopped bots get to exit before the install goes on without waiting.
 const STOP_WAIT: Duration = Duration::from_secs(10);
 
@@ -26,6 +28,8 @@ const STOP_WAIT: Duration = Duration::from_secs(10);
 pub struct Pending {
     update: Mutex<Option<Update>>,
     on_quit: AtomicBool,
+    /// Install as soon as no bot is running, so no turn is cut off.
+    when_idle: AtomicBool,
     installing: AtomicBool,
 }
 
@@ -121,6 +125,14 @@ pub fn update_status(app: AppHandle, launch: State<Launch>) -> Status {
     Status { current: app.package_info().version.to_string(), enabled: enabled(&app), launch, launch_error }
 }
 
+/// After an update, read the open repository back with this build (board, team, models, bot
+/// turns), so a format it cannot read shows before a bot starts. Empty with no repository open.
+#[tauri::command]
+pub fn update_self_check(repo: State<crate::Repo>) -> Result<Vec<upgrade::Check>, String> {
+    let open = repo.0.lock().map_err(|e| e.to_string())?.clone();
+    Ok(open.map(|root| upgrade::self_check(&root)).unwrap_or_default())
+}
+
 #[tauri::command]
 pub async fn update_check(app: AppHandle) -> Result<Option<UpdateInfo>, String> {
     check(&app).await
@@ -142,6 +154,30 @@ pub async fn update_install(app: AppHandle, stop_bots: bool) -> Result<(), Strin
     outcome?;
     progress(&app, "restart", 0, None);
     app.restart()
+}
+
+/// Install the pending release once every running bot has finished its turn.
+#[tauri::command]
+pub fn update_when_idle(pending: State<Pending>, enabled: bool) {
+    pending.when_idle.store(enabled, Ordering::SeqCst);
+}
+
+/// Waits for the bots when the PO chose "Update when they finish", then installs and restarts.
+pub fn install_when_idle(app: AppHandle) {
+    std::thread::spawn(move || loop {
+        std::thread::sleep(IDLE_POLL);
+        let pending = app.state::<Pending>();
+        if !pending.when_idle.load(Ordering::SeqCst) || !running_bots(&app).is_empty() {
+            continue;
+        }
+        pending.when_idle.store(false, Ordering::SeqCst);
+        if let Err(e) = tauri::async_runtime::block_on(update_install(app.clone(), false)) {
+            logs::error("update", &format!("not installed after the bots finished, the current version stays: {e}"));
+            if let Err(e) = app.emit("update-failed", &e) {
+                logs::warn("update", &format!("cannot tell the webview the update failed: {e}"));
+            }
+        }
+    });
 }
 
 /// Install the pending release when the PO quits instead of now.

@@ -826,6 +826,7 @@ fn main() {
             }
             *app.state::<Repo>().0.lock().map_err(|e| e.to_string())? = opened;
             app_update::watch(handle.clone());
+            app_update::install_when_idle(handle.clone());
             std::thread::spawn(move || watch(handle));
             Ok(())
         })
@@ -884,7 +885,9 @@ fn main() {
             app_update::update_status,
             app_update::update_check,
             app_update::update_install,
-            app_update::update_on_quit
+            app_update::update_on_quit,
+            app_update::update_when_idle,
+            app_update::update_self_check
         ])
         .build(tauri::generate_context!())
         .expect("error while building Conclave Studio")
