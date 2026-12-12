@@ -805,6 +805,7 @@ fn main() {
     use_login_shell_path();
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_notification::init())
         .manage(Repo::default())
         .manage(Runs::default())
         .manage(Job::default())
