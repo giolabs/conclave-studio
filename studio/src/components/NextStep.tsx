@@ -48,12 +48,15 @@ function CommandChip({ command, onCopy }: { command: string; onCopy: (command: s
   );
 }
 
-/** Which bot runs a suggested command: the one Studio picked, or another the PO chooses. */
-function RunnerPick({ value, onChange }: { value: Role; onChange: (role: Role) => void }) {
+/** Which bot runs a suggested command: the PO chooses, Studio does not guess from the command's words. */
+function RunnerPick({ value, onChange }: { value: Role | undefined; onChange: (role: Role) => void }) {
   return (
     <label className="flex shrink-0 items-center gap-1.5 text-xs text-ink-2">
       {t("with")}
-      <NativeSelect size="sm" aria-label={t("Bot that runs it")} value={value} onChange={(e) => onChange(e.target.value as Role)}>
+      <NativeSelect size="sm" aria-label={t("Bot that runs it")} value={value ?? ""} onChange={(e) => onChange(e.target.value as Role)}>
+        <NativeSelectOption value="" disabled>
+          {t("Choose a bot")}
+        </NativeSelectOption>
         {RUNNERS.map((r) => (
           <NativeSelectOption key={r} value={r}>
             {ROLES[r].short}
@@ -85,7 +88,8 @@ export function NextStepCard({ steps, now, onDo, onAsk, onDismiss, onCopy }: Nex
   if (!steps.length) return null;
   const at = Math.min(index, steps.length - 1);
   const step = steps[at];
-  const runner = step.action.kind === "run" ? (picked[step.key] ?? step.action.role) : undefined;
+  const running = step.action.kind === "run";
+  const runner = picked[step.key];
   return (
     <section aria-label={t("Next step")} data-testid="next-step" className="mx-6 mb-1 flex items-center gap-3 rounded-xl border border-primary bg-surface px-3.5 py-3 shadow-sm">
       <span className="flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-[10px] bg-primary-soft text-primary-text">
@@ -99,14 +103,14 @@ export function NextStepCard({ steps, now, onDo, onAsk, onDismiss, onCopy }: Nex
           {step.command && <CommandChip command={step.command} onCopy={onCopy} />}
         </div>
       </div>
-      {runner && <RunnerPick value={runner} onChange={(r) => setPicked((p) => ({ ...p, [step.key]: r }))} />}
+      {running && <RunnerPick value={runner} onChange={(r) => setPicked((p) => ({ ...p, [step.key]: r }))} />}
       {step.from !== "po" && (
         <Button variant="outline" size="sm" onClick={() => onAsk(step.from)}>
           <MessageCircle size={13} className="text-ink-2" />
           {t("Ask the {0}", ROLES[step.from].short)}
         </Button>
       )}
-      <Button size="sm" onClick={() => onDo(step, runner)}>
+      <Button size="sm" disabled={running && !runner} onClick={() => onDo(step, runner)}>
         <ArrowRight size={13} />
         {actionLabel(step.action)}
       </Button>
@@ -132,7 +136,7 @@ export function NextStepsStrip({ steps, onDo, onDismiss }: Pick<NextStepProps, "
       </span>
       {steps.slice(0, 3).map((step, i) => (
         <button key={step.key} onClick={() => onDo(step)} className={`flex min-w-0 items-center gap-2 rounded-[10px] border py-1.5 pr-2.5 pl-1.5 text-left ${i === 0 ? "border-transparent bg-primary text-primary-foreground" : "border-line bg-subtle text-ink hover:border-line-strong"}`}>
-          <Avatar role={step.action.kind === "run" ? step.action.role : step.from} size={22} />
+          <Avatar role={step.from} size={22} />
           <span className="flex min-w-0 flex-col">
             <span className="truncate text-xs font-semibold">{step.title}</span>
             <span className={`truncate text-2xs ${i === 0 ? "opacity-85" : "text-ink-3"}`}>{step.detail}</span>

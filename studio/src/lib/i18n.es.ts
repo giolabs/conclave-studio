@@ -894,6 +894,7 @@ export const ES: Record<string, string> = {
   "{0} is ready for you": "{0} está listo para vos",
   "with": "con",
   "Bot that runs it": "Bot que lo ejecuta",
+  "Choose a bot": "Elegí un bot",
 };
 
 // Text from the Rust side that carries values. `$1`, `$2`… are the groups of the pattern; a
