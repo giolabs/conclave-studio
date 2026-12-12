@@ -54,7 +54,7 @@ export function Card({ card, onOpen, reduced = false, live = "idle" }: CardProps
       className={`flex shrink-0 flex-col gap-1.5 rounded-lg border bg-surface p-2 ${border} ${card.needs_you ? "needs-po" : ""} ${open ? "cursor-pointer hover:border-line-strong" : ""}`}
     >
       <div className="flex items-center justify-between">
-        <span className="font-mono text-2xs text-ink-2">{card.id}</span>
+        <span className="min-w-0 truncate font-mono text-2xs text-ink-2">{card.id}</span>
         {dot && <span data-testid={`card-dot-${card.id}`} className={`h-[7px] w-[7px] rounded-full ${dot}`} />}
       </div>
       <h3 className="text-xs leading-[1.3] font-medium [overflow-wrap:anywhere] text-ink">{card.title}</h3>
@@ -68,7 +68,7 @@ export function Card({ card, onOpen, reduced = false, live = "idle" }: CardProps
 
 function Column({ stage, cards, onOpen, reduced, bots }: { stage: Stage; cards: BoardCard[]; onOpen?: (id: string) => void; reduced: boolean; bots: Bots }) {
   return (
-    <section aria-label={STAGE_LABELS[stage]} className="flex min-w-[126px] flex-1 flex-col gap-2 overflow-x-hidden overflow-y-auto rounded-xl bg-subtle p-1.5 [scrollbar-width:thin]">
+    <section aria-label={STAGE_LABELS[stage]} className="scroll-quiet flex w-0 min-w-[104px] flex-1 flex-col gap-2 overflow-x-hidden overflow-y-auto rounded-xl bg-subtle p-1.5">
       <header className="flex items-center gap-1.5 px-2 pt-1 pb-0.5">
         <h2 className="text-xs font-semibold text-ink">{STAGE_LABELS[stage]}</h2>
         <span className="font-mono text-2xs text-ink-3">{cards.length}</span>
@@ -185,7 +185,7 @@ export function BoardView({ cards, onOpen, bots = {}, layout = "board", sprint, 
       <Summary cards={cards} bots={bots} sprint={sprint} now={now} />
       {banner}
       {layout === "list" && <ListView cards={cards} onOpen={onOpen} />}
-      <div ref={columns} data-tour="board" className={`min-h-0 flex-1 gap-2 overflow-x-auto px-6 pb-6 ${layout === "list" ? "hidden" : "flex"}`}>
+      <div ref={columns} data-tour="board" className={`scroll-quiet min-h-0 flex-1 gap-2 overflow-x-auto px-6 pb-6 ${layout === "list" ? "hidden" : "flex"}`}>
         {STAGES.map((s) => (
           <Column key={s} stage={s} cards={cards.filter((c) => c.stage === s)} onOpen={onOpen} reduced={reduced} bots={bots} />
         ))}
