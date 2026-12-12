@@ -1,0 +1,20 @@
+name: Feature request
+description: Propose a change. Larger ones become an idea, then an ADR or a spec, like any other change here.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem
+      description: What you are trying to do and what gets in the way.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposal
+      description: What you would like to happen. Open questions are welcome.
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives you considered

@@ -5,6 +5,9 @@ members = ["studio/src-tauri"]
 name = "conclave"
 version = "0.1.2"
 edition = "2024"
+description = "ADRs and specs with no grey zones: the conclave CLI behind Conclave Studio and its Claude Code plugin."
+license = "MIT"
+repository = "https://github.com/giolabs/conclave-studio"
 
 [dependencies]
 anyhow = "1.0.105"

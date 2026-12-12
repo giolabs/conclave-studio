@@ -1,5 +1,9 @@
 # Conclave Studio
 
+[![CI](https://github.com/giolabs/conclave-studio/actions/workflows/ci.yml/badge.svg)](https://github.com/giolabs/conclave-studio/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/giolabs/conclave-studio)](https://github.com/giolabs/conclave-studio/releases)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+
 **ADRs and specs with no grey zones, and a team of bots that builds from them.** Conclave Studio has two parts that work on the same documents in your repo:
 
 - **The desktop app** (macOS): a team board, a handoff flow and a decision inbox for a team of bots (PM, Tech Lead, Backend, Frontend, Designer, QA) running on Claude Code or Codex, with you as product owner. It bundles the `conclave` CLI.
@@ -170,6 +174,40 @@ Headings and frontmatter keys are always in English, so OpenSpec and Spec Kit ca
 
 Pick it in `conclave init` or with `conclave init --yes --lang es`.
 
+## Roadmap
+
+Where Conclave Studio is going. Each item becomes an idea, then ADRs and specs in this repo before it is built, so the details below can change; the [issues](https://github.com/giolabs/conclave-studio/issues) track the work.
+
+### Shipped
+
+- **v0.1** — the `conclave` CLI and Claude Code plugin (ideas, ADRs, specs, sprints, `## Verify` rules, local memory, export to OpenSpec, Spec Kit and GSD) and Conclave Studio for macOS: team board, live handoff flow, decision inbox, onboarding, requirements, setup wizard, per-bot models, guided tour, English and Spanish.
+
+### Next: v0.2 — See the architecture before it is built
+
+An engineer should see what a spec will do to the system before any bot writes code. Studio builds a model of the repository's architecture and draws it as a **layer diagram**, then overlays what the accepted ADRs and the spec in review would add or change.
+
+- **Understand the project.** Detect the stack and framework (for example Next.js, NestJS, Spring, Rails, Django, Axum, Flutter) and the architectural pattern in use: layered, hexagonal / clean, MVC, feature-sliced, modular monolith. All analysis is local and static (folder layout, imports, manifests), like the rest of conclave.
+- **Make the rules explicit.** Turn the pattern into layers and allowed dependencies (UI → application → domain, infrastructure behind ports), written as an ADR with `## Verify` commands, so `conclave check` keeps the code honest.
+- **Show the result of a spec.** For a spec, show the target architecture: the modules, endpoints, entities and adapters each task will create or touch, highlighted on the diagram, with the dependencies that would break a rule shown in red before the code exists.
+- **Before and after.** Compare the current architecture with the one the spec leads to, and attach the diagram (Mermaid or C4) to the spec so it is reviewed in the pull request too.
+- **In the CLI as well.** `conclave arch` writes the model to `.conclave/architecture.json` and prints the diagram, so the plugin and other tools can use it.
+
+### Later
+
+- **v0.3 — Work where the team works.** Bots open and update pull requests, and the board follows their reviews and CI; import tickets from GitHub Issues, Jira or Linear as ideas; several repositories in one workspace.
+- **v0.4 — Beyond one Mac.** Conclave Studio for Linux and Windows, a Homebrew tap, and more agent runtimes next to Claude Code and Codex.
+- **Ongoing.** A documentation site, more document languages, and templates for more SDD frameworks.
+
+Ideas for the roadmap are welcome as [feature requests](https://github.com/giolabs/conclave-studio/issues/new/choose).
+
+## Contributing
+
+Contributions are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md) for the setup and the rules; every pull request is reviewed and approved by the maintainer before it merges. This project follows the [Contributor Covenant](CODE_OF_CONDUCT.md), and security issues go through [SECURITY.md](SECURITY.md).
+
 ## Decisions for this project
 
 See [docs/adr](docs/adr) and [docs/specs](docs/specs).
+
+## License
+
+[MIT](LICENSE) © Giolabs
