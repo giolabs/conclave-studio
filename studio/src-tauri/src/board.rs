@@ -26,7 +26,9 @@ pub struct BoardCard {
     pub grey_zones: usize,
     /// The PO holds it: the card pulses and has an inbox item.
     pub needs_you: bool,
-    /// The task's area, from an `[api]` tag at the start of its line (ADR-0005).
+    /// The task's area, from an `[api]` tag at the start of its line (ADR-0005). Left out when
+    /// there is none, so boards of repos without areas read as before.
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub area: Option<String>,
 }
 
