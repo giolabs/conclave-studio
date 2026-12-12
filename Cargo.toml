@@ -3,7 +3,7 @@ members = ["studio/src-tauri"]
 
 [package]
 name = "conclave"
-version = "0.1.2"
+version = "0.1.3"
 edition = "2024"
 description = "ADRs and specs with no grey zones: the conclave CLI behind Conclave Studio and its Claude Code plugin."
 license = "MIT"
