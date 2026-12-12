@@ -27,4 +27,16 @@ A `v*` tag builds one universal `Conclave-Studio-<version>-universal.dmg` on mac
 | `APPLE_PASSWORD` | An app-specific password for that Apple ID |
 | `APPLE_TEAM_ID` | The Team ID from the Apple Developer membership page |
 
+### In-app updates
+
+Installed Studios check `latest.json` on the latest release at launch and once a day, and install a new version only when the PO clicks "Update and restart" (ADR-0004). The archive they download is signed with an update key, separate from the Apple certificate. Set it up once:
+
+1. `cd studio && npx tauri signer generate -w ~/.tauri/conclave-studio.key` and choose a password. Keep the private key file out of the repo and back it up: without it, installed Studios can't be updated.
+2. Put the public key it prints (the contents of `~/.tauri/conclave-studio.key.pub`) in `plugins.updater.pubkey` in `src-tauri/tauri.conf.json`.
+3. `gh secret set TAURI_SIGNING_PRIVATE_KEY < ~/.tauri/conclave-studio.key` and `gh secret set TAURI_SIGNING_PRIVATE_KEY_PASSWORD` (it asks for the password).
+
+Without `TAURI_SIGNING_PRIVATE_KEY` the release has no `latest.json` and installed Studios are not offered it. A pre-release is never offered.
+
+Before installing, Studio stops running bots (after asking), backs up its data folder (`~/Library/Application Support/uy.com.giolabs.conclave-studio`) to `backups/`, and keeps the last 3 backups. The layout of that folder is numbered in `data-version`; a change to it is a new migration in `src-tauri/src/upgrade.rs`, with a test that starts from the data the previous release wrote.
+
 Bots run the `claude` and `codex` CLIs the user already installed and signed in to. An app opened from Finder gets a minimal `PATH`, so Studio takes the `PATH` from the user's login shell at startup.

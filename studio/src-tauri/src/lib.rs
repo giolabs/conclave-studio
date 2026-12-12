@@ -26,4 +26,5 @@ pub mod requirements;
 pub mod runner;
 pub mod setup;
 pub mod team;
+pub mod upgrade;
 pub mod worktree;
