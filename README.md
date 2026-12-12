@@ -67,12 +67,12 @@ Inside Claude Code the skills call the binary for you. To also use `conclave` in
 curl -fsSL https://raw.githubusercontent.com/giolabs/conclave-studio/main/scripts/install.sh | bash
 ```
 
-Installs the latest release into `~/.local/share/conclave/bin` and links it as `~/.local/bin/conclave`. Pin a version with `CONCLAVE_VERSION=0.1.2`, or choose the link directory with `CONCLAVE_BIN_DIR`.
+Installs the latest release into `~/.local/share/conclave/bin` and links it as `~/.local/bin/conclave`. Pin a version with `CONCLAVE_VERSION=0.1.3`, or choose the link directory with `CONCLAVE_BIN_DIR`.
 
 With Rust installed you can build it instead:
 
 ```bash
-cargo install --locked --git https://github.com/giolabs/conclave-studio --tag v0.1.2
+cargo install --locked --git https://github.com/giolabs/conclave-studio --tag v0.1.3
 ```
 
 ### Uninstall
