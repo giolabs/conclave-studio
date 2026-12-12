@@ -1,0 +1,239 @@
+{
+  "backend_session": "sess-backend-0001",
+  "board": {
+    "activity": [
+      {
+        "handoff": {
+          "artifact": "SPEC-0001 · T2",
+          "at_ms": 5000,
+          "from": "frontend",
+          "note": null,
+          "stage": "review",
+          "to": "qa"
+        },
+        "title": "Show totals in the cart"
+      },
+      {
+        "handoff": {
+          "artifact": "SPEC-0001 · T2",
+          "at_ms": 4000,
+          "from": "frontend",
+          "note": null,
+          "stage": "code",
+          "to": "frontend"
+        },
+        "title": "Show totals in the cart"
+      },
+      {
+        "handoff": {
+          "artifact": "SPEC-0001 · T2",
+          "at_ms": 3000,
+          "from": "po",
+          "note": null,
+          "stage": "tasks",
+          "to": "frontend"
+        },
+        "title": "Show totals in the cart"
+      },
+      {
+        "handoff": {
+          "artifact": "SPEC-0001 · T1",
+          "at_ms": 2000,
+          "from": "backend",
+          "note": null,
+          "stage": "code",
+          "to": "backend"
+        },
+        "title": "Totals endpoint"
+      },
+      {
+        "handoff": {
+          "artifact": "SPEC-0001 · T1",
+          "at_ms": 1000,
+          "from": "po",
+          "note": null,
+          "stage": "tasks",
+          "to": "backend"
+        },
+        "title": "Totals endpoint"
+      }
+    ],
+    "cards": [
+      {
+        "grey_zones": 0,
+        "holder": "pm",
+        "id": "IDEA-0001",
+        "implementer": null,
+        "needs_you": false,
+        "stage": "idea",
+        "status": "ready",
+        "title": "Guest checkout"
+      },
+      {
+        "grey_zones": 1,
+        "holder": "tech_lead",
+        "id": "ADR-0001",
+        "implementer": null,
+        "needs_you": false,
+        "stage": "adr",
+        "status": "proposed",
+        "title": "Guest sessions live in a signed cookie"
+      },
+      {
+        "grey_zones": 0,
+        "holder": "backend",
+        "id": "SPEC-0001 · T1",
+        "implementer": "backend",
+        "needs_you": false,
+        "stage": "code",
+        "status": null,
+        "title": "Totals endpoint"
+      },
+      {
+        "grey_zones": 0,
+        "holder": "qa",
+        "id": "SPEC-0001 · T2",
+        "implementer": "frontend",
+        "needs_you": false,
+        "stage": "review",
+        "status": null,
+        "title": "Show totals in the cart"
+      },
+      {
+        "grey_zones": 0,
+        "holder": "po",
+        "id": "ADR-0002",
+        "implementer": null,
+        "needs_you": false,
+        "stage": "done",
+        "status": "accepted",
+        "title": "Totals are computed on the server"
+      },
+      {
+        "grey_zones": 0,
+        "holder": "po",
+        "id": "SPEC-0001",
+        "implementer": null,
+        "needs_you": false,
+        "stage": "done",
+        "status": "ready",
+        "title": "Checkout totals"
+      }
+    ],
+    "initialized": true
+  },
+  "models": {
+    "guard": {
+      "enabled": false,
+      "threshold": 80
+    },
+    "team_model": {
+      "effort": "high",
+      "enabled": false,
+      "model": "opus",
+      "runtime": "claude"
+    },
+    "template": "economy"
+  },
+  "team": [
+    {
+      "customized": true,
+      "description": "Turns the PO's ideas into idea documents with a clear problem and outcome.",
+      "effort": "low",
+      "handles": [
+        "capture_idea",
+        "plan_sprint",
+        "close_sprint"
+      ],
+      "instructions": "# PM\n\nWrite the PO's idea as an idea document with `conclave new idea`.\n\n- State the problem, the users and the outcome.\n- What you can't settle becomes an open question for the PO.\n- You propose. You never mark a document ready.\n",
+      "model": "haiku",
+      "owns": [],
+      "path": ".conclave/team/pm.md",
+      "role": "pm",
+      "runtime": "claude",
+      "tools": []
+    },
+    {
+      "customized": true,
+      "description": "Authors ADRs and specs, reviews pull requests against accepted decisions.",
+      "effort": "medium",
+      "handles": [
+        "write_adr",
+        "revise_adr",
+        "write_spec",
+        "split_tasks"
+      ],
+      "instructions": "# Tech Lead\n\nYou author ADRs and specs with `conclave new adr` and `conclave new spec`.\n\n- Every claim carries an evidence tag: verified or assumed.\n- Every ADR ends with MUST rules and a Verify command.\n- What the evidence cannot settle becomes a grey zone for the PO.\n- You propose. You never write `status: accepted`.\n",
+      "model": "opus",
+      "owns": [],
+      "path": ".conclave/team/tech-lead.md",
+      "role": "tech_lead",
+      "runtime": "claude",
+      "tools": []
+    },
+    {
+      "customized": true,
+      "description": "Implements backend tasks from ready specs, one branch and one PR per task.",
+      "effort": "medium",
+      "handles": [
+        "implement:api",
+        "implement:db",
+        "implement:infra"
+      ],
+      "instructions": "# Backend\n\nImplement the task you are given, in this worktree only.\n\n- Run `conclave context <files>` before you edit and follow the rules it lists.\n- Run the task's verify command before you finish.\n- One task, one branch, one PR.\n",
+      "model": "sonnet",
+      "owns": [],
+      "path": ".conclave/team/backend.md",
+      "role": "backend",
+      "runtime": "claude",
+      "tools": []
+    },
+    {
+      "customized": true,
+      "description": "Implements frontend tasks from ready specs, one branch and one PR per task.",
+      "effort": "medium",
+      "handles": [
+        "implement:web"
+      ],
+      "instructions": "# Frontend\n\nImplement the task you are given, in this worktree only.\n\n- Run `conclave context <files>` before you edit and follow the rules it lists.\n- Run the task's verify command before you finish.\n- One task, one branch, one PR.\n",
+      "model": "sonnet",
+      "owns": [],
+      "path": ".conclave/team/frontend.md",
+      "role": "frontend",
+      "runtime": "claude",
+      "tools": []
+    },
+    {
+      "customized": true,
+      "description": "Implements design tasks: tokens, components and screens from the design file.",
+      "effort": "low",
+      "handles": [
+        "design",
+        "implement:design"
+      ],
+      "instructions": "# Designer\n\nImplement the design task you are given, in this worktree only.\n\n- Keep tokens and components consistent with the design file.\n- Run the task's verify command before you finish.\n",
+      "model": "haiku",
+      "owns": [],
+      "path": ".conclave/team/designer.md",
+      "role": "designer",
+      "runtime": "claude",
+      "tools": []
+    },
+    {
+      "customized": true,
+      "description": "Reviews pull requests against the spec and runs `conclave check`.",
+      "effort": "low",
+      "handles": [
+        "review",
+        "verify"
+      ],
+      "instructions": "# QA\n\nReview the pull request for the task you are given.\n\n- Run `conclave check <ID>` and the task's verify command.\n- Request changes with a note when a requirement or rule is not met.\n",
+      "model": "sonnet",
+      "owns": [],
+      "path": ".conclave/team/qa.md",
+      "role": "qa",
+      "runtime": "claude",
+      "tools": []
+    }
+  ]
+}

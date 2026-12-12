@@ -1,5 +1,7 @@
 //! Conclave Studio desktop app (Tauri 2). Opens one repo and keeps the webview's board live.
 
+mod app_update;
+
 use conclave_studio::actions::{self, Planned, Proposal};
 use conclave_studio::board::{self, Board};
 use conclave_studio::document::{self, DocumentView};
@@ -895,6 +897,9 @@ fn on_run_event(app: &AppHandle, event: tauri::RunEvent) {
     let asked = match &event {
         tauri::RunEvent::ExitRequested { code: None, api, .. } => {
             let bots = running_bots(app);
+            if bots.is_empty() && app_update::install_on_quit(app) {
+                api.prevent_exit();
+            }
             (!bots.is_empty()).then(|| {
                 api.prevent_exit();
                 bots
@@ -937,6 +942,8 @@ fn main() {
     use_login_shell_path();
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
+        .manage(app_update::Pending::default())
         .plugin(tauri_plugin_notification::init())
         .manage(Repo::default())
         .manage(Runs::default())
@@ -945,11 +952,14 @@ fn main() {
         .manage(PlanState::default())
         .setup(|app| {
             let handle = app.handle().clone();
+            app.manage(app_update::prepare_data(&handle));
             let opened = initial_repo(&handle)?;
             if let Some(root) = &opened {
                 *app.state::<Live>().0.lock().map_err(|e| e.to_string())? = kept_turns(root);
             }
             *app.state::<Repo>().0.lock().map_err(|e| e.to_string())? = opened;
+            app_update::watch(handle.clone());
+            app_update::install_when_idle(handle.clone());
             std::thread::spawn(move || watch(handle));
             Ok(())
         })
@@ -1011,7 +1021,13 @@ fn main() {
             projects_dir,
             project_create,
             discovery_start,
-            discovery_state
+            discovery_state,
+            app_update::update_status,
+            app_update::update_check,
+            app_update::update_install,
+            app_update::update_on_quit,
+            app_update::update_when_idle,
+            app_update::update_self_check
         ])
         .build(tauri::generate_context!())
         .expect("error while building Conclave Studio")

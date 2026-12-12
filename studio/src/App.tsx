@@ -1,4 +1,8 @@
 import { ArrowLeft } from "lucide-react";
+import { UpdateLayer } from "./components/update/UpdateLayer";
+import { sampleUpdate } from "./lib/sampleUpdate";
+import { tauriUpdate } from "./lib/update";
+import { LINKS } from "./lib/version";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ActivityFeed } from "./components/ActivityFeed";
 import { BoardView } from "./components/BoardView";
@@ -31,14 +35,14 @@ import { NewIdea, SearchField, Toolbar } from "./components/Toolbar";
 import { ApiContext, tauriApi } from "./lib/api";
 import * as backend from "./lib/backend";
 import { Segmented } from "./components/shared";
-import { type Bots, type Envelope, reduce } from "./lib/bots";
+import { type BotLive, type Bots, type Envelope, reduce } from "./lib/bots";
 import { report } from "./lib/errors";
 import { sampleApi } from "./lib/sampleApi";
 import { SAMPLE_BOARD, SAMPLE_NOW } from "./lib/sample";
 import { tauriOnboarding } from "./lib/onboarding";
 import { localized, needsAttention, sampleRequirements, tauriRequirements } from "./lib/requirements";
 import { SAMPLE_ONBOARDING, SAMPLE_REPO, sampleOnboarding } from "./lib/sampleOnboarding";
-import type { Activity, Board, BoardCard, DocRow, OnboardingState, Opened, Project, Role, Runtime, RuntimeCheck } from "./lib/types";
+import type { Activity, Board, BoardCard, BotStatus, DocRow, OnboardingState, Opened, Project, Role, Runtime, RuntimeCheck } from "./lib/types";
 import { t } from "./lib/i18n";
 import { useNextSteps } from "./lib/nextSteps";
 import { NoticesContext, useNotices } from "./lib/useNotices";
@@ -384,6 +388,21 @@ const onboardingApi = backend.inTauri() ? tauriOnboarding : sampleOnboarding();
 const discoveryApi = backend.inTauri() ? tauriDiscovery : sampleDiscovery();
 const requirementsApi = localized(backend.inTauri() ? tauriRequirements : sampleRequirements());
 
+// In the browser preview, `?update` offers a release and `?updated=0.1.4` plays the first launch after one.
+const previewQuery = new URLSearchParams(window.location.search);
+const updateApi = backend.inTauri() ? tauriUpdate : sampleUpdate({ available: previewQuery.has("update"), updatedFrom: previewQuery.get("updated") });
+const RUNNING: BotStatus[] = ["thinking", "working", "paused", "waiting_for_po"];
+const CUT_OFF = "Conclave Studio closed while this run was working. Its conversation is kept: continue it from Bot detail.";
+
+/** Bots with a turn in progress, and bots whose turn a restart cut off. */
+function turns(bots: Bots): { running: Role[]; interrupted: Role[] } {
+  const all = Object.entries(bots) as [Role, BotLive][];
+  return {
+    running: all.filter(([, b]) => RUNNING.includes(b.status)).map(([r]) => r),
+    interrupted: all.filter(([, b]) => b.status === "blocked" && b.action === t(CUT_OFF)).map(([r]) => r),
+  };
+}
+
 // The splash shows when Studio starts as an app; `?splash` shows it in the browser preview.
 const splashOnStart = backend.inTauri() || new URLSearchParams(window.location.search).has("splash");
 
@@ -492,6 +511,7 @@ function Studio({ onStatus }: { onStatus: (status: { ready: boolean; opening: st
     return (
       <div className="relative h-full">
         {loading}
+        <UpdateLayer api={updateApi} running={[]} interrupted={[]} onOpenBot={() => {}} onNotes={() => openLink(LINKS.release)} now={Date.now} />
         {homeGuide ? (
           <HomeGuide onBack={() => setHomeGuide(false)} />
         ) : (
@@ -528,6 +548,7 @@ function Studio({ onStatus }: { onStatus: (status: { ready: boolean; opening: st
           </p>
         )}
         {loading}
+        <UpdateLayer api={updateApi} {...turns(bots)} onOpenBot={(bot) => setView({ bot })} onNotes={() => openLink(LINKS.release)} now={Date.now} />
         {searching && <SearchPalette onOpen={open} onClose={() => setSearching(false)} />}
         {opened.board.initialized && <TourLayer go={tourPlace} onIdea={focusComposer} />}
         <Sidebar
