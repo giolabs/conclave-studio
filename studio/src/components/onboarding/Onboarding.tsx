@@ -84,9 +84,9 @@ export function Onboarding({ api, requirements, state, intro = false, onDone }: 
   const { step, page, go, back, next } = useSteps(setError);
   const { busy, choose, skip } = useFinish(api, importPrevious, onDone, setError);
   const endIntro = useCallback(() => setPlaying(false), []);
-  if (playing) return <Intro onDone={endIntro} />;
   return (
     <Frame step={step} version={state.version}>
+      {playing && <Intro onDone={endIntro} />}
       {step === 0 && <Welcome onNext={() => go(1)} />}
       {step === 1 && <Runtimes api={api} checks={checks} tools={tools} error={error} onRetry={reload} onError={setError} onInstall={requirements ? setInstalling : undefined} onBack={back} onNext={next} />}
       {requirements && installing && (

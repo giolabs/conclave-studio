@@ -1,7 +1,7 @@
 // First-launch onboarding: the intro, then four steps, shown until the PO finishes them once.
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import { INTRO_MS } from "./components/onboarding/Intro";
+import { INTRO_LEAVE_MS, INTRO_MS } from "./components/onboarding/Intro";
 import { Onboarding } from "./components/onboarding/Onboarding";
 import { SAMPLE_ONBOARDING, SAMPLE_REPO, sampleOnboarding } from "./lib/sampleOnboarding";
 import type { Opened, Project, RuntimeCheck } from "./lib/types";
@@ -98,18 +98,22 @@ describe("Onboarding", () => {
     expect(done.mock.calls[0][1]).toHaveLength(2);
   });
 
-  it("plays the intro before Welcome, and Esc skips it", () => {
+  it("plays the intro over Welcome, and Esc fades it out early", () => {
     vi.useFakeTimers();
     try {
       const { unmount } = render(<Onboarding intro api={sampleOnboarding()} state={SAMPLE_ONBOARDING} onDone={() => undefined} />);
-      expect(screen.getByRole("status", { name: "Welcome to Conclave Studio" })).toBeInTheDocument();
-      expect(screen.queryByRole("list", { name: "Setup steps" })).not.toBeInTheDocument();
-      act(() => vi.advanceTimersByTime(INTRO_MS));
+      const intro = () => screen.queryByRole("status", { name: "Welcome to Conclave Studio" });
+      expect(intro()).toBeInTheDocument();
+      act(() => vi.advanceTimersByTime(INTRO_LEAVE_MS));
+      expect(intro()).toHaveClass("intro-leave");
+      act(() => vi.advanceTimersByTime(INTRO_MS - INTRO_LEAVE_MS));
+      expect(intro()).not.toBeInTheDocument();
       expect(current()).toHaveTextContent("Welcome");
       unmount();
       render(<Onboarding intro api={sampleOnboarding()} state={SAMPLE_ONBOARDING} onDone={() => undefined} />);
       fireEvent.keyDown(window, { key: "Escape" });
-      expect(current()).toHaveTextContent("Welcome");
+      act(() => vi.advanceTimersByTime(INTRO_MS - INTRO_LEAVE_MS));
+      expect(screen.queryByRole("status", { name: "Welcome to Conclave Studio" })).not.toBeInTheDocument();
     } finally {
       vi.useRealTimers();
     }

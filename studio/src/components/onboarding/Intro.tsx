@@ -1,13 +1,12 @@
 import { useEffect, useState } from "react";
-import { TEAM } from "../../lib/format";
+import { ROLES, TEAM } from "../../lib/format";
 import { t } from "../../lib/i18n";
 import { useReducedMotion } from "../../lib/motion";
 import { APP_VERSION } from "../../lib/version";
-import { Avatar } from "../Avatar";
 
 /** When the intro starts to leave, and when it hands over to Welcome. Reduce Motion holds a still frame instead. */
-export const INTRO_LEAVE_MS = 2600;
-export const INTRO_MS = 3000;
+export const INTRO_LEAVE_MS = 3000;
+export const INTRO_MS = 3700;
 export const INTRO_STILL_MS = 800;
 
 const STAGE = 500;
@@ -24,14 +23,14 @@ function Mark() {
     <svg width={96} height={96} viewBox="0 0 96 96" aria-hidden className="intro-logo">
       <rect width="96" height="96" rx="24" fill="var(--accent)" />
       {STEPS.map(([x, y], i) => (
-        <rect key={x} x={x} y={y} width="28" height="20" rx="4.5" fill="#FFFFFF" className="intro-step" style={{ animationDelay: `${300 + i * 60}ms` }} />
+        <rect key={x} x={x} y={y} width="28" height="20" rx="4.5" fill="#FFFFFF" className="intro-step" style={{ animationDelay: `${450 + i * 90}ms` }} />
       ))}
       <circle cx="73" cy="35" r="5" fill="var(--pulse)" className="intro-dot" />
     </svg>
   );
 }
 
-/** The Product Owner on top, then the six bots around the ring. */
+/** The Product Owner on top, then the six bots around the ring, all in the accent color. */
 function Team() {
   return TEAM.map((role, i) => {
     const angle = -Math.PI / 2 + (i * 2 * Math.PI) / TEAM.length;
@@ -39,35 +38,44 @@ function Team() {
     const left = STAGE / 2 + RING * Math.cos(angle) - size / 2;
     const top = STAGE / 2 + RING * Math.sin(angle) - size / 2;
     return (
-      <span key={role} className="intro-avatar absolute rounded-full shadow-lg ring-[3px] ring-window" style={{ left, top, animationDelay: `${900 + i * 70}ms` }}>
-        <Avatar role={role} size={size} />
+      <span
+        key={role}
+        className="intro-avatar absolute flex items-center justify-center rounded-full bg-primary font-mono font-semibold text-primary-foreground shadow-lg ring-[3px] ring-window"
+        style={{ left, top, width: size, height: size, fontSize: size * 0.3, animationDelay: `${1300 + i * 110}ms` }}
+      >
+        {ROLES[role].initials}
       </span>
     );
   });
 }
 
-/** Leaves after INTRO_MS, or at once on Esc, a click or any key. */
-function useIntroTimer(onDone: () => void): boolean {
+/** Fades out after INTRO_LEAVE_MS, or as soon as the PO presses a key or clicks, and hands over once the fade is done. */
+function useIntroTimer(onDone: () => void): [boolean, () => void] {
   const reduced = useReducedMotion();
   const [leaving, setLeaving] = useState(false);
+  const fade = reduced ? 0 : INTRO_MS - INTRO_LEAVE_MS;
   useEffect(() => {
-    const leave = setTimeout(() => setLeaving(true), reduced ? INTRO_STILL_MS : INTRO_LEAVE_MS);
-    const done = setTimeout(onDone, reduced ? INTRO_STILL_MS : INTRO_MS);
-    window.addEventListener("keydown", onDone);
+    const timer = setTimeout(() => setLeaving(true), reduced ? INTRO_STILL_MS : INTRO_LEAVE_MS);
+    const skip = () => setLeaving(true);
+    window.addEventListener("keydown", skip);
     return () => {
-      clearTimeout(leave);
-      clearTimeout(done);
-      window.removeEventListener("keydown", onDone);
+      clearTimeout(timer);
+      window.removeEventListener("keydown", skip);
     };
-  }, [onDone, reduced]);
-  return leaving;
+  }, [reduced]);
+  useEffect(() => {
+    if (!leaving) return;
+    const timer = setTimeout(onDone, fade);
+    return () => clearTimeout(timer);
+  }, [leaving, fade, onDone]);
+  return [leaving, () => setLeaving(true)];
 }
 
 /** First launch only, before Welcome: the mark, the team joining around it, and the name. */
 export function Intro({ onDone }: { onDone: () => void }) {
-  const leaving = useIntroTimer(onDone);
+  const [leaving, skip] = useIntroTimer(onDone);
   return (
-    <div role="status" aria-label={t("Welcome to Conclave Studio")} onClick={onDone} className={`intro fixed inset-0 z-[90] flex flex-col items-center justify-center bg-window ${leaving ? "intro-leave" : ""}`} data-tauri-drag-region>
+    <div role="status" aria-label={t("Welcome to Conclave Studio")} onClick={skip} className={`intro fixed inset-0 z-[90] flex flex-col items-center justify-center bg-window ${leaving ? "intro-leave" : ""}`} data-tauri-drag-region>
       <div className="intro-body flex flex-col items-center">
         <div className="relative" style={{ width: STAGE, height: STAGE }} aria-hidden>
           <span className="intro-glow absolute inset-[100px] rounded-full" />
@@ -86,7 +94,7 @@ export function Intro({ onDone }: { onDone: () => void }) {
         </div>
       </div>
       <p className="absolute bottom-6 font-mono text-2xs text-ink-3">v{APP_VERSION}</p>
-      <button onClick={onDone} className="absolute right-6 bottom-5 flex items-center gap-2 text-sm text-ink-3 hover:text-ink">
+      <button onClick={skip} className="absolute right-6 bottom-5 flex items-center gap-2 text-sm text-ink-3 hover:text-ink">
         {t("Skip")} <kbd className="rounded border border-line-strong px-1.5 font-mono text-2xs">esc</kbd>
       </button>
     </div>
