@@ -83,6 +83,18 @@ function fileRows(preview: InitPreview, step: number, extra: string | null): Fil
   return rows;
 }
 
+/** Each line of the config with the key it belongs to: an array's items and its closing
+ * bracket belong to the key that opened it. */
+export function tomlLines(toml: string): { line: string; key: string | null }[] {
+  let key: string | null = null;
+  return toml.split("\n").filter((line) => line.trim() !== "").map((line) => {
+    if (line.startsWith("#")) return { line, key: null };
+    const opened = /^([a-z_]+) = /.exec(line);
+    if (opened) key = opened[1];
+    return { line, key };
+  });
+}
+
 /** What conclave will write, kept in step with the answers. The lines a step changes are lit. */
 export function Preview({ preview, step, done, extra }: { preview: InitPreview | null; step: number; done: boolean; extra: string | null }) {
   if (!preview) return null;
@@ -105,10 +117,10 @@ export function Preview({ preview, step, done, extra }: { preview: InitPreview |
         ))}
       </ul>
       <pre aria-label=".conclave/config.toml" className="overflow-x-auto px-2 py-2.5 font-mono text-[11.5px] leading-5">
-        {preview.toml.split("\n").map((line) => {
-          const lit = keys.includes(line.split(" = ")[0]);
+        {tomlLines(preview.toml).map(({ line, key }, i) => {
+          const lit = key !== null && keys.includes(key);
           return (
-            <div key={line} data-lit={lit || undefined} className={`truncate rounded px-2 ${lit ? "bg-primary-soft text-primary-text" : line.startsWith("#") ? "text-ink-3" : "text-ink-2"}`}>
+            <div key={i} data-lit={lit || undefined} className={`overflow-hidden rounded px-2 text-ellipsis whitespace-pre ${lit ? "bg-primary-soft text-primary-text" : line.startsWith("#") ? "text-ink-3" : "text-ink-2"}`}>
               {line}
             </div>
           );

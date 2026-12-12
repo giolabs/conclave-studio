@@ -87,7 +87,8 @@ const DEFAULTS: ConclaveConfig = {
 };
 
 function toml(config: ConclaveConfig): string {
-  const value = (v: unknown) => (typeof v === "number" ? String(v) : JSON.stringify(v).replace(/,/g, ", "));
+  // Arrays on one line per item, the way conclave's TOML writer lays them out.
+  const value = (v: unknown) => (Array.isArray(v) ? `[\n${v.map((item) => `    ${JSON.stringify(item)},`).join("\n")}\n]` : JSON.stringify(v));
   const lines = Object.entries(config).map(([key, v]) => `${key} = ${value(v)}`);
   return ["# conclave configuration. Edit it by hand or run `conclave init --force`.", ...lines].join("\n");
 }

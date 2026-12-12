@@ -86,4 +86,16 @@ describe("the setup wizard", () => {
     expect(sent).toMatchObject({ lang: "es", team_mode: "team", adr_prefix: "DEC" });
     expect(sent.sources).toEqual(["docs", "web", "repo", "github"]);
   });
+
+  it("lights every line of a multi-line array and shows each line once", async () => {
+    wizard();
+    await screen.findByText(/^lang = "en"/);
+    next("Start");
+    next();
+    next();
+    next();
+    await waitFor(() => expect(toml().querySelectorAll("[data-lit]")).toHaveLength(7));
+    expect([...toml().querySelectorAll("[data-lit]")].map((l) => l.textContent?.trim())).toEqual(["sources = [", '"docs",', '"web",', '"repo",', '"github",', '"tracker",', "]"]);
+    expect([...toml().children].filter((l) => l.textContent === "]")).toHaveLength(2);
+  });
 });
