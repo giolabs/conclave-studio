@@ -45,6 +45,26 @@ pub fn forget(dir: &Path, root: &Path) -> Result<()> {
     save(dir, &rest)
 }
 
+/// Marks that the PO closed the open repository, so the next launch starts on the picker
+/// instead of reopening it. Opening any repository clears the mark.
+pub const CLOSED: &str = "closed";
+
+pub fn set_closed(dir: &Path, closed: bool) -> Result<()> {
+    let file = dir.join(CLOSED);
+    if closed {
+        std::fs::create_dir_all(dir).with_context(|| format!("cannot create {}", dir.display()))?;
+        return std::fs::write(&file, "").with_context(|| format!("cannot write {}", file.display()));
+    }
+    match std::fs::remove_file(&file) {
+        Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(e).with_context(|| format!("cannot remove {}", file.display())),
+        _ => Ok(()),
+    }
+}
+
+pub fn is_closed(dir: &Path) -> bool {
+    dir.join(CLOSED).exists()
+}
+
 pub fn list(dir: &Path) -> Result<Vec<Project>> {
     Ok(paths(dir)?.iter().map(|p| project(p)).collect())
 }
@@ -87,6 +107,17 @@ mod tests {
         let listed = list(&dir).unwrap();
         assert_eq!((listed[0].name.as_str(), listed[0].exists), ("a", true));
         assert_eq!((listed[1].name.as_str(), listed[1].exists), ("b", false));
+    }
+
+    #[test]
+    fn remembers_a_closed_repository_until_one_opens() {
+        let dir = scratch("closed");
+        assert!(!is_closed(&dir));
+        set_closed(&dir, true).unwrap();
+        assert!(is_closed(&dir));
+        set_closed(&dir, false).unwrap();
+        set_closed(&dir, false).unwrap();
+        assert!(!is_closed(&dir));
     }
 
     #[test]

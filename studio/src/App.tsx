@@ -88,6 +88,15 @@ function useRepo() {
     const board = await backend.initRepo();
     setOpened((o) => (o ? { ...o, board } : o));
   };
+  // Back to the picker, with the other repositories to choose from.
+  const close = () => {
+    setError(null);
+    if (!live) return setOpened(null);
+    backend.closeRepo().then((list) => {
+      setOpened(null);
+      setProjects(list);
+    }, fail);
+  };
   const forget = (path: string) => {
     if (!live) return setProjects((all) => all.filter((p) => p.path !== path));
     backend.forgetRepo(path).then(setProjects).catch(fail);
@@ -97,7 +106,7 @@ function useRepo() {
     setOpened(repo);
     setProjects(list);
   };
-  return { opened, projects, error, opening, pick, switchTo, forget, init, adopt, clearError: () => setError(null) };
+  return { opened, projects, error, opening, pick, switchTo, close, forget, init, adopt, clearError: () => setError(null) };
 }
 
 /** Whether the first-launch screens are still due: undefined while asking, null once they are not. */
@@ -253,7 +262,7 @@ const onboardingApi = backend.inTauri() ? tauriOnboarding : sampleOnboarding();
 const requirementsApi = localized(backend.inTauri() ? tauriRequirements : sampleRequirements());
 
 export default function App() {
-  const { opened, projects, error, opening, pick, switchTo, forget, init, adopt, clearError } = useRepo();
+  const { opened, projects, error, opening, pick, switchTo, close, forget, init, adopt, clearError } = useRepo();
   const path = opened?.path;
   const [view, setView] = useView(path);
   const bots = useBots(path);
@@ -361,6 +370,7 @@ export default function App() {
           onSwitch={switchTo}
           onAdd={pick}
           onForget={forget}
+          onClose={close}
           inbox={inbox}
           bots={bots}
           screen={"screen" in view ? view.screen : null}

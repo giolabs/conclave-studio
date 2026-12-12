@@ -35,7 +35,7 @@ Studio has no account of its own. Bots run the `claude` and `codex` CLIs under t
 
 The **sidebar** is always on the left:
 
-- **Projects**: the open repository and the ones you opened before. Switch with a click; **Add repository…** opens another. Only one repository is open at a time, and Studio refuses to switch while bots are running in it.
+- **Projects**: the open repository and the ones you opened before. Switch with a click; **Add repository…** opens another; the **×** next to the open repository closes it and goes back to the picker (the next launch starts there too). Only one repository is open at a time, and Studio refuses to switch while bots are running in it.
 - **Screens**: Team board, Handoff flow, Decision inbox (with a count of what waits for you), Documents, Sprints, Team settings and Requirements.
 - **Team**: you and each bot, with what it is doing right now (Thinking, Working, Waiting for PO, Blocked, Idle). Click a bot to open its detail.
 - **Runtimes and Usage**: how full the context window of each runtime is and, once a bot run reports it, how much of your plan's 5-hour and weekly limits you have used. **Pause all** / **Resume all** stops or restarts every bot at once.

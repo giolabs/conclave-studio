@@ -67,6 +67,12 @@ export async function repoList(): Promise<Project[]> {
 }
 
 /** Take a repository off the list. Its files stay as they are. */
+/** Closes the open repository; Studio shows the picker and starts there next time. */
+export async function closeRepo(): Promise<Project[]> {
+  const { invoke } = await import("@tauri-apps/api/core");
+  return invoke<Project[]>("repo_close");
+}
+
 export async function forgetRepo(path: string): Promise<Project[]> {
   const { invoke } = await import("@tauri-apps/api/core");
   return invoke<Project[]>("repo_forget", { path });

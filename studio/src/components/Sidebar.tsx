@@ -134,6 +134,8 @@ interface SidebarProps {
   /** Opens the folder picker to add a repository. */
   onAdd?: () => void;
   onForget?: (path: string) => void;
+  /** Closes the open repository and goes back to the picker. */
+  onClose?: () => void;
   inbox: number;
   bots: Bots;
   screen: Screen | null;
@@ -160,7 +162,7 @@ interface SidebarProps {
 /** Below this window width the sidebar folds to a rail by itself. */
 const NARROW_WINDOW = 1100;
 
-export function Sidebar({ repo, path, projects = [], onSwitch, onAdd, onForget, inbox, bots, screen, onNavigate, bot = null, onOpenBot, onPauseAll, onSetup, runtimes, accounts = [], now = Date.now(), attention = 0, onLogs }: SidebarProps) {
+export function Sidebar({ repo, path, projects = [], onSwitch, onAdd, onForget, onClose, inbox, bots, screen, onNavigate, bot = null, onOpenBot, onPauseAll, onSetup, runtimes, accounts = [], now = Date.now(), attention = 0, onLogs }: SidebarProps) {
   const live = Object.values(bots);
   const active = live.filter((b) => b && ["thinking", "working", "waiting_for_po"].includes(b.status)).length;
   const paused = live.filter((b) => b?.status === "paused").length;
@@ -189,7 +191,12 @@ export function Sidebar({ repo, path, projects = [], onSwitch, onAdd, onForget, 
         <div className="flex h-7 items-center gap-1.5 px-2">
           <ChevronDown size={11} className="text-ink-3" />
           <FolderGit2 size={14} className="text-ink-2" />
-          <span className="font-mono text-xs font-semibold">{repo}</span>
+          <span className="min-w-0 flex-1 truncate font-mono text-xs font-semibold">{repo}</span>
+          {onClose && (
+            <button onClick={onClose} aria-label={t("Close {0}", repo)} title={t("Close project")} className="rounded p-0.5 text-ink-3 hover:bg-hover hover:text-ink">
+              <X size={12} />
+            </button>
+          )}
         </div>
         <NavItem icon={<Kanban size={14} />} label={t("Team board")} active={screen === "board"} onClick={() => onNavigate("board")} />
         <NavItem icon={<Workflow size={14} />} label={t("Handoff flow")} active={screen === "flow"} onClick={() => onNavigate("flow")} />
