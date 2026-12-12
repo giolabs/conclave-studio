@@ -29,6 +29,8 @@ The **Requirements** screen lists what Studio needs on your Mac and in the repos
 
 Studio writes its errors and warnings, and those of bot runs, to `~/Library/Logs/Conclave Studio/studio.log` ("Open logs" on the Requirements screen shows it in Finder). The file holds no prompts, document text or credentials, and is kept under 2 MB. The app can be switched between English and Spanish from the sidebar footer; bots that are waiting for an approval keep waiting across the switch.
 
+New to the app? [Working with Conclave Studio](docs/guide/working-with-conclave-studio.md) walks through a feature from idea to merged code, screen by screen.
+
 Development and release notes are in [`studio/README.md`](studio/README.md).
 
 ## Install the CLI and plugin
