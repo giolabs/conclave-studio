@@ -174,8 +174,15 @@ fn git_methods() -> Vec<(Origin, Method)> {
 }
 
 fn plugin_methods() -> Vec<(Origin, Method)> {
-    let command = format!("claude plugin marketplace add {} && claude plugin install {} --scope project", repair::MARKETPLACE, repair::PLUGIN_ID);
-    let note = "Claude Code adds the Giolabs marketplace and enables the plugin in this repository's .claude/settings.json.";
+    // Updating a marketplace that is already there applies its `renames` map, which moves the
+    // old plugin id to the new one. Adding it again from the new repository would be refused.
+    let command = format!(
+        "{{ claude plugin marketplace update {name} || claude plugin marketplace add {repo}; }} && claude plugin install {id} --scope project",
+        name = repair::MARKETPLACE_NAME,
+        repo = repair::MARKETPLACE,
+        id = repair::PLUGIN_ID
+    );
+    let note = "Claude Code updates the Giolabs marketplace (or adds it), renames the plugin if it still has its old name, and enables it in this repository's .claude/settings.json.";
     vec![(Origin::Script, method("project", "Enable for this project", note, &command, "code.claude.com/docs/en/plugins/cli-reference", "Run install"))]
 }
 

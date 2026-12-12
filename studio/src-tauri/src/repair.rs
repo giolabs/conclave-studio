@@ -13,9 +13,14 @@ use serde_json::Value;
 use std::path::Path;
 
 /// The plugin's install id: its name and the marketplace that lists it.
-pub const PLUGIN_ID: &str = "conclave-sdd@giolabs";
+pub const PLUGIN_ID: &str = "conclave@giolabs";
+/// The id the plugin had before the repository became Conclave Studio. The marketplace's
+/// `renames` map moves it to [`PLUGIN_ID`] when the marketplace updates.
+pub const LEGACY_PLUGIN_ID: &str = "conclave-sdd@giolabs";
+/// The marketplace's name, as `marketplace.json` declares it.
+pub const MARKETPLACE_NAME: &str = "giolabs";
 /// The repository that holds the marketplace.
-pub const MARKETPLACE: &str = "giolabs/conclave-sdd";
+pub const MARKETPLACE: &str = "giolabs/conclave-studio";
 /// Studio's own state (R-0003-6).
 pub const STUDIO_DIR: &str = ".conclave/studio/";
 
@@ -106,23 +111,36 @@ pub fn apply(root: &Path, ids: &[String]) -> Result<Vec<String>> {
     Ok(written)
 }
 
-fn enables(settings: &Path) -> Result<bool> {
-    let Some(raw) = read_optional(settings)? else { return Ok(false) };
-    let json: Value = serde_json::from_str(&raw).with_context(|| format!("{} is not valid JSON", settings.display()))?;
-    Ok(json["enabledPlugins"][PLUGIN_ID].as_bool().unwrap_or(false))
+/// Whether Claude Code has the conclave plugin on for a repository.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PluginState {
+    Enabled,
+    /// On under its old id, which the next marketplace update renames.
+    Legacy,
+    Off,
 }
 
-/// Whether Claude Code has the conclave plugin on for this repository: in the project's
-/// settings, the PO's local ones, or their user settings under `home`.
-pub fn plugin_enabled(root: &Path, home: Option<&Path>) -> Result<bool> {
+fn enabled_ids(settings: &Path) -> Result<(bool, bool)> {
+    let Some(raw) = read_optional(settings)? else { return Ok((false, false)) };
+    let json: Value = serde_json::from_str(&raw).with_context(|| format!("{} is not valid JSON", settings.display()))?;
+    let on = |id: &str| json["enabledPlugins"][id].as_bool().unwrap_or(false);
+    Ok((on(PLUGIN_ID), on(LEGACY_PLUGIN_ID)))
+}
+
+/// The plugin's state for this repository: from the project's settings, the PO's local
+/// ones, or their user settings under `home`. The current id wins over the old one.
+pub fn plugin_state(root: &Path, home: Option<&Path>) -> Result<PluginState> {
     let project = [root.join(".claude/settings.json"), root.join(".claude/settings.local.json")];
     let user = home.map(|home| home.join(".claude/settings.json"));
+    let mut legacy = false;
     for file in project.iter().chain(user.iter()) {
-        if enables(file)? {
-            return Ok(true);
+        let (current, old) = enabled_ids(file)?;
+        if current {
+            return Ok(PluginState::Enabled);
         }
+        legacy |= old;
     }
-    Ok(false)
+    Ok(if legacy { PluginState::Legacy } else { PluginState::Off })
 }
 
 #[cfg(test)]
@@ -167,16 +185,31 @@ mod tests {
     fn the_plugin_counts_as_enabled_from_project_or_user_settings() {
         let root = repo("plugin");
         let home = repo("plugin-home");
-        assert!(!plugin_enabled(&root, Some(&home)).unwrap());
+        assert_eq!(plugin_state(&root, Some(&home)).unwrap(), PluginState::Off);
         std::fs::create_dir_all(home.join(".claude")).unwrap();
-        std::fs::write(home.join(".claude/settings.json"), r#"{"enabledPlugins":{"conclave-sdd@giolabs":true}}"#).unwrap();
-        assert!(plugin_enabled(&root, Some(&home)).unwrap());
-        assert!(!plugin_enabled(&root, None).unwrap());
+        std::fs::write(home.join(".claude/settings.json"), r#"{"enabledPlugins":{"conclave@giolabs":true}}"#).unwrap();
+        assert_eq!(plugin_state(&root, Some(&home)).unwrap(), PluginState::Enabled);
+        assert_eq!(plugin_state(&root, None).unwrap(), PluginState::Off);
         std::fs::create_dir_all(root.join(".claude")).unwrap();
-        std::fs::write(root.join(".claude/settings.json"), r#"{"enabledPlugins":{"conclave-sdd@giolabs":false}}"#).unwrap();
-        assert!(!plugin_enabled(&root, None).unwrap());
+        std::fs::write(root.join(".claude/settings.json"), r#"{"enabledPlugins":{"conclave@giolabs":false}}"#).unwrap();
+        assert_eq!(plugin_state(&root, None).unwrap(), PluginState::Off);
         std::fs::write(root.join(".claude/settings.json"), "{ not json").unwrap();
-        assert!(plugin_enabled(&root, None).is_err());
+        assert!(plugin_state(&root, None).is_err());
+        for dir in [root, home] {
+            std::fs::remove_dir_all(dir).unwrap();
+        }
+    }
+
+    #[test]
+    fn the_old_plugin_id_is_legacy_unless_the_new_one_is_on() {
+        let root = repo("legacy");
+        let home = repo("legacy-home");
+        std::fs::create_dir_all(root.join(".claude")).unwrap();
+        std::fs::write(root.join(".claude/settings.json"), r#"{"enabledPlugins":{"conclave-sdd@giolabs":true}}"#).unwrap();
+        assert_eq!(plugin_state(&root, Some(&home)).unwrap(), PluginState::Legacy);
+        std::fs::create_dir_all(home.join(".claude")).unwrap();
+        std::fs::write(home.join(".claude/settings.json"), r#"{"enabledPlugins":{"conclave@giolabs":true}}"#).unwrap();
+        assert_eq!(plugin_state(&root, Some(&home)).unwrap(), PluginState::Enabled);
         for dir in [root, home] {
             std::fs::remove_dir_all(dir).unwrap();
         }

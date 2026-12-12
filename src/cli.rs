@@ -230,7 +230,7 @@ fn init(root: &Path, j: bool, yes: bool, force: bool, lang: Option<String>, team
         }
     });
     if wizard {
-        cliclack::outro(format!("{} markdown files in memory. Continue with {} or {}", idx.docs.len(), style("conclave learn").cyan(), style("/conclave-sdd:adr").cyan()))?;
+        cliclack::outro(format!("{} markdown files in memory. Continue with {} or {}", idx.docs.len(), style("conclave learn").cyan(), style("/conclave:adr").cyan()))?;
     }
     Ok(true)
 }
@@ -612,7 +612,7 @@ fn learn() -> Result<bool> {
         ("3 · applies_to", "In the frontmatter, `applies_to` lists the files the ADR governs (globs).\nThat way the agent only loads the ADRs that matter: `conclave context src/api/orders.ts` shows which ones apply."),
         ("4 · What a spec is", "A spec describes ONE change: a feature or a bug.\nIt has the business why, the scope and what is out of it, business rules, requirements with GIVEN/WHEN/THEN scenarios and tasks that end in a verification command.\nHeadings are in English so OpenSpec and Spec Kit can understand them."),
         ("5 · Grey zones", "Everything the agent assumes is marked with [?]. Everything unknown goes in `## Open questions`.\n`conclave lint` lists them. While any remain, the ADR cannot be accepted and the spec cannot move to ready."),
-        ("6 · Who decides", "The agent proposes; you decide. Only a person in a terminal can run `conclave accept ADR-0001`.\nIn Claude Code use /conclave-sdd:adr, /conclave-sdd:spec and /conclave-sdd:sprint to draft in short rounds."),
+        ("6 · Who decides", "The agent proposes; you decide. Only a person in a terminal can run `conclave accept ADR-0001`.\nIn Claude Code use /conclave:adr, /conclave:spec and /conclave:sprint to draft in short rounds."),
     ];
     if !interactive() {
         for (t, b) in steps {

@@ -1,15 +1,37 @@
-# Conclave SDD
+# Conclave Studio
 
-**ADRs and specs with no grey zones, for Claude Code.** A plugin with a Rust binary that:
+**ADRs and specs with no grey zones, and a team of bots that builds from them.** Conclave Studio has two parts that work on the same documents in your repo:
 
-- builds a **local memory** of every markdown file in the repo (plus `CLAUDE.md` and `.claude/rules`) as a binary tree in `.conclave/memory.idx`, which never leaves your machine;
-- creates **ideas, ADRs, specs (feature or bug) and sprints** from short, versionable templates, with headings compatible with OpenSpec and Spec Kit;
-- marks every assumption with `[?]` and every doubt in `## Open questions`, and **refuses to accept** a document while any remain;
-- runs the `## Verify` commands of every accepted ADR to check that the code follows its rules.
+- **The desktop app** (macOS): a team board, a handoff flow and a decision inbox for a team of bots (PM, Tech Lead, Backend, Frontend, Designer, QA) running on Claude Code or Codex, with you as product owner. It bundles the `conclave` CLI.
+- **The `conclave` CLI and its Claude Code plugin** (macOS and Linux): a Rust binary and a set of skills that
+  - build a **local memory** of every markdown file in the repo (plus `CLAUDE.md` and `.claude/rules`) as a binary tree in `.conclave/memory.idx`, which never leaves your machine;
+  - create **ideas, ADRs, specs (feature or bug) and sprints** from short, versionable templates, with headings compatible with OpenSpec and Spec Kit;
+  - mark every assumption with `[?]` and every doubt in `## Open questions`, and **refuse to accept** a document while any remain;
+  - run the `## Verify` commands of every accepted ADR to check that the code follows its rules.
 
-The agent proposes and drafts in short rounds; you decide. Only a person, in their terminal, can accept an ADR.
+The agents propose and draft in short rounds; you decide. Only a person can accept an ADR: in the app, with a click and a confirmation, or in a terminal with `conclave accept`.
 
-## Installation
+> This project used to be called **Conclave SDD** (`giolabs/conclave-sdd`). GitHub redirects the old links, and Claude Code moves an installed `conclave-sdd@giolabs` plugin to its new name, `conclave@giolabs`, the next time the marketplace updates (`claude plugin marketplace update giolabs`). The skills are now `/conclave:adr`, `/conclave:spec` and so on.
+
+## Desktop app (macOS)
+
+Bots draft and build; only you accept an ADR or mark a spec ready. The app reads and writes the same documents as the CLI, so you can switch between them at any time.
+
+1. Download the Conclave Studio `.dmg` from the [releases page](https://github.com/giolabs/conclave-studio/releases) and drag the app to Applications. It needs macOS 13 or later. A file ending in `-unsigned.dmg` is not notarized: after the first launch attempt, allow it under System Settings → Privacy & Security → Open Anyway.
+2. Install [Claude Code](https://code.claude.com/docs) or the Codex CLI (or both) and sign in to each from your terminal. Studio checks this on first launch and shows what is missing.
+3. Open a repository. If it has no conclave config yet, Studio offers to set it up.
+
+Studio has no account of its own and never sees your credentials. It runs the `claude` and `codex` CLIs you installed, under the login you already have in them, on your machine. Whether your plan allows that use is governed by each provider's terms: see Anthropic's [legal and compliance](https://code.claude.com/docs/en/legal-and-compliance) page and OpenAI's [Codex authentication](https://developers.openai.com/codex/auth) page.
+
+The **Requirements** screen lists what Studio needs on your Mac and in the repository, and installs or repairs each piece only after showing you the exact command or diff. The `conclave` command is built into the app: "Add to PATH" there links it into `~/.local/bin`, so the terminal and the Claude Code plugin use the same version as Studio.
+
+**Team settings → Models and effort** chooses the model and effort of each bot. Start from a template (Max quality, Balanced, Economy) and change any bot; each bot's choice is saved in its `.conclave/team/<role>.md`, so the team's setup is versioned with the repo. Claude Code bots take the aliases `opus`, `sonnet` and `haiku`, which follow the newest version of each model; Codex bots take the models your Codex account lists. You can also put the whole team on one model for a while, and turn on the usage guard: above a plan-usage threshold (80% by default) it moves the PM, Designer and QA bots one level down until the limit resets, never the Tech Lead or Backend. Team-wide choices live in `.conclave/team/models.toml`.
+
+Studio writes its errors and warnings, and those of bot runs, to `~/Library/Logs/Conclave Studio/studio.log` ("Open logs" on the Requirements screen shows it in Finder). The file holds no prompts, document text or credentials, and is kept under 2 MB. The app can be switched between English and Spanish from the sidebar footer; bots that are waiting for an approval keep waiting across the switch.
+
+Development and release notes are in [`studio/README.md`](studio/README.md).
+
+## Install the CLI and plugin
 
 macOS (Apple Silicon and Intel) and Linux (x86_64 and arm64). Windows is not supported yet.
 
@@ -18,15 +40,15 @@ macOS (Apple Silicon and Intel) and Linux (x86_64 and arm64). Windows is not sup
 Inside Claude Code:
 
 ```
-/plugin marketplace add giolabs/conclave-sdd
-/plugin install conclave-sdd@giolabs
+/plugin marketplace add giolabs/conclave-studio
+/plugin install conclave@giolabs
 ```
 
 Or from your shell:
 
 ```bash
-claude plugin marketplace add giolabs/conclave-sdd
-claude plugin install conclave-sdd@giolabs
+claude plugin marketplace add giolabs/conclave-studio
+claude plugin install conclave@giolabs
 ```
 
 The first session after installing downloads the `conclave` binary that matches the plugin version from GitHub Releases, checks its SHA-256, and keeps it in `~/.local/share/conclave/bin`. When the plugin updates (`/plugin marketplace update giolabs`), the next session fetches the new binary. If there is no release for your system, it builds from source with `cargo`.
@@ -36,7 +58,7 @@ Inside Claude Code the skills call the binary for you. To also use `conclave` in
 ### Terminal only
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/giolabs/conclave-sdd/main/scripts/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/giolabs/conclave-studio/main/scripts/install.sh | bash
 ```
 
 Installs the latest release into `~/.local/share/conclave/bin` and links it as `~/.local/bin/conclave`. Pin a version with `CONCLAVE_VERSION=0.1.1`, or choose the link directory with `CONCLAVE_BIN_DIR`.
@@ -44,13 +66,13 @@ Installs the latest release into `~/.local/share/conclave/bin` and links it as `
 With Rust installed you can build it instead:
 
 ```bash
-cargo install --locked --git https://github.com/giolabs/conclave-sdd --tag v0.1.1
+cargo install --locked --git https://github.com/giolabs/conclave-studio --tag v0.1.1
 ```
 
 ### Uninstall
 
 ```bash
-claude plugin uninstall conclave-sdd@giolabs
+claude plugin uninstall conclave@giolabs
 rm -rf ~/.local/share/conclave ~/.local/bin/conclave
 ```
 
@@ -66,11 +88,11 @@ Bump `version` in `Cargo.toml`, `.claude-plugin/plugin.json`, `studio/src-tauri/
 
 | Command | What it does |
 |---|---|
-| `/conclave-sdd:init` | Sets up the repo: stack, SDD framework, harness, memory |
-| `/conclave-sdd:adr` | Researches and drafts an ADR with you, down to zero grey zones |
-| `/conclave-sdd:spec` | Feature or bug spec with business rules and scenarios |
-| `/conclave-sdd:sprint` | Sprint with `ready` specs, capacity and risks |
-| `/conclave-sdd:check` | Reviews the diff against the rules of the ADRs that apply |
+| `/conclave:init` | Sets up the repo: stack, SDD framework, harness, memory |
+| `/conclave:adr` | Researches and drafts an ADR with you, down to zero grey zones |
+| `/conclave:spec` | Feature or bug spec with business rules and scenarios |
+| `/conclave:sprint` | Sprint with `ready` specs, capacity and risks |
+| `/conclave:check` | Reviews the diff against the rules of the ADRs that apply |
 
 ## Usage in the terminal
 
@@ -110,24 +132,6 @@ Option format (written by the skills):
 ```
 
 Choosing `a` leaves `- [x] FIFO or standard? → a) FIFO, per-order ordering matters`. The markdown files stay the source of truth: the TUI only edits them.
-
-## Conclave Studio (macOS app)
-
-Conclave Studio is a desktop app on top of the same documents: a team board, a handoff flow and a decision inbox for a team of bots (PM, Tech Lead, Backend, Frontend, Designer, QA) with you as product owner. Bots draft and build; only you accept an ADR or mark a spec ready.
-
-1. Download the Conclave Studio `.dmg` from the [releases page](https://github.com/giolabs/conclave-sdd/releases) and drag the app to Applications. It needs macOS 13 or later. A file ending in `-unsigned.dmg` is not notarized: after the first launch attempt, allow it under System Settings → Privacy & Security → Open Anyway.
-2. Install [Claude Code](https://code.claude.com/docs) or the Codex CLI (or both) and sign in to each from your terminal. Studio checks this on first launch and shows what is missing.
-3. Open a repository. If it has no conclave config yet, Studio offers to set it up.
-
-Studio has no account of its own and never sees your credentials. It runs the `claude` and `codex` CLIs you installed, under the login you already have in them, on your machine. Whether your plan allows that use is governed by each provider's terms: see Anthropic's [legal and compliance](https://code.claude.com/docs/en/legal-and-compliance) page and OpenAI's [Codex authentication](https://developers.openai.com/codex/auth) page.
-
-The **Requirements** screen lists what Studio needs on your Mac and in the repository, and installs or repairs each piece only after showing you the exact command or diff. The `conclave` command is built into the app: "Add to PATH" there links it into `~/.local/bin`, so the terminal and the Claude Code plugin use the same version as Studio.
-
-**Team settings → Models and effort** chooses the model and effort of each bot. Start from a template (Max quality, Balanced, Economy) and change any bot; each bot's choice is saved in its `.conclave/team/<role>.md`, so the team's setup is versioned with the repo. Claude Code bots take the aliases `opus`, `sonnet` and `haiku`, which follow the newest version of each model; Codex bots take the models your Codex account lists. You can also put the whole team on one model for a while, and turn on the usage guard: above a plan-usage threshold (80% by default) it moves the PM, Designer and QA bots one level down until the limit resets, never the Tech Lead or Backend. Team-wide choices live in `.conclave/team/models.toml`.
-
-Studio writes its errors and warnings, and those of bot runs, to `~/Library/Logs/Conclave Studio/studio.log` ("Open logs" on the Requirements screen shows it in Finder). The file holds no prompts, document text or credentials, and is kept under 2 MB. The app can be switched between English and Spanish from the sidebar footer; bots that are waiting for an approval keep waiting across the switch.
-
-Development and release notes are in [`studio/README.md`](studio/README.md).
 
 ## Lifecycle
 

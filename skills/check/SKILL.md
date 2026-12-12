@@ -1,6 +1,6 @@
 ---
 name: check
-description: Review the current change against the rules of the ADRs that apply and run their Verify commands. Use with "/conclave-sdd:check", "check that it follows the ADRs" (also in Spanish: "revisá que respete los ADR"), before opening a PR, or after implementing a spec.
+description: Review the current change against the rules of the ADRs that apply and run their Verify commands. Use with "/conclave:check", "check that it follows the ADRs" (also in Spanish: "revisá que respete los ADR"), before opening a PR, or after implementing a spec.
 ---
 
 # Check against ADRs

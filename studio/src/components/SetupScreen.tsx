@@ -106,7 +106,7 @@ export function SetupScreen({ onContinue, version }: { onContinue: () => void; v
         </div>
       </div>
       <footer className="flex h-11 shrink-0 items-center gap-4 px-6 text-xs text-ink-3">
-        {version && <span className="font-mono text-2xs">{`conclave-sdd ${version}`}</span>}
+        {version && <span className="font-mono text-2xs">{`conclave ${version}`}</span>}
         <span>{t("Open source, runs on your git repo")}</span>
       </footer>
     </main>

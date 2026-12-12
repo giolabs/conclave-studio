@@ -1,6 +1,6 @@
 ---
 name: init
-description: Set up conclave in the current repo (detect stack, SDD framework and CLAUDE.md, build the local memory). Use when the user says "/conclave-sdd:init", "set up conclave" (also in Spanish: "configurá conclave"), or when another conclave command fails because .conclave/config.toml is missing.
+description: Set up conclave in the current repo (detect stack, SDD framework and CLAUDE.md, build the local memory). Use when the user says "/conclave:init", "set up conclave" (also in Spanish: "configurá conclave"), or when another conclave command fails because .conclave/config.toml is missing.
 ---
 
 # Set up conclave

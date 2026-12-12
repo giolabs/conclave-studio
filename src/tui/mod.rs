@@ -226,7 +226,7 @@ impl App {
                     cfg.install(&self.root)?;
                     self.wizard = None;
                     self.reload()?;
-                    self.msg = Some((format!("config written to {}. Create an ADR with /conclave-sdd:adr in Claude Code.", config::CONFIG_FILE), false));
+                    self.msg = Some((format!("config written to {}. Create an ADR with /conclave:adr in Claude Code.", config::CONFIG_FILE), false));
                     Ok(Action::None)
                 }
             };

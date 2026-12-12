@@ -91,7 +91,7 @@ const SAMPLE_PLANS: Record<string, InstallPlan> = {
     title: "Install the conclave plugin",
     summary: "Gives bots on Claude Code the conclave skills. Nothing is committed: you will see the change in git status.",
     update: false,
-    methods: [{ id: "project", title: "Enable for this project", note: "Claude Code adds the Giolabs marketplace and enables the plugin in this repository's .claude/settings.json.", recommended: true, command: "claude plugin marketplace add giolabs/conclave-sdd && claude plugin install conclave-sdd@giolabs --scope project", source: "code.claude.com/docs/en/plugins/cli-reference", run_label: "Run install" }],
+    methods: [{ id: "project", title: "Enable for this project", note: "Claude Code updates the Giolabs marketplace (or adds it), renames the plugin if it still has its old name, and enables it in this repository's .claude/settings.json.", recommended: true, command: "{ claude plugin marketplace update giolabs || claude plugin marketplace add giolabs/conclave-studio; } && claude plugin install conclave@giolabs --scope project", source: "code.claude.com/docs/en/plugins/cli-reference", run_label: "Run install" }],
   },
 };
 

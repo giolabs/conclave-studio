@@ -1,13 +1,13 @@
 ---
 name: spec
-description: Draft a feature or bug spec with business rules, requirements and scenarios, refined with the user until no grey zones are left. Use with "/conclave-sdd:spec", "write the spec", "spec out this feature", "document this bug" (also in Spanish: "armá la spec", "documentá este bug").
+description: Draft a feature or bug spec with business rules, requirements and scenarios, refined with the user until no grey zones are left. Use with "/conclave:spec", "write the spec", "spec out this feature", "document this bug" (also in Spanish: "armá la spec", "documentá este bug").
 argument-hint: "[feature or bug]"
 ---
 
 # Spec in short rounds
 
 A spec describes ONE change (feature or bug). The architecture decision goes in an ADR, not here.
-If an undecided decision shows up along the way, stop and propose `/conclave-sdd:adr` for that decision.
+If an undecided decision shows up along the way, stop and propose `/conclave:adr` for that decision.
 Talk to the user in their language; write the document's prose in the config's `lang`.
 
 ## 0. Context
