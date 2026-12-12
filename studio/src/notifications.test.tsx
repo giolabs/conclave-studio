@@ -5,7 +5,7 @@ import { FlowScreen } from "./components/FlowScreen";
 import { NextStepCard } from "./components/NextStep";
 import { NoticeBell } from "./components/notify/Notifications";
 import type { BotLive, Bots, Envelope } from "./lib/bots";
-import { nextSteps, suggestedCommands } from "./lib/nextSteps";
+import { botFor, nextSteps, suggestedCommands } from "./lib/nextSteps";
 import { type Notice, TOAST_MS, cardNotices, noticeFor, toasts } from "./lib/notices";
 import { type Notices, NoticesContext } from "./lib/useNotices";
 import type { Activity, BoardCard } from "./lib/types";
@@ -47,7 +47,7 @@ describe("next steps", () => {
     const steps = nextSteps([ADR], [HANDED], bots);
     expect(steps.map((s) => s.title)).toEqual(["Answer the QA bot", "Review ADR-0012 and accept it", "Run /conclave-dev FS-005", "Run /conclave-dev FS-001", "Run /conclave-dev --loop"]);
     expect(steps[1]).toMatchObject({ from: "tech_lead", at: 1000, command: "conclave accept ADR-0012", action: { kind: "open", target: { document: "ADR-0012" } } });
-    expect(steps[2]).toMatchObject({ from: "pm", detail: "start on the develop branch", action: { kind: "run", role: "pm", command: "/conclave-dev FS-005" } });
+    expect(steps[2]).toMatchObject({ from: "pm", detail: "start on the develop branch", action: { kind: "run", role: "backend", label: "FS-005", command: "/conclave-dev FS-005" } });
     expect(nextSteps([ADR], [HANDED], bots, new Set(["answer:qa", "card:ADR-0012"])).map((s) => s.key)[0]).toBe("run:pm:/conclave-dev FS-005");
   });
 
@@ -65,10 +65,23 @@ describe("next steps", () => {
     fireEvent.click(screen.getByTitle("Copy the command"));
     expect(onCopy).toHaveBeenCalledWith("conclave accept ADR-0012");
     fireEvent.click(screen.getByText("Open ADR-0012"));
-    expect(onDo).toHaveBeenCalledWith(steps[0]);
+    expect(onDo).toHaveBeenCalledWith(steps[0], undefined);
     fireEvent.click(screen.getByLabelText("Following step"));
     expect(screen.getByTestId("next-step")).toHaveTextContent("Run /conclave-dev FS-005");
-    expect(screen.getByText("Run with the PM")).toBeInTheDocument();
+    expect(screen.getByLabelText("Bot that runs it")).toHaveValue("backend");
+    fireEvent.change(screen.getByLabelText("Bot that runs it"), { target: { value: "frontend" } });
+    fireEvent.click(screen.getByText("Run"));
+    expect(onDo).toHaveBeenLastCalledWith(steps[1], "frontend");
+  });
+
+  it("sends a command to the bot that fits it, not always to the one that suggested it", () => {
+    const task: BoardCard = { id: "SPEC-0004-T2", title: "Token check", stage: "tasks", holder: "po", implementer: "frontend", status: null, grey_zones: 0, needs_you: true };
+    expect(botFor("/conclave-dev FS-005", "pm", [])).toEqual({ role: "backend", label: "FS-005" });
+    expect(botFor("/conclave-dev --loop", "pm", [])).toEqual({ role: "backend", label: null });
+    expect(botFor("/implement SPEC-0004-T2", "pm", [task])).toEqual({ role: "frontend", label: "SPEC-0004-T2" });
+    expect(botFor("/review PR-41", "backend", [])).toEqual({ role: "qa", label: "PR-41" });
+    expect(botFor("/conclave-close", "pm", [])).toEqual({ role: "pm", label: null });
+    expect(botFor("conclave check SPEC-0004", "tech_lead", [])).toEqual({ role: "tech_lead", label: "SPEC-0004" });
   });
 
   it("shows the steps on the flow and tells the PO's card what is next", () => {

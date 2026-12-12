@@ -390,6 +390,24 @@ fn assign_task(app: AppHandle, repo: State<Repo>, runs: State<Runs>, task: Strin
     launch(app, &runs, root, spec, Some(task))
 }
 
+/// Run a command a bot suggested (`/conclave-dev FS-005`) with a coding bot, in its own
+/// worktree named after `label`, the task id in the command. The task is not a conclave task,
+/// so no handoffs are written; coding bots still never run on the repo itself (R-0003-7).
+#[tauri::command]
+fn run_in_worktree(app: AppHandle, repo: State<Repo>, runs: State<Runs>, role: Role, label: String, prompt: String) -> Result<(), String> {
+    if !role.implements_tasks() {
+        return Err(format!("{} does not write code: run it with run_bot", team::key(role)));
+    }
+    let root = root(&repo)?;
+    let def = bot_for_run(&app, &root, role)?;
+    if runs_lock(&runs)?.get(&role).is_some_and(|r| !r.is_finished()) {
+        return Err(format!("{} is already running; stop it first", team::key(role)));
+    }
+    let wt = worktree::ensure(&root, role, &label).map_err(text)?;
+    let spec = prepare(&root, &def, Path::new(&wt.path), &prompt)?;
+    launch(app, &runs, root, spec, None)
+}
+
 /// Run a bot on the repo itself with the PO's words (the PM writing an idea, the Tech Lead
 /// revising an ADR). Bots that write code only run through `assign_task` (R-0003-7).
 #[tauri::command]
@@ -853,6 +871,7 @@ fn main() {
             worktrees,
             worktree_remove,
             assign_task,
+            run_in_worktree,
             run_bot,
             stop_bot,
             set_paused,

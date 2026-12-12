@@ -2,7 +2,7 @@
 // the bots that wait for an answer, and the commands a bot suggested when its turn ended.
 // Board and Handoff flow show these as buttons ("Next step · Team board" frames of the .pen).
 import { useState } from "react";
-import { ACCEPTABLE_FROM } from "./api";
+import { ACCEPTABLE_FROM, type Api } from "./api";
 import type { Bots } from "./bots";
 import { ROLES } from "./format";
 import { t } from "./i18n";
@@ -14,8 +14,8 @@ export type Target = { screen: Screen } | { document: string } | { bot: Role };
 
 export type StepAction =
   | { kind: "open"; target: Target }
-  /** Send the command to the bot that suggested it. */
-  | { kind: "run"; role: Role; command: string };
+  /** Send the command to the bot that fits it; coding bots run it in a worktree named `label`. */
+  | { kind: "run"; role: Role; command: string; label: string | null };
 
 export interface NextStep {
   /** Stable while the step stands, so a dismissed step stays dismissed. */
@@ -88,8 +88,29 @@ function answerStep(role: Role, approval: string | null): NextStep {
   };
 }
 
+// Commands that write code, and commands that review it.
+const CODE = /(?:[-:/]|\b)(?:dev|develop|implement|code|build|fix|refactor)\b/i;
+const REVIEW = /\b(?:review|qa|verify)\b/i;
+const TASK_ID = /\b([A-Z][A-Z0-9]*-\d+(?:-T\d+)?)\b/;
+
+/** Which bot should run a suggested command: a coding bot for code, QA for reviews, else the bot that suggested it. */
+export function botFor(command: string, from: Role, cards: BoardCard[]): { role: Role; label: string | null } {
+  const label = TASK_ID.exec(command)?.[1] ?? null;
+  if (CODE.test(command)) return { role: cards.find((c) => c.id === label)?.implementer ?? "backend", label };
+  if (REVIEW.test(command)) return { role: "qa", label };
+  return { role: from, label };
+}
+
+/** Bots that write code run only in a worktree of their own. */
+export function isCoder(role: Role): boolean {
+  return role === "backend" || role === "frontend" || role === "designer";
+}
+
+/** The bots that can run a suggested command; the PO is not one of them. */
+export const RUNNERS: Role[] = ["pm", "tech_lead", "backend", "frontend", "designer", "qa"];
+
 /** The commands a bot suggested when its turn ended. `conclave accept` stays the PO's click. */
-function commandSteps(role: Role, text: string): NextStep[] {
+function commandSteps(role: Role, text: string, cards: BoardCard[]): NextStep[] {
   return suggestedCommands(text)
     .filter((s) => !/^conclave\s+accept\b/.test(s.command))
     .slice(0, MAX_PER_BOT)
@@ -98,7 +119,7 @@ function commandSteps(role: Role, text: string): NextStep[] {
       from: role,
       title: t("Run {0}", s.command),
       detail: s.note ?? t("Suggested by the {0}", ROLES[role].name),
-      action: { kind: "run", role, command: s.command },
+      action: { kind: "run", command: s.command, ...botFor(s.command, role, cards) },
       command: s.command,
       at: null,
     }));
@@ -108,20 +129,23 @@ function commandSteps(role: Role, text: string): NextStep[] {
 export function nextSteps(cards: BoardCard[], activity: Activity[], bots: Bots, dismissed: ReadonlySet<string> = new Set()): NextStep[] {
   const waiting = Object.entries(bots).flatMap(([role, b]) => (b && (b.approval || b.question) ? [answerStep(role as Role, b.approval?.action ?? null)] : []));
   const reviews = cards.filter((c) => c.needs_you).map((c) => cardStep(c, activity));
-  const suggested = Object.entries(bots).flatMap(([role, b]) => (b && b.status === "idle" && b.lastText ? commandSteps(role as Role, b.lastText) : []));
+  const suggested = Object.entries(bots).flatMap(([role, b]) => (b && b.status === "idle" && b.lastText ? commandSteps(role as Role, b.lastText, cards) : []));
   return [...waiting, ...reviews, ...suggested].filter((s) => !dismissed.has(s.key));
 }
 
 /** The steps to show and what their buttons do. */
-export function useNextSteps(cards: BoardCard[], activity: Activity[], bots: Bots, run: (role: Role, prompt: string) => Promise<void>, go: (target: Target) => void, onError: (e: string) => void) {
+export function useNextSteps(cards: BoardCard[], activity: Activity[], bots: Bots, api: Pick<Api, "runBot" | "runInWorktree">, go: (target: Target) => void, onError: (e: string) => void) {
   const [dismissed, setDismissed] = useState<ReadonlySet<string>>(new Set());
   const dismiss = (step: NextStep) => setDismissed((d) => new Set(d).add(step.key));
-  const act = (step: NextStep) => {
+  /** Do the step; a run step can go to another bot than the one it suggests. */
+  const act = (step: NextStep, runner?: Role) => {
     const a = step.action;
     if (a.kind === "open") return go(a.target);
-    run(a.role, a.command).then(() => {
+    const role = runner ?? a.role;
+    const started = isCoder(role) ? api.runInWorktree(role, a.label ?? "run", a.command) : api.runBot(role, a.command);
+    started.then(() => {
       dismiss(step);
-      go({ bot: a.role });
+      go({ bot: role });
     }, (e: unknown) => onError(String(e)));
   };
   const copy = (command: string) => {

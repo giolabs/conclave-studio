@@ -5,14 +5,16 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { ROLES, ago } from "../lib/format";
 import { t } from "../lib/i18n";
-import type { NextStep, StepAction } from "../lib/nextSteps";
+import { type NextStep, RUNNERS, type StepAction } from "../lib/nextSteps";
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import type { Role } from "../lib/types";
 import { Avatar } from "./Avatar";
 
 export interface NextStepProps {
   steps: NextStep[];
   now: number;
-  onDo: (step: NextStep) => void;
+  /** Do the step; `runner` is the bot the PO picked for a command. */
+  onDo: (step: NextStep, runner?: Role) => void;
   onAsk: (role: Role) => void;
   onDismiss: (step: NextStep) => void;
   onCopy: (command: string) => void;
@@ -20,7 +22,7 @@ export interface NextStepProps {
 
 /** What the step's main button says. */
 function actionLabel(action: StepAction): string {
-  if (action.kind === "run") return t("Run with the {0}", ROLES[action.role].short);
+  if (action.kind === "run") return t("Run");
   const target = action.target;
   if ("document" in target) return t("Open {0}", target.document);
   if ("bot" in target) return t("Open the {0}", ROLES[target.bot].name);
@@ -46,6 +48,22 @@ function CommandChip({ command, onCopy }: { command: string; onCopy: (command: s
   );
 }
 
+/** Which bot runs a suggested command: the one Studio picked, or another the PO chooses. */
+function RunnerPick({ value, onChange }: { value: Role; onChange: (role: Role) => void }) {
+  return (
+    <label className="flex shrink-0 items-center gap-1.5 text-xs text-ink-2">
+      {t("with")}
+      <NativeSelect size="sm" aria-label={t("Bot that runs it")} value={value} onChange={(e) => onChange(e.target.value as Role)}>
+        {RUNNERS.map((r) => (
+          <NativeSelectOption key={r} value={r}>
+            {ROLES[r].short}
+          </NativeSelectOption>
+        ))}
+      </NativeSelect>
+    </label>
+  );
+}
+
 function Pager({ at, count, onMove }: { at: number; count: number; onMove: (index: number) => void }) {
   return (
     <span className="flex items-center gap-0.5 font-mono text-2xs text-ink-3">
@@ -63,9 +81,11 @@ function Pager({ at, count, onMove }: { at: number; count: number; onMove: (inde
 /** One step at a time on the Team board, with a pager when there are more. */
 export function NextStepCard({ steps, now, onDo, onAsk, onDismiss, onCopy }: NextStepProps) {
   const [index, setIndex] = useState(0);
+  const [picked, setPicked] = useState<Record<string, Role>>({});
   if (!steps.length) return null;
   const at = Math.min(index, steps.length - 1);
   const step = steps[at];
+  const runner = step.action.kind === "run" ? (picked[step.key] ?? step.action.role) : undefined;
   return (
     <section aria-label={t("Next step")} data-testid="next-step" className="mx-6 mb-1 flex items-center gap-3 rounded-xl border border-primary bg-surface px-3.5 py-3 shadow-sm">
       <span className="flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-[10px] bg-primary-soft text-primary-text">
@@ -79,13 +99,14 @@ export function NextStepCard({ steps, now, onDo, onAsk, onDismiss, onCopy }: Nex
           {step.command && <CommandChip command={step.command} onCopy={onCopy} />}
         </div>
       </div>
+      {runner && <RunnerPick value={runner} onChange={(r) => setPicked((p) => ({ ...p, [step.key]: r }))} />}
       {step.from !== "po" && (
         <Button variant="outline" size="sm" onClick={() => onAsk(step.from)}>
           <MessageCircle size={13} className="text-ink-2" />
           {t("Ask the {0}", ROLES[step.from].short)}
         </Button>
       )}
-      <Button size="sm" onClick={() => onDo(step)}>
+      <Button size="sm" onClick={() => onDo(step, runner)}>
         <ArrowRight size={13} />
         {actionLabel(step.action)}
       </Button>
@@ -111,7 +132,7 @@ export function NextStepsStrip({ steps, onDo, onDismiss }: Pick<NextStepProps, "
       </span>
       {steps.slice(0, 3).map((step, i) => (
         <button key={step.key} onClick={() => onDo(step)} className={`flex min-w-0 items-center gap-2 rounded-[10px] border py-1.5 pr-2.5 pl-1.5 text-left ${i === 0 ? "border-transparent bg-primary text-primary-foreground" : "border-line bg-subtle text-ink hover:border-line-strong"}`}>
-          <Avatar role={step.from} size={22} />
+          <Avatar role={step.action.kind === "run" ? step.action.role : step.from} size={22} />
           <span className="flex min-w-0 flex-col">
             <span className="truncate text-xs font-semibold">{step.title}</span>
             <span className={`truncate text-2xs ${i === 0 ? "opacity-85" : "text-ink-3"}`}>{step.detail}</span>

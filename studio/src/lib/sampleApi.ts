@@ -184,6 +184,9 @@ export function sampleApi(plan: PlanPeak | null = null): Api & { calls: string[]
     runBot: async (role, prompt) => {
       calls.push(`run ${role} ${prompt}`);
     },
+    runInWorktree: async (role, label, prompt) => {
+      calls.push(`worktree ${role} ${label} ${prompt}`);
+    },
     continueBot: async (role, prompt) => {
       calls.push(`continue ${role} ${prompt}`);
     },
