@@ -549,3 +549,21 @@ body {
     transform: none;
   }
 }
+
+/* A scroll area whose scrollbar stays out of the way: thin, and only visible while the pointer
+   is over it. WebKit (the macOS app) and Chromium both honor these pseudo-elements, also when
+   macOS is set to always show scroll bars. */
+.scroll-quiet::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+.scroll-quiet::-webkit-scrollbar-track {
+  background: transparent;
+}
+.scroll-quiet::-webkit-scrollbar-thumb {
+  border-radius: 3px;
+  background: transparent;
+}
+.scroll-quiet:hover::-webkit-scrollbar-thumb {
+  background: var(--color-line-strong);
+}

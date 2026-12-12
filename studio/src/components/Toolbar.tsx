@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 
 import { t } from "../lib/i18n";
+import { NoticeBell } from "./notify/Notifications";
 
 /** Opens the search palette (also on ⌘K). */
 export function SearchField() {
@@ -31,7 +32,10 @@ export function Toolbar({ title, breadcrumb, children }: { title: string; breadc
       <h1 className="shrink-0 text-sm font-semibold text-ink">{title}</h1>
       <span className="truncate font-mono text-2xs text-ink-3">{breadcrumb}</span>
       <span className="flex-1" data-tauri-drag-region />
-      <div className="flex items-center gap-3">{children}</div>
+      <div className="flex items-center gap-3">
+        {children}
+        <NoticeBell />
+      </div>
     </header>
   );
 }

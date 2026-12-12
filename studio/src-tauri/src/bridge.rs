@@ -5,9 +5,14 @@
 //! `conclave-studio permission-bridge <socket>`. When Claude needs a permission, that server
 //! asks Studio over a Unix domain socket under `.conclave/studio/` and waits for the PO.
 //! No TCP anywhere: MCP runs over the server's stdio, Studio over the socket.
+//!
+//! The same server has a second tool, `next` (ADR-0005): the bot proposes up to three typed
+//! next actions at the end of its turn. They go to a file next to the socket, which Studio
+//! reads when the turn completes.
 
-use crate::pipeline::Role;
 use crate::logs;
+use crate::pipeline::Role;
+use crate::route::{Action, ActionKind};
 use crate::pipeline::log::studio_dir;
 use crate::team;
 use anyhow::{Context, Result, bail};
@@ -25,6 +30,13 @@ pub const SUBCOMMAND: &str = "permission-bridge";
 pub const PROMPT_TOOL: &str = "mcp__conclave__approve";
 const SERVER: &str = "conclave";
 const TOOL: &str = "approve";
+/// The tool bots call to propose their next steps, as Claude Code names it.
+pub const NEXT_TOOL: &str = "mcp__conclave__next";
+const NEXT: &str = "next";
+/// At most this many proposals per turn.
+pub const MAX_NEXT: usize = 3;
+/// What every Claude Code bot is told about the `next` tool.
+pub const NEXT_HINT: &str = "\n\n## Next steps\n\nBefore you end your turn, call the `next` tool of the `conclave` MCP server with up to three next steps for the team. Use the action kind that fits (`write_spec`, `implement`, `review`…), the document or task id as `artifact`, the area when you know it, and one line of why. Studio decides which bot runs each one.";
 /// macOS limits a socket path to 104 bytes including the terminating NUL.
 const MAX_SOCKET_PATH: usize = 103;
 const MCP_FALLBACK_VERSION: &str = "2025-06-18";
@@ -42,7 +54,49 @@ pub fn socket_path(root: &Path, role: Role) -> Result<PathBuf> {
 pub fn claude_args(exe: &Path, socket: &Path) -> Vec<String> {
     let server = json!({"command": exe, "args": [SUBCOMMAND, socket]});
     let config = json!({"mcpServers": { SERVER: server }});
-    vec!["--mcp-config".into(), config.to_string(), "--permission-prompt-tool".into(), PROMPT_TOOL.into()]
+    vec!["--mcp-config".into(), config.to_string(), "--permission-prompt-tool".into(), PROMPT_TOOL.into(), "--allowedTools".into(), NEXT_TOOL.into()]
+}
+
+/// Where the bot's proposals wait for Studio: `bridge-<role>.next.json` next to the socket.
+pub fn next_path(socket: &Path) -> PathBuf {
+    socket.with_extension("next.json")
+}
+
+/// Read and remove the proposals a run left. None is an empty list.
+pub fn take_next(socket: &Path) -> Result<Vec<Action>> {
+    let path = next_path(socket);
+    let text = match std::fs::read_to_string(&path) {
+        Ok(text) => text,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(vec![]),
+        Err(e) => return Err(e).with_context(|| format!("read {}", path.display())),
+    };
+    std::fs::remove_file(&path).with_context(|| format!("remove {}", path.display()))?;
+    serde_json::from_str(&text).with_context(|| format!("parse {}", path.display()))
+}
+
+/// The `next` tool's arguments as actions. Refuses kinds outside the catalog and more than
+/// [`MAX_NEXT`] steps, so the bot can call it again with a fix.
+pub fn parse_next(args: &Value) -> Result<Vec<Action>> {
+    let steps = args["steps"].as_array().context("`steps` must be a list")?;
+    if steps.len() > MAX_NEXT {
+        bail!("propose at most {MAX_NEXT} steps, not {}", steps.len());
+    }
+    steps.iter().map(parse_step).collect()
+}
+
+fn parse_step(step: &Value) -> Result<Action> {
+    let name = step["action"].as_str().context("every step needs an `action`")?;
+    let kind = ActionKind::parse(name).with_context(|| format!("`{name}` is not an action kind; use one of {}", ActionKind::ALL.map(|k| k.name()).join(", ")))?;
+    let text = |k: &str| step[k].as_str().map(str::trim).filter(|v| !v.is_empty()).map(str::to_string);
+    let paths = step["paths"].as_array().map(|p| p.iter().filter_map(|v| v.as_str().map(str::to_string)).collect()).unwrap_or_default();
+    Ok(Action { kind, artifact: text("artifact"), area: text("area").map(|a| a.to_ascii_lowercase()), paths, command: text("command"), why: text("why"), from: None })
+}
+
+fn save_next(socket: &Path, args: &Value) -> Result<usize> {
+    let actions = parse_next(args)?;
+    let path = next_path(socket);
+    std::fs::write(&path, serde_json::to_string(&actions).context("serialize the steps")?).with_context(|| format!("write {}", path.display()))?;
+    Ok(actions.len())
 }
 
 /// The PO's answer to one request.
@@ -184,7 +238,11 @@ fn respond(socket: &Path, msg: &Value) -> Option<Value> {
             "serverInfo": {"name": SERVER, "version": env!("CARGO_PKG_VERSION")},
         }),
         "ping" => json!({}),
-        "tools/list" => json!({"tools": [tool_schema()]}),
+        "tools/list" => json!({"tools": [tool_schema(), next_schema()]}),
+        "tools/call" if msg["params"]["name"] == NEXT => match save_next(socket, &msg["params"]["arguments"]) {
+            Ok(n) => json!({"content": [{"type": "text", "text": format!("Saved {n} next step(s) for the PO.")}]}),
+            Err(e) => json!({"content": [{"type": "text", "text": format!("{e:#}")}], "isError": true}),
+        },
         "tools/call" if msg["params"]["name"] == TOOL => {
             let text = ask_studio(socket, &msg["params"]["arguments"]).unwrap_or_else(|e| deny(&format!("Conclave Studio is not reachable: {e:#}")));
             json!({"content": [{"type": "text", "text": text}]})
@@ -206,6 +264,36 @@ fn tool_schema() -> Value {
                 "tool_use_id": {"type": "string"},
             },
             "required": ["tool_name", "input"],
+        },
+    })
+}
+
+fn next_schema() -> Value {
+    let kinds: Vec<&str> = ActionKind::ALL.iter().filter(|k| **k != ActionKind::Unknown).map(|k| k.name()).collect();
+    json!({
+        "name": NEXT,
+        "description": "Proposes up to three next steps to the product owner in Conclave Studio. Call it once, at the end of your turn.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "steps": {
+                    "type": "array",
+                    "maxItems": MAX_NEXT,
+                    "items": {
+                        "type": "object",
+                        "properties": {
+                            "action": {"type": "string", "enum": kinds},
+                            "artifact": {"type": "string", "description": "Document or task id: ADR-0007, SPEC-0003 · T2."},
+                            "area": {"type": "string", "description": "Area of the work, like api or web."},
+                            "paths": {"type": "array", "items": {"type": "string"}},
+                            "why": {"type": "string"},
+                            "command": {"type": "string", "description": "The command to run, if there is one."},
+                        },
+                        "required": ["action"],
+                    },
+                },
+            },
+            "required": ["steps"],
         },
     })
 }

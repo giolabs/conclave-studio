@@ -3,7 +3,17 @@ import type { Api } from "./api";
 import { type PlanPeak, type TeamModels, templateChoice } from "./models";
 import { SAMPLE_CODEX_MODELS, SAMPLE_TEAM_MODELS, sampleModelsView } from "./sampleModels";
 import { SAMPLE_BOARD, SAMPLE_NOW } from "./sample";
-import type { BotDef, DocRow, DocumentView, Impact, InboxItem, Kind, Question, Role, Worktree } from "./types";
+import type { BotDef, DocRow, DocumentView, Impact, InboxItem, Kind, NextAction, Planned, Proposal, Question, Role, Worktree } from "./types";
+
+/** The preview has no Studio core: every proposal is a choice among the bots, `conclave accept` the PO's. */
+function sampleRoutes(proposals: Proposal[]): Planned[] {
+  const bots: Role[] = ["pm", "tech_lead", "backend", "frontend", "designer", "qa"];
+  return proposals.map((p) => {
+    const action: NextAction = p.action ? { ...p.action, from: p.from } : { kind: "unknown", artifact: null, area: null, paths: [], command: p.command ?? null, why: null, from: p.from };
+    if (action.kind === "accept") return { action, route: { runner: { type: "po", document: action.artifact }, rule: "po_only", reason: "only the PO can accept" } };
+    return { action, route: { runner: { type: "choose", candidates: bots.map((role) => ({ role, reason: "preview" })) }, rule: "po_picks", reason: "pick the bot" } };
+  });
+}
 
 const QUESTIONS: Question[] = [
   {
@@ -59,6 +69,8 @@ function sampleTeam(): BotDef[] {
     model: templateChoice("balanced", role)[0],
     effort: templateChoice("balanced", role)[1],
     tools: [],
+    handles: [],
+    owns: [],
     instructions: role === "tech_lead" ? "# Tech Lead\n\nYou author ADRs and specs with `conclave new adr` and `conclave new spec`.\n\n- Every claim carries an evidence tag: verified or assumed.\n- You propose. You never write `status: accepted`.\n" : `# ${role}\n`,
     path: `.conclave/team/${role.replace("_", "-")}.md`,
     customized: false,
@@ -183,6 +195,12 @@ export function sampleApi(plan: PlanPeak | null = null): Api & { calls: string[]
     },
     runBot: async (role, prompt) => {
       calls.push(`run ${role} ${prompt}`);
+    },
+    nextActions: async (proposals) => sampleRoutes(proposals),
+    dispatchAction: async (action, runner) => {
+      const role = runner ?? "pm";
+      calls.push(`dispatch ${action.kind} ${action.artifact ?? action.command ?? ""} ${role}`);
+      return role;
     },
     continueBot: async (role, prompt) => {
       calls.push(`continue ${role} ${prompt}`);

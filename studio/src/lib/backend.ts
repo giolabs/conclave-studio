@@ -176,3 +176,11 @@ export async function openLink(url: string): Promise<void> {
   const { invoke } = await import("@tauri-apps/api/core");
   await invoke("open_link", { url });
 }
+
+/** Show a macOS notification. Asks for permission the first time; false when it is not given. */
+export async function notifyNative(title: string, body: string): Promise<boolean> {
+  const n = await import("@tauri-apps/plugin-notification");
+  const granted = (await n.isPermissionGranted()) || (await n.requestPermission()) === "granted";
+  if (granted) n.sendNotification({ title, body });
+  return granted;
+}

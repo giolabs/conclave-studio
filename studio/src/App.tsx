@@ -34,8 +34,12 @@ import { SAMPLE_BOARD, SAMPLE_NOW } from "./lib/sample";
 import { tauriOnboarding } from "./lib/onboarding";
 import { localized, needsAttention, sampleRequirements, tauriRequirements } from "./lib/requirements";
 import { SAMPLE_ONBOARDING, SAMPLE_REPO, sampleOnboarding } from "./lib/sampleOnboarding";
-import type { Board, DocRow, OnboardingState, Opened, Project, Role, Runtime, RuntimeCheck } from "./lib/types";
+import type { Activity, Board, BoardCard, DocRow, OnboardingState, Opened, Project, Role, Runtime, RuntimeCheck } from "./lib/types";
 import { t } from "./lib/i18n";
+import { useNextSteps } from "./lib/nextSteps";
+import { NoticesContext, useNotices } from "./lib/useNotices";
+import { NextStepCard } from "./components/NextStep";
+import { NoticeToasts } from "./components/notify/Notifications";
 
 const SAMPLE_PROJECTS: Project[] = [
   { path: "~/sample/checkout-api", name: "checkout-api", exists: true },
@@ -252,8 +256,11 @@ function useView(path: string | undefined): [View, (view: View) => void] {
  * Live bot state for the open repo. The app keeps what each bot's current turn reported, so
  * a window that loads again (a language switch, a reload) still shows a pending approval.
  */
-function useBots(path: string | undefined): Bots {
+function useBots(path: string | undefined, onLive: { current: ((before: Bots, env: Envelope) => void) | null }): Bots {
   const [bots, setBots] = useState<Bots>({});
+  // The state the newest event applies to, for the notification it may make.
+  const latest = useRef<Bots>({});
+  latest.current = bots;
   useEffect(() => {
     setBots({});
     if (!backend.inTauri()) return;
@@ -262,7 +269,12 @@ function useBots(path: string | undefined): Bots {
     // Events that arrive while the kept ones are read are applied after them.
     let early: Envelope[] | null = [];
     (async () => {
-      const listening = await backend.onBotEvent((env) => (early ? early.push(env) : setBots((b) => reduce(b, env))));
+      const listening = await backend.onBotEvent((env) => {
+        if (early) return early.push(env);
+        onLive.current?.(latest.current, env);
+        latest.current = reduce(latest.current, env);
+        setBots((b) => reduce(b, env));
+      });
       if (closed) return listening();
       stop = listening;
       const kept = await backend.botReplay();
@@ -274,11 +286,13 @@ function useBots(path: string | undefined): Bots {
       closed = true;
       stop?.();
     };
-  }, [path]);
+  }, [path, onLive]);
   return bots;
 }
 
 const api = backend.inTauri() ? tauriApi : sampleApi();
+const NO_CARDS: BoardCard[] = [];
+const NO_ACTIVITY: Activity[] = [];
 const setupApis = new Map<string, SetupApi>();
 
 /** One wizard API per repository, so the wizard keeps its answers while the app re-renders. */
@@ -313,7 +327,8 @@ function Studio({ onStatus }: { onStatus: (status: { ready: boolean; opening: st
   const { opened, projects, error, opening, pick, switchTo, close, forget, ready, adopt, clearError } = useRepo();
   const path = opened?.path;
   const [view, setView] = useView(path);
-  const bots = useBots(path);
+  const onLive = useRef<((before: Bots, env: Envelope) => void) | null>(null);
+  const bots = useBots(path, onLive);
   // The setup screen opens on start when no runtime is ready, and from a blocked bot.
   const [setup, setSetup] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
@@ -351,6 +366,11 @@ function Studio({ onStatus }: { onStatus: (status: { ready: boolean; opening: st
   const sprint = useActiveSprint(opened?.board.cards.length ?? 0);
   const [now, setNow] = useState(() => (backend.inTauri() ? Date.now() : SAMPLE_NOW));
   const showGuide = useCallback(() => setView({ screen: "guide" }), [setView]);
+  const cards = opened?.board.cards ?? NO_CARDS;
+  const activity = opened?.board.activity ?? NO_ACTIVITY;
+  const notices = useNotices(path, cards, activity, bots, now, setView);
+  onLive.current = notices.onEvent;
+  const next = useNextSteps(cards, activity, bots, api, setView, setFailure);
   const section = useGuide(showGuide);
 
   useEffect(() => {
@@ -412,7 +432,9 @@ function Studio({ onStatus }: { onStatus: (status: { ready: boolean; opening: st
   };
   return (
     <ApiContext.Provider value={api}>
+      <NoticesContext.Provider value={notices}>
       <div className="relative flex h-full">
+        <NoticeToasts onError={setFailure} />
         {notice && (
           <p role="alert" onClick={dismiss} className="absolute top-2 left-1/2 z-10 -translate-x-1/2 cursor-pointer rounded-lg border border-bad bg-surface px-3 py-1.5 text-xs text-bad">
             {notice}
@@ -468,7 +490,7 @@ function Studio({ onStatus }: { onStatus: (status: { ready: boolean; opening: st
         ) : view.screen === "models" ? (
           <ModelsScreen bots={bots} />
         ) : view.screen === "flow" ? (
-          <FlowScreen activity={opened.board.activity} bots={bots} now={now} repo={repo} pending={inbox} onOpen={open} onInbox={() => setView({ screen: "inbox" })} onPauseAll={pauseAll} />
+          <FlowScreen activity={opened.board.activity} bots={bots} now={now} repo={repo} pending={inbox} onOpen={open} onInbox={() => setView({ screen: "inbox" })} onPauseAll={pauseAll} steps={next.steps} onStep={next.act} onDismissStep={next.dismiss} />
         ) : (
           <main className="flex min-w-0 flex-1 flex-col">
             <Toolbar title={t("Team board")} breadcrumb={sprint ? `${repo} / ${sprint.id}` : repo}>
@@ -482,12 +504,21 @@ function Studio({ onStatus }: { onStatus: (status: { ready: boolean; opening: st
               </p>
             )}
             <div className="flex min-h-0 flex-1">
-              <BoardView cards={opened.board.cards} onOpen={open} bots={bots} layout={layout} sprint={sprint} now={now} />
+              <BoardView
+                cards={opened.board.cards}
+                onOpen={open}
+                bots={bots}
+                layout={layout}
+                sprint={sprint}
+                now={now}
+                banner={<NextStepCard steps={next.steps} now={now} onDo={next.act} onAsk={(bot) => setView({ bot })} onDismiss={next.dismiss} onCopy={next.copy} />}
+              />
               <ActivityFeed activity={opened.board.activity} now={now} bots={bots} onSend={(text) => api.runBot("pm", text)} />
             </div>
           </main>
         )}
       </div>
+      </NoticesContext.Provider>
     </ApiContext.Provider>
   );
 }

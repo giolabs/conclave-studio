@@ -6,6 +6,7 @@
 
 use crate::pipeline::log::{HandoffLog, cards};
 use crate::pipeline::{Card, Handoff, Role, Stage};
+use crate::scrum;
 use anyhow::Result;
 use conclave::doc::{Doc, Kind};
 use conclave::index::Index;
@@ -26,6 +27,13 @@ pub struct BoardCard {
     pub grey_zones: usize,
     /// The PO holds it: the card pulses and has an inbox item.
     pub needs_you: bool,
+    /// The task's area, from an `[api]` tag at the start of its line (ADR-0005). Left out when
+    /// there is none, so boards of repos without areas read as before.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub area: Option<String>,
+    /// The command that starts a task when the repo's own plugin owns it (`/conclave-dev FS-005`).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub command: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -53,8 +61,10 @@ pub fn snapshot(root: &Path) -> Result<Board> {
 
 /// The board for these documents and handoffs. Pure, so tests need no repo.
 pub fn layout<'a>(docs: impl IntoIterator<Item = &'a Doc>, handoffs: &[Handoff]) -> Board {
+    let docs: Vec<&Doc> = docs.into_iter().collect();
     let logged: HashMap<String, Card> = cards(handoffs).into_iter().map(|c| (c.artifact.clone(), c)).collect();
-    let mut out = Vec::new();
+    // Stories and ADRs of the Scrum plugin's `conclave/` folder, read only.
+    let mut out = scrum::cards(docs.iter().copied());
     for d in docs {
         out.extend(doc_card(d, logged.get(d.id.as_deref().unwrap_or_default())));
         if d.kind == Some(Kind::Spec) && matches!(d.status.as_deref(), Some("ready" | "done")) {
@@ -89,19 +99,22 @@ fn doc_card(d: &Doc, logged: Option<&Card>) -> Option<BoardCard> {
     let holder = logged.filter(|c| c.stage == stage).map_or(default_holder, |c| c.holder);
     let title = d.title.as_deref().map(|t| strip_id(t, &id)).unwrap_or_default();
     let grey_zones = lint::check(d).blockers.len();
-    Some(BoardCard { needs_you: needs_you(stage, holder), id, title, stage, holder, implementer: None, status: d.status.clone(), grey_zones })
+    Some(BoardCard { needs_you: needs_you(stage, holder), id, title, stage, holder, implementer: None, status: d.status.clone(), grey_zones, area: None, command: None })
 }
 
 fn task_cards(spec: &Doc, logged: &HashMap<String, Card>) -> Vec<BoardCard> {
     let spec_id = spec.id.as_deref().unwrap_or_default();
     tasks(&spec.text)
         .into_iter()
-        .map(|(n, title)| {
+        .map(|(n, line)| {
             let fresh = Card::task(spec_id, n);
             let card = logged.get(&fresh.artifact).unwrap_or(&fresh);
+            let (area, title) = task_area(&line);
             BoardCard {
                 id: card.artifact.clone(),
-                title,
+                title: title.to_string(),
+                area,
+                command: None,
                 stage: card.stage,
                 holder: card.holder,
                 implementer: card.implementer,
@@ -133,6 +146,15 @@ pub fn tasks(body: &str) -> Vec<(usize, String)> {
         }
     }
     out
+}
+
+/// `[api] Webhook receiver` → (`api`, `Webhook receiver`). A task with no tag has no area.
+pub fn task_area(title: &str) -> (Option<String>, &str) {
+    let tagged = title.strip_prefix('[').and_then(|rest| rest.split_once(']'));
+    match tagged {
+        Some((area, rest)) if !area.is_empty() && area.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_') => (Some(area.to_ascii_lowercase()), rest.trim()),
+        _ => (None, title),
+    }
 }
 
 fn strip_id(title: &str, id: &str) -> String {
@@ -208,5 +230,15 @@ mod tests {
     fn board_reads_only_numbered_items_under_tasks() {
         let body = "## Scope\n1. Not a task\n## Tasks\n<!-- comment -->\n1. First → verify: `x`\n2. Second\n- bullet\n## Open questions\n3. Not a task\n";
         assert_eq!(tasks(body), [(1, "First".to_string()), (2, "Second".to_string())]);
+    }
+
+    #[test]
+    fn board_reads_a_task_area_tag() {
+        assert_eq!(task_area("[API] Webhook receiver"), (Some("api".to_string()), "Webhook receiver"));
+        assert_eq!(task_area("[?] not an area"), (None, "[?] not an area"));
+        assert_eq!(task_area("Plain task"), (None, "Plain task"));
+        let spec = doc("spec", "SPEC-0009", "ready", "## Tasks\n1. [web] Org switcher\n");
+        let card = &layout([&spec], &[]).cards[0];
+        assert_eq!((card.title.as_str(), card.area.as_deref()), ("Org switcher", Some("web")));
     }
 }
