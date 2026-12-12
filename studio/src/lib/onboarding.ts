@@ -1,7 +1,7 @@
 // What the first-launch screens need from the backend. Tests pass their own implementation.
 import { tauriApi } from "./api";
 import * as backend from "./backend";
-import type { BotDef, InitOptions, Opened, Project, RepoInfo, Runtime, RuntimeCheck, ToolCheck } from "./types";
+import type { BotDef, Opened, Project, RepoInfo, Runtime, RuntimeCheck, ToolCheck } from "./types";
 import { t } from "./i18n";
 
 export interface OnboardingApi {
@@ -12,8 +12,8 @@ export interface OnboardingApi {
   /** The native folder picker. Null when the PO cancels. */
   pickFolder(): Promise<string | null>;
   inspect(path: string): Promise<RepoInfo>;
-  /** Open the repository and, when it has no conclave config yet, set it up with `options`. */
-  start(info: RepoInfo, options: InitOptions): Promise<Opened>;
+  /** Open the repository. One with no conclave config yet is then set up by the setup wizard. */
+  start(info: RepoInfo): Promise<Opened>;
   team(): Promise<BotDef[]>;
   saveBot(def: BotDef): Promise<BotDef>;
   finish(importPrevious: boolean): Promise<Project[]>;
@@ -25,10 +25,7 @@ export const tauriOnboarding: OnboardingApi = {
   tools: () => backend.onboardingTools(),
   pickFolder: () => backend.pickFolder(),
   inspect: (path) => backend.inspectRepo(path),
-  start: async (info, options) => {
-    const opened = await backend.openRepo(info.path);
-    return info.initialized ? opened : { path: info.path, board: await backend.initRepo(options) };
-  },
+  start: (info) => backend.openRepo(info.path),
   team: () => tauriApi.team(),
   saveBot: (def) => tauriApi.saveBot(def),
   finish: (importPrevious) => backend.finishOnboarding(importPrevious),

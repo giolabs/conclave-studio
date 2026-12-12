@@ -370,7 +370,7 @@ function Studio({ onStatus }: { onStatus: (status: { ready: boolean; opening: st
       endOnboarding();
       leaveSetup();
     };
-    return <Onboarding api={onboardingApi} requirements={requirementsApi} state={onboarding} onDone={done} />;
+    return <Onboarding api={onboardingApi} requirements={requirementsApi} setup={setupFor} state={onboarding} onDone={done} />;
   }
   if (setup) {
     return (

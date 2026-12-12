@@ -3,9 +3,11 @@ import { withRuntime } from "../../lib/models";
 import { type OnboardingApi, ready } from "../../lib/onboarding";
 import type { RequirementsApi } from "../../lib/requirements";
 import { InstallFlow } from "../requirements/InstallFlow";
-import type { BotDef, InitOptions, OnboardingState, Opened, Project as Remembered, RepoInfo, Runtime, RuntimeCheck, ToolCheck } from "../../lib/types";
+import type { SetupApi } from "../../lib/setup";
+import { SetupWizard } from "../setup/SetupWizard";
+import type { BotDef, OnboardingState, Opened, Project as Remembered, RepoInfo, Runtime, RuntimeCheck, ToolCheck } from "../../lib/types";
 import { Frame } from "./Frame";
-import { Project, defaultsFor } from "./Project";
+import { Project } from "./Project";
 import { Runtimes } from "./Runtimes";
 import { Team } from "./Team";
 import { Welcome } from "./Welcome";
@@ -27,31 +29,30 @@ function useChecks(api: OnboardingApi, onError: (e: string) => void) {
   return { checks, tools, reload };
 }
 
-/** The folder chosen in step 3 and the settings it will be set up with. */
+/** The folder chosen in step 3. */
 function useProject(api: OnboardingApi, onError: (e: string | null) => void) {
   const [info, setInfo] = useState<RepoInfo | null>(null);
-  const [options, setOptions] = useState<InitOptions>({ lang: "en", framework: "none", team_mode: "solo" });
   const pick = async () => {
     onError(null);
     const path = await api.pickFolder();
     if (!path) return;
-    const found = await api.inspect(path);
-    setInfo(found);
-    setOptions(defaultsFor(found));
+    setInfo(await api.inspect(path));
   };
-  return { info, options, setOptions, pick: () => pick().catch((e: unknown) => onError(String(e))) };
+  return { info, pick: () => pick().catch((e: unknown) => onError(String(e))) };
 }
 
 interface OnboardingProps {
   api: OnboardingApi;
   /** Lets step 2 install a runtime that is missing. Without it the step only shows the command. */
   requirements?: RequirementsApi;
+  /** The setup wizard of a repository, the same one Studio shows for any repository with no conclave config. */
+  setup: (path: string) => SetupApi;
   state: OnboardingState;
   onDone: (opened: Opened, projects: Remembered[]) => void;
 }
 
-/** The four first-launch steps. Nothing is written to a repository before "Initialize and continue". */
-export function Onboarding({ api, requirements, state, onDone }: OnboardingProps) {
+/** The four first-launch steps. Nothing is written to a repository before the setup wizard's "Set up conclave". */
+export function Onboarding({ api, requirements, setup, state, onDone }: OnboardingProps) {
   const [step, setStep] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -59,6 +60,8 @@ export function Onboarding({ api, requirements, state, onDone }: OnboardingProps
   const [opened, setOpened] = useState<Opened | null>(null);
   const [team, setTeam] = useState<BotDef[] | null>(null);
   const [installing, setInstalling] = useState<Runtime | null>(null);
+  // A repository with no conclave config: the setup wizard runs before the team step.
+  const [settingUp, setSettingUp] = useState<string | null>(null);
   const { checks, tools, reload } = useChecks(api, setError);
   const project = useProject(api, setError);
   const go = (to: number) => {
@@ -71,12 +74,20 @@ export function Onboarding({ api, requirements, state, onDone }: OnboardingProps
     setBusy(true);
     work().catch((e: unknown) => setError(String(e))).finally(() => setBusy(false));
   };
+  const toTeam = async (repo: Opened) => {
+    setOpened(repo);
+    setSettingUp(null);
+    setStep(3);
+    setTeam(await api.team());
+  };
   const start = () =>
     run(async () => {
       if (!project.info) return;
-      setOpened(await api.start(project.info, project.options));
-      setTeam(await api.team());
-      setStep(3);
+      // Back from the team step: the repository is already open and set up.
+      if (opened?.path === project.info.path) return setStep(3);
+      const repo = await api.start(project.info);
+      if (project.info.initialized) await toTeam(repo);
+      else setSettingUp(repo.path);
     });
   const setRuntime = (def: BotDef, runtime: Runtime) =>
     run(async () => {
@@ -88,6 +99,9 @@ export function Onboarding({ api, requirements, state, onDone }: OnboardingProps
       if (opened) onDone(opened, await api.finish(importPrevious));
     });
   const usable = (checks ?? []).filter(ready).map((c) => c.runtime);
+  if (settingUp) {
+    return <SetupWizard key={settingUp} api={setup(settingUp)} repo={project.info?.name ?? ""} embedded={{ onBack: () => setSettingUp(null) }} onDone={(board) => run(() => toTeam({ path: settingUp, board }))} />;
+  }
   return (
     <Frame step={step} version={state.version}>
       {step === 0 && <Welcome onNext={() => go(1)} />}
@@ -104,7 +118,7 @@ export function Onboarding({ api, requirements, state, onDone }: OnboardingProps
         />
       )}
       {step === 2 && (
-        <Project info={project.info} options={project.options} onOptions={project.setOptions} previous={state.previous} importPrevious={importPrevious} onImport={setImportPrevious} busy={busy} error={error} onPick={project.pick} onBack={() => go(1)} onNext={start} />
+        <Project info={project.info} previous={state.previous} importPrevious={importPrevious} onImport={setImportPrevious} busy={busy} error={error} onPick={project.pick} onBack={() => go(1)} onNext={start} />
       )}
       {step === 3 && <Team repo={project.info?.name ?? ""} team={team} usable={usable} busy={busy} error={error} onRuntime={setRuntime} onBack={() => go(2)} onFinish={finish} />}
     </Frame>

@@ -56,9 +56,11 @@ interface SetupWizardProps {
   repo: string;
   /** Leave the wizard for the board, optionally going straight to an idea or the tour. */
   onDone: (board: Board, next?: "idea" | "tour") => void;
+  /** Inside first-launch onboarding: setting up hands the board straight back, with no done step, and step 1 can go back. */
+  embedded?: { onBack: () => void };
 }
 
-function useWizard(api: SetupApi) {
+function useWizard(api: SetupApi, onSet?: (board: Board) => void) {
   const state = useAnswers(api);
   const [step, setStep] = useState(0);
   const [reached, setReached] = useState(0);
@@ -80,7 +82,9 @@ function useWizard(api: SetupApi) {
     setBusy(true);
     state.setError(null);
     try {
-      setBoard(await api.init(answers));
+      const board = await api.init(answers);
+      if (onSet) return onSet(board);
+      setBoard(board);
       setStep(6);
     } catch (e) {
       state.setError(String(e));
@@ -109,7 +113,7 @@ function primaryLabel(w: Wizard): string {
   return t("Continue");
 }
 
-function Actions({ w, onBoard }: { w: Wizard; onBoard: () => void }) {
+function Actions({ w, onBoard, onLeave }: { w: Wizard; onBoard: () => void; onLeave?: () => void }) {
   if (w.step === 6) {
     return (
       <>
@@ -122,7 +126,7 @@ function Actions({ w, onBoard }: { w: Wizard; onBoard: () => void }) {
   const blocked = w.busy || install.state === "running" || (w.step === 1 && w.missing && !install.method) || (w.step >= 3 && Boolean(w.invalid));
   return (
     <>
-      {w.step > 0 && <button onClick={() => w.go(w.step - 1)} disabled={install.state === "running"} className="h-10 rounded-full border border-line bg-surface px-4 text-base font-medium hover:border-line-strong disabled:opacity-50">{t("Back")}</button>}
+      {(w.step > 0 || onLeave) && <button onClick={() => (w.step > 0 ? w.go(w.step - 1) : onLeave?.())} disabled={install.state === "running"} className="h-10 rounded-full border border-line bg-surface px-4 text-base font-medium hover:border-line-strong disabled:opacity-50">{t("Back")}</button>}
       <span className="flex-1" />
       {w.step === 0 && <button onClick={() => w.go(5)} className="h-10 rounded-full border border-line bg-surface px-4 text-base font-medium hover:border-line-strong">{t("Use defaults")}</button>}
       {w.step === 1 && install.state === "running" && <button onClick={() => w.framework.stop()} className="h-10 px-3 text-base font-medium text-ink-2">{t("Stop")}</button>}
@@ -155,8 +159,8 @@ function StepBody({ w, onDone }: { w: Wizard; onDone: SetupWizardProps["onDone"]
 }
 
 /** `conclave init` in Studio: the terminal wizard's questions, a live preview, and an SDD framework install. */
-export function SetupWizard({ api, repo, onDone }: SetupWizardProps) {
-  const w = useWizard(api);
+export function SetupWizard({ api, repo, onDone, embedded }: SetupWizardProps) {
+  const w = useWizard(api, embedded ? (board) => onDone(board) : undefined);
   const framework = w.missing ? FRAMEWORKS.find((f) => f.id === w.answers?.framework)?.folder ?? null : null;
   return (
     <main className="flex min-w-0 flex-1 flex-col overflow-y-auto" data-tauri-drag-region>
@@ -174,7 +178,7 @@ export function SetupWizard({ api, repo, onDone }: SetupWizardProps) {
             </div>
             {w.error && <p role="alert" className="text-xs text-bad">{w.error}</p>}
             <div className="flex items-center gap-2.5 pt-1.5">
-              <Actions w={w} onBoard={() => w.board && onDone(w.board)} />
+              <Actions w={w} onBoard={() => w.board && onDone(w.board)} onLeave={embedded?.onBack} />
             </div>
           </section>
           <Preview preview={w.preview} step={w.step} done={w.step === 6} extra={framework} />

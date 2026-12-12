@@ -120,7 +120,6 @@ export const ES: Record<string, string> = {
   "Ideas": "Ideas",
   "Idle": "Inactivo",
   "If you accept": "Si aceptás",
-  "Initialize and continue": "Inicializar y continuar",
   "Install it from Terminal, then check again:": "Instalalo desde Terminal y luego revisá de nuevo:",
   "Install {0}": "Instalar {0}",
   "Installed": "Instalado",
@@ -199,7 +198,6 @@ export const ES: Record<string, string> = {
   "Paused": "En pausa",
   "Pick a handoff in the log to see its details.": "Elegí un traspaso del registro para ver sus detalles.",
   "Pick a ready task": "Elegí una tarea lista",
-  "Pick the git repository your team will work on. If it has no conclave setup yet, Studio runs conclave init for you after you review what it creates.": "Elegí el repositorio git en el que trabajará tu equipo. Si todavía no tiene conclave configurado, Studio ejecuta conclave init por vos después de que revises lo que crea.",
   "Plan limit": "Límite del plan",
   "Product Owner. The only one who accepts ADRs and specs and approves reviewed work.": "Product Owner. La única persona que acepta ADRs y specs y aprueba el trabajo revisado.",
   "Projects": "Proyectos",
@@ -367,7 +365,6 @@ export const ES: Record<string, string> = {
   "anything else": "cualquier otra cosa",
   "approved it": "lo aprobó",
   "asks to": "pide permiso:",
-  "conclave init will create": "conclave init va a crear",
   "default model": "modelo por defecto",
   "finished it": "lo terminó",
   "handed it to the {0}": "se lo pasó a {0}",
@@ -802,6 +799,9 @@ export const ES: Record<string, string> = {
   "Starting Conclave Studio": "Iniciando Conclave Studio",
   "Software engineering, gone agentic.": "La ingeniería de software, ahora agéntica.",
   "Starting…": "Iniciando…",
+  "Next: set up conclave in this repository": "Lo siguiente: configurar conclave en este repositorio",
+  "The setup wizard asks for the SDD framework, the language, the folders and the research sources, and shows every file before it writes anything. It can also install the framework.": "El asistente de configuración te pregunta el framework SDD, el idioma, las carpetas y las fuentes de investigación, y te muestra cada archivo antes de escribir nada. También puede instalar el framework.",
+  "Pick the git repository your team will work on. If it has no conclave setup yet, the setup wizard walks you through conclave init next.": "Elegí el repositorio git en el que va a trabajar tu equipo. Si todavía no tiene conclave configurado, el asistente de configuración te guía por conclave init a continuación.",
 };
 
 // Text from the Rust side that carries values. `$1`, `$2`… are the groups of the pattern; a

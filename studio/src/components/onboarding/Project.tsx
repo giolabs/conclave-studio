@@ -1,19 +1,8 @@
-import { Code, FileText, Folder, FolderOpen, GitBranch, type LucideIcon, Settings, Users } from "lucide-react";
+import { Code, Folder, FolderOpen, GitBranch, Settings } from "lucide-react";
 import type { ReactNode } from "react";
-import type { InitOptions, Project as Remembered, RepoInfo } from "../../lib/types";
+import type { Project as Remembered, RepoInfo } from "../../lib/types";
 import { BackButton, CARD, NextButton, SECONDARY, StatusPill, StepHeader } from "./Frame";
 import { plural, t } from "../../lib/i18n";
-import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
-
-const FRAMEWORKS: [string, string][] = [["none", t("None")], ["openspec", "OpenSpec"], ["spec-kit", t("Spec Kit")], ["gsd", "GSD"]];
-const LANGS: [string, string][] = [["en", t("English")], ["es", t("Spanish")]];
-const MODES: [string, string][] = [["solo", t("Solo")], ["team", t("Team")]];
-
-/** The options `conclave init` starts from for a folder: its detected framework, English, solo. */
-export function defaultsFor(info: RepoInfo): InitOptions {
-  const known = FRAMEWORKS.some(([value]) => value === info.framework);
-  return { lang: "en", framework: known ? info.framework : "none", team_mode: "solo" };
-}
 
 function RepoCard({ info, onPick }: { info: RepoInfo; onPick: () => void }) {
   return (
@@ -45,48 +34,15 @@ function RepoCard({ info, onPick }: { info: RepoInfo; onPick: () => void }) {
   );
 }
 
-const CREATED: [LucideIcon, string, string][] = [
-  [Settings, ".conclave/config.toml", t("the settings below")],
-  [FileText, "docs/adr/  docs/specs/  docs/ideas/  docs/sprints/", t("where documents live")],
-  [Users, ".conclave/team/*.md", "6 bot definitions: PM, TL, BE, FE, DS, QA"],
-  [FileText, ".gitignore", t("adds the local index, which is never committed")],
-];
-
-function Choice({ label, value, options, onChange }: { label: string; value: string; options: [string, string][]; onChange: (value: string) => void }) {
+/** What happens next for a repository with no conclave setup: the setup wizard, before anything is written. */
+function SetupNext() {
   return (
-    <label className="flex min-w-0 flex-1 flex-col gap-1.5 text-xs font-medium text-ink-2">
-      {label}
-      <NativeSelect value={value} onChange={(e) => onChange(e.target.value)} className="w-full font-normal text-ink [&_select]:h-9">
-        {options.map(([key, text]) => (
-          <NativeSelectOption key={key} value={key}>
-            {text}
-          </NativeSelectOption>
-        ))}
-      </NativeSelect>
-    </label>
-  );
-}
-
-/** What `conclave init` writes, and the three settings it writes them with. */
-function InitPlan({ info, options, onChange }: { info: RepoInfo; options: InitOptions; onChange: (options: InitOptions) => void }) {
-  const detected = FRAMEWORKS.map(([key, text]): [string, string] => [key, key === info.framework && key !== "none" ? t("{0} (detected)", text) : text]);
-  return (
-    <div className={`flex flex-col gap-4 p-[18px] ${CARD}`}>
-      <span className="text-sm font-semibold text-ink">{t("conclave init will create")}</span>
-      <ul className="flex flex-col gap-2.5">
-        {CREATED.map(([Icon, path, note]) => (
-          <li key={path} className="flex items-center gap-2.5">
-            <Icon size={14} className="shrink-0 text-ink-3" />
-            <code className="font-mono text-xs text-ink">{path}</code>
-            <span className="truncate text-xs text-ink-3">{note}</span>
-          </li>
-        ))}
-      </ul>
-      <div className="flex gap-3 border-t border-line pt-4">
-        <Choice label={t("Document language")} value={options.lang} options={LANGS} onChange={(lang) => onChange({ ...options, lang })} />
-        <Choice label={t("SDD framework")} value={options.framework} options={detected} onChange={(framework) => onChange({ ...options, framework })} />
-        <Choice label={t("Team mode")} value={options.team_mode} options={MODES} onChange={(team_mode) => onChange({ ...options, team_mode })} />
-      </div>
+    <div className={`flex items-start gap-3 p-[18px] ${CARD}`}>
+      <Settings size={16} className="mt-0.5 shrink-0 text-primary-text" />
+      <span className="flex flex-col gap-1">
+        <span className="text-sm font-semibold text-ink">{t("Next: set up conclave in this repository")}</span>
+        <span className="text-xs text-ink-2">{t("The setup wizard asks for the SDD framework, the language, the folders and the research sources, and shows every file before it writes anything. It can also install the framework.")}</span>
+      </span>
     </div>
   );
 }
@@ -117,8 +73,6 @@ function Empty({ onPick }: { onPick: () => void }) {
 
 interface ProjectProps {
   info: RepoInfo | null;
-  options: InitOptions;
-  onOptions: (options: InitOptions) => void;
   previous: Remembered[];
   importPrevious: boolean;
   onImport: (checked: boolean) => void;
@@ -129,13 +83,13 @@ interface ProjectProps {
   onNext: () => void;
 }
 
-function Body({ info, options, onOptions, onPick }: Pick<ProjectProps, "info" | "options" | "onOptions" | "onPick">): ReactNode {
+function Body({ info, onPick }: Pick<ProjectProps, "info" | "onPick">): ReactNode {
   if (!info) return <Empty onPick={onPick} />;
   return (
     <>
       <RepoCard info={info} onPick={onPick} />
       {!info.is_git && <p className="text-xs text-bad">{t("Bots work on branches and pull requests. Run git init in this folder, or choose another one.")}</p>}
-      {info.is_git && !info.initialized && <InitPlan info={info} options={options} onChange={onOptions} />}
+      {info.is_git && !info.initialized && <SetupNext />}
     </>
   );
 }
@@ -144,10 +98,10 @@ function Body({ info, options, onOptions, onPick }: Pick<ProjectProps, "info" | 
 export function Project(props: ProjectProps) {
   const { info, previous, importPrevious, onImport, busy, error, onBack, onNext } = props;
   const others = previous.filter((p) => p.path !== info?.path);
-  const label = busy ? t("Opening…") : info && !info.initialized ? t("Initialize and continue") : t("Continue");
+  const label = busy ? t("Opening…") : info && !info.initialized ? t("Set up conclave") : t("Continue");
   return (
     <section className="flex w-full max-w-[640px] flex-col gap-6">
-      <StepHeader title={t("Open your first project")}>{t("Pick the git repository your team will work on. If it has no conclave setup yet, Studio runs conclave init for you after you review what it creates.")}</StepHeader>
+      <StepHeader title={t("Open your first project")}>{t("Pick the git repository your team will work on. If it has no conclave setup yet, the setup wizard walks you through conclave init next.")}</StepHeader>
       {error && <p role="alert" className="text-xs text-bad">{error}</p>}
       <Body {...props} />
       {others.length > 0 && <ImportPrevious previous={others} checked={importPrevious} onChange={onImport} />}
