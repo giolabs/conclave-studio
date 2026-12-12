@@ -1,0 +1,41 @@
+name: Bug report
+description: Something in Conclave Studio, the conclave CLI or the plugin does not work as documented.
+labels: [bug]
+body:
+  - type: dropdown
+    id: part
+    attributes:
+      label: Where
+      options: [Conclave Studio (macOS app), conclave CLI, Claude Code plugin, Installer]
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you did, what you expected and what you saw instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: "1. conclave init --yes\n2. ..."
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: "`conclave --version`, or the version on Studio's Home screen."
+    validations:
+      required: true
+  - type: input
+    id: os
+    attributes:
+      label: OS
+      placeholder: macOS 15.2 (Apple Silicon)
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs
+      description: For Studio, the relevant lines of ~/Library/Logs/Conclave Studio/studio.log. Remove anything private first.
+      render: text
