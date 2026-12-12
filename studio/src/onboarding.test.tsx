@@ -1,43 +1,55 @@
-// First-launch onboarding: four steps, shown until the PO finishes them once.
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+// First-launch onboarding: the intro, then four steps, shown until the PO finishes them once.
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
+import { INTRO_LEAVE_MS, INTRO_MS } from "./components/onboarding/Intro";
 import { Onboarding } from "./components/onboarding/Onboarding";
 import { SAMPLE_ONBOARDING, SAMPLE_REPO, sampleOnboarding } from "./lib/sampleOnboarding";
-import type { InitOptions, Opened, Project, RuntimeCheck } from "./lib/types";
+import type { Opened, Project, RuntimeCheck } from "./lib/types";
 
 const click = (name: string | RegExp) => fireEvent.click(screen.getByRole("button", { name }));
 const current = () => screen.getByRole("list", { name: "Setup steps" }).querySelector('[aria-current="step"]');
+const heading = (name: string) => screen.findByRole("heading", { name });
 
-async function toProject() {
+/** Welcome, runtimes and the three "How it works" pages, up to Get started. */
+async function toGetStarted() {
   click("Get started");
   await screen.findByTestId("runtime-claude");
   click("Continue");
-  click("Choose a folder…");
-  return screen.findByTestId("repo-card");
+  await heading("Meet your AI team");
+  click("Next");
+  await heading("From idea to merged code");
+  click("Next");
+  await heading("You make the calls");
+  click("Next");
+  return heading("Add your first project");
 }
 
 describe("Onboarding", () => {
-  it("walks the four steps and hands over the opened repo without importing old projects", async () => {
+  it("shows what Studio does, then opens the chosen repository without setting it up", async () => {
     const api = sampleOnboarding();
-    const start = vi.spyOn(api, "start");
+    const open = vi.spyOn(api, "open");
     const finish = vi.spyOn(api, "finish");
-    const done = vi.fn<(opened: Opened, projects: Project[]) => void>();
+    const done = vi.fn<(opened: Opened | null, projects: Project[]) => void>();
     render(<Onboarding api={api} state={SAMPLE_ONBOARDING} onDone={done} />);
     expect(current()).toHaveTextContent("Welcome");
-    const card = await toProject();
-    expect(current()).toHaveTextContent("First project");
-    expect(card).toHaveTextContent("No conclave setup");
-    expect(screen.getByText("conclave init will create")).toBeInTheDocument();
-    expect(screen.getByRole("checkbox", { name: /Also import 2 projects/ })).not.toBeChecked();
-    fireEvent.change(screen.getByLabelText("Document language"), { target: { value: "es" } });
-    click("Initialize and continue");
-    await screen.findByTestId("bot-pm");
-    expect(start).toHaveBeenCalledWith(SAMPLE_REPO, { lang: "es", framework: "none", team_mode: "solo" } satisfies InitOptions);
+    click("Get started");
+    await screen.findByTestId("runtime-claude");
+    click("Continue");
+    await heading("Meet your AI team");
+    expect(current()).toHaveTextContent("How it works");
     expect(screen.getAllByTestId(/^bot-/)).toHaveLength(6);
-    click("Open team board");
+    click("Next");
+    expect(screen.getByRole("list", { name: "From idea to code" }).children).toHaveLength(5);
+    click("Next");
+    click("Next");
+    await heading("Add your first project");
+    expect(current()).toHaveTextContent("Get started");
+    expect(screen.getByRole("checkbox", { name: /Also import 2 projects/ })).not.toBeChecked();
+    click("Choose folder…");
     await waitFor(() => expect(done).toHaveBeenCalled());
+    expect(open).toHaveBeenCalledWith(SAMPLE_REPO.path);
     expect(finish).toHaveBeenCalledWith(false);
-    expect(done.mock.calls[0][0].path).toBe(SAMPLE_REPO.path);
+    expect(done.mock.calls[0][0]?.path).toBe(SAMPLE_REPO.path);
     expect(done.mock.calls[0][1]).toHaveLength(1);
   });
 
@@ -53,33 +65,57 @@ describe("Onboarding", () => {
     expect(screen.getByRole("button", { name: "Continue" })).toBeDisabled();
   });
 
-  it("refuses a folder that is not a git repository and skips the init plan for one already set up", async () => {
-    const { unmount } = render(<Onboarding api={sampleOnboarding({ ...SAMPLE_REPO, is_git: false, branch: null })} state={SAMPLE_ONBOARDING} onDone={() => undefined} />);
-    expect(await toProject()).toHaveTextContent("Not a git repository");
-    expect(screen.getByRole("button", { name: "Initialize and continue" })).toBeDisabled();
-    unmount();
-    render(<Onboarding api={sampleOnboarding({ ...SAMPLE_REPO, initialized: true })} state={{ ...SAMPLE_ONBOARDING, previous: [] }} onDone={() => undefined} />);
-    expect(await toProject()).toHaveTextContent("conclave is set up");
-    expect(screen.queryByText("conclave init will create")).not.toBeInTheDocument();
-    expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Continue" })).toBeEnabled();
+  it("walks back through the feature pages", async () => {
+    render(<Onboarding api={sampleOnboarding()} state={SAMPLE_ONBOARDING} onDone={() => undefined} />);
+    await toGetStarted();
+    click("Back");
+    await heading("You make the calls");
+    click("Back");
+    await heading("From idea to merged code");
   });
 
-  it("imports the previous projects only when the PO ticks the box, and saves a bot's runtime", async () => {
-    const api = sampleOnboarding();
-    api.runtimes = async () => (["claude", "codex"] as const).map((runtime) => ({ runtime, installed: true, version: "1.0.0", logged_in: true, detail: "ok", fix: null }));
-    const save = vi.spyOn(api, "saveBot");
-    const done = vi.fn<(opened: Opened, projects: Project[]) => void>();
+  it("refuses a folder that is not a git repository", async () => {
+    const api = sampleOnboarding({ ...SAMPLE_REPO, is_git: false, branch: null });
+    const open = vi.spyOn(api, "open");
+    const done = vi.fn();
     render(<Onboarding api={api} state={SAMPLE_ONBOARDING} onDone={done} />);
-    await toProject();
+    await toGetStarted();
+    click("Choose folder…");
+    expect(await screen.findByRole("alert")).toHaveTextContent("checkout-api is not a git repository");
+    expect(open).not.toHaveBeenCalled();
+    expect(done).not.toHaveBeenCalled();
+  });
+
+  it("skips to Home with the previous projects the PO chose to import", async () => {
+    const api = sampleOnboarding();
+    const done = vi.fn<(opened: Opened | null, projects: Project[]) => void>();
+    render(<Onboarding api={api} state={SAMPLE_ONBOARDING} onDone={done} />);
+    await toGetStarted();
     fireEvent.click(screen.getByRole("checkbox"));
-    click("Initialize and continue");
-    const qa = await screen.findByTestId("bot-qa");
-    fireEvent.click(within(qa).getByRole("button", { name: "Codex" }));
-    await waitFor(() => expect(within(qa).getByRole("button", { name: "Codex" })).toHaveAttribute("aria-pressed", "true"));
-    expect(save.mock.calls[0][0]).toMatchObject({ role: "qa", runtime: "codex" });
-    click("Open team board");
+    click("Skip, go to Home");
     await waitFor(() => expect(done).toHaveBeenCalled());
-    expect(done.mock.calls[0][1]).toHaveLength(3);
+    expect(done.mock.calls[0][0]).toBeNull();
+    expect(done.mock.calls[0][1]).toHaveLength(2);
+  });
+
+  it("plays the intro over Welcome, and Esc fades it out early", () => {
+    vi.useFakeTimers();
+    try {
+      const { unmount } = render(<Onboarding intro api={sampleOnboarding()} state={SAMPLE_ONBOARDING} onDone={() => undefined} />);
+      const intro = () => screen.queryByRole("status", { name: "Welcome to Conclave Studio" });
+      expect(intro()).toBeInTheDocument();
+      act(() => vi.advanceTimersByTime(INTRO_LEAVE_MS));
+      expect(intro()).toHaveClass("intro-leave");
+      act(() => vi.advanceTimersByTime(INTRO_MS - INTRO_LEAVE_MS));
+      expect(intro()).not.toBeInTheDocument();
+      expect(current()).toHaveTextContent("Welcome");
+      unmount();
+      render(<Onboarding intro api={sampleOnboarding()} state={SAMPLE_ONBOARDING} onDone={() => undefined} />);
+      fireEvent.keyDown(window, { key: "Escape" });
+      act(() => vi.advanceTimersByTime(INTRO_MS - INTRO_LEAVE_MS));
+      expect(screen.queryByRole("status", { name: "Welcome to Conclave Studio" })).not.toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

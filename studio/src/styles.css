@@ -449,3 +449,103 @@ body {
     transition: none;
   }
 }
+
+/* First-launch intro: the glow blooms, the mark settles in step by step, the pulse pings,
+   the rings draw, the team joins around them, then the name; the overlay then fades away
+   over Welcome. About three and a half seconds, once per install. Reduce Motion shows the
+   last frame still. */
+.intro {
+  --intro-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  transition: opacity 0.7s ease-in-out;
+}
+.intro-glow {
+  background: radial-gradient(circle, color-mix(in srgb, var(--accent) 30%, transparent), transparent 70%);
+  animation: intro-bloom 1.2s var(--intro-ease) both;
+}
+@keyframes intro-bloom {
+  from {
+    opacity: 0;
+    transform: scale(0.7);
+  }
+}
+@keyframes intro-settle {
+  from {
+    opacity: 0;
+    transform: scale(0.82);
+  }
+}
+@keyframes intro-rise {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}
+@keyframes intro-ping {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  45% {
+    transform: scale(1.6);
+  }
+}
+@keyframes intro-draw {
+  from {
+    opacity: 0;
+    transform: scale(0.9);
+  }
+}
+.intro-logo {
+  animation: intro-settle 0.8s var(--intro-ease) 0.3s both;
+}
+.intro-step {
+  animation: intro-rise 0.6s var(--intro-ease) both;
+}
+.intro-dot {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: intro-ping 0.8s ease-in-out 0.9s both;
+}
+.intro-ring {
+  animation: intro-draw 0.9s var(--intro-ease) 1s both;
+}
+.intro-ring-inner {
+  animation-delay: 0.9s;
+}
+.intro-avatar {
+  animation: intro-settle 0.7s var(--intro-ease) both;
+}
+.intro-text {
+  animation: intro-rise 0.8s var(--intro-ease) 2.05s both;
+}
+.intro-tagline {
+  animation: intro-rise 0.8s var(--intro-ease) 2.25s both;
+}
+.intro-body {
+  transition: transform 0.7s var(--intro-ease);
+}
+.intro-leave {
+  opacity: 0;
+  pointer-events: none;
+}
+.intro-leave .intro-body {
+  transform: translateY(-16px) scale(0.98);
+}
+@media (prefers-reduced-motion: reduce) {
+  .intro-glow,
+  .intro-logo,
+  .intro-step,
+  .intro-dot,
+  .intro-ring,
+  .intro-avatar,
+  .intro-text,
+  .intro-tagline {
+    animation: none;
+  }
+  .intro {
+    transition: opacity 0.3s;
+  }
+  .intro-leave .intro-body {
+    transform: none;
+  }
+}

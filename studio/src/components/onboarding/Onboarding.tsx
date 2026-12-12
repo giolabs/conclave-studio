@@ -1,13 +1,14 @@
 import { useCallback, useEffect, useState } from "react";
-import { withRuntime } from "../../lib/models";
-import { type OnboardingApi, ready } from "../../lib/onboarding";
+import { t } from "../../lib/i18n";
+import type { OnboardingApi } from "../../lib/onboarding";
 import type { RequirementsApi } from "../../lib/requirements";
 import { InstallFlow } from "../requirements/InstallFlow";
-import type { BotDef, InitOptions, OnboardingState, Opened, Project as Remembered, RepoInfo, Runtime, RuntimeCheck, ToolCheck } from "../../lib/types";
+import type { OnboardingState, Opened, Project as Remembered, Runtime, RuntimeCheck, ToolCheck } from "../../lib/types";
+import { FEATURE_PAGES, Features } from "./Features";
 import { Frame } from "./Frame";
-import { Project, defaultsFor } from "./Project";
+import { GetStarted } from "./GetStarted";
+import { Intro } from "./Intro";
 import { Runtimes } from "./Runtimes";
-import { Team } from "./Team";
 import { Welcome } from "./Welcome";
 
 /** The runtime and tool checks, read on mount, on demand, and when the window gets focus back from Terminal. */
@@ -27,71 +28,67 @@ function useChecks(api: OnboardingApi, onError: (e: string) => void) {
   return { checks, tools, reload };
 }
 
-/** The folder chosen in step 3 and the settings it will be set up with. */
-function useProject(api: OnboardingApi, onError: (e: string | null) => void) {
-  const [info, setInfo] = useState<RepoInfo | null>(null);
-  const [options, setOptions] = useState<InitOptions>({ lang: "en", framework: "none", team_mode: "solo" });
-  const pick = async () => {
-    onError(null);
-    const path = await api.pickFolder();
-    if (!path) return;
-    const found = await api.inspect(path);
-    setInfo(found);
-    setOptions(defaultsFor(found));
-  };
-  return { info, options, setOptions, pick: () => pick().catch((e: unknown) => onError(String(e))) };
-}
-
 interface OnboardingProps {
   api: OnboardingApi;
   /** Lets step 2 install a runtime that is missing. Without it the step only shows the command. */
   requirements?: RequirementsApi;
   state: OnboardingState;
-  onDone: (opened: Opened, projects: Remembered[]) => void;
+  /** Play the animated intro before Welcome. Tests and previews of a single step leave it off. */
+  intro?: boolean;
+  /** The repository the PO opened, or null to land on Home. One with no conclave config gets the setup wizard next. */
+  onDone: (opened: Opened | null, projects: Remembered[]) => void;
 }
 
-/** The four first-launch steps. Nothing is written to a repository before "Initialize and continue". */
-export function Onboarding({ api, requirements, state, onDone }: OnboardingProps) {
+/** Step 3 has several pages; Back and Next walk them before leaving the step. */
+function useSteps(onError: (e: string | null) => void) {
   const [step, setStep] = useState(0);
-  const [error, setError] = useState<string | null>(null);
+  const [page, setPage] = useState(0);
+  const go = (to: number, toPage = 0) => {
+    onError(null);
+    setStep(to);
+    setPage(toPage);
+  };
+  const back = () => (step === 2 && page > 0 ? setPage(page - 1) : go(step - 1, step === 3 ? FEATURE_PAGES - 1 : 0));
+  const next = () => (step === 2 && page < FEATURE_PAGES - 1 ? setPage(page + 1) : go(step + 1));
+  return { step, page, go, back, next };
+}
+
+/** Open the chosen repository and end onboarding; a folder that is not a git repository stays on the step with an error. */
+function useFinish(api: OnboardingApi, importPrevious: boolean, onDone: OnboardingProps["onDone"], onError: (e: string | null) => void) {
   const [busy, setBusy] = useState(false);
+  const run = (work: () => Promise<void>) => {
+    onError(null);
+    setBusy(true);
+    work().catch((e: unknown) => onError(String(e))).finally(() => setBusy(false));
+  };
+  const choose = () =>
+    run(async () => {
+      const path = await api.pickFolder();
+      if (!path) return;
+      const info = await api.inspect(path);
+      if (!info.is_git) return onError(t("{0} is not a git repository. Run git init in it, or choose another folder.", info.name));
+      const opened = await api.open(info.path);
+      onDone(opened, await api.finish(importPrevious));
+    });
+  const skip = () => run(async () => onDone(null, await api.finish(importPrevious)));
+  return { busy, choose, skip };
+}
+
+/** The intro, then four first-launch steps. Nothing is written to a repository here: setup happens when a project is added. */
+export function Onboarding({ api, requirements, state, intro = false, onDone }: OnboardingProps) {
+  const [playing, setPlaying] = useState(intro);
+  const [error, setError] = useState<string | null>(null);
   const [importPrevious, setImportPrevious] = useState(false);
-  const [opened, setOpened] = useState<Opened | null>(null);
-  const [team, setTeam] = useState<BotDef[] | null>(null);
   const [installing, setInstalling] = useState<Runtime | null>(null);
   const { checks, tools, reload } = useChecks(api, setError);
-  const project = useProject(api, setError);
-  const go = (to: number) => {
-    setError(null);
-    setStep(to);
-  };
-  // One action at a time: the buttons stay disabled until it settles, and a failure shows in the step.
-  const run = (work: () => Promise<void>) => {
-    setError(null);
-    setBusy(true);
-    work().catch((e: unknown) => setError(String(e))).finally(() => setBusy(false));
-  };
-  const start = () =>
-    run(async () => {
-      if (!project.info) return;
-      setOpened(await api.start(project.info, project.options));
-      setTeam(await api.team());
-      setStep(3);
-    });
-  const setRuntime = (def: BotDef, runtime: Runtime) =>
-    run(async () => {
-      const saved = await api.saveBot(withRuntime(def, runtime));
-      setTeam((all) => all?.map((d) => (d.role === saved.role ? saved : d)) ?? null);
-    });
-  const finish = () =>
-    run(async () => {
-      if (opened) onDone(opened, await api.finish(importPrevious));
-    });
-  const usable = (checks ?? []).filter(ready).map((c) => c.runtime);
+  const { step, page, go, back, next } = useSteps(setError);
+  const { busy, choose, skip } = useFinish(api, importPrevious, onDone, setError);
+  const endIntro = useCallback(() => setPlaying(false), []);
   return (
     <Frame step={step} version={state.version}>
+      {playing && <Intro onDone={endIntro} />}
       {step === 0 && <Welcome onNext={() => go(1)} />}
-      {step === 1 && <Runtimes api={api} checks={checks} tools={tools} error={error} onRetry={reload} onError={setError} onInstall={requirements ? setInstalling : undefined} onBack={() => go(0)} onNext={() => go(2)} />}
+      {step === 1 && <Runtimes api={api} checks={checks} tools={tools} error={error} onRetry={reload} onError={setError} onInstall={requirements ? setInstalling : undefined} onBack={back} onNext={next} />}
       {requirements && installing && (
         <InstallFlow
           api={requirements}
@@ -103,10 +100,8 @@ export function Onboarding({ api, requirements, state, onDone }: OnboardingProps
           onClose={() => setInstalling(null)}
         />
       )}
-      {step === 2 && (
-        <Project info={project.info} options={project.options} onOptions={project.setOptions} previous={state.previous} importPrevious={importPrevious} onImport={setImportPrevious} busy={busy} error={error} onPick={project.pick} onBack={() => go(1)} onNext={start} />
-      )}
-      {step === 3 && <Team repo={project.info?.name ?? ""} team={team} usable={usable} busy={busy} error={error} onRuntime={setRuntime} onBack={() => go(2)} onFinish={finish} />}
+      {step === 2 && <Features page={page} onBack={back} onNext={next} />}
+      {step === 3 && <GetStarted previous={state.previous} importPrevious={importPrevious} onImport={setImportPrevious} busy={busy} error={error} onChoose={choose} onBack={back} onSkip={skip} />}
     </Frame>
   );
 }

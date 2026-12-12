@@ -26,6 +26,7 @@ export const SAMPLE_ONBOARDING: OnboardingState = {
 
 export function sampleOnboarding(repo: RepoInfo = SAMPLE_REPO): OnboardingApi {
   const api = sampleApi();
+  let opened = false;
   return {
     runtimes: () => api.setupCheck(),
     fix: (runtime) => api.setupFix(runtime),
@@ -35,9 +36,10 @@ export function sampleOnboarding(repo: RepoInfo = SAMPLE_REPO): OnboardingApi {
     ],
     pickFolder: async () => repo.path,
     inspect: async () => repo,
-    start: async (info) => ({ path: info.path, board: SAMPLE_BOARD }),
-    team: () => api.team(),
-    saveBot: (def) => api.saveBot(def),
-    finish: async (importPrevious) => [{ path: repo.path, name: repo.name, exists: true }, ...(importPrevious ? SAMPLE_ONBOARDING.previous : [])],
+    open: async (path) => {
+      opened = true;
+      return { path, board: SAMPLE_BOARD };
+    },
+    finish: async (importPrevious) => [...(opened ? [{ path: repo.path, name: repo.name, exists: true }] : []), ...(importPrevious ? SAMPLE_ONBOARDING.previous : [])],
   };
 }
