@@ -1,13 +1,14 @@
 ---
 kind: adr
 id: ADR-0005
-status: proposed        # proposed | accepted | superseded | rejected — only a person accepts (`conclave accept`)
-version: 0.1.0          # semver while proposed; accepting sets 1.0.0 and freezes it
+status: accepted  # proposed | accepted | superseded | rejected — only a person accepts (`conclave accept`)
+version: 1.0.0  # semver while proposed; accepting sets 1.0.0 and freezes it
 date: 2026-12-12
 deciders: [lucasgio]
 applies_to: ["studio/src-tauri/src/route.rs", "studio/src-tauri/src/actions.rs", "studio/src-tauri/src/bridge.rs", "studio/src-tauri/src/team.rs", "studio/src/lib/nextSteps.ts"]
 supersedes: []
 specs: [SPEC-0005]
+accepted: 2026-12-12
 ---
 # ADR-0005: Next actions are typed and routed to a bot by the Studio core
 
