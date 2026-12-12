@@ -29,7 +29,8 @@ function text(children: ReactNode): string {
  * reads offline. Links inside the guide scroll to their section; links to other repository
  * files are shown as text, since the app has no browser to open them in.
  */
-export function GuideScreen({ section, onTour }: { section?: string; onTour: () => void }) {
+/** `onTour` is left out where no repository is open, since the tour walks through one. */
+export function GuideScreen({ section, onTour }: { section?: string; onTour?: () => void }) {
   const body = useRef<HTMLDivElement>(null);
   const jump = (id: string) => {
     body.current?.querySelector(`#${CSS.escape(id)}`)?.scrollIntoView({ block: "start" });
@@ -45,10 +46,12 @@ export function GuideScreen({ section, onTour }: { section?: string; onTour: () 
   return (
     <main data-tour="guide" className="flex min-w-0 flex-1 flex-col">
       <Toolbar title={t("Developer guide")} breadcrumb="docs/guide/working-with-conclave-studio.md">
-        <Button variant="outline" size="sm" onClick={onTour}>
-          <Compass />
-          {t("Take the tour")}
-        </Button>
+        {onTour && (
+          <Button variant="outline" size="sm" onClick={onTour}>
+            <Compass />
+            {t("Take the tour")}
+          </Button>
+        )}
       </Toolbar>
       <div ref={body} className="min-h-0 flex-1 overflow-y-auto">
         <article className="prose-doc prose-guide mx-auto max-w-[760px] px-8 py-8">

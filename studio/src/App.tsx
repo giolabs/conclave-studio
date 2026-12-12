@@ -1,3 +1,4 @@
+import { ArrowLeft } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ActivityFeed } from "./components/ActivityFeed";
 import { BoardView } from "./components/BoardView";
@@ -5,7 +6,8 @@ import { BotScreen } from "./components/BotScreen";
 import { DocumentScreen } from "./components/DocumentScreen";
 import { FlowScreen } from "./components/FlowScreen";
 import { InboxScreen } from "./components/InboxScreen";
-import { OpenRepo } from "./components/OpenRepo";
+import { Home } from "./components/home/Home";
+import { Splash, useSplash } from "./components/home/Splash";
 import { Onboarding } from "./components/onboarding/Onboarding";
 import { Opening } from "./components/RepoStates";
 import { SetupWizard } from "./components/setup/SetupWizard";
@@ -187,6 +189,23 @@ function useGuide(show: () => void): string | undefined {
   return section;
 }
 
+/** The developer guide, read from Home before any repository is open. */
+function HomeGuide({ onBack }: { onBack: () => void }) {
+  return (
+    <div className="flex h-full flex-col">
+      <div className="flex h-11 shrink-0 items-center pl-20" data-tauri-drag-region>
+        <button onClick={onBack} className="flex items-center gap-1 rounded-full px-3 py-1 text-sm text-ink-2 hover:bg-hover hover:text-ink">
+          <ArrowLeft size={14} />
+          {t("Back")}
+        </button>
+      </div>
+      <div className="min-h-0 flex-1">
+        <GuideScreen />
+      </div>
+    </div>
+  );
+}
+
 /** The sprint the board names in its summary: the active one, if the repo has one. */
 function useActiveSprint(cards: number): DocRow | undefined {
   const [sprint, setSprint] = useState<DocRow | undefined>();
@@ -275,7 +294,22 @@ function setupFor(path: string): SetupApi {
 const onboardingApi = backend.inTauri() ? tauriOnboarding : sampleOnboarding();
 const requirementsApi = localized(backend.inTauri() ? tauriRequirements : sampleRequirements());
 
+// The splash shows when Studio starts as an app; `?splash` shows it in the browser preview.
+const splashOnStart = backend.inTauri() || new URLSearchParams(window.location.search).has("splash");
+
+/** Studio, under the splash it starts with. */
 export default function App() {
+  const [status, setStatus] = useState<{ ready: boolean; opening: string | null }>({ ready: false, opening: null });
+  const splash = useSplash(splashOnStart, status.ready);
+  return (
+    <>
+      <Studio onStatus={setStatus} />
+      {splash !== "off" && <Splash opening={status.opening} leaving={splash === "leaving"} />}
+    </>
+  );
+}
+
+function Studio({ onStatus }: { onStatus: (status: { ready: boolean; opening: string | null }) => void }) {
   const { opened, projects, error, opening, pick, switchTo, close, forget, ready, adopt, clearError } = useRepo();
   const path = opened?.path;
   const [view, setView] = useView(path);
@@ -284,6 +318,8 @@ export default function App() {
   const [setup, setSetup] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
   const [onboarding, endOnboarding] = useOnboarding(setFailure);
+  const [homeGuide, setHomeGuide] = useState(false);
+  const openLink = (url: string) => backend.openLink(url).catch((e: unknown) => setFailure(String(e)));
   // What the PO sees as an error also goes to the log, to read after the banner is gone.
   useEffect(() => {
     if (failure) report(failure);
@@ -323,6 +359,10 @@ export default function App() {
     return () => clearInterval(t);
   }, []);
 
+  const started = onboarding !== undefined && (onboarding || opened !== undefined) && !opening;
+  const openingName = opening ? name(opening) : null;
+  useEffect(() => onStatus({ ready: started, opening: openingName }), [onStatus, started, openingName]);
+
   if (onboarding === undefined) return <Opening name={null} />;
   if (onboarding) {
     const done = (repo: Opened, list: Project[]) => {
@@ -345,7 +385,11 @@ export default function App() {
     return (
       <div className="relative h-full">
         {loading}
-        <OpenRepo onOpen={pick} error={error} projects={projects} onSwitch={switchTo} onForget={forget} />
+        {homeGuide ? (
+          <HomeGuide onBack={() => setHomeGuide(false)} />
+        ) : (
+          <Home onOpen={pick} error={error} projects={projects} onSwitch={switchTo} onForget={forget} onGuide={() => setHomeGuide(true)} onLink={openLink} />
+        )}
       </div>
     );
   }

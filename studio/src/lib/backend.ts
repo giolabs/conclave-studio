@@ -166,3 +166,13 @@ export async function openLogs(): Promise<string> {
   const { invoke } = await import("@tauri-apps/api/core");
   return invoke<string>("logs_open");
 }
+
+/** Open a page of the project in the default browser. */
+export async function openLink(url: string): Promise<void> {
+  if (!inTauri()) {
+    window.open(url, "_blank", "noopener");
+    return;
+  }
+  const { invoke } = await import("@tauri-apps/api/core");
+  await invoke("open_link", { url });
+}

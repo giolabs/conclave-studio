@@ -629,6 +629,23 @@ fn logs_open(app: AppHandle) -> Result<String, String> {
     Ok(log.display().to_string())
 }
 
+/// Where Studio may send the browser: the project's own pages on GitHub, nothing else.
+const LINK_PREFIX: &str = "https://github.com/giolabs/conclave-studio";
+
+/// Open one of the project's pages, such as the notes of this release, in the browser.
+#[tauri::command(async)]
+fn open_link(url: String) -> Result<(), String> {
+    let allowed = url == LINK_PREFIX || url.strip_prefix(LINK_PREFIX).is_some_and(|rest| rest.starts_with('/'));
+    if !allowed {
+        return Err(format!("Studio only opens pages under {LINK_PREFIX}, not {url}"));
+    }
+    let status = runner::command(Path::new("open")).arg(&url).status().map_err(|e| format!("could not run `open`: {e}"))?;
+    if !status.success() {
+        return Err(format!("could not open {url}"));
+    }
+    Ok(())
+}
+
 /// The files the open repository still needs, with their content before and after.
 #[tauri::command(async)]
 fn repair_changes(repo: State<Repo>) -> Result<Vec<Change>, String> {
@@ -851,6 +868,7 @@ fn main() {
             bot_replay,
             log_error,
             logs_open,
+            open_link,
             approve,
             answer_questions,
             continue_bot

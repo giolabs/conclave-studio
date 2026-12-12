@@ -56,7 +56,6 @@ export const ES: Record<string, string> = {
   "Checking the result": "Revisando el resultado",
   "Checking this Mac…": "Revisando esta Mac…",
   "Choose a folder…": "Elegir una carpeta…",
-  "Choose folder…": "Elegir carpeta…",
   "Claude Code": "Claude Code",
   "Claude Code and Codex, with the login you already have. Studio never sees credentials.": "Claude Code y Codex, con la sesión que ya tenés. Studio nunca ve credenciales.",
   "Close": "Cerrar",
@@ -200,7 +199,6 @@ export const ES: Record<string, string> = {
   "Paused": "En pausa",
   "Pick a handoff in the log to see its details.": "Elegí un traspaso del registro para ver sus detalles.",
   "Pick a ready task": "Elegí una tarea lista",
-  "Pick a repo set up with conclave. Studio reads its ideas, ADRs and specs, and keeps the board in sync with the files.": "Elegí un repo configurado con conclave. Studio lee sus ideas, ADRs y specs, y mantiene el tablero sincronizado con los archivos.",
   "Pick the git repository your team will work on. If it has no conclave setup yet, Studio runs conclave init for you after you review what it creates.": "Elegí el repositorio git en el que trabajará tu equipo. Si todavía no tiene conclave configurado, Studio ejecuta conclave init por vos después de que revises lo que crea.",
   "Plan limit": "Límite del plan",
   "Product Owner. The only one who accepts ADRs and specs and approves reviewed work.": "Product Owner. La única persona que acepta ADRs y specs y aprueba el trabajo revisado.",
@@ -795,6 +793,15 @@ export const ES: Record<string, string> = {
   "Spec Kit needs Python 3.11 or newer and uv, and uv is not on this Mac. Install uv from docs.astral.sh/uv, then check again.": "Spec Kit necesita Python 3.11 o más nuevo y uv, y uv no está en esta Mac. Instalá uv desde docs.astral.sh/uv y volvé a revisar.",
   "GSD installs with npx, and Node.js is not on this Mac. Install Node.js from nodejs.org, then check again.": "GSD se instala con npx, y Node.js no está en esta Mac. Instalá Node.js desde nodejs.org y volvé a revisar.",
   "Installs the framework's command, then runs its own setup in this repository. Nothing is committed: you will see the new files in git status.": "Instala el comando del framework y después corre su propia configuración en este repositorio. No se hace ningún commit: vas a ver los archivos nuevos en git status.",
+  // Home and launch splash
+  "Open a repository…": "Abrir un repositorio…",
+  "Software engineering,": "La ingeniería de software,",
+  "gone agentic.": "ahora agéntica.",
+  "A team of AI agents proposes ADRs, specs and code in your repo. You make the calls.": "Un equipo de agentes de IA propone ADRs, specs y código en tu repo. Vos tomás las decisiones.",
+  "What's new in {0}": "Novedades de {0}",
+  "Starting Conclave Studio": "Iniciando Conclave Studio",
+  "Software engineering, gone agentic.": "La ingeniería de software, ahora agéntica.",
+  "Starting…": "Iniciando…",
 };
 
 // Text from the Rust side that carries values. `$1`, `$2`… are the groups of the pattern; a
