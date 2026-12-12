@@ -122,6 +122,8 @@ pub struct RepoInfo {
     pub framework: String,
     /// Whether it already has a conclave config.
     pub initialized: bool,
+    /// Agent harness files found: CLAUDE.md, AGENTS.md, .claude/rules/*.md ...
+    pub harness: Vec<String>,
 }
 
 /// The checked-out branch, read from `.git/HEAD`. None for a detached head or a worktree file.
@@ -144,16 +146,38 @@ pub fn inspect(root: &Path) -> Result<RepoInfo> {
         stack: found.stack,
         framework: found.framework,
         initialized: root.join(CONFIG_FILE).is_file(),
+        harness: found.harness,
     })
 }
 
-/// The choices of the first-project step. Anything left out keeps what `conclave init --yes` picks.
+/// The answers of the setup wizard. Anything left out keeps what `conclave init --yes` picks.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize)]
 pub struct InitOptions {
     pub lang: Option<String>,
     pub framework: Option<String>,
     pub team_mode: Option<String>,
+    #[serde(default)]
+    pub idea_dir: Option<String>,
+    #[serde(default)]
+    pub adr_dir: Option<String>,
+    #[serde(default)]
+    pub spec_dir: Option<String>,
+    #[serde(default)]
+    pub sprint_dir: Option<String>,
+    #[serde(default)]
+    pub idea_prefix: Option<String>,
+    #[serde(default)]
+    pub adr_prefix: Option<String>,
+    #[serde(default)]
+    pub spec_prefix: Option<String>,
+    #[serde(default)]
+    pub sprint_prefix: Option<String>,
+    #[serde(default)]
+    pub sources: Option<Vec<String>>,
 }
+
+/// The research sources `conclave init` offers.
+pub const SOURCES: [&str; 5] = ["docs", "web", "repo", "github", "tracker"];
 
 fn pick(value: Option<String>, allowed: &[&str], what: &str) -> Result<Option<String>> {
     match value {
@@ -162,21 +186,99 @@ fn pick(value: Option<String>, allowed: &[&str], what: &str) -> Result<Option<St
     }
 }
 
-/// The config `conclave init` would write for `root`, with the PO's choices applied.
+/// A document folder inside the repository: relative, and never above its root.
+fn folder(value: Option<String>, what: &str) -> Result<Option<String>> {
+    let Some(raw) = value else { return Ok(None) };
+    let dir = raw.trim().trim_end_matches('/').to_string();
+    let path = Path::new(&dir);
+    let inside = !dir.is_empty() && path.is_relative() && path.components().all(|c| matches!(c, std::path::Component::Normal(_)));
+    if !inside {
+        bail!("the {what} folder must be a path inside the repository, like docs/adr");
+    }
+    Ok(Some(dir))
+}
+
+/// An id prefix like ADR: capital letters and digits, so ids stay one word.
+fn prefix(value: Option<String>, what: &str) -> Result<Option<String>> {
+    let Some(raw) = value else { return Ok(None) };
+    let fits = (1..=12).contains(&raw.len()) && raw.chars().all(|c| c.is_ascii_uppercase() || c.is_ascii_digit());
+    if !fits {
+        bail!("the {what} prefix must be 1 to 12 capital letters or digits, like ADR");
+    }
+    Ok(Some(raw))
+}
+
+fn sources(value: Option<Vec<String>>) -> Result<Option<Vec<String>>> {
+    let Some(list) = value else { return Ok(None) };
+    if let Some(bad) = list.iter().find(|s| !SOURCES.contains(&s.as_str())) {
+        bail!("`{bad}` is not a research source; use: {}", SOURCES.join(", "));
+    }
+    // Keep conclave's own order, whatever order they were ticked in.
+    Ok(Some(SOURCES.iter().filter(|s| list.iter().any(|l| l == *s)).map(|s| s.to_string()).collect()))
+}
+
+fn set(slot: &mut String, value: Option<String>) {
+    if let Some(value) = value {
+        *slot = value;
+    }
+}
+
+/// The config `conclave init` would write for `root`, with the PO's answers applied.
 pub fn config_for(root: &Path, options: InitOptions) -> Result<Config> {
     let found = conclave::detect::run(root);
     let detected = if found.framework == "multiple" { "none" } else { found.framework.as_str() };
     let mut cfg = Config::defaults(detected, found.stack);
-    if let Some(lang) = pick(options.lang, &["en", "es"], "the document language")? {
-        cfg.lang = lang;
-    }
-    if let Some(framework) = pick(options.framework, &["none", "openspec", "spec-kit", "gsd"], "the SDD framework")? {
-        cfg.framework = framework;
-    }
-    if let Some(mode) = pick(options.team_mode, &["solo", "team"], "the team mode")? {
-        cfg.team_mode = mode;
+    set(&mut cfg.lang, pick(options.lang, &["en", "es"], "the document language")?);
+    set(&mut cfg.framework, pick(options.framework, &["none", "openspec", "spec-kit", "gsd"], "the SDD framework")?);
+    set(&mut cfg.team_mode, pick(options.team_mode, &["solo", "team"], "the team mode")?);
+    set(&mut cfg.idea_dir, folder(options.idea_dir, "idea")?);
+    set(&mut cfg.adr_dir, folder(options.adr_dir, "ADR")?);
+    set(&mut cfg.spec_dir, folder(options.spec_dir, "spec")?);
+    set(&mut cfg.sprint_dir, folder(options.sprint_dir, "sprint")?);
+    set(&mut cfg.idea_prefix, prefix(options.idea_prefix, "idea")?);
+    set(&mut cfg.adr_prefix, prefix(options.adr_prefix, "ADR")?);
+    set(&mut cfg.spec_prefix, prefix(options.spec_prefix, "spec")?);
+    set(&mut cfg.sprint_prefix, prefix(options.sprint_prefix, "sprint")?);
+    if let Some(list) = sources(options.sources)? {
+        cfg.sources = list;
     }
     Ok(cfg)
+}
+
+/// A document folder as the wizard shows it before anything is written.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct FolderPreview {
+    pub path: String,
+    pub exists: bool,
+    /// Markdown files already in it: they are indexed, never moved.
+    pub files: usize,
+}
+
+/// What setting up with these answers would write.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct InitPreview {
+    pub config: Config,
+    /// `.conclave/config.toml` exactly as it would be written.
+    pub toml: String,
+    pub folders: Vec<FolderPreview>,
+}
+
+fn markdown_files(dir: &Path) -> usize {
+    std::fs::read_dir(dir).map_or(0, |entries| entries.flatten().filter(|e| e.path().extension().is_some_and(|x| x == "md")).count())
+}
+
+/// The setup wizard's live preview. Reads the repository, writes nothing.
+pub fn preview(root: &Path, options: InitOptions) -> Result<InitPreview> {
+    let config = config_for(root, options)?;
+    let toml = format!("# conclave configuration. Edit it by hand or run `conclave init --force`.\n{}", toml::to_string_pretty(&config)?);
+    let folders = [&config.idea_dir, &config.adr_dir, &config.spec_dir, &config.sprint_dir]
+        .into_iter()
+        .map(|dir| {
+            let path = root.join(dir);
+            FolderPreview { path: dir.clone(), exists: path.is_dir(), files: markdown_files(&path) }
+        })
+        .collect();
+    Ok(InitPreview { config, toml, folders })
 }
 
 /// Set `root` up for conclave and for the team: the config, the document folders and the six
@@ -254,7 +356,7 @@ mod tests {
         assert_eq!((before.is_git, before.branch.as_deref(), before.initialized), (true, Some("main"), false));
         assert_eq!(before.stack, ["Rust"]);
 
-        let options = InitOptions { lang: Some("es".into()), framework: None, team_mode: Some("team".into()) };
+        let options = InitOptions { lang: Some("es".into()), team_mode: Some("team".into()), ..Default::default() };
         init(&root, options).unwrap();
         let cfg = Config::load(&root).unwrap();
         assert_eq!((cfg.lang.as_str(), cfg.team_mode.as_str(), cfg.framework.as_str()), ("es", "team", "none"));
@@ -270,5 +372,44 @@ mod tests {
         let err = init(&root, InitOptions { lang: Some("fr".into()), ..Default::default() }).unwrap_err();
         assert!(err.to_string().contains("document language"), "{err}");
         assert!(!root.join(CONFIG_FILE).exists());
+    }
+
+    #[test]
+    fn onboarding_init_takes_the_folders_prefixes_and_sources() {
+        let root = scratch("wizard");
+        std::fs::create_dir_all(root.join("docs/specs")).unwrap();
+        std::fs::write(root.join("docs/specs/old.md"), "# Old\n").unwrap();
+        let options = InitOptions {
+            adr_dir: Some("docs/decisions/".into()),
+            adr_prefix: Some("DEC".into()),
+            sources: Some(vec!["github".into(), "docs".into()]),
+            ..Default::default()
+        };
+        let seen = preview(&root, options.clone()).unwrap();
+        assert_eq!(seen.config.adr_dir, "docs/decisions");
+        assert_eq!(seen.config.sources, ["docs", "github"]);
+        assert!(seen.toml.contains("adr_prefix = \"DEC\""), "{}", seen.toml);
+        let specs = seen.folders.iter().find(|f| f.path == "docs/specs").unwrap();
+        assert_eq!((specs.exists, specs.files), (true, 1));
+        assert!(!root.join(CONFIG_FILE).exists(), "a preview writes nothing");
+
+        init(&root, options).unwrap();
+        let cfg = Config::load(&root).unwrap();
+        assert_eq!((cfg.adr_dir.as_str(), cfg.adr_prefix.as_str()), ("docs/decisions", "DEC"));
+        assert!(root.join("docs/decisions").is_dir());
+    }
+
+    #[test]
+    fn onboarding_init_keeps_folders_inside_the_repo_and_prefixes_plain() {
+        let root = scratch("wizard-bad");
+        for options in [
+            InitOptions { adr_dir: Some("../elsewhere".into()), ..Default::default() },
+            InitOptions { spec_dir: Some("/tmp/specs".into()), ..Default::default() },
+            InitOptions { idea_dir: Some(" ".into()), ..Default::default() },
+            InitOptions { adr_prefix: Some("adr-".into()), ..Default::default() },
+            InitOptions { sources: Some(vec!["slack".into()]), ..Default::default() },
+        ] {
+            assert!(preview(&root, options.clone()).is_err(), "{options:?}");
+        }
     }
 }

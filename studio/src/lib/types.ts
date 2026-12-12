@@ -198,13 +198,56 @@ export interface RepoInfo {
   /** none | openspec | spec-kit | gsd | multiple */
   framework: string;
   initialized: boolean;
+  /** Agent harness files found: CLAUDE.md, AGENTS.md, .claude/rules/*.md ... */
+  harness: string[];
 }
 
-/** The choices of the first-project step, written to the conclave config. */
+/** The answers written to the conclave config. Fields left out keep what `conclave init --yes` picks. */
 export interface InitOptions {
   lang: string;
   framework: string;
   team_mode: string;
+  idea_dir?: string;
+  adr_dir?: string;
+  spec_dir?: string;
+  sprint_dir?: string;
+  idea_prefix?: string;
+  adr_prefix?: string;
+  spec_prefix?: string;
+  sprint_prefix?: string;
+  sources?: string[];
+}
+
+/** `.conclave/config.toml` as conclave writes it. */
+export interface ConclaveConfig {
+  version: number;
+  lang: string;
+  team_mode: string;
+  framework: string;
+  idea_dir: string;
+  adr_dir: string;
+  spec_dir: string;
+  sprint_dir: string;
+  idea_prefix: string;
+  adr_prefix: string;
+  spec_prefix: string;
+  sprint_prefix: string;
+  sources: string[];
+  stack: string[];
+}
+
+/** A document folder before setup: whether it is there, and how many markdown files it has. */
+export interface FolderPreview {
+  path: string;
+  exists: boolean;
+  files: number;
+}
+
+/** What setting up with some answers would write. Nothing is written to get it. */
+export interface InitPreview {
+  config: ConclaveConfig;
+  toml: string;
+  folders: FolderPreview[];
 }
 
 /** Whether the first-launch screens were finished, and what an earlier install remembered. */

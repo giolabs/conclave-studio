@@ -1,7 +1,7 @@
 // The only module that talks to the Tauri backend. In a plain browser (vite dev, tests) it
 // reports that there is no backend, and the app shows its sample board instead.
 import type { Envelope } from "./bots";
-import type { Board, InitOptions, InstallPlan, OnboardingState, Project, RepairChange, RepoInfo, Requirement, ToolCheck } from "./types";
+import type { Board, InitOptions, InitPreview, InstallPlan, OnboardingState, Project, RepairChange, RepoInfo, Requirement, ToolCheck } from "./types";
 
 export function inTauri(): boolean {
   return typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
@@ -37,6 +37,12 @@ export async function initRepo(options?: InitOptions): Promise<Board> {
   return invoke<Board>("init_repo", { options: options ?? null });
 }
 
+/** What setting the open repository up with these answers would write. Writes nothing. */
+export async function initPreview(options: Partial<InitOptions>): Promise<InitPreview> {
+  const { invoke } = await import("@tauri-apps/api/core");
+  return invoke<InitPreview>("init_preview", { options });
+}
+
 export async function onboardingState(): Promise<OnboardingState> {
   const { invoke } = await import("@tauri-apps/api/core");
   return invoke<OnboardingState>("onboarding_state");
@@ -66,13 +72,13 @@ export async function repoList(): Promise<Project[]> {
   return invoke<Project[]>("repo_list");
 }
 
-/** Take a repository off the list. Its files stay as they are. */
 /** Closes the open repository; Studio shows the picker and starts there next time. */
 export async function closeRepo(): Promise<Project[]> {
   const { invoke } = await import("@tauri-apps/api/core");
   return invoke<Project[]>("repo_close");
 }
 
+/** Take a repository off the list. Its files stay as they are. */
 export async function forgetRepo(path: string): Promise<Project[]> {
   const { invoke } = await import("@tauri-apps/api/core");
   return invoke<Project[]>("repo_forget", { path });

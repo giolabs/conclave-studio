@@ -12,6 +12,7 @@ export const SAMPLE_REPO: RepoInfo = {
   stack: ["TypeScript", "Node"],
   framework: "none",
   initialized: false,
+  harness: ["CLAUDE.md"],
 };
 
 export const SAMPLE_ONBOARDING: OnboardingState = {

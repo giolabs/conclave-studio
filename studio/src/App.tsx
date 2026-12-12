@@ -7,7 +7,9 @@ import { FlowScreen } from "./components/FlowScreen";
 import { InboxScreen } from "./components/InboxScreen";
 import { OpenRepo } from "./components/OpenRepo";
 import { Onboarding } from "./components/onboarding/Onboarding";
-import { Opening, SetupRepo } from "./components/RepoStates";
+import { Opening } from "./components/RepoStates";
+import { SetupWizard } from "./components/setup/SetupWizard";
+import { type SetupApi, sampleSetup, tauriSetup } from "./lib/setup";
 import { RequirementsScreen } from "./components/requirements/RequirementsScreen";
 import { SetupScreen } from "./components/SetupScreen";
 import { type Screen, Sidebar } from "./components/Sidebar";
@@ -29,8 +31,8 @@ import { sampleApi } from "./lib/sampleApi";
 import { SAMPLE_BOARD, SAMPLE_NOW } from "./lib/sample";
 import { tauriOnboarding } from "./lib/onboarding";
 import { localized, needsAttention, sampleRequirements, tauriRequirements } from "./lib/requirements";
-import { SAMPLE_ONBOARDING, sampleOnboarding } from "./lib/sampleOnboarding";
-import type { DocRow, OnboardingState, Opened, Project, Role, Runtime, RuntimeCheck } from "./lib/types";
+import { SAMPLE_ONBOARDING, SAMPLE_REPO, sampleOnboarding } from "./lib/sampleOnboarding";
+import type { Board, DocRow, OnboardingState, Opened, Project, Role, Runtime, RuntimeCheck } from "./lib/types";
 import { t } from "./lib/i18n";
 
 const SAMPLE_PROJECTS: Project[] = [
@@ -42,7 +44,9 @@ const SAMPLE_PROJECTS: Project[] = [
 /** The open repo, its board and the repos opened before, or sample data in a plain browser. */
 function useRepo() {
   const live = backend.inTauri();
-  const [opened, setOpened] = useState<Opened | null | undefined>(live ? undefined : { path: SAMPLE_PROJECTS[0].path, board: SAMPLE_BOARD });
+  // A plain browser shows the setup wizard on sample data with `?setup` in the address.
+  const sample = new URLSearchParams(window.location.search).has("setup") ? { ...SAMPLE_BOARD, initialized: false } : SAMPLE_BOARD;
+  const [opened, setOpened] = useState<Opened | null | undefined>(live ? undefined : { path: SAMPLE_PROJECTS[0].path, board: sample });
   const [projects, setProjects] = useState<Project[]>(live ? [] : SAMPLE_PROJECTS);
   const [error, setError] = useState<string | null>(null);
   // The repo being read, shown while a large one loads.
@@ -84,10 +88,8 @@ function useRepo() {
     if (!live) return setOpened({ path, board: SAMPLE_BOARD });
     open(path).catch(fail);
   };
-  const init = async () => {
-    const board = await backend.initRepo();
-    setOpened((o) => (o ? { ...o, board } : o));
-  };
+  // The setup wizard wrote the config: show the board it returned.
+  const ready = (board: Board) => setOpened((o) => (o ? { ...o, board } : o));
   // Back to the picker, with the other repositories to choose from.
   const close = () => {
     setError(null);
@@ -106,7 +108,7 @@ function useRepo() {
     setOpened(repo);
     setProjects(list);
   };
-  return { opened, projects, error, opening, pick, switchTo, close, forget, init, adopt, clearError: () => setError(null) };
+  return { opened, projects, error, opening, pick, switchTo, close, forget, ready, adopt, clearError: () => setError(null) };
 }
 
 /** Whether the first-launch screens are still due: undefined while asking, null once they are not. */
@@ -258,11 +260,23 @@ function useBots(path: string | undefined): Bots {
 }
 
 const api = backend.inTauri() ? tauriApi : sampleApi();
+const setupApis = new Map<string, SetupApi>();
+
+/** One wizard API per repository, so the wizard keeps its answers while the app re-renders. */
+function setupFor(path: string): SetupApi {
+  let found = setupApis.get(path);
+  if (!found) {
+    found = backend.inTauri() ? tauriSetup(path) : sampleSetup({ ...SAMPLE_REPO, path, name: name(path) });
+    setupApis.set(path, found);
+  }
+  return found;
+}
+
 const onboardingApi = backend.inTauri() ? tauriOnboarding : sampleOnboarding();
 const requirementsApi = localized(backend.inTauri() ? tauriRequirements : sampleRequirements());
 
 export default function App() {
-  const { opened, projects, error, opening, pick, switchTo, close, forget, init, adopt, clearError } = useRepo();
+  const { opened, projects, error, opening, pick, switchTo, close, forget, ready, adopt, clearError } = useRepo();
   const path = opened?.path;
   const [view, setView] = useView(path);
   const bots = useBots(path);
@@ -390,7 +404,11 @@ export default function App() {
         ) : onRequirements ? (
           <RequirementsScreen api={requirementsApi} repo={repo} onSetup={() => setView({ screen: "board" })} />
         ) : !opened.board.initialized ? (
-          <SetupRepo repo={repo} onInit={init} />
+          <SetupWizard key={opened.path} api={setupFor(opened.path)} repo={repo} onDone={(board, next) => {
+            ready(board);
+            if (next === "idea") focusComposer();
+            if (next === "tour") setTimeout(() => startTour(0), 0);
+          }} />
         ) : "bot" in view ? (
           <BotScreen key={view.bot} role={view.bot} live={bots[view.bot]} cards={opened.board.cards} activity={opened.board.activity} now={now} onSetup={() => setSetup(true)} />
         ) : "document" in view ? (
