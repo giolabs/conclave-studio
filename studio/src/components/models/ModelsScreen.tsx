@@ -188,7 +188,7 @@ export function ModelsScreen({ bots }: { bots: Bots }) {
   const saveBot = (def: BotDef) => api.saveBot(def).then(load, fail);
   const saveTeam = (s: TeamModels) => api.saveTeamModels(s).then(setView, fail);
   return (
-    <main className="flex min-w-0 flex-1 flex-col">
+    <main data-tour="models" className="flex min-w-0 flex-1 flex-col">
       <Toolbar title={t("Models and effort")} breadcrumb={t("team / models")} />
       {error && <p role="alert" className="bg-bad-soft px-6 py-1.5 text-xs text-bad">{error}</p>}
       <div className="min-h-0 flex-1 overflow-y-auto">

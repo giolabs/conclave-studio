@@ -9,8 +9,9 @@ import { Avatar } from "./Avatar";
 import { ContextMeter, PlanMeter } from "./shared";
 import { t } from "../lib/i18n";
 import { LangToggle } from "./LangToggle";
+import { HelpMenu } from "./tour/HelpMenu";
 
-export type Screen = "board" | "inbox" | "flow" | "documents" | "sprints" | "team" | "models" | "requirements";
+export type Screen = "board" | "inbox" | "flow" | "documents" | "sprints" | "team" | "models" | "requirements" | "guide";
 
 function NavItem({ icon, label, active, badge, onClick }: { icon: ReactNode; label: string; active?: boolean; badge?: number; onClick?: () => void }) {
   return (
@@ -152,12 +153,14 @@ interface SidebarProps {
   onSetup?: () => void;
   /** How many requirements need the PO, shown next to the Requirements entry. */
   attention?: number;
+  /** Shows Studio's log file. */
+  onLogs?: () => void;
 }
 
 /** Below this window width the sidebar folds to a rail by itself. */
 const NARROW_WINDOW = 1100;
 
-export function Sidebar({ repo, path, projects = [], onSwitch, onAdd, onForget, inbox, bots, screen, onNavigate, bot = null, onOpenBot, onPauseAll, onSetup, runtimes, accounts = [], now = Date.now(), attention = 0 }: SidebarProps) {
+export function Sidebar({ repo, path, projects = [], onSwitch, onAdd, onForget, inbox, bots, screen, onNavigate, bot = null, onOpenBot, onPauseAll, onSetup, runtimes, accounts = [], now = Date.now(), attention = 0, onLogs }: SidebarProps) {
   const live = Object.values(bots);
   const active = live.filter((b) => b && ["thinking", "working", "waiting_for_po"].includes(b.status)).length;
   const paused = live.filter((b) => b?.status === "paused").length;
@@ -182,7 +185,7 @@ export function Sidebar({ repo, path, projects = [], onSwitch, onAdd, onForget, 
         </button>
       </div>
       <div className="px-4 pt-3.5 pb-1.5 text-2xs font-semibold text-ink-3">{t("Projects")}</div>
-      <nav className="flex flex-col gap-px px-2">
+      <nav data-tour="nav" className="flex flex-col gap-px px-2">
         <div className="flex h-7 items-center gap-1.5 px-2">
           <ChevronDown size={11} className="text-ink-3" />
           <FolderGit2 size={14} className="text-ink-2" />
@@ -229,7 +232,13 @@ export function Sidebar({ repo, path, projects = [], onSwitch, onAdd, onForget, 
       </ul>
       <div className="flex-1" />
       {runtimes && <RuntimeMeters runtimes={runtimes} bots={bots} accounts={accounts} now={now} />}
-      <div className="flex items-center gap-1.5 border-t border-line px-4 py-2.5 text-2xs">
+      <div data-tour="sidebar-footer" className="border-t border-line">
+      {onLogs && (
+        <div className="px-2 pt-2">
+          <HelpMenu onLogs={onLogs} />
+        </div>
+      )}
+      <div className="flex items-center gap-1.5 px-4 py-2.5 text-2xs">
         <GitBranch size={12} className="text-ink-3" />
         <span className="min-w-0 flex-1 truncate font-mono text-ink-2" title={path}>{path}</span>
         <LangToggle />
@@ -239,6 +248,7 @@ export function Sidebar({ repo, path, projects = [], onSwitch, onAdd, onForget, 
             <Settings2 size={13} />
           </button>
         )}
+      </div>
       </div>
     </aside>
   );

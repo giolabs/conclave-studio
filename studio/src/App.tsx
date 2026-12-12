@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { ActivityFeed } from "./components/ActivityFeed";
 import { BoardView } from "./components/BoardView";
 import { BotScreen } from "./components/BotScreen";
@@ -16,6 +16,9 @@ import { OPEN_SEARCH, SearchPalette } from "./components/SearchPalette";
 import { SprintsScreen } from "./components/SprintsScreen";
 import { TeamScreen } from "./components/TeamScreen";
 import { ModelsScreen } from "./components/models/ModelsScreen";
+import { GuideScreen } from "./components/GuideScreen";
+import { TourLayer } from "./components/tour/TourLayer";
+import { type TourPlace, onOpenGuide, startTour } from "./lib/tour";
 import { NewIdea, SearchField, Toolbar } from "./components/Toolbar";
 import { ApiContext, tauriApi } from "./lib/api";
 import * as backend from "./lib/backend";
@@ -159,6 +162,20 @@ function useSearch(): [boolean, (open: boolean) => void] {
   return [searching, setSearching];
 }
 
+/** Where the developer guide opens: Help and the tour's last dialog send a section, or none. */
+function useGuide(show: () => void): string | undefined {
+  const [section, setSection] = useState<string | undefined>();
+  useEffect(
+    () =>
+      onOpenGuide((at) => {
+        setSection(at);
+        show();
+      }),
+    [show],
+  );
+  return section;
+}
+
 /** The sprint the board names in its summary: the active one, if the repo has one. */
 function useActiveSprint(cards: number): DocRow | undefined {
   const [sprint, setSprint] = useState<DocRow | undefined>();
@@ -274,6 +291,8 @@ export default function App() {
   const [layout, setLayout] = useState<"board" | "list">("board");
   const sprint = useActiveSprint(opened?.board.cards.length ?? 0);
   const [now, setNow] = useState(() => (backend.inTauri() ? Date.now() : SAMPLE_NOW));
+  const showGuide = useCallback(() => setView({ screen: "guide" }), [setView]);
+  const section = useGuide(showGuide);
 
   useEffect(() => {
     if (!backend.inTauri()) return;
@@ -311,6 +330,11 @@ export default function App() {
   const repo = name(opened.path);
   const inbox = opened.board.cards.filter((c) => c.needs_you).length + Object.values(bots).filter((b) => b?.approval || b?.question).length;
   const open = (id: string) => setView({ document: id });
+  const tourPlace = (place: TourPlace) => {
+    if ("document" in place) setView(opened.board.cards[0] ? { document: opened.board.cards[0].id } : { screen: "documents" });
+    else setView(place);
+  };
+  const focusComposer = () => setTimeout(() => document.getElementById("composer")?.focus(), 0);
   const pauseAll = (paused: boolean) => api.setPaused(null, paused).then(() => setFailure(null), (e: unknown) => setFailure(String(e)));
   // The board shows its own errors under the toolbar; elsewhere they go in the banner.
   const onBoard = "screen" in view && view.screen === "board";
@@ -329,6 +353,7 @@ export default function App() {
         )}
         {loading}
         {searching && <SearchPalette onOpen={open} onClose={() => setSearching(false)} />}
+        {opened.board.initialized && <TourLayer go={tourPlace} onIdea={focusComposer} />}
         <Sidebar
           repo={repo}
           path={opened.path}
@@ -348,8 +373,11 @@ export default function App() {
           accounts={accounts}
           now={now}
           attention={attention}
+          onLogs={() => requirementsApi.openLogs().catch((e: unknown) => setFailure(String(e)))}
         />
-        {onRequirements ? (
+        {"screen" in view && view.screen === "guide" ? (
+          <GuideScreen section={section} onTour={() => startTour(0)} />
+        ) : onRequirements ? (
           <RequirementsScreen api={requirementsApi} repo={repo} onSetup={() => setView({ screen: "board" })} />
         ) : !opened.board.initialized ? (
           <SetupRepo repo={repo} onInit={init} />

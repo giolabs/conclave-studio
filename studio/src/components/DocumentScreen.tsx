@@ -94,7 +94,7 @@ export function DocumentScreen({ id, bots = {} }: { id: string; bots?: Bots }) {
   const modes: [Mode, string][] = [["rendered", t("Rendered")], ["source", t("Source")]];
   if (base) modes.push(["diff", t("Diff vs {0}", base.commit)]);
   return (
-    <main className="flex min-w-0 flex-1 flex-col">
+    <main data-tour="document" className="flex min-w-0 flex-1 flex-col">
       <Toolbar title={doc.id} breadcrumb={doc.path}>
         <Segmented label={t("View")} value={mode} onChange={setMode} options={modes} />
       </Toolbar>

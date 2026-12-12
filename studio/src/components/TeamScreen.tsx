@@ -114,7 +114,7 @@ export function TeamScreen({ onOpenBot, onSetup, onModels }: { onOpenBot?: (role
   useEffect(load, [load]);
   const saved = (d: BotDef) => setTeam((t) => t?.map((x) => (x.role === d.role ? d : x)) ?? null);
   return (
-    <main className="flex min-w-0 flex-1 flex-col">
+    <main data-tour="team" className="flex min-w-0 flex-1 flex-col">
       <Toolbar title={t("Team settings")} breadcrumb=".conclave/team">
         {onModels && (
           <Button variant="outline" size="sm" onClick={onModels}>

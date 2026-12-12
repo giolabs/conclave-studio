@@ -130,7 +130,7 @@ export function ActivityFeed({ activity, now, bots = {}, onSend }: { activity: A
     );
   }
   return (
-    <aside aria-label={t("Activity")} style={{ width: panel.width }} className="relative flex shrink-0 flex-col border-l border-line">
+    <aside data-tour="activity" aria-label={t("Activity")} style={{ width: panel.width }} className="relative flex shrink-0 flex-col border-l border-line">
       <Resizer panel={panel} edge="left" label={t("Resize activity")} />
       <header className="flex h-11 shrink-0 items-center gap-2 px-4">
         <h2 className="flex-1 text-sm font-semibold">{t("Activity")}</h2>
