@@ -57,7 +57,7 @@ export function Card({ card, onOpen, reduced = false, live = "idle" }: CardProps
         <span className="font-mono text-2xs text-ink-2">{card.id}</span>
         {dot && <span data-testid={`card-dot-${card.id}`} className={`h-[7px] w-[7px] rounded-full ${dot}`} />}
       </div>
-      <h3 className="text-xs leading-[1.3] font-medium text-ink">{card.title}</h3>
+      <h3 className="text-xs leading-[1.3] font-medium [overflow-wrap:anywhere] text-ink">{card.title}</h3>
       <div className="flex items-center gap-1.5">
         <Avatar role={owner(card)} size={16} />
         {card.needs_you ? <Pill tone="needs-po">{t("Needs you")}</Pill> : <span className="text-2xs text-ink-2 first-letter:uppercase">{cardStatus(card)}</span>}
@@ -68,7 +68,7 @@ export function Card({ card, onOpen, reduced = false, live = "idle" }: CardProps
 
 function Column({ stage, cards, onOpen, reduced, bots }: { stage: Stage; cards: BoardCard[]; onOpen?: (id: string) => void; reduced: boolean; bots: Bots }) {
   return (
-    <section aria-label={STAGE_LABELS[stage]} className="flex min-w-[126px] flex-1 flex-col gap-2 overflow-y-auto rounded-xl bg-subtle p-1.5">
+    <section aria-label={STAGE_LABELS[stage]} className="flex min-w-[126px] flex-1 flex-col gap-2 overflow-x-hidden overflow-y-auto rounded-xl bg-subtle p-1.5 [scrollbar-width:thin]">
       <header className="flex items-center gap-1.5 px-2 pt-1 pb-0.5">
         <h2 className="text-xs font-semibold text-ink">{STAGE_LABELS[stage]}</h2>
         <span className="font-mono text-2xs text-ink-3">{cards.length}</span>
