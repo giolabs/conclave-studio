@@ -671,6 +671,8 @@ export const ES: Record<string, string> = {
   "Watch the team": "Ver al equipo",
   "Team and models": "Equipo y modelos",
   "Setup and help": "Configuración y ayuda",
+  "Close {0}": "Cerrar {0}",
+  "Close project": "Cerrar proyecto",
 };
 
 // Text from the Rust side that carries values. `$1`, `$2`… are the groups of the pattern; a

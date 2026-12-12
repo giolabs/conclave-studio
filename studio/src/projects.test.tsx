@@ -74,3 +74,13 @@ describe("other repositories", () => {
     expect(localStorage.getItem("conclave-studio-theme")).toBe("dark");
   });
 });
+
+describe("closing a repository", () => {
+  it("goes back to the picker, with the repos opened before", () => {
+    render(<App />);
+    fireEvent.click(screen.getByRole("button", { name: "Close checkout-api" }));
+    expect(screen.getByRole("heading", { name: "Open a repository" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Choose folder…" })).toBeInTheDocument();
+    expect(screen.getAllByText("checkout-api").length).toBeGreaterThan(0);
+  });
+});

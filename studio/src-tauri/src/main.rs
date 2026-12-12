@@ -56,6 +56,7 @@ fn open_repo(app: AppHandle, repo: State<Repo>, runs: State<Runs>, live: State<L
     let snapshot = board::snapshot(&root).map_err(|e| format!("{e:#}"))?;
     let dir = data_dir(&app)?;
     projects::remember(&dir, &root).map_err(|e| format!("cannot remember {path}: {e:#}"))?;
+    projects::set_closed(&dir, false).map_err(text)?;
     if current(&repo)?.as_ref() != Some(&root) {
         *live_lock(&live)? = kept_turns(&root);
     }
@@ -117,6 +118,20 @@ fn data_dir(app: &AppHandle) -> Result<PathBuf, String> {
 #[tauri::command]
 fn repo_list(app: AppHandle) -> Result<Vec<Project>, String> {
     projects::list(&data_dir(&app)?).map_err(text)
+}
+
+/// Close the open repository and go back to the picker; the next launch starts there too.
+/// Refused while bots run in it, like switching.
+#[tauri::command]
+fn repo_close(app: AppHandle, repo: State<Repo>, runs: State<Runs>, live: State<Live>) -> Result<Vec<Project>, String> {
+    if runs_lock(&runs)?.values().any(|run| !run.is_finished()) {
+        return Err("bots are still running in this repository: stop them before you close it".to_string());
+    }
+    let dir = data_dir(&app)?;
+    projects::set_closed(&dir, true).map_err(text)?;
+    *live_lock(&live)? = Replay::default();
+    *repo.0.lock().map_err(|e| format!("repo state is poisoned: {e}"))? = None;
+    projects::list(&dir).map_err(text)
 }
 
 /// Take a repository off the list. Its files stay as they are.
@@ -640,7 +655,7 @@ fn initial_repo(app: &AppHandle) -> Result<Option<PathBuf>, String> {
     let args: Vec<String> = std::env::args().collect();
     let from_args = args.windows(2).find(|w| w[0] == "--repo").map(|w| PathBuf::from(&w[1]));
     let dir = data_dir(app)?;
-    let last = if onboarding::is_done(&dir) { projects::paths(&dir).map_err(text)?.into_iter().next() } else { None };
+    let last = if onboarding::is_done(&dir) && !projects::is_closed(&dir) { projects::paths(&dir).map_err(text)?.into_iter().next() } else { None };
     Ok(from_args.or(last).filter(|p| p.is_dir()))
 }
 
@@ -790,6 +805,7 @@ fn main() {
             repo_inspect,
             onboarding_finish,
             repo_list,
+            repo_close,
             repo_forget,
             board_snapshot,
             inbox_items,
