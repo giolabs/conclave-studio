@@ -14,8 +14,9 @@ import { Feed } from "./flow/Feed";
 import { Graph } from "./flow/Graph";
 import { type TimeRange, Timeline, firstRange } from "./flow/Timeline";
 import { Toolbar } from "./Toolbar";
-import { Pill, button } from "./ui";
+import { Pill } from "./shared";
 import { t } from "../lib/i18n";
+import { Button } from "@/components/ui/button";
 
 export { EDGES } from "./flow/Graph";
 
@@ -48,12 +49,12 @@ function Toast({ activity, onFeed }: { activity: Activity[]; onFeed: () => void 
   const h = last.handoff;
   return (
     <div role="status" data-testid="flow-toast" className="absolute right-5 bottom-5 z-10 flex w-[340px] flex-col gap-1 rounded-xl border border-line-strong bg-surface px-3.5 py-2.5 shadow-lg">
-      <div className="flex items-center gap-2 text-[11px] font-semibold">
+      <div className="flex items-center gap-2 text-2xs font-semibold">
         <span className="text-ink">{`${ROLES[h.from].short} → ${ROLES[h.to].short} · ${h.artifact}`}</span>
         <span className="flex-1" />
-        <button onClick={onFeed} className="text-accent-text">{t("Open feed")}</button>
+        <button onClick={onFeed} className="text-primary-text">{t("Open feed")}</button>
       </div>
-      <p className="line-clamp-2 text-[11.5px] text-ink-2">{h.note ?? last.title}</p>
+      <p className="line-clamp-2 text-xs text-ink-2">{h.note ?? last.title}</p>
     </div>
   );
 }
@@ -74,9 +75,9 @@ export function FlowScreen({ activity, bots, now, repo, pending = 0, onOpen, onI
       <Toolbar title={t("Handoff flow")} breadcrumb={repo}>
         <Pill tone={working ? "ok" : "idle"}>{working ? t("Live · {0} working", working) : t("Live · idle")}</Pill>
         {onPauseAll && (
-          <button className={button} disabled={!running} onClick={() => onPauseAll(true)}>
+          <Button variant="outline" size="sm" disabled={!running} onClick={() => onPauseAll(true)}>
             <Pause size={13} className="text-ink-2" />{" "}{t("Pause bots")}
-          </button>
+          </Button>
         )}
       </Toolbar>
       <div ref={area} className="relative flex min-h-0 flex-1" data-layout={compact ? "compact" : width >= WIDE ? "wide" : "standard"}>
@@ -84,7 +85,7 @@ export function FlowScreen({ activity, bots, now, repo, pending = 0, onOpen, onI
           <div className="flex min-w-0 flex-1 flex-col">
             <div role="tablist" aria-label={t("Flow views")} className="flex gap-4 border-b border-line px-6 pt-2.5">
               {tabs.map(([id, label]) => (
-                <button key={id} role="tab" aria-selected={tab === id} onClick={() => setTab(id)} className={`-mb-px border-b-2 pb-2 text-[12.5px] ${tab === id ? "border-accent font-semibold text-ink" : "border-transparent text-ink-2 hover:text-ink"}`}>
+                <button key={id} role="tab" aria-selected={tab === id} onClick={() => setTab(id)} className={`-mb-px border-b-2 pb-2 text-sm ${tab === id ? "border-primary font-semibold text-ink" : "border-transparent text-ink-2 hover:text-ink"}`}>
                   {label}
                 </button>
               ))}

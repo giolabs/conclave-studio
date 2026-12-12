@@ -13,11 +13,11 @@ function Stepper({ step }: { step: number }) {
         return (
           <li key={label} aria-current={state === "current" ? "step" : undefined} data-state={state} className="flex items-center gap-2">
             {i > 0 && <span className="h-px w-6 bg-line-strong" />}
-            <span className={`flex h-[34px] items-center gap-2 rounded-full py-1.5 pr-3 pl-1.5 ${state === "current" ? "bg-accent-soft" : ""}`}>
-              <span className={`flex h-[22px] w-[22px] items-center justify-center rounded-full text-[11px] font-semibold ${state === "todo" ? "border border-line bg-surface text-ink-2" : "bg-accent text-on-accent"}`}>
+            <span className={`flex h-[34px] items-center gap-2 rounded-full py-1.5 pr-3 pl-1.5 ${state === "current" ? "bg-primary-soft" : ""}`}>
+              <span className={`flex h-[22px] w-[22px] items-center justify-center rounded-full text-2xs font-semibold ${state === "todo" ? "border border-line bg-surface text-ink-2" : "bg-primary text-primary-foreground"}`}>
                 {state === "done" ? <Check size={12} /> : i + 1}
               </span>
-              <span className={`text-[12.5px] ${state === "current" ? "font-semibold text-accent-text" : state === "done" ? "font-medium text-ink" : "font-medium text-ink-3"}`}>{label}</span>
+              <span className={`text-sm ${state === "current" ? "font-semibold text-primary-text" : state === "done" ? "font-medium text-ink" : "font-medium text-ink-3"}`}>{label}</span>
             </span>
           </li>
         );
@@ -35,8 +35,8 @@ export function Frame({ step, version, children }: { step: number; version: stri
         <Stepper step={step} />
         {children}
       </div>
-      <footer className="flex h-11 shrink-0 items-center gap-4 px-6 text-[11.5px] text-ink-3">
-        <span className="font-mono text-[10.5px]">{`conclave ${version}`}</span>
+      <footer className="flex h-11 shrink-0 items-center gap-4 px-6 text-xs text-ink-3">
+        <span className="font-mono text-2xs">{`conclave ${version}`}</span>
         <span className="flex-1">{t("Shown on first launch only")}</span>
         <LangToggle />
       </footer>
@@ -49,7 +49,7 @@ export function StepHeader({ title, children }: { title: string; children: React
   return (
     <header className="flex flex-col gap-2">
       <h1 className="text-2xl font-semibold">{title}</h1>
-      <p className="text-[13.5px] leading-5 text-ink-2">{children}</p>
+      <p className="text-base leading-5 text-ink-2">{children}</p>
     </header>
   );
 }
@@ -60,18 +60,18 @@ const TONES = { ok: "bg-ok-soft text-ok", bad: "bg-bad-soft text-bad", warn: "bg
 export function StatusPill({ tone, icon, children }: { tone: keyof typeof TONES; icon?: LucideIcon; children: ReactNode }) {
   const Icon = icon ?? (tone === "ok" ? CircleCheck : CircleAlert);
   return (
-    <span className={`flex h-[21px] items-center gap-[5px] rounded-full px-2 text-[11.5px] font-medium ${TONES[tone]}`}>
+    <span className={`flex h-[21px] items-center gap-[5px] rounded-full px-2 text-xs font-medium ${TONES[tone]}`}>
       <Icon size={12} /> {children}
     </span>
   );
 }
 
-export const CARD = "rounded-[14px] border border-line bg-surface";
-export const SECONDARY = "flex h-[30px] shrink-0 items-center gap-1.5 rounded-lg border border-line bg-surface px-3 text-[12.5px] font-medium text-ink hover:border-line-strong disabled:opacity-60";
+export const CARD = "rounded-xl border border-line bg-surface";
+export const SECONDARY = "flex h-[30px] shrink-0 items-center gap-1.5 rounded-lg border border-line bg-surface px-3 text-sm font-medium text-ink hover:border-line-strong disabled:opacity-60";
 
 export function BackButton({ onClick }: { onClick: () => void }) {
   return (
-    <button onClick={onClick} className="h-10 shrink-0 rounded-[10px] border border-line bg-surface px-4 text-[13.5px] font-medium text-ink hover:border-line-strong">
+    <button onClick={onClick} className="h-10 shrink-0 rounded-full border border-line bg-surface px-4 text-base font-medium text-ink hover:border-line-strong">
       {t("Back")}
     </button>
   );
@@ -80,7 +80,7 @@ export function BackButton({ onClick }: { onClick: () => void }) {
 /** The step's main action, with the arrow of the design. */
 export function NextButton({ onClick, disabled = false, wide = false, children }: { onClick: () => void; disabled?: boolean; wide?: boolean; children: ReactNode }) {
   return (
-    <button onClick={onClick} disabled={disabled} className={`flex shrink-0 items-center justify-center gap-2 rounded-[10px] bg-accent font-semibold text-on-accent disabled:opacity-50 ${wide ? "h-[42px] w-full text-sm" : "h-10 px-[18px] text-[13.5px]"}`}>
+    <button onClick={onClick} disabled={disabled} className={`flex shrink-0 items-center justify-center gap-2 rounded-full bg-primary font-semibold text-primary-foreground disabled:opacity-50 ${wide ? "h-[42px] w-full text-sm" : "h-10 px-[18px] text-base"}`}>
       {children} <ArrowRight size={16} />
     </button>
   );

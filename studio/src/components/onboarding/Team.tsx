@@ -13,10 +13,10 @@ function PoCard() {
     <div className={`flex items-center gap-3.5 px-[18px] py-4 ${CARD}`}>
       <Avatar role="po" size={40} />
       <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <span className="text-[14.5px] font-semibold text-ink">{t("You · Product Owner")}</span>
-        <span className="text-[12.5px] leading-[19px] text-ink-2">{t("Decides grey zones, accepts ADRs, marks specs ready and approves \"Asks you\" actions.")}</span>
+        <span className="text-[15px] font-semibold text-ink">{t("You · Product Owner")}</span>
+        <span className="text-sm leading-[19px] text-ink-2">{t("Decides grey zones, accepts ADRs, marks specs ready and approves \"Asks you\" actions.")}</span>
       </div>
-      <span className="flex h-6 shrink-0 items-center gap-1.5 rounded-full bg-needs-po-soft px-2.5 text-[11.5px] font-medium text-needs-po">
+      <span className="flex h-6 shrink-0 items-center gap-1.5 rounded-full bg-needs-po-soft px-2.5 text-xs font-medium text-needs-po">
         <ShieldCheck size={13} />{" "}{t("Only you can accept")}
       </span>
     </div>
@@ -52,11 +52,11 @@ function BotCard({ def, usable, onChange }: { def: BotDef; usable: Runtime[]; on
       <div className="flex items-center gap-2.5">
         <Avatar role={def.role} size={32} />
         <span className="flex min-w-0 flex-col">
-          <span className="truncate text-[13.5px] font-semibold text-ink">{ROLES[def.role].name}</span>
-          <span className="truncate font-mono text-[11px] text-ink-3">{def.model ?? t("default model")}</span>
+          <span className="truncate text-base font-semibold text-ink">{ROLES[def.role].name}</span>
+          <span className="truncate font-mono text-2xs text-ink-3">{def.model ?? t("default model")}</span>
         </span>
       </div>
-      <p className="min-h-[38px] text-[12.5px] leading-[19px] text-ink-2">{def.description}</p>
+      <p className="min-h-[38px] text-sm leading-[19px] text-ink-2">{def.description}</p>
       <RuntimeToggle def={def} usable={usable} onChange={onChange} />
     </li>
   );
@@ -83,7 +83,7 @@ export function Team({ repo, team, usable, busy, error, onRuntime, onBack, onFin
       <ul className="grid grid-cols-1 gap-3 sm:grid-cols-3">{team?.map((def) => <BotCard key={def.role} def={def} usable={usable} onChange={(runtime) => onRuntime(def, runtime)} />)}</ul>
       <div className="flex items-center gap-2.5 pt-1">
         <BackButton onClick={onBack} />
-        <p className="min-w-0 flex-1 truncate text-[11.5px] text-ink-3">{t("Saved to .conclave/team/ in {0}", repo)}</p>
+        <p className="min-w-0 flex-1 truncate text-xs text-ink-3">{t("Saved to .conclave/team/ in {0}", repo)}</p>
         <NextButton onClick={onFinish} disabled={busy}>
           {t("Open team board")}
         </NextButton>

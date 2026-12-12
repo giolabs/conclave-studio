@@ -8,9 +8,13 @@ import type { Activity, BotDef, BoardCard, Role, Runtime, Worktree } from "../li
 import { Avatar } from "./Avatar";
 import { EDGES } from "./FlowScreen";
 import { Toolbar } from "./Toolbar";
-import { BotText, ContextMeter, Pill, SectionHead, type Tone, button, primary } from "./ui";
+import { BotText, ContextMeter, Pill, SectionHead, type Tone } from "./shared";
 import { t } from "../lib/i18n";
 import { withRuntime } from "../lib/models";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 
 
 const RUNTIMES: { value: Runtime; label: string }[] = [
@@ -18,7 +22,6 @@ const RUNTIMES: { value: Runtime; label: string }[] = [
   { value: "codex", label: t("Codex") },
 ];
 
-const field = "rounded-[9px] border border-line bg-surface px-2.5 py-1.5 text-[12.5px] text-ink outline-none focus:border-accent";
 
 function Section({ title, aside, children }: { title: string; aside?: ReactNode; children: ReactNode }) {
   return (
@@ -35,12 +38,12 @@ function RunControls({ role, paused, onError }: { role: Role; paused: boolean; o
   const fail = (e: unknown) => onError(String(e));
   return (
     <>
-      <button className={button} onClick={() => api.setPaused(role, !paused).catch(fail)}>
+      <Button variant="outline" size="sm" onClick={() => api.setPaused(role, !paused).catch(fail)}>
         {paused ? <Play size={13} className="text-ink-2" /> : <Pause size={13} className="text-ink-2" />} {paused ? t("Resume") : t("Pause")}
-      </button>
-      <button className={button} onClick={() => api.stopBot(role).catch(fail)}>
+      </Button>
+      <Button variant="outline" size="sm" onClick={() => api.stopBot(role).catch(fail)}>
         <Square size={12} className="text-ink-2" />{" "}{t("Stop")}
-      </button>
+      </Button>
     </>
   );
 }
@@ -54,24 +57,24 @@ function Start({ role, tasks, onError }: { role: Role; tasks: BoardCard[]; onErr
   if (CODERS.includes(role)) {
     return (
       <div className="flex items-center gap-2">
-        <select aria-label={t("Task to assign")} value={task} onChange={(e) => setTask(e.target.value)} className={`${field} min-w-0 flex-1`}>
-          <option value="">{tasks.length ? t("Pick a ready task") : t("No ready tasks")}</option>
+        <NativeSelect aria-label={t("Task to assign")} value={task} onChange={(e) => setTask(e.target.value)} className="min-w-0 flex-1">
+          <NativeSelectOption value="">{tasks.length ? t("Pick a ready task") : t("No ready tasks")}</NativeSelectOption>
           {tasks.map((t) => (
-            <option key={t.id} value={t.id}>{`${t.id} · ${t.title}`}</option>
+            <NativeSelectOption key={t.id} value={t.id}>{`${t.id} · ${t.title}`}</NativeSelectOption>
           ))}
-        </select>
-        <button className={primary} disabled={!task} onClick={() => api.assignTask(task, role).then(() => setTask(""), fail)}>
+        </NativeSelect>
+        <Button size="sm" disabled={!task} onClick={() => api.assignTask(task, role).then(() => setTask(""), fail)}>
           <Play size={12} />{" "}{t("Assign task")}
-        </button>
+        </Button>
       </div>
     );
   }
   return (
     <div className="flex items-center gap-2">
-      <input aria-label={t("Message to {0}", ROLES[role].name)} value={prompt} onChange={(e) => setPrompt(e.target.value)} placeholder={t("What should it do?")} className={`${field} min-w-0 flex-1`} />
-      <button className={primary} disabled={!prompt.trim()} onClick={() => api.runBot(role, prompt.trim()).then(() => setPrompt(""), fail)}>
+      <Input aria-label={t("Message to {0}", ROLES[role].name)} value={prompt} onChange={(e) => setPrompt(e.target.value)} placeholder={t("What should it do?")} className="min-w-0 flex-1" />
+      <Button size="sm" disabled={!prompt.trim()} onClick={() => api.runBot(role, prompt.trim()).then(() => setPrompt(""), fail)}>
         <Play size={12} />{" "}{t("Run")}
-      </button>
+      </Button>
     </div>
   );
 }
@@ -84,12 +87,12 @@ export function Approval({ role, live, onError }: { role: Role; live: BotLive; o
   if (!a || sent === a.requestId) return null;
   const answer = (ok: boolean) => api.approve(role, a.requestId, ok).then(() => setSent(a.requestId), (e: unknown) => onError(String(e)));
   return (
-    <div role="alert" className="needs-po flex items-center gap-3 rounded-xl border border-needs-po bg-needs-po-soft px-4 py-2.5 text-[12.5px]">
+    <div role="alert" className="needs-po flex items-center gap-3 rounded-xl border border-needs-po bg-needs-po-soft px-4 py-2.5 text-sm">
       <span className="flex-1 text-ink">
         {ROLES[role].name}{" "}{t("asks to")}{" "}<b>{a.action}</b>
       </span>
-      <button className={button} onClick={() => answer(false)}>{t("Decline")}</button>
-      <button className={primary} onClick={() => answer(true)}>{t("Approve")}</button>
+      <Button variant="outline" size="sm" onClick={() => answer(false)}>{t("Decline")}</Button>
+      <Button size="sm" onClick={() => answer(true)}>{t("Approve")}</Button>
     </div>
   );
 }
@@ -107,32 +110,32 @@ function Settings({ def, onSaved, onError }: { def: BotDef; onSaved: (d: BotDef)
   const dirty = JSON.stringify(draft) !== JSON.stringify(def);
   const set = (patch: Partial<BotDef>) => setDraft((d) => ({ ...d, ...patch }));
   return (
-    <Section title={t("Settings")} aside={<span className="text-[11.5px] font-normal text-ink-2">{def.customized ? def.path : t("Default · saving writes {0}", def.path)}</span>}>
-      <div className="flex items-center gap-3 text-[12.5px]">
+    <Section title={t("Settings")} aside={<span className="text-xs font-normal text-ink-2">{def.customized ? def.path : t("Default · saving writes {0}", def.path)}</span>}>
+      <div className="flex items-center gap-3 text-sm">
         <span className="w-20 text-ink-2">{t("Runtime")}</span>
-        <div role="radiogroup" aria-label={t("Runtime")} className="flex rounded-[9px] border border-line p-0.5">
+        <div role="radiogroup" aria-label={t("Runtime")} className="flex rounded-lg border border-line p-0.5">
           {RUNTIMES.map((r) => (
-            <button key={r.value} role="radio" aria-checked={draft.runtime === r.value} onClick={() => setDraft((d) => withRuntime(d, r.value))} className={`rounded-[7px] px-2.5 py-1 ${draft.runtime === r.value ? "bg-accent-soft font-semibold text-accent-text" : "text-ink-2"}`}>
+            <button key={r.value} role="radio" aria-checked={draft.runtime === r.value} onClick={() => setDraft((d) => withRuntime(d, r.value))} className={`rounded-md px-2.5 py-1 ${draft.runtime === r.value ? "bg-primary-soft font-semibold text-primary-text" : "text-ink-2"}`}>
               {r.label}
             </button>
           ))}
         </div>
       </div>
-      <label className="flex items-center gap-3 text-[12.5px]">
+      <label className="flex items-center gap-3 text-sm">
         <span className="w-20 text-ink-2">{t("Model")}</span>
-        <input value={draft.model ?? ""} onChange={(e) => set({ model: e.target.value.trim() || null })} placeholder={t("Runtime default")} className={`${field} w-[280px] font-mono`} />
+        <Input value={draft.model ?? ""} onChange={(e) => set({ model: e.target.value.trim() || null })} placeholder={t("Runtime default")} className="w-[280px] font-mono" />
       </label>
-      <label className="flex items-center gap-3 text-[12.5px]">
+      <label className="flex items-center gap-3 text-sm">
         <span className="w-20 text-ink-2">{t("Tools")}</span>
-        <input value={draft.tools.join(", ")} onChange={(e) => set({ tools: e.target.value.split(",").map((t) => t.trim()).filter(Boolean) })} placeholder={t("Runtime default (Claude Code tool names)")} className={`${field} flex-1 font-mono`} />
+        <Input value={draft.tools.join(", ")} onChange={(e) => set({ tools: e.target.value.split(",").map((t) => t.trim()).filter(Boolean) })} placeholder={t("Runtime default (Claude Code tool names)")} className="flex-1 font-mono" />
       </label>
-      <label className="flex flex-col gap-1.5 text-[12.5px]">
+      <label className="flex flex-col gap-1.5 text-sm">
         <span className="text-ink-2">{t("Instructions")}</span>
-        <textarea id="bot-instructions" aria-label={t("Instructions")} value={draft.instructions} onChange={(e) => set({ instructions: e.target.value })} rows={9} className={`${field} rounded-xl bg-subtle px-3.5 py-3 font-mono text-[11.5px] leading-5`} />
+        <Textarea id="bot-instructions" aria-label={t("Instructions")} value={draft.instructions} onChange={(e) => set({ instructions: e.target.value })} rows={9} className="rounded-xl bg-subtle px-3.5 py-3 font-mono text-xs leading-5" />
       </label>
       <div className="flex justify-end gap-2">
-        <button className={button} disabled={!dirty} onClick={() => setDraft(def)}>{t("Discard")}</button>
-        <button className={primary} disabled={!dirty} onClick={() => api.saveBot(draft).then(onSaved, (e: unknown) => onError(String(e)))}>{t("Save")}</button>
+        <Button variant="outline" size="sm" disabled={!dirty} onClick={() => setDraft(def)}>{t("Discard")}</Button>
+        <Button size="sm" disabled={!dirty} onClick={() => api.saveBot(draft).then(onSaved, (e: unknown) => onError(String(e)))}>{t("Save")}</Button>
       </div>
     </Section>
   );
@@ -142,14 +145,14 @@ function Worktrees({ role, list, onRemoved, onError }: { role: Role; list: Workt
   const api = useApi();
   const mine = list.filter((w) => w.role === role);
   return (
-    <Section title={t("Worktrees")} aside={<span className="text-[11.5px] font-normal text-ink-2">{t("one branch per task")}</span>}>
+    <Section title={t("Worktrees")} aside={<span className="text-xs font-normal text-ink-2">{t("one branch per task")}</span>}>
       {mine.length === 0 && <p className="text-xs text-ink-3">{t("No worktrees. Assigning a task creates one.")}</p>}
       {mine.map((w) => (
-        <div key={w.task} className="flex items-center gap-2.5 text-[12.5px]">
+        <div key={w.task} className="flex items-center gap-2.5 text-sm">
           <GitBranch size={13} className="text-ink-3" />
-          <span className="font-mono text-[11.5px]">{w.branch}</span>
-          <span className="flex-1 truncate font-mono text-[11px] text-ink-3" title={w.path}>{w.path}</span>
-          <button className={button} onClick={() => api.removeWorktree(role, w.task).then(onRemoved, (e: unknown) => onError(String(e)))}>{t("Remove")}</button>
+          <span className="font-mono text-xs">{w.branch}</span>
+          <span className="flex-1 truncate font-mono text-2xs text-ink-3" title={w.path}>{w.path}</span>
+          <Button variant="outline" size="sm" onClick={() => api.removeWorktree(role, w.task).then(onRemoved, (e: unknown) => onError(String(e)))}>{t("Remove")}</Button>
         </div>
       ))}
     </Section>
@@ -159,8 +162,8 @@ function Worktrees({ role, list, onRemoved, onError }: { role: Role; list: Workt
 function ToolRow({ name, scope, first = false, children }: { name: string; scope: string; first?: boolean; children: ReactNode }) {
   return (
     <li className={`flex h-[34px] items-center gap-3 px-3 ${first ? "" : "border-t border-line"}`}>
-      <span className="w-[150px] shrink-0 truncate font-mono text-[11px] font-medium text-ink">{name}</span>
-      <span className="min-w-0 flex-1 truncate font-mono text-[10.5px] text-ink-2">{scope}</span>
+      <span className="w-[150px] shrink-0 truncate font-mono text-2xs font-medium text-ink">{name}</span>
+      <span className="min-w-0 flex-1 truncate font-mono text-2xs text-ink-2">{scope}</span>
       {children}
     </li>
   );
@@ -200,7 +203,7 @@ function Handoffs({ role }: { role: Role }) {
   );
   return (
     <section aria-label={t("Handoffs")} className="flex flex-col gap-2.5 border-b border-line px-4 pt-4 pb-3.5">
-      <h2 className="text-[13px] font-semibold text-ink">{t("Handoffs")}</h2>
+      <h2 className="text-sm font-semibold text-ink">{t("Handoffs")}</h2>
       {row(t("Receives from"), from)}
       {row(t("Hands off to"), to)}
     </section>
@@ -216,24 +219,24 @@ function History({ role, activity, now }: { role: Role; activity: Activity[]; no
   const shown = all ? mine : mine.slice(0, RECENT);
   return (
     <section aria-label={t("History")} className="flex flex-col">
-      <h2 className="px-4 pt-3.5 pb-1.5 text-[13px] font-semibold text-ink">{t("History")}</h2>
+      <h2 className="px-4 pt-3.5 pb-1.5 text-sm font-semibold text-ink">{t("History")}</h2>
       {mine.length === 0 && <p className="px-4 py-2 text-xs text-ink-3">{t("No handoffs yet.")}</p>}
       <ul className="flex flex-col px-4">
         {shown.map((a) => {
           const toYou = a.handoff.from === role && a.handoff.to === "po" && a.handoff.stage !== "done";
           return (
             <li key={`${a.handoff.artifact}-${a.handoff.at_ms}`} className="flex gap-2.5 border-b border-line py-[7px]">
-              <span className="w-10 shrink-0 pt-px font-mono text-[10.5px] text-ink-3">{ago(a.handoff.at_ms, now)}</span>
+              <span className="w-10 shrink-0 pt-px font-mono text-2xs text-ink-3">{ago(a.handoff.at_ms, now)}</span>
               <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                <span className={`text-[12.5px] first-letter:uppercase ${toYou ? "text-needs-po" : "text-ink"}`}>{a.handoff.from === role ? activityVerb(a) : t("received it from {0}", ROLES[a.handoff.from].name)}</span>
-                <span className="truncate font-mono text-[10.5px] text-ink-2">{`${a.handoff.artifact} · ${a.title}`}</span>
+                <span className={`text-sm first-letter:uppercase ${toYou ? "text-needs-po" : "text-ink"}`}>{a.handoff.from === role ? activityVerb(a) : t("received it from {0}", ROLES[a.handoff.from].name)}</span>
+                <span className="truncate font-mono text-2xs text-ink-2">{`${a.handoff.artifact} · ${a.title}`}</span>
               </span>
             </li>
           );
         })}
       </ul>
       {shown.length < mine.length && (
-        <button onClick={() => setAll(true)} className="flex items-center gap-1.5 px-4 py-2.5 text-[11.5px] font-medium text-ink-2 hover:text-ink">
+        <button onClick={() => setAll(true)} className="flex items-center gap-1.5 px-4 py-2.5 text-xs font-medium text-ink-2 hover:text-ink">
           <ChevronDown size={12} />{" "}{t("Show older history")}
         </button>
       )}
@@ -247,7 +250,7 @@ function Stat({ value, label }: { value: number; label: string }) {
   return (
     <div className="flex flex-col gap-0.5">
       <span className="font-mono text-[17px] font-semibold text-ink">{value}</span>
-      <span className="text-[11px] whitespace-nowrap text-ink-2">{label}</span>
+      <span className="text-2xs whitespace-nowrap text-ink-2">{label}</span>
     </div>
   );
 }
@@ -266,8 +269,8 @@ function Header({ role, live, def, activity }: { role: Role; live: BotLive | und
             <Pill tone={STATUS_TONES[status]}>{statusLabel(live)}</Pill>
           </span>
         </div>
-        <p className="text-[12.5px] leading-[1.4] text-ink-2">{def?.description}</p>
-        {def && <p className="truncate font-mono text-[10.5px] text-ink-3">{`${def.runtime === "codex" ? t("Codex") : t("Claude Code")} · ${def.model ?? "default model"} · ${def.path}`}</p>}
+        <p className="text-sm leading-[1.4] text-ink-2">{def?.description}</p>
+        {def && <p className="truncate font-mono text-2xs text-ink-3">{`${def.runtime === "codex" ? t("Codex") : t("Claude Code")} · ${def.model ?? "default model"} · ${def.path}`}</p>}
       </div>
       <ContextMeter context={live?.context} className="w-[190px]" />
       <div className="flex gap-7">
@@ -296,24 +299,24 @@ const CONTINUE_PROMPT = "Conclave Studio was closed while you were working. Cont
 function ContinueRun({ role, onError }: { role: Role; onError: (e: string) => void }) {
   const api = useApi();
   return (
-    <button className={primary} onClick={() => api.continueBot(role, CONTINUE_PROMPT).catch((e: unknown) => onError(String(e)))}>
+    <Button size="sm" onClick={() => api.continueBot(role, CONTINUE_PROMPT).catch((e: unknown) => onError(String(e)))}>
       <Play size={12} />{" "}{t("Continue")}
-    </button>
+    </Button>
   );
 }
 
 /** What the bot is on right now, and the controls to give it work. */
 function Current({ role, live, running, tasks, onSetup, onError }: { role: Role; live: BotLive | undefined; running: boolean; tasks: BoardCard[]; onSetup?: () => void; onError: (e: string) => void }) {
   return (
-    <Section title={t("Current task")} aside={<span className="text-[11.5px] text-ink-2">{running ? statusLabel(live) : "Nothing running"}</span>}>
+    <Section title={t("Current task")} aside={<span className="text-xs text-ink-2">{running ? statusLabel(live) : "Nothing running"}</span>}>
       {live?.status === "blocked" && (
-        <div role="alert" className="flex items-center gap-3 rounded-xl border border-bad bg-bad-soft px-4 py-2.5 text-[12.5px]">
+        <div role="alert" className="flex items-center gap-3 rounded-xl border border-bad bg-bad-soft px-4 py-2.5 text-sm">
           <span className="flex-1 text-ink">{live.action ?? t("The last run failed.")}</span>
           {live.sessionId && !CODERS.includes(role) && <ContinueRun role={role} onError={onError} />}
           {onSetup && (
-            <button className={button} onClick={onSetup}>
+            <Button variant="outline" size="sm" onClick={onSetup}>
               <Settings2 size={12} />{" "}{t("Open setup")}
-            </button>
+            </Button>
           )}
         </div>
       )}
@@ -342,9 +345,9 @@ export function BotScreen({ role, live, cards, activity, now, onSetup }: BotScre
     <main className="flex min-w-0 flex-1 flex-col">
       <Toolbar title={ROLES[role].name} breadcrumb={t("team / {0}", role.replace("_", "-"))}>
         {running && <RunControls role={role} paused={status === "paused"} onError={setError} />}
-        <button className={button} onClick={() => document.getElementById("bot-instructions")?.focus()}>
+        <Button variant="outline" size="sm" onClick={() => document.getElementById("bot-instructions")?.focus()}>
           <Pencil size={13} className="text-ink-2" />{" "}{t("Edit instructions")}
-        </button>
+        </Button>
       </Toolbar>
       {error && <p role="alert" className="bg-bad-soft px-6 py-1.5 text-xs text-bad">{error}</p>}
       <div className="flex min-h-0 flex-1">

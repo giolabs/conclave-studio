@@ -6,7 +6,7 @@ import { type Bots, type ContextUse, type Plan, fullness, statusLabel } from "..
 import { useTheme } from "../lib/theme";
 import type { BotStatus, Project, Role, Runtime, RuntimeCheck } from "../lib/types";
 import { Avatar } from "./Avatar";
-import { ContextMeter, PlanMeter } from "./ui";
+import { ContextMeter, PlanMeter } from "./shared";
 import { t } from "../lib/i18n";
 import { LangToggle } from "./LangToggle";
 
@@ -19,11 +19,11 @@ function NavItem({ icon, label, active, badge, onClick }: { icon: ReactNode; lab
       disabled={!onClick}
       aria-current={active ? "page" : undefined}
       title={onClick ? undefined : t("Coming in a later version")}
-      className={`flex h-7 items-center gap-[7px] rounded-[9px] pr-2 pl-[25px] text-left text-[12.5px] text-ink disabled:opacity-60 ${active ? "bg-accent-soft font-semibold" : "hover:bg-hover"}`}
+      className={`flex h-7 items-center gap-[7px] rounded-lg pr-2 pl-[25px] text-left text-sm text-ink disabled:opacity-60 ${active ? "bg-primary-soft font-semibold" : "hover:bg-hover"}`}
     >
-      <span className={active ? "text-accent" : "text-ink-2"}>{icon}</span>
+      <span className={active ? "text-primary" : "text-ink-2"}>{icon}</span>
       <span className="flex-1">{label}</span>
-      {badge ? <span className="rounded-lg bg-needs-po-soft px-1.5 py-px font-mono text-[10.5px] font-semibold text-needs-po">{badge}</span> : null}
+      {badge ? <span className="rounded-lg bg-needs-po-soft px-1.5 py-px font-mono text-2xs font-semibold text-needs-po">{badge}</span> : null}
     </button>
   );
 }
@@ -94,7 +94,7 @@ function OtherProjects({ projects, onSwitch, onAdd, onForget }: { projects: Proj
   return (
     <ul className="flex flex-col gap-px px-2 pt-px" aria-label={t("Other repositories")}>
       {projects.map((p) => (
-        <li key={p.path} className="group flex h-7 items-center rounded-[9px] hover:bg-hover">
+        <li key={p.path} className="group flex h-7 items-center rounded-lg hover:bg-hover">
           <button
             onClick={() => onSwitch?.(p.path)}
             disabled={!p.exists}
@@ -114,7 +114,7 @@ function OtherProjects({ projects, onSwitch, onAdd, onForget }: { projects: Proj
       ))}
       {onAdd && (
         <li>
-          <button onClick={onAdd} className="flex h-7 w-full items-center gap-1.5 rounded-[9px] px-2 text-left text-xs text-ink-2 hover:bg-hover hover:text-ink">
+          <button onClick={onAdd} className="flex h-7 w-full items-center gap-1.5 rounded-lg px-2 text-left text-xs text-ink-2 hover:bg-hover hover:text-ink">
             <Plus size={11} className="text-ink-3" />
             {t("Add repository…")}
           </button>
@@ -181,7 +181,7 @@ export function Sidebar({ repo, path, projects = [], onSwitch, onAdd, onForget, 
           <PanelLeft size={15} />
         </button>
       </div>
-      <div className="px-4 pt-3.5 pb-1.5 text-[11px] font-semibold text-ink-3">{t("Projects")}</div>
+      <div className="px-4 pt-3.5 pb-1.5 text-2xs font-semibold text-ink-3">{t("Projects")}</div>
       <nav className="flex flex-col gap-px px-2">
         <div className="flex h-7 items-center gap-1.5 px-2">
           <ChevronDown size={11} className="text-ink-3" />
@@ -197,7 +197,7 @@ export function Sidebar({ repo, path, projects = [], onSwitch, onAdd, onForget, 
         <NavItem icon={<Wrench size={14} />} label={t("Requirements")} badge={attention} active={screen === "requirements"} onClick={() => onNavigate("requirements")} />
       </nav>
       <OtherProjects projects={projects.filter((p) => p.path !== path)} onSwitch={onSwitch} onAdd={onAdd} onForget={onForget} />
-      <div className="flex items-center px-4 pt-[22px] pb-1.5 text-[11px] font-semibold text-ink-3">
+      <div className="flex items-center px-4 pt-[22px] pb-1.5 text-2xs font-semibold text-ink-3">
         <span className="flex-1">{t("Team")}</span>
         {onPauseAll && active + paused > 0 && (
           <button onClick={() => onPauseAll(active > 0)} className="flex items-center gap-1 rounded px-1 font-medium text-ink-2 hover:bg-hover hover:text-ink">
@@ -215,11 +215,11 @@ export function Sidebar({ repo, path, projects = [], onSwitch, onAdd, onForget, 
               <button
                 onClick={role === "po" || !onOpenBot ? undefined : () => onOpenBot(role)}
                 aria-current={bot === role ? "page" : undefined}
-                className={`flex h-8 w-full items-center gap-[9px] rounded-[9px] px-2 text-left ${bot === role ? "bg-accent-soft" : role === "po" ? "cursor-default" : "hover:bg-hover"}`}
+                className={`flex h-8 w-full items-center gap-[9px] rounded-lg px-2 text-left ${bot === role ? "bg-primary-soft" : role === "po" ? "cursor-default" : "hover:bg-hover"}`}
               >
                 <Avatar role={role} status={role === "po" ? undefined : status} />
-                <span className={`flex-1 text-[12.5px] ${bot === role ? "font-semibold" : ""}`}>{ROLES[role].name}</span>
-                <span data-testid={`status-${role}`} className={`max-w-[110px] truncate text-[11px] ${role === "po" ? "text-ink-3" : statusColor(status)}`} title={label}>
+                <span className={`flex-1 text-sm ${bot === role ? "font-semibold" : ""}`}>{ROLES[role].name}</span>
+                <span data-testid={`status-${role}`} className={`max-w-[110px] truncate text-2xs ${role === "po" ? "text-ink-3" : statusColor(status)}`} title={label}>
                   {label}
                 </span>
               </button>
@@ -229,7 +229,7 @@ export function Sidebar({ repo, path, projects = [], onSwitch, onAdd, onForget, 
       </ul>
       <div className="flex-1" />
       {runtimes && <RuntimeMeters runtimes={runtimes} bots={bots} accounts={accounts} now={now} />}
-      <div className="flex items-center gap-1.5 border-t border-line px-4 py-2.5 text-[11px]">
+      <div className="flex items-center gap-1.5 border-t border-line px-4 py-2.5 text-2xs">
         <GitBranch size={12} className="text-ink-3" />
         <span className="min-w-0 flex-1 truncate font-mono text-ink-2" title={path}>{path}</span>
         <LangToggle />

@@ -27,20 +27,20 @@ function RuntimeRow({ check, onError }: { check: RuntimeCheck; onError: (e: stri
       <span className={`mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full ${ready ? "bg-ok-soft text-ok" : "bg-needs-po-soft text-needs-po"}`}>{ready ? <Check size={11} /> : <TriangleAlert size={10} />}</span>
       <div className="flex min-w-0 flex-1 flex-col gap-[3px]">
         <div className="flex items-baseline gap-2">
-          <span className="text-[12.5px] font-semibold text-ink">{NAMES[check.runtime]}</span>
-          <span className="truncate font-mono text-[10.5px] text-ink-2">{check.version ?? check.runtime}</span>
+          <span className="text-sm font-semibold text-ink">{NAMES[check.runtime]}</span>
+          <span className="truncate font-mono text-2xs text-ink-2">{check.version ?? check.runtime}</span>
           <span className="flex-1" />
-          <span className={`text-[11.5px] font-medium ${ready ? "text-ok" : "text-needs-po"}`}>{state(check)}</span>
+          <span className={`text-xs font-medium ${ready ? "text-ok" : "text-needs-po"}`}>{state(check)}</span>
         </div>
         {!ready && (
           <>
             <p className="text-xs text-ink-2">{opened ? t("Terminal is open. Finish there; Studio checks again when you come back.") : check.installed ? t("{0} signs you in from Terminal, with its own login:", NAMES[check.runtime]) : t("Install it from Terminal, then check again:")}</p>
             <div className="flex gap-2">
-              <button onClick={copy} title={t("Copy")} className="flex h-7 min-w-0 flex-1 items-center gap-2 rounded-[9px] border border-line bg-surface px-2.5 text-left font-mono text-[11.5px] text-ink hover:border-line-strong">
+              <button onClick={copy} title={t("Copy")} className="flex h-7 min-w-0 flex-1 items-center gap-2 rounded-lg border border-line bg-surface px-2.5 text-left font-mono text-xs text-ink hover:border-line-strong">
                 <span className="flex-1 truncate">{check.fix}</span>
                 {copied ? <Check size={12} className="text-ok" /> : <Copy size={12} className="text-ink-3" />}
               </button>
-              <button onClick={fix} className="flex h-7 shrink-0 items-center gap-1.5 rounded-[9px] bg-accent px-[11px] text-[12.5px] font-semibold text-on-accent">
+              <button onClick={fix} className="flex h-7 shrink-0 items-center gap-1.5 rounded-full bg-primary px-[11px] text-sm font-semibold text-primary-foreground">
                 <SquareTerminal size={13} /> {check.installed ? t("Sign in to {0}", NAMES[check.runtime]) : t("Install {0}", NAMES[check.runtime])}
               </button>
             </div>
@@ -82,31 +82,31 @@ export function SetupScreen({ onContinue, version }: { onContinue: () => void; v
       <div className="flex min-h-0 flex-1 items-center justify-center" data-tauri-drag-region>
         <div className="flex w-[420px] flex-col gap-7">
           <header className="flex flex-col items-center gap-2.5 text-center">
-            <span className="mb-3.5 flex h-11 w-11 items-center justify-center rounded-xl bg-accent text-on-accent">
+            <span className="mb-3.5 flex h-11 w-11 items-center justify-center rounded-xl bg-primary text-primary-foreground">
               <Workflow size={22} />
             </span>
             <h1 className="text-[22px] leading-[29px] font-semibold">{t("Sign in to your runtimes")}</h1>
-            <p className="text-[13px] leading-5 text-ink-2">{t("You are the Product Owner. Bots run on the Claude Code and Codex CLIs already signed in on this Mac, and can never accept on your behalf.")}</p>
+            <p className="text-sm leading-5 text-ink-2">{t("You are the Product Owner. Bots run on the Claude Code and Codex CLIs already signed in on this Mac, and can never accept on your behalf.")}</p>
           </header>
           <section className="flex flex-col gap-2.5">
-            <h2 className="text-[11px] font-semibold text-ink-3">{t("Runtimes on this Mac")}</h2>
+            <h2 className="text-2xs font-semibold text-ink-3">{t("Runtimes on this Mac")}</h2>
             {error && <p role="alert" className="text-xs text-bad">{error}</p>}
             {!checks && !error && <p className="text-xs text-ink-3">{t("Checking claude and codex…")}</p>}
             <ul className="flex flex-col gap-3.5">{checks?.map((c) => <RuntimeRow key={c.runtime} check={c} onError={setError} />)}</ul>
           </section>
           <div className="flex flex-col gap-3">
-            <button onClick={onContinue} className={`flex h-10 items-center justify-center rounded-[10px] text-[13.5px] ${anyReady ? "bg-accent font-semibold text-on-accent" : "border border-line-strong bg-surface font-medium text-ink"}`}>
+            <button onClick={onContinue} className={`flex h-10 items-center justify-center rounded-full text-base ${anyReady ? "bg-primary font-semibold text-primary-foreground" : "border border-line-strong bg-surface font-medium text-ink"}`}>
               {anyReady ? t("Continue") : t("Continue without bots")}
             </button>
-            <button onClick={load} disabled={checking} className="flex h-10 items-center justify-center gap-2.5 rounded-[10px] border border-line-strong bg-surface text-[13.5px] font-medium text-ink disabled:opacity-60">
+            <button onClick={load} disabled={checking} className="flex h-10 items-center justify-center gap-2.5 rounded-full border border-line-strong bg-surface text-base font-medium text-ink disabled:opacity-60">
               <RefreshCw size={14} />{" "}{t("Check again")}
             </button>
-            <p className="pt-0.5 text-center text-[11.5px] text-ink-3">{t("Studio never sees your password or tokens. It only starts the CLIs.")}</p>
+            <p className="pt-0.5 text-center text-xs text-ink-3">{t("Studio never sees your password or tokens. It only starts the CLIs.")}</p>
           </div>
         </div>
       </div>
-      <footer className="flex h-11 shrink-0 items-center gap-4 px-6 text-[11.5px] text-ink-3">
-        {version && <span className="font-mono text-[10.5px]">{`conclave ${version}`}</span>}
+      <footer className="flex h-11 shrink-0 items-center gap-4 px-6 text-xs text-ink-3">
+        {version && <span className="font-mono text-2xs">{`conclave ${version}`}</span>}
         <span>{t("Open source, runs on your git repo")}</span>
       </footer>
     </main>

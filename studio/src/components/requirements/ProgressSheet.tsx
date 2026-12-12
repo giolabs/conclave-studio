@@ -1,14 +1,15 @@
 import { Check, LoaderCircle, RefreshCw, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import type { InstallMethod, InstallPlan, Requirement } from "../../lib/types";
-import { Actions, Note, SHEET_BUTTON, SHEET_PRIMARY, Sheet } from "./Sheet";
+import { Actions, Note, Sheet } from "./Sheet";
 import { t } from "../../lib/i18n";
+import { Button } from "@/components/ui/button";
 
 export type RunState = "running" | "checking" | "done" | "failed" | "stopped";
 
 type StepState = "done" | "active" | "todo" | "failed";
 
-const STEP_TONE: Record<StepState, string> = { done: "bg-ok-soft text-ok", active: "bg-accent-soft text-accent-text", todo: "bg-subtle text-ink-3", failed: "bg-bad-soft text-bad" };
+const STEP_TONE: Record<StepState, string> = { done: "bg-ok-soft text-ok", active: "bg-primary-soft text-primary-text", todo: "bg-subtle text-ink-3", failed: "bg-bad-soft text-bad" };
 
 function Step({ state, title, detail }: { state: StepState; title: string; detail: string }) {
   return (
@@ -16,7 +17,7 @@ function Step({ state, title, detail }: { state: StepState; title: string; detai
       <span className={`flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-full ${STEP_TONE[state]}`}>
         {state === "done" ? <Check size={12} /> : state === "failed" ? <X size={12} /> : state === "active" ? <LoaderCircle size={12} className="animate-spin" /> : null}
       </span>
-      <span className={`shrink-0 text-[13px] ${state === "todo" ? "text-ink-3" : "text-ink"}`}>{title}</span>
+      <span className={`shrink-0 text-sm ${state === "todo" ? "text-ink-3" : "text-ink"}`}>{title}</span>
       <span className="min-w-0 truncate font-mono text-xs text-ink-3">{detail}</span>
     </li>
   );
@@ -45,7 +46,7 @@ function LiveLog({ command, lines, elapsed }: { command: string; lines: string[]
   }, [lines.length]);
   return (
     <div aria-label={t("Live output")} className="flex h-40 flex-col gap-1 overflow-y-auto rounded-xl bg-[#0F1014] px-3.5 py-3 font-mono text-xs leading-[18px] text-white/65">
-      <div className="flex font-sans text-[11.5px] text-white/60">
+      <div className="flex font-sans text-xs text-white/60">
         <span className="flex-1">{t("Live output")}</span>
         <span className="text-white/40">{clock(elapsed)}</span>
       </div>
@@ -91,36 +92,36 @@ export function ProgressSheet({ plan, method, state, lines, row, logPath, onStop
   const checked: StepState = state === "checking" ? "active" : state === "done" && row ? (fixed ? "done" : "failed") : "todo";
   const said = outcome(state, row, row?.name ?? plan.title);
   return (
-    <Sheet icon={RefreshCw} title={running ? `${plan.title}…` : plan.title} summary={plan.summary} width={620}>
+    <Sheet icon={RefreshCw} title={running ? `${plan.title}…` : plan.title} summary={plan.summary} width={620} onDismiss={running ? undefined : onClose}>
       <ol aria-label={t("Steps")} className="flex flex-col gap-2.5">
         <Step state="done" title={plan.update ? t("Found how it was installed") : t("Method chosen")} detail={method.title} />
         <Step state={ran} title={plan.update ? t("Running the update") : t("Running the install")} detail={method.command} />
         <Step state={checked} title={t("Checking the result")} detail={state === "done" && row ? row.detail : t("Studio looks for it again")} />
       </ol>
       <LiveLog command={method.command} lines={lines} elapsed={elapsed} />
-      {said && <p role="status" className={`text-[12.5px] ${state === "done" && fixed ? "text-ok" : "text-bad"}`}>{said}</p>}
+      {said && <p role="status" className={`text-sm ${state === "done" && fixed ? "text-ok" : "text-bad"}`}>{said}</p>}
       <Note>{t("Saved to {0}.", logPath)}</Note>
       <Actions>
         {running ? (
-          <button onClick={onStop} disabled={state !== "running"} className={SHEET_BUTTON}>
+          <Button variant="outline" size="lg" onClick={onStop} disabled={state !== "running"}>
             {t("Stop")}
-          </button>
+          </Button>
         ) : (
           state !== "done" && (
-            <button onClick={onTerminal} className={SHEET_BUTTON}>
+            <Button variant="outline" size="lg" onClick={onTerminal}>
               {t("Open in Terminal")}
-            </button>
+            </Button>
           )
         )}
         <span className="flex-1" />
         {!running && state !== "done" && (
-          <button onClick={onRetry} className={SHEET_BUTTON}>
+          <Button variant="outline" size="lg" onClick={onRetry}>
             {t("Try again")}
-          </button>
+          </Button>
         )}
-        <button onClick={onClose} disabled={running} className={SHEET_PRIMARY}>
+        <Button size="lg" onClick={onClose} disabled={running}>
           {running ? (plan.update ? t("Updating…") : t("Installing…")) : t("Done")}
-        </button>
+        </Button>
       </Actions>
     </Sheet>
   );
