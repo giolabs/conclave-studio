@@ -342,7 +342,7 @@ export function BotScreen({ role, live, cards, activity, now, onSetup }: BotScre
   const running = status === "thinking" || status === "working" || status === "waiting_for_po" || status === "paused";
   const ready = cards.filter((c) => c.stage === "tasks" && c.holder === "po" && c.status === null);
   return (
-    <main className="flex min-w-0 flex-1 flex-col">
+    <main data-tour="bot" className="flex min-w-0 flex-1 flex-col">
       <Toolbar title={ROLES[role].name} breadcrumb={t("team / {0}", role.replace("_", "-"))}>
         {running && <RunControls role={role} paused={status === "paused"} onError={setError} />}
         <Button variant="outline" size="sm" onClick={() => document.getElementById("bot-instructions")?.focus()}>

@@ -39,7 +39,7 @@ The **sidebar** is always on the left:
 - **Screens**: Team board, Handoff flow, Decision inbox (with a count of what waits for you), Documents, Sprints, Team settings and Requirements.
 - **Team**: you and each bot, with what it is doing right now (Thinking, Working, Waiting for PO, Blocked, Idle). Click a bot to open its detail.
 - **Runtimes and Usage**: how full the context window of each runtime is and, once a bot run reports it, how much of your plan's 5-hour and weekly limits you have used. **Pause all** / **Resume all** stops or restarts every bot at once.
-- **Footer**: the git branch, the language switch (EN/ES) and the light/dark theme switch.
+- **Footer**: **Help** (⌘?), with the guided tour, a jump to any of its stops, this guide and the logs; then the git branch, the language switch (EN/ES) and the light/dark theme switch.
 
 Every screen has a toolbar with its title, a breadcrumb, a **Search** field (⌘K) and, on the board, **New idea**. Panels can be resized by dragging their edge and collapsed; the window remembers the sizes.
 
@@ -194,5 +194,7 @@ Coding bots work in `.conclave/studio/worktrees/<role>-<task>` on a branch named
 | Keys | Action |
 |---|---|
 | ⌘K | Search ADRs, specs, ideas and notes |
+| ⌘? | Open Help: the tour, this guide and the logs |
+| ← / →, Esc | Move through the tour's stops, or leave it |
 | ↑ / ↓, Enter | Move through search results and open one |
 | Esc | Close search or the model picker |

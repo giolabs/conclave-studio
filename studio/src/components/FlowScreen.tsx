@@ -90,7 +90,7 @@ export function FlowScreen({ activity, bots, now, repo, pending = 0, onOpen, onI
                 </button>
               ))}
             </div>
-            {tab === "map" && <div className="min-h-0 flex-1 bg-subtle p-3">{graph}</div>}
+            {tab === "map" && <div data-tour="flow-map" className="min-h-0 flex-1 bg-subtle p-3">{graph}</div>}
             {tab === "interaction" && <div className="min-h-0 flex-1 overflow-y-auto">{timeline}</div>}
             {tab === "feed" && feed("min-h-0 flex-1")}
             {tab !== "feed" && <Toast activity={activity} onFeed={() => setTab("feed")} />}
@@ -98,7 +98,7 @@ export function FlowScreen({ activity, bots, now, repo, pending = 0, onOpen, onI
         ) : (
           <>
             <div className="flex min-w-0 flex-1 flex-col">
-              <div className="min-h-[280px] flex-1 bg-subtle px-4 py-3">{graph}</div>
+              <div data-tour="flow-map" className="min-h-[280px] flex-1 bg-subtle px-4 py-3">{graph}</div>
               <div className="shrink-0 overflow-y-auto">{timeline}</div>
             </div>
             {feed(`shrink-0 border-l border-line ${width >= WIDE ? "w-[360px]" : "w-[320px]"}`)}

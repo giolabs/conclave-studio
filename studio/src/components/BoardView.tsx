@@ -182,7 +182,7 @@ export function BoardView({ cards, onOpen, bots = {}, layout = "board", sprint, 
     <div className="flex min-w-0 flex-1 flex-col">
       <Summary cards={cards} bots={bots} sprint={sprint} now={now} />
       {layout === "list" && <ListView cards={cards} onOpen={onOpen} />}
-      <div ref={columns} className={`min-h-0 flex-1 gap-2 overflow-x-auto px-6 pb-6 ${layout === "list" ? "hidden" : "flex"}`}>
+      <div ref={columns} data-tour="board" className={`min-h-0 flex-1 gap-2 overflow-x-auto px-6 pb-6 ${layout === "list" ? "hidden" : "flex"}`}>
         {STAGES.map((s) => (
           <Column key={s} stage={s} cards={cards.filter((c) => c.stage === s)} onOpen={onOpen} reduced={reduced} bots={bots} />
         ))}

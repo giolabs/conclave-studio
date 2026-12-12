@@ -214,7 +214,7 @@ export function InboxScreen({ now, onOpen, bots = {}, activity = [] }: { now: nu
       <BotQuestions bots={bots} onError={setError} />
       <Approvals bots={bots} onError={setError} />
       <div className="flex min-h-0 flex-1">
-        <section aria-label={tab === "pending" ? t("Needs your decision") : t("Decided")} style={{ width: panel.width }} className="relative shrink-0 border-r border-line">
+        <section data-tour="inbox-list" aria-label={tab === "pending" ? t("Needs your decision") : t("Decided")} style={{ width: panel.width }} className="relative shrink-0 border-r border-line">
           <Resizer panel={panel} edge="right" label={t("Resize list")} />
           <div className="h-full overflow-y-auto">
             <h2 className="flex items-center gap-1.5 px-4 pt-3.5 pb-1.5 text-2xs font-semibold text-ink-3">

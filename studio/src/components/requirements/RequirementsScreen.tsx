@@ -115,7 +115,7 @@ export function RequirementsScreen({ api, repo, onSetup }: RequirementsScreenPro
   const attention = rows?.filter(needsAttention).length ?? 0;
   const open = queue[0];
   return (
-    <main className="flex min-w-0 flex-1 flex-col overflow-y-auto" data-tauri-drag-region>
+    <main data-tour="requirements" className="flex min-w-0 flex-1 flex-col overflow-y-auto" data-tauri-drag-region>
       <div className="mx-auto flex w-full max-w-[760px] flex-col gap-4 px-6 pt-[52px] pb-8">
         <header className="flex items-end gap-3">
           <div className="flex min-w-0 flex-1 flex-col gap-1">

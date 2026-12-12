@@ -359,3 +359,32 @@ body {
     stroke-dasharray: none;
   }
 }
+
+/* The developer guide: wider tables and links, on top of the document styles. */
+.prose-guide h2 {
+  font-size: 18px;
+  margin-top: 32px;
+}
+.prose-guide h3 {
+  font-size: 14px;
+}
+.prose-guide a {
+  color: var(--color-primary);
+}
+.prose-guide table {
+  width: 100%;
+  margin: 0 0 14px;
+  border-collapse: collapse;
+  font-size: 12.5px;
+}
+.prose-guide th,
+.prose-guide td {
+  border-bottom: 1px solid var(--color-line);
+  padding: 6px 8px;
+  text-align: left;
+  vertical-align: top;
+}
+.prose-guide th {
+  color: var(--color-ink-2);
+  font-weight: 600;
+}

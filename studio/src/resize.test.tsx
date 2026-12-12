@@ -1,9 +1,13 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it } from "vitest";
 import App from "./App";
+import { skipTourWelcome } from "./test/tour";
 
 describe("resizable panels", () => {
-  beforeEach(() => localStorage.clear());
+  beforeEach(() => {
+    localStorage.clear();
+    skipTourWelcome();
+  });
 
   it("widens the sidebar with the keyboard, within its limits, and remembers it", () => {
     const { unmount } = render(<App />);
@@ -32,7 +36,10 @@ describe("resizable panels", () => {
 });
 
 describe("collapsible panels", () => {
-  beforeEach(() => localStorage.clear());
+  beforeEach(() => {
+    localStorage.clear();
+    skipTourWelcome();
+  });
 
   it("folds the sidebar and the activity panel to a rail and brings them back", () => {
     render(<App />);

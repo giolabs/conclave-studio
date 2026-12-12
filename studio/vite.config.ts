@@ -9,7 +9,8 @@ export default defineConfig({
   resolve: { alias: { "@": decodeURIComponent(new URL("./src", import.meta.url).pathname) } },
   base: "./",
   clearScreen: false,
-  server: { port: 5173, strictPort: true },
+  // The developer guide is bundled from docs/guide at the repository root.
+  server: { port: 5173, strictPort: true, fs: { allow: [".."] } },
   test: {
     environment: "jsdom",
     setupFiles: ["./src/test/setup.ts"],

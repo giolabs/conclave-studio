@@ -7,7 +7,7 @@ import { t } from "../lib/i18n";
 /** Opens the search palette (also on ⌘K). */
 export function SearchField() {
   return (
-    <button onClick={() => window.dispatchEvent(new Event("conclave:search"))} className="flex h-7 w-[200px] shrink-0 items-center gap-1.5 rounded-lg bg-hover px-2 text-left text-sm text-ink-3 hover:text-ink-2">
+    <button data-tour="search" onClick={() => window.dispatchEvent(new Event("conclave:search"))} className="flex h-7 w-[200px] shrink-0 items-center gap-1.5 rounded-lg bg-hover px-2 text-left text-sm text-ink-3 hover:text-ink-2">
       <Search size={13} />
       <span className="flex-1">{t("Search")}</span>
       <span className="font-mono text-2xs">⌘K</span>
@@ -17,7 +17,7 @@ export function SearchField() {
 
 export function NewIdea({ onClick }: { onClick: () => void }) {
   return (
-    <Button size="sm" onClick={onClick} title={t("Tell the PM bot your idea")}>
+    <Button data-tour="new-idea" size="sm" onClick={onClick} title={t("Tell the PM bot your idea")}>
       <Plus size={13} />
       {t("New idea")}
     </Button>
