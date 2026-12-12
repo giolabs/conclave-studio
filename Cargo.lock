@@ -728,6 +728,7 @@ version = "0.1.4"
 dependencies = [
  "anyhow",
  "conclave",
+ "globset",
  "serde",
  "serde_json",
  "tauri",

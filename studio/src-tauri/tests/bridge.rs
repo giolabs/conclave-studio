@@ -1,6 +1,7 @@
 //! Permission bridge for Claude Code runs (R-0003-8): the MCP side, the socket and the run.
 
-use conclave_studio::bridge::{self, PROMPT_TOOL};
+use conclave_studio::bridge::{self, NEXT_TOOL, PROMPT_TOOL};
+use conclave_studio::route::ActionKind;
 use conclave_studio::event::{Action, BotEvent, Envelope};
 use conclave_studio::pipeline::Role;
 use conclave_studio::runner;
@@ -82,7 +83,36 @@ fn bridge_claude_args_load_the_server_and_name_the_tool() {
     let args = bridge::claude_args(std::path::Path::new("/Applications/Conclave Studio.app/Contents/MacOS/conclave-studio"), std::path::Path::new("/r/.conclave/studio/bridge-backend.sock"));
     let config: Value = serde_json::from_str(&args[1]).unwrap();
     assert_eq!(config["mcpServers"]["conclave"]["args"], json!(["permission-bridge", "/r/.conclave/studio/bridge-backend.sock"]));
-    assert_eq!(args[2..], ["--permission-prompt-tool", PROMPT_TOOL]);
+    assert_eq!(args[2..], ["--permission-prompt-tool", PROMPT_TOOL, "--allowedTools", NEXT_TOOL]);
+}
+
+fn next_call(steps: Value) -> Value {
+    json!({"jsonrpc": "2.0", "id": 9, "method": "tools/call", "params": {"name": "next", "arguments": {"steps": steps}}})
+}
+
+#[test]
+fn bridge_keeps_the_next_steps_a_bot_proposes() {
+    let path = socket("next");
+    let out = mcp(&path, &[
+        json!({"jsonrpc": "2.0", "id": 2, "method": "tools/list"}),
+        next_call(json!([{"action": "write_spec", "artifact": "ADR-0007", "why": "It was accepted"}, {"action": "implement", "artifact": "FS-005", "area": "API"}])),
+    ]);
+    assert_eq!(out[0]["result"]["tools"][1]["name"], "next");
+    assert_eq!(out[1]["result"]["isError"], Value::Null);
+    let actions = bridge::take_next(&path).unwrap();
+    assert_eq!(actions.iter().map(|a| (a.kind, a.artifact.as_deref())).collect::<Vec<_>>(), [(ActionKind::WriteSpec, Some("ADR-0007")), (ActionKind::Implement, Some("FS-005"))]);
+    assert_eq!(actions[1].area.as_deref(), Some("api"));
+    assert!(bridge::take_next(&path).unwrap().is_empty(), "taken once");
+}
+
+#[test]
+fn bridge_refuses_next_steps_outside_the_catalog() {
+    let path = socket("next-bad");
+    let out = mcp(&path, &[next_call(json!([{"action": "deploy"}])), next_call(json!([{"action": "review"}, {"action": "review"}, {"action": "review"}, {"action": "review"}]))]);
+    assert_eq!(out[0]["result"]["isError"], true);
+    assert!(out[0]["result"]["content"][0]["text"].as_str().unwrap().contains("not an action kind"));
+    assert!(out[1]["result"]["content"][0]["text"].as_str().unwrap().contains("at most 3"));
+    assert!(bridge::take_next(&path).unwrap().is_empty());
 }
 
 /// A Claude run with the bridge: the request reaches the PO as an approval, and the answer

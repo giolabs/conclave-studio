@@ -5,7 +5,7 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { ROLES, ago } from "../lib/format";
 import { t } from "../lib/i18n";
-import { type NextStep, RUNNERS, type StepAction } from "../lib/nextSteps";
+import type { NextStep, StepAction } from "../lib/nextSteps";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import type { Role } from "../lib/types";
 import { Avatar } from "./Avatar";
@@ -13,8 +13,8 @@ import { Avatar } from "./Avatar";
 export interface NextStepProps {
   steps: NextStep[];
   now: number;
-  /** Do the step; `runner` is the bot the PO picked for a command. */
-  onDo: (step: NextStep, runner?: Role) => void;
+  /** Do the step; `runner` is the bot the PO picked when the route is a choice, `remember` saves that pick. */
+  onDo: (step: NextStep, runner?: Role, remember?: boolean) => void;
   onAsk: (role: Role) => void;
   onDismiss: (step: NextStep) => void;
   onCopy: (command: string) => void;
@@ -22,7 +22,10 @@ export interface NextStepProps {
 
 /** What the step's main button says. */
 function actionLabel(action: StepAction): string {
-  if (action.kind === "run") return t("Run");
+  if (action.kind === "dispatch") {
+    const runner = action.planned.route.runner;
+    return runner.type === "bot" ? t("Run with the {0}", ROLES[runner.role].short) : t("Run");
+  }
   const target = action.target;
   if ("document" in target) return t("Open {0}", target.document);
   if ("bot" in target) return t("Open the {0}", ROLES[target.bot].name);
@@ -48,8 +51,8 @@ function CommandChip({ command, onCopy }: { command: string; onCopy: (command: s
   );
 }
 
-/** Which bot runs a suggested command: the PO chooses, Studio does not guess from the command's words. */
-function RunnerPick({ value, onChange }: { value: Role | undefined; onChange: (role: Role) => void }) {
+/** The bots the route offers when the core can't name one. Studio never picks a default. */
+function RunnerPick({ candidates, value, onChange }: { candidates: Role[]; value: Role | undefined; onChange: (role: Role) => void }) {
   return (
     <label className="flex shrink-0 items-center gap-1.5 text-xs text-ink-2">
       {t("with")}
@@ -57,7 +60,7 @@ function RunnerPick({ value, onChange }: { value: Role | undefined; onChange: (r
         <NativeSelectOption value="" disabled>
           {t("Choose a bot")}
         </NativeSelectOption>
-        {RUNNERS.map((r) => (
+        {candidates.map((r) => (
           <NativeSelectOption key={r} value={r}>
             {ROLES[r].short}
           </NativeSelectOption>
@@ -65,6 +68,22 @@ function RunnerPick({ value, onChange }: { value: Role | undefined; onChange: (r
       </NativeSelect>
     </label>
   );
+}
+
+/** "Remember for this kind of task": saves the pick as a rule in `.conclave/routing.toml`. */
+function RememberPick({ checked, onChange }: { checked: boolean; onChange: (on: boolean) => void }) {
+  return (
+    <label className="flex shrink-0 items-center gap-1 text-2xs text-ink-3">
+      <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} className="accent-primary" />
+      {t("Remember for this kind of task")}
+    </label>
+  );
+}
+
+/** The candidates of a step whose route is a choice, or null. */
+function choiceOf(step: NextStep): Role[] | null {
+  const a = step.action;
+  return a.kind === "dispatch" && a.planned.route.runner.type === "choose" ? a.planned.route.runner.candidates.map((c) => c.role) : null;
 }
 
 function Pager({ at, count, onMove }: { at: number; count: number; onMove: (index: number) => void }) {
@@ -85,11 +104,13 @@ function Pager({ at, count, onMove }: { at: number; count: number; onMove: (inde
 export function NextStepCard({ steps, now, onDo, onAsk, onDismiss, onCopy }: NextStepProps) {
   const [index, setIndex] = useState(0);
   const [picked, setPicked] = useState<Record<string, Role>>({});
+  const [remember, setRemember] = useState<Record<string, boolean>>({});
   if (!steps.length) return null;
   const at = Math.min(index, steps.length - 1);
   const step = steps[at];
-  const running = step.action.kind === "run";
+  const choice = choiceOf(step);
   const runner = picked[step.key];
+  const canRemember = choice !== null && step.action.kind === "dispatch" && step.action.planned.action.kind !== "unknown";
   return (
     <section aria-label={t("Next step")} data-testid="next-step" className="mx-6 mb-1 flex items-center gap-3 rounded-xl border border-primary bg-surface px-3.5 py-3 shadow-sm">
       <span className="flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-[10px] bg-primary-soft text-primary-text">
@@ -103,14 +124,19 @@ export function NextStepCard({ steps, now, onDo, onAsk, onDismiss, onCopy }: Nex
           {step.command && <CommandChip command={step.command} onCopy={onCopy} />}
         </div>
       </div>
-      {running && <RunnerPick value={runner} onChange={(r) => setPicked((p) => ({ ...p, [step.key]: r }))} />}
+      {choice && (
+        <div className="flex shrink-0 flex-col items-end gap-0.5">
+          <RunnerPick candidates={choice} value={runner} onChange={(r) => setPicked((p) => ({ ...p, [step.key]: r }))} />
+          {canRemember && <RememberPick checked={remember[step.key] ?? false} onChange={(on) => setRemember((m) => ({ ...m, [step.key]: on }))} />}
+        </div>
+      )}
       {step.from !== "po" && (
         <Button variant="outline" size="sm" onClick={() => onAsk(step.from)}>
           <MessageCircle size={13} className="text-ink-2" />
           {t("Ask the {0}", ROLES[step.from].short)}
         </Button>
       )}
-      <Button size="sm" disabled={running && !runner} onClick={() => onDo(step, runner)}>
+      <Button size="sm" disabled={choice !== null && !runner} onClick={() => onDo(step, runner, remember[step.key] ?? false)}>
         <ArrowRight size={13} />
         {actionLabel(step.action)}
       </Button>

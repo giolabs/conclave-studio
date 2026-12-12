@@ -1,14 +1,14 @@
 // Next steps and notifications: what the PO is told to do after a bot finishes, and where.
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, renderHook, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { FlowScreen } from "./components/FlowScreen";
 import { NextStepCard } from "./components/NextStep";
 import { NoticeBell } from "./components/notify/Notifications";
 import type { BotLive, Bots, Envelope } from "./lib/bots";
-import { nextSteps, suggestedCommands } from "./lib/nextSteps";
+import { nextSteps, proposals, suggestedCommands, useNextSteps } from "./lib/nextSteps";
 import { type Notice, TOAST_MS, cardNotices, noticeFor, toasts } from "./lib/notices";
 import { type Notices, NoticesContext } from "./lib/useNotices";
-import type { Activity, BoardCard } from "./lib/types";
+import type { Activity, BoardCard, NextAction, Planned } from "./lib/types";
 
 const PM_SAID = `✓ SPRINT-000 is active.
 
@@ -28,6 +28,20 @@ const idle = (lastText: string): BotLive => ({ status: "idle", action: null, str
 const ADR: BoardCard = { id: "ADR-0012", title: "Auth with Clerk", stage: "adr", holder: "po", implementer: null, status: "proposed", grey_zones: 0, needs_you: true };
 const HANDED: Activity = { title: "Auth with Clerk", handoff: { from: "tech_lead", to: "po", artifact: "ADR-0012", stage: "adr", note: null, at_ms: 1000 } };
 
+const action = (over: Partial<NextAction>): NextAction => ({ kind: "unknown", artifact: null, area: null, paths: [], command: null, why: null, from: "pm", ...over });
+const DEV_005: Planned = {
+  action: action({ kind: "implement", artifact: "FS-005", area: "api", command: "/conclave-dev FS-005" }),
+  route: { runner: { type: "bot", role: "backend", worktree: "FS-005" }, rule: "area", reason: "the backend handles implement:api" },
+};
+const DEV_001: Planned = {
+  action: action({ kind: "implement", artifact: "FS-001", command: "/conclave-dev FS-001" }),
+  route: { runner: { type: "choose", candidates: [{ role: "backend", reason: "" }, { role: "frontend", reason: "" }, { role: "designer", reason: "" }] }, rule: "po_picks", reason: "" },
+};
+const DEPLOY: Planned = {
+  action: action({ command: "/deploy staging" }),
+  route: { runner: { type: "choose", candidates: [{ role: "pm", reason: "" }, { role: "qa", reason: "" }] }, rule: "po_picks", reason: "" },
+};
+
 describe("next steps", () => {
   it("reads the commands a bot suggests, with their comments, and skips paths and git", () => {
     expect(suggestedCommands(PM_SAID)).toEqual([
@@ -39,24 +53,35 @@ describe("next steps", () => {
     expect(suggestedCommands("Run `conclave check SPEC-0004` next.\nconclave check SPEC-0004 # verify")).toEqual([{ command: "conclave check SPEC-0004", note: "verify" }]);
   });
 
-  it("puts what waits for the PO first, then a finished bot's suggestions", () => {
-    const bots: Bots = {
-      pm: idle(PM_SAID),
-      qa: { ...idle(""), status: "waiting_for_po", approval: { requestId: "r1", action: "running npm" } },
-    };
-    const steps = nextSteps([ADR], [HANDED], bots);
-    expect(steps.map((s) => s.title)).toEqual(["Answer the QA bot", "Review ADR-0012 and accept it", "Run /conclave-dev FS-005", "Run /conclave-dev FS-001", "Run /conclave-dev --loop"]);
+  it("sends what the bots proposed to the core, typed steps before commands, never conclave accept", () => {
+    const spec = action({ kind: "write_spec", artifact: "ADR-0012", from: null });
+    const bots: Bots = { pm: idle(PM_SAID), tech_lead: { ...idle("conclave accept ADR-0012"), next: [spec] }, qa: { ...idle("/review"), status: "working" } };
+    expect(proposals(bots)).toEqual([
+      { from: "pm", command: "/conclave-dev FS-005" },
+      { from: "pm", command: "/conclave-dev FS-001" },
+      { from: "pm", command: "/conclave-dev --loop" },
+      { from: "tech_lead", action: spec },
+    ]);
+    expect(proposals({ tech_lead: idle("conclave accept ADR-0012") })).toEqual([]);
+  });
+
+  it("puts what waits for the PO first, then the routed actions with the reason", () => {
+    const bots: Bots = { qa: { ...idle(""), status: "waiting_for_po", approval: { requestId: "r1", action: "running npm" } } };
+    const steps = nextSteps([ADR], [HANDED], bots, [DEV_005, DEV_001]);
+    expect(steps.map((s) => s.title)).toEqual(["Answer the QA bot", "Review ADR-0012 and accept it", "Run /conclave-dev FS-005", "Run /conclave-dev FS-001"]);
     expect(steps[1]).toMatchObject({ from: "tech_lead", at: 1000, command: "conclave accept ADR-0012", action: { kind: "open", target: { document: "ADR-0012" } } });
-    expect(steps[2]).toMatchObject({ from: "pm", detail: "start on the develop branch", action: { kind: "run", label: "FS-005", command: "/conclave-dev FS-005" } });
-    expect(nextSteps([ADR], [HANDED], bots, new Set(["answer:qa", "card:ADR-0012"])).map((s) => s.key)[0]).toBe("run:pm:/conclave-dev FS-005");
+    expect(steps[2]).toMatchObject({ from: "pm", detail: "The Backend bot handles api", action: { kind: "dispatch", planned: DEV_005 } });
+    expect(steps[3].detail).toBe("More than one bot can do it: pick one");
+    expect(nextSteps([ADR], [HANDED], bots, [DEV_005], new Set(["answer:qa", "card:ADR-0012"])).map((s) => s.key)).toEqual(["do:pm:implement:FS-005:/conclave-dev FS-005"]);
   });
 
-  it("never offers conclave accept as a command to run: accepting stays the PO's click", () => {
-    expect(nextSteps([], [], { tech_lead: idle("conclave accept ADR-0012") })).toEqual([]);
+  it("opens the document for an action only the PO can take", () => {
+    const accept: Planned = { action: action({ kind: "accept", artifact: "ADR-0012" }), route: { runner: { type: "po", document: "ADR-0012" }, rule: "po_only", reason: "" } };
+    expect(nextSteps([], [], {}, [accept])[0]).toMatchObject({ detail: "Only you can do this", action: { kind: "open", target: { document: "ADR-0012" } } });
   });
 
-  it("shows one step at a time on the board, with a pager and its command", () => {
-    const steps = nextSteps([ADR], [HANDED], { pm: idle(PM_SAID) });
+  it("runs a routed step with its bot and asks the PO only when the core can't decide", () => {
+    const steps = nextSteps([ADR], [HANDED], {}, [DEV_005, DEV_001, DEPLOY]);
     const onDo = vi.fn();
     const onCopy = vi.fn();
     render(<NextStepCard steps={steps} now={121_000} onDo={onDo} onAsk={() => {}} onDismiss={() => {}} onCopy={onCopy} />);
@@ -65,24 +90,41 @@ describe("next steps", () => {
     fireEvent.click(screen.getByTitle("Copy the command"));
     expect(onCopy).toHaveBeenCalledWith("conclave accept ADR-0012");
     fireEvent.click(screen.getByText("Open ADR-0012"));
-    expect(onDo).toHaveBeenCalledWith(steps[0], undefined);
+    expect(onDo).toHaveBeenCalledWith(steps[0], undefined, false);
     fireEvent.click(screen.getByLabelText("Following step"));
-    expect(screen.getByTestId("next-step")).toHaveTextContent("Run /conclave-dev FS-005");
-    expect(screen.getByLabelText("Bot that runs it")).toHaveValue("");
+    expect(screen.queryByLabelText("Bot that runs it")).toBeNull();
+    fireEvent.click(screen.getByText("Run with the Backend"));
+    expect(onDo).toHaveBeenLastCalledWith(steps[1], undefined, false);
+    fireEvent.click(screen.getByLabelText("Following step"));
+    const pick = screen.getByLabelText("Bot that runs it");
+    expect(pick).toHaveValue("");
+    expect([...pick.querySelectorAll("option")].map((o) => o.value)).toEqual(["", "backend", "frontend", "designer"]);
     expect(screen.getByText("Run").closest("button")).toBeDisabled();
-    fireEvent.change(screen.getByLabelText("Bot that runs it"), { target: { value: "frontend" } });
+    fireEvent.change(pick, { target: { value: "frontend" } });
+    fireEvent.click(screen.getByLabelText("Remember for this kind of task"));
     fireEvent.click(screen.getByText("Run"));
-    expect(onDo).toHaveBeenLastCalledWith(steps[1], "frontend");
+    expect(onDo).toHaveBeenLastCalledWith(steps[2], "frontend", true);
+    fireEvent.click(screen.getByLabelText("Following step"));
+    expect(screen.getByTestId("next-step")).toHaveTextContent("Studio doesn't know this command: pick the bot");
+    expect(screen.queryByLabelText("Remember for this kind of task")).toBeNull();
   });
 
-  it("does not guess which bot runs a suggested command", () => {
-    const step = nextSteps([], [], { pm: idle(PM_SAID) })[0];
-    expect(step.action).toEqual({ kind: "run", command: "/conclave-dev FS-005", label: "FS-005" });
-    expect("role" in step.action).toBe(false);
+  it("asks the core for routes and dispatches through it, never a bot of its own", async () => {
+    const api = { nextActions: vi.fn(async () => [DEV_005, DEV_001]), dispatchAction: vi.fn(async () => "backend" as const) };
+    const go = vi.fn();
+    const { result } = renderHook(() => useNextSteps([], [], { pm: idle(PM_SAID) }, api, go, () => {}));
+    await waitFor(() => expect(result.current.steps).toHaveLength(2));
+    expect(api.nextActions).toHaveBeenCalledWith(proposals({ pm: idle(PM_SAID) }));
+    result.current.act(result.current.steps[1]);
+    expect(go).toHaveBeenCalledWith({ screen: "board" });
+    expect(api.dispatchAction).not.toHaveBeenCalled();
+    result.current.act(result.current.steps[0]);
+    expect(api.dispatchAction).toHaveBeenCalledWith(DEV_005.action, null, false);
+    await waitFor(() => expect(go).toHaveBeenLastCalledWith({ bot: "backend" }));
   });
 
   it("shows the steps on the flow and tells the PO's card what is next", () => {
-    const steps = nextSteps([], [], { pm: idle(PM_SAID) });
+    const steps = nextSteps([], [], { pm: idle(PM_SAID) }, [DEV_005]);
     render(<FlowScreen activity={[]} bots={{ pm: idle(PM_SAID) }} now={0} repo="flowstore" steps={steps} />);
     expect(screen.getByTestId("next-steps")).toHaveTextContent("Run /conclave-dev FS-005");
     expect(screen.getByTestId("node-po")).toHaveTextContent("next: Run /conclave-dev FS-005");
@@ -90,7 +132,7 @@ describe("next steps", () => {
   });
 });
 
-const env = (event: Envelope["event"], bot: Envelope["bot"] = "qa"): Envelope => ({ v: 5, bot, event });
+const env = (event: Envelope["event"], bot: Envelope["bot"] = "qa"): Envelope => ({ v: 6, bot, event });
 
 describe("notifications", () => {
   it("makes one for what needs the PO or ends a run, and none for the rest", () => {

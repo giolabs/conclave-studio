@@ -36,7 +36,10 @@ const TASK: &str = "SPEC-0003 · T2";
 #[test]
 fn worktree_branch_names_follow_the_spec() {
     assert_eq!(branch_for(Role::Backend, TASK).unwrap(), "bot/backend/SPEC-0003-t2");
-    assert!(branch_for(Role::Backend, "SPEC-0003").is_err());
+    assert_eq!(branch_for(Role::Backend, "FS-005").unwrap(), "bot/backend/FS-005", "the repo's own task ids work too");
+    assert!(branch_for(Role::Backend, "../x").is_err());
+    assert!(branch_for(Role::Backend, "--force").is_err());
+    assert!(branch_for(Role::Backend, "a b").is_err());
     assert!(branch_for(Role::Backend, "../x · T1").is_err());
 }
 

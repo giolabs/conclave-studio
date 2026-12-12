@@ -26,6 +26,8 @@ pub struct BoardCard {
     pub grey_zones: usize,
     /// The PO holds it: the card pulses and has an inbox item.
     pub needs_you: bool,
+    /// The task's area, from an `[api]` tag at the start of its line (ADR-0005).
+    pub area: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -89,19 +91,21 @@ fn doc_card(d: &Doc, logged: Option<&Card>) -> Option<BoardCard> {
     let holder = logged.filter(|c| c.stage == stage).map_or(default_holder, |c| c.holder);
     let title = d.title.as_deref().map(|t| strip_id(t, &id)).unwrap_or_default();
     let grey_zones = lint::check(d).blockers.len();
-    Some(BoardCard { needs_you: needs_you(stage, holder), id, title, stage, holder, implementer: None, status: d.status.clone(), grey_zones })
+    Some(BoardCard { needs_you: needs_you(stage, holder), id, title, stage, holder, implementer: None, status: d.status.clone(), grey_zones, area: None })
 }
 
 fn task_cards(spec: &Doc, logged: &HashMap<String, Card>) -> Vec<BoardCard> {
     let spec_id = spec.id.as_deref().unwrap_or_default();
     tasks(&spec.text)
         .into_iter()
-        .map(|(n, title)| {
+        .map(|(n, line)| {
             let fresh = Card::task(spec_id, n);
             let card = logged.get(&fresh.artifact).unwrap_or(&fresh);
+            let (area, title) = task_area(&line);
             BoardCard {
                 id: card.artifact.clone(),
-                title,
+                title: title.to_string(),
+                area,
                 stage: card.stage,
                 holder: card.holder,
                 implementer: card.implementer,
@@ -133,6 +137,15 @@ pub fn tasks(body: &str) -> Vec<(usize, String)> {
         }
     }
     out
+}
+
+/// `[api] Webhook receiver` → (`api`, `Webhook receiver`). A task with no tag has no area.
+pub fn task_area(title: &str) -> (Option<String>, &str) {
+    let tagged = title.strip_prefix('[').and_then(|rest| rest.split_once(']'));
+    match tagged {
+        Some((area, rest)) if !area.is_empty() && area.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_') => (Some(area.to_ascii_lowercase()), rest.trim()),
+        _ => (None, title),
+    }
 }
 
 fn strip_id(title: &str, id: &str) -> String {
@@ -208,5 +221,15 @@ mod tests {
     fn board_reads_only_numbered_items_under_tasks() {
         let body = "## Scope\n1. Not a task\n## Tasks\n<!-- comment -->\n1. First → verify: `x`\n2. Second\n- bullet\n## Open questions\n3. Not a task\n";
         assert_eq!(tasks(body), [(1, "First".to_string()), (2, "Second".to_string())]);
+    }
+
+    #[test]
+    fn board_reads_a_task_area_tag() {
+        assert_eq!(task_area("[API] Webhook receiver"), (Some("api".to_string()), "Webhook receiver"));
+        assert_eq!(task_area("[?] not an area"), (None, "[?] not an area"));
+        assert_eq!(task_area("Plain task"), (None, "Plain task"));
+        let spec = doc("spec", "SPEC-0009", "ready", "## Tasks\n1. [web] Org switcher\n");
+        let card = &layout([&spec], &[]).cards[0];
+        assert_eq!((card.title.as_str(), card.area.as_deref()), ("Org switcher", Some("web")));
     }
 }

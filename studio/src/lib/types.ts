@@ -24,6 +24,8 @@ export interface BoardCard {
   status: string | null;
   grey_zones: number;
   needs_you: boolean;
+  /** The task's area, from an `[api]` tag in the spec (ADR-0005). */
+  area?: string | null;
 }
 
 export interface Activity {
@@ -119,9 +121,69 @@ export interface BotDef {
   /** low, medium, high, xhigh or max; null uses the runtime's default. */
   effort: string | null;
   tools: string[];
+  /** Action kinds the bot takes, optionally per area: `implement:api` (ADR-0005). */
+  handles: string[];
+  /** Globs of repo paths the bot owns. */
+  owns: string[];
   instructions: string;
   path: string;
   customized: boolean;
+}
+
+/** The closed catalog of next actions (ADR-0005, `route.rs`). */
+export type ActionKind =
+  | "capture_idea"
+  | "plan_sprint"
+  | "close_sprint"
+  | "write_adr"
+  | "revise_adr"
+  | "write_spec"
+  | "split_tasks"
+  | "implement"
+  | "design"
+  | "review"
+  | "verify"
+  | "accept"
+  | "request_changes"
+  | "answer"
+  | "unknown";
+
+/** One next step as the Studio core types it. */
+export interface NextAction {
+  kind: ActionKind;
+  artifact: string | null;
+  area: string | null;
+  paths: string[];
+  command: string | null;
+  why: string | null;
+  from: Role | null;
+}
+
+/** Who runs a next action, as `route::route` decided it. */
+export type Runner =
+  | { type: "bot"; role: Role; worktree: string | null }
+  | { type: "po"; document: string | null }
+  | { type: "choose"; candidates: { role: Role; reason: string }[] };
+
+export type RouteRule = "po_only" | "state_machine" | "implementer" | "area" | "owns" | "capability" | "saved" | "po_picks";
+
+export interface Route {
+  runner: Runner;
+  rule: RouteRule;
+  reason: string;
+}
+
+/** A next action with its route. */
+export interface Planned {
+  action: NextAction;
+  route: Route;
+}
+
+/** What a bot proposed: a typed action through the `next` tool, or a command from its reply. */
+export interface Proposal {
+  from: Role;
+  action?: NextAction;
+  command?: string;
 }
 
 /** Whether a runtime's CLI is installed and signed in (the setup screen). */

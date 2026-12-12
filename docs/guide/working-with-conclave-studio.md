@@ -114,6 +114,40 @@ In a narrow window the three views become tabs.
 - **Continue** a run that was cut off (for example by quitting the app); Studio resumes the same Claude Code session. Bot turns are saved in `.conclave/studio/bots/`, so they survive a restart.
 - Open **Settings** to change its runtime, model, effort, allowed tools and instructions.
 
+### Next steps: who runs what
+
+When a bot finishes, the **Next step** card on the board and the strip on the Handoff flow offer what comes next. Each step is a typed action (`write_spec`, `implement`, `review`…) and Studio decides which bot runs it from data, never from the words of a command (ADR-0005). The card says why: "The Backend bot handles api", "The Tech Lead bot holds ADR-0007". The rules apply in this order:
+
+1. `accept`, `request_changes` and `answer` are yours: the step opens the document or the inbox.
+2. The bot that holds the card on the board.
+3. The bot that implements the task.
+4. The bot that handles the task's area. Tag a spec task with its area: `1. [api] Webhook receiver → verify: …`.
+5. The bot that owns the paths the work touches.
+6. The only bot that handles that kind of action.
+7. A rule you saved.
+8. Otherwise you pick among the bots that fit. Check **Remember for this kind of task** to save the pick in `.conclave/routing.toml`.
+
+Bots propose their next steps with the `next` tool Studio gives every Claude Code run. Commands they write in a reply (`/conclave-dev FS-005`) become actions only when the repo declares them in `.conclave/actions.toml`; any other command is a step you route yourself:
+
+```toml
+[commands."/conclave-dev"]
+action = "implement"
+artifact = "$1"        # the first word after the command
+area = "api"           # optional
+
+[commands."/conclave-close"]
+action = "close_sprint"
+```
+
+What each bot handles and owns lives in its file, `.conclave/team/<role>.md`:
+
+```yaml
+handles: "implement:api, implement:db, implement:infra"
+owns: "src/api/**, migrations/**"
+```
+
+The areas a repo uses are `areas = ["api", "web", "db", "design", "infra"]` in `.conclave/config.toml` (that list is the default). Coding actions always run in the bot's own worktree, and every dispatch is logged in `.conclave/studio/routes.jsonl`.
+
 ## 7. Documents, Sprints and search
 
 - **Documents** lists every idea, ADR, spec and sprint in the repository, filtered by kind, with status, version, grey zones and rules. Click one to open it.
@@ -186,6 +220,8 @@ When you write code by hand next to the bots, follow the same habit they do: `co
 | `.conclave/config.toml` | Language, mode, SDD framework, folders | Yes |
 | `.conclave/team/<role>.md` | Each bot's runtime, model, effort, tools and instructions | Yes |
 | `.conclave/team/models.toml` | Team template, global model, usage guard | Yes |
+| `.conclave/actions.toml` | Repo commands and the action each one stands for | Yes |
+| `.conclave/routing.toml` | Routing choices you asked Studio to remember | Yes |
 | `.conclave/memory.idx` | Local index of every markdown file; regenerated with `conclave scan` | No |
 | `.conclave/studio/` | Handoff log, saved bot turns, worktrees of coding bots | No (ignored by its own `.gitignore`) |
 
