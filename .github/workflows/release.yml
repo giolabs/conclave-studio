@@ -201,7 +201,7 @@ jobs:
             --arg url "$url" --rawfile sig "dist/$archive.sig" \
             '{version: $v, notes: $notes, pub_date: $date, platforms: {"darwin-aarch64": {url: $url, signature: $sig}, "darwin-x86_64": {url: $url, signature: $sig}}}' > dist/latest.json
           cat dist/latest.json
-      - uses: softprops/action-gh-release@v2
+      - uses: softprops/action-gh-release@v3
         with:
           generate_release_notes: true
           body_path: notes.md
