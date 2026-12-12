@@ -26,6 +26,8 @@ export interface BoardCard {
   needs_you: boolean;
   /** The task's area, from an `[api]` tag in the spec (ADR-0005). */
   area?: string | null;
+  /** The command that starts a story of the repo's own Scrum plugin: `/conclave-dev FS-005`. */
+  command?: string | null;
 }
 
 export interface Activity {

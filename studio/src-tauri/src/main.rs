@@ -406,10 +406,19 @@ fn launch(app: AppHandle, runs: &State<Runs>, root: PathBuf, spec: runner::RunSp
     Ok(())
 }
 
-/// The PO hands a ready task to a coding bot: worktree, handoffs, then the run (BR-4).
+/// The PO hands a ready task to a coding bot: worktree, handoffs, then the run (BR-4). A story
+/// of the repo's own plugin (`FS-005`) has no handoffs: it runs as a routed action with that bot.
 #[tauri::command]
 fn assign_task(app: AppHandle, repo: State<Repo>, runs: State<Runs>, task: String, role: Role) -> Result<(), String> {
     let root = root(&repo)?;
+    if !task.contains(" · T") {
+        let board = board::snapshot(&root).map_err(text)?;
+        let card = board.cards.iter().find(|c| c.id == task).ok_or_else(|| format!("{task} is not on the board"))?;
+        let action = actions::task_action(card);
+        let routing = actions::Routing::load(&root, board).map_err(text)?;
+        let decided = actions::decide(&root, &routing, &action, Some(role), false, now_ms()).map_err(text)?;
+        return run_decided(app, &runs, root, &decided, &action).map(|_| ());
+    }
     let def = bot_for_run(&app, &root, role)?;
     let prompt = dispatch::task_prompt(&root, &task).map_err(text)?;
     if runs_lock(&runs)?.get(&role).is_some_and(|r| !r.is_finished()) {
@@ -452,15 +461,20 @@ fn dispatch_action(app: AppHandle, repo: State<Repo>, runs: State<Runs>, action:
     let root = root(&repo)?;
     let routing = actions::Routing::load(&root, board::snapshot(&root).map_err(text)?).map_err(text)?;
     let decided = actions::decide(&root, &routing, &action, runner, remember, now_ms()).map_err(text)?;
+    run_decided(app, &runs, root, &decided, &action)
+}
+
+/// Start the run a dispatch decided, and log it (R-0005-5).
+fn run_decided(app: AppHandle, runs: &State<Runs>, root: PathBuf, decided: &actions::Decided, action: &Action) -> Result<Role, String> {
     let role = decided.entry.bot;
-    if runs_lock(&runs)?.get(&role).is_some_and(|r| !r.is_finished()) {
+    if runs_lock(runs)?.get(&role).is_some_and(|r| !r.is_finished()) {
         return Err(format!("{} is already running; stop it first", team::key(role)));
     }
     let def = bot_for_run(&app, &root, role)?;
-    let (cwd, prompt, task) = workplace(&root, &decided, &action)?;
+    let (cwd, prompt, task) = workplace(&root, decided, action)?;
     actions::log(&root, &decided.entry).map_err(text)?;
     let spec = prepare(&root, &def, &cwd, &prompt)?;
-    launch(app, &runs, root, spec, task)?;
+    launch(app, runs, root, spec, task)?;
     Ok(role)
 }
 

@@ -69,7 +69,7 @@ fn routing(cards: Vec<BoardCard>, manifest_text: &str) -> Routing {
 }
 
 fn task(id: &str, area: Option<&str>) -> BoardCard {
-    BoardCard { id: id.into(), title: "Task".into(), stage: Stage::Tasks, holder: Role::Po, implementer: None, status: None, grey_zones: 0, needs_you: true, area: area.map(str::to_string) }
+    BoardCard { id: id.into(), title: "Task".into(), stage: Stage::Tasks, holder: Role::Po, implementer: None, status: None, grey_zones: 0, needs_you: true, area: area.map(str::to_string), command: None }
 }
 
 #[test]
@@ -113,4 +113,22 @@ fn prompt_is_the_command_or_the_action_in_words() {
     assert_eq!(prompt(&with_command), "/conclave-dev FS-005");
     let spec = Action { artifact: Some("ADR-0007".into()), why: Some("It was accepted".into()), ..Action::new(ActionKind::WriteSpec) };
     assert_eq!(prompt(&spec), "Write the spec for ADR-0007.\n\nWhy: It was accepted");
+}
+
+#[test]
+fn plan_folds_a_suggested_command_into_the_story_it_starts() {
+    let story = |id: &str| BoardCard { command: Some(format!("/conclave-dev {id}")), ..task(id, Some("infra")) };
+    let r = routing(vec![story("FS-001"), story("FS-005")], "");
+    let planned = plan(&r, &[Proposal { from: Role::Pm, action: None, command: Some("/conclave-dev FS-005".into()) }, Proposal { from: Role::Pm, action: None, command: Some("/conclave-close".into()) }]);
+    assert_eq!(planned.len(), 3, "the command and the story are one step");
+    assert_eq!(planned[2].action.artifact.as_deref(), Some("FS-001"), "the proposed story comes first");
+    assert_eq!(planned[0].action.kind, ActionKind::Unknown);
+    let fs = &planned[1];
+    assert_eq!((fs.action.from, fs.action.command.as_deref()), (Some(Role::Pm), Some("/conclave-dev FS-005")));
+    assert_eq!(fs.route.runner, Runner::Bot { role: Role::Backend, worktree: Some("FS-005".into()) });
+    let root = repo("story");
+    let d = decide(&root, &r, &fs.action, None, false, 1).unwrap();
+    std::fs::remove_dir_all(&root).unwrap();
+    assert_eq!(d.task, None, "a plugin's story has no conclave handoffs");
+    assert_eq!(prompt(&fs.action), "/conclave-dev FS-005");
 }

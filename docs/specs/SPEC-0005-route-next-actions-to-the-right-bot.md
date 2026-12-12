@@ -17,6 +17,7 @@ When a bot finishes, Studio shows its next steps as buttons, but it can't tell w
 - New optional data: `handles` and `owns` in `.conclave/team/<role>.md`, an `[area]` tag at the start of a spec task, `areas` in `.conclave/config.toml`, saved rules in `.conclave/routing.toml`, and a command manifest in `.conclave/actions.toml`.
 - Tauri commands `next_actions` (planned actions with their routes) and `dispatch_action` (route and run, with the PO's pick and an optional saved rule). Every dispatch is appended to `.conclave/studio/routes.jsonl`.
 - A `next` tool on Studio's MCP server (`mcp__conclave__next`) that Claude Code bots call at the end of a turn, and a `next_actions` bot event that carries what they proposed.
+- Repos planned with the Scrum "Conclave" plugin (`conclave/` folder): Studio reads its ADRs and the stories of open sprints, read only, as board cards. A story's `discipline` is its area, and a story waiting to start runs the plugin's `/conclave-dev <ID>` in the routed bot's worktree.
 - The Next step card shows the reason for a route, lets the PO pick among the candidates when Studio can't decide, and offers to remember that choice.
 
 ### Non-goals
@@ -67,6 +68,14 @@ The system SHALL turn a command with no manifest entry into an `unknown` action 
 - **WHEN** a bot suggests `/deploy staging`
 - **THEN** the action is `unknown` and the PO picks among all bots
 
+### Requirement: Stories of the Scrum plugin are tasks
+The system SHALL show the stories of open sprints in `conclave/sprints/` as task cards and route them like conclave tasks, without writing to `conclave/`.
+
+#### Scenario: A planned sprint fills the board
+- **GIVEN** `conclave/sprints/SPRINT-000/stories/FS-005-*.md` with `status: ready` and `discipline: "devops"`, and SPRINT-000 is active
+- **WHEN** the PO opens the Team board
+- **THEN** FS-005 is in Tasks, waiting for the PO, and its next step runs `/conclave-dev FS-005` with the Backend bot in its worktree, by the area rule (`infra`)
+
 ### Requirement: Every dispatch is logged
 The system SHALL append each dispatched action to `.conclave/studio/routes.jsonl` with the bot, the rule, the reason and whether the PO overrode the route.
 
@@ -88,6 +97,7 @@ The system SHALL give Claude Code bots a `next` tool and show what they propose 
 2. `handles` and `owns` in team definitions, `[area]` in spec tasks, `areas` in the config → verify: `cargo test -q -p conclave-studio --lib team && cargo test -q -p conclave-studio --lib board`
 3. Command manifest, saved rules and the routes log → verify: `cargo test -q -p conclave-studio --lib actions`
 4. `next` tool on the bridge and the `next_actions` bot event → verify: `cargo test -q -p conclave-studio --test bridge`
-5. `next_actions` and `dispatch_action` commands; the Next step card uses them → verify: `cd studio && npx vitest run src/notifications.test.tsx && ! grep -nE "runBot|runInWorktree|assignTask" src/lib/nextSteps.ts`
+5. Scrum plugin stories and ADRs on the board → verify: `cargo test -q -p conclave-studio --lib scrum`
+6. `next_actions` and `dispatch_action` commands; the Next step card uses them → verify: `cd studio && npx vitest run src/notifications.test.tsx && ! grep -nE "runBot|runInWorktree|assignTask" src/lib/nextSteps.ts`
 
 ## Open questions

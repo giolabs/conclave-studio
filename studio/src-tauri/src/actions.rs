@@ -171,14 +171,44 @@ pub struct Planned {
 }
 
 /// The next actions: the bots' proposals, then the tasks that wait for the PO to hand them out.
+/// A proposal that names a waiting task (`/conclave-dev FS-005`) is folded into that task, so
+/// it shows once and routes with the task's area.
 pub fn plan(routing: &Routing, proposals: &[Proposal]) -> Vec<Planned> {
-    let proposed = proposals.iter().filter_map(|p| match (&p.action, &p.command) {
-        (Some(a), _) => Some(Action { from: Some(p.from), ..a.clone() }),
-        (None, Some(c)) => Some(routing.manifest.action_for(c, Some(p.from))),
-        (None, None) => None,
-    });
-    let waiting = routing.cards.iter().filter(|c| c.stage == Stage::Tasks && c.holder == Role::Po).map(|c| Action { artifact: Some(c.id.clone()), area: c.area.clone(), ..Action::new(ActionKind::Implement) });
-    proposed.chain(waiting).map(|action| Planned { route: routing.route(&action), action }).collect()
+    let proposed: Vec<Action> = proposals
+        .iter()
+        .filter_map(|p| match (&p.action, &p.command) {
+            (Some(a), _) => Some(Action { from: Some(p.from), ..a.clone() }),
+            (None, Some(c)) => Some(routing.manifest.action_for(c, Some(p.from))),
+            (None, None) => None,
+        })
+        .collect();
+    let mut waiting: Vec<Action> = routing.cards.iter().filter(|c| c.stage == Stage::Tasks && c.holder == Role::Po).map(|c| waiting_task(c, &proposed)).collect();
+    // Tasks a bot proposed come first, in the order it proposed them.
+    waiting.sort_by_key(|w| proposed.iter().position(|p| names_task(p, w)).unwrap_or(usize::MAX));
+    let folded = |a: &Action| waiting.iter().any(|w| names_task(a, w));
+    let kept = proposed.iter().filter(|a| !folded(a)).cloned();
+    kept.chain(waiting.iter().cloned()).map(|action| Planned { route: routing.route(&action), action }).collect()
+}
+
+/// Implementing a task card: its id, area and, for a plugin's story, the command that starts it.
+pub fn task_action(card: &BoardCard) -> Action {
+    Action { artifact: Some(card.id.clone()), area: card.area.clone(), command: card.command.clone(), ..Action::new(ActionKind::Implement) }
+}
+
+/// Whether a proposal is about the waiting task `task`: the same command, or `implement` on it.
+fn names_task(proposal: &Action, task: &Action) -> bool {
+    let same_command = proposal.command.is_some() && proposal.command == task.command;
+    let same_work = proposal.kind.writes_code() && proposal.artifact == task.artifact;
+    same_command || same_work
+}
+
+/// A task waiting for the PO as an `implement` action, credited to the bot that proposed it.
+fn waiting_task(card: &BoardCard, proposed: &[Action]) -> Action {
+    let task = task_action(card);
+    match proposed.iter().find(|p| names_task(p, &task)) {
+        Some(p) => Action { from: p.from, why: p.why.clone(), ..task },
+        None => task,
+    }
 }
 
 /// One dispatched action, as `.conclave/studio/routes.jsonl` keeps it (R-0005-5).
@@ -248,7 +278,8 @@ pub fn decide(root: &Path, routing: &Routing, action: &Action, pick: Option<Role
         let area = action.area.clone().or_else(|| card.and_then(|c| c.area.clone()));
         remember(root, SavedRule { action: action.kind, area, bot: role })?;
     }
-    let task = card.filter(|c| action.kind.writes_code() && c.stage == Stage::Tasks && c.holder == Role::Po).map(|c| c.id.clone());
+    // Only conclave's own tasks (`SPEC-0003 · T2`) have handoffs; a plugin's story runs its command.
+    let task = card.filter(|c| action.kind.writes_code() && c.stage == Stage::Tasks && c.holder == Role::Po && c.id.contains(" · T")).map(|c| c.id.clone());
     let entry = Dispatched { at_ms, action: action.clone(), bot: role, worktree, rule: route.rule, reason: route.reason, overridden };
     Ok(Decided { entry, task })
 }

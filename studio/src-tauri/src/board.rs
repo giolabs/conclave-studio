@@ -6,6 +6,7 @@
 
 use crate::pipeline::log::{HandoffLog, cards};
 use crate::pipeline::{Card, Handoff, Role, Stage};
+use crate::scrum;
 use anyhow::Result;
 use conclave::doc::{Doc, Kind};
 use conclave::index::Index;
@@ -30,6 +31,9 @@ pub struct BoardCard {
     /// there is none, so boards of repos without areas read as before.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub area: Option<String>,
+    /// The command that starts a task when the repo's own plugin owns it (`/conclave-dev FS-005`).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub command: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -57,8 +61,10 @@ pub fn snapshot(root: &Path) -> Result<Board> {
 
 /// The board for these documents and handoffs. Pure, so tests need no repo.
 pub fn layout<'a>(docs: impl IntoIterator<Item = &'a Doc>, handoffs: &[Handoff]) -> Board {
+    let docs: Vec<&Doc> = docs.into_iter().collect();
     let logged: HashMap<String, Card> = cards(handoffs).into_iter().map(|c| (c.artifact.clone(), c)).collect();
-    let mut out = Vec::new();
+    // Stories and ADRs of the Scrum plugin's `conclave/` folder, read only.
+    let mut out = scrum::cards(docs.iter().copied());
     for d in docs {
         out.extend(doc_card(d, logged.get(d.id.as_deref().unwrap_or_default())));
         if d.kind == Some(Kind::Spec) && matches!(d.status.as_deref(), Some("ready" | "done")) {
@@ -93,7 +99,7 @@ fn doc_card(d: &Doc, logged: Option<&Card>) -> Option<BoardCard> {
     let holder = logged.filter(|c| c.stage == stage).map_or(default_holder, |c| c.holder);
     let title = d.title.as_deref().map(|t| strip_id(t, &id)).unwrap_or_default();
     let grey_zones = lint::check(d).blockers.len();
-    Some(BoardCard { needs_you: needs_you(stage, holder), id, title, stage, holder, implementer: None, status: d.status.clone(), grey_zones, area: None })
+    Some(BoardCard { needs_you: needs_you(stage, holder), id, title, stage, holder, implementer: None, status: d.status.clone(), grey_zones, area: None, command: None })
 }
 
 fn task_cards(spec: &Doc, logged: &HashMap<String, Card>) -> Vec<BoardCard> {
@@ -108,6 +114,7 @@ fn task_cards(spec: &Doc, logged: &HashMap<String, Card>) -> Vec<BoardCard> {
                 id: card.artifact.clone(),
                 title: title.to_string(),
                 area,
+                command: None,
                 stage: card.stage,
                 holder: card.holder,
                 implementer: card.implementer,

@@ -148,6 +148,10 @@ owns: "src/api/**, migrations/**"
 
 The areas a repo uses are `areas = ["api", "web", "db", "design", "infra"]` in `.conclave/config.toml` (that list is the default). Coding actions always run in the bot's own worktree, and every dispatch is logged in `.conclave/studio/routes.jsonl`.
 
+### Repos planned with the Scrum Conclave plugin
+
+Some repos plan with the Scrum "Conclave" Claude Code plugin, which keeps its own files in a visible `conclave/` folder. Studio reads them without changing them: the ADRs in `conclave/product/adr/` (proposed ones in the ADR column, accepted ones in Done) and the stories of every sprint that is not closed (`conclave/sprints/SPRINT-NNN/stories/`) as tasks. A story's `status` sets its column (`ready` → Tasks, `in_progress` → Code, `review` → Review, `done` → Done), and its `discipline` becomes the area for routing (`devops` → `infra`, `backend` → `api`, `frontend` and `mobile` → `web`). Starting a story runs `/conclave-dev <ID>` with the routed bot in its own worktree.
+
 ## 7. Documents, Sprints and search
 
 - **Documents** lists every idea, ADR, spec and sprint in the repository, filtered by kind, with status, version, grey zones and rules. Click one to open it.

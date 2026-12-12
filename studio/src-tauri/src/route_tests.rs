@@ -10,7 +10,7 @@ fn act(kind: ActionKind, artifact: Option<&str>, area: Option<&str>) -> Action {
 }
 
 fn card(id: &str, stage: Stage, holder: Role, implementer: Option<Role>, area: Option<&str>) -> BoardCard {
-    BoardCard { id: id.into(), title: String::new(), stage, holder, implementer, status: None, grey_zones: 0, needs_you: holder == Role::Po, area: area.map(str::to_string) }
+    BoardCard { id: id.into(), title: String::new(), stage, holder, implementer, status: None, grey_zones: 0, needs_you: holder == Role::Po, area: area.map(str::to_string), command: None }
 }
 
 fn bot_of(route: &Route) -> Option<Role> {

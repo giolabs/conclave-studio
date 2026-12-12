@@ -26,6 +26,7 @@ pub mod replay;
 pub mod requirements;
 pub mod route;
 pub mod runner;
+pub mod scrum;
 pub mod setup;
 pub mod team;
 pub mod worktree;
