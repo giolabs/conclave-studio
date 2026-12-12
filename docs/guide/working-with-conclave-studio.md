@@ -1,0 +1,198 @@
+# Working with Conclave Studio
+
+A day-to-day guide for developers. It follows one feature from the first idea to merged code, and stops at every screen of the app on the way. You play the **product owner (PO)**: the bots draft, build and review; only you accept a decision, mark a spec ready or approve reviewed work.
+
+If you prefer the terminal, every step that touches documents also has a `conclave` command or a `/conclave:` skill in Claude Code. They read and write the same markdown files as the app, so you can switch at any time.
+
+- [1. Set up](#1-set-up)
+- [2. Find your way around](#2-find-your-way-around)
+- [3. The loop: idea → ADR → spec → tasks → code → review](#3-the-loop-idea--adr--spec--tasks--code--review)
+- [4. The Decision inbox](#4-the-decision-inbox)
+- [5. Reading a document](#5-reading-a-document)
+- [6. Watching the team: Handoff flow, Activity and Bot detail](#6-watching-the-team-handoff-flow-activity-and-bot-detail)
+- [7. Documents, Sprints and search](#7-documents-sprints-and-search)
+- [8. Your team: runtimes, models and effort](#8-your-team-runtimes-models-and-effort)
+- [9. Requirements, logs and troubleshooting](#9-requirements-logs-and-troubleshooting)
+- [10. The same work from the terminal and Claude Code](#10-the-same-work-from-the-terminal-and-claude-code)
+- [Where things live in your repo](#where-things-live-in-your-repo)
+- [Keyboard shortcuts](#keyboard-shortcuts)
+
+## 1. Set up
+
+You need a Mac with macOS 13 or later, a git repository, and at least one bot runtime: [Claude Code](https://code.claude.com/docs) or the Codex CLI, installed and signed in from your terminal.
+
+1. Download the `.dmg` from the [releases page](https://github.com/giolabs/conclave-studio/releases) and drag Conclave Studio to Applications.
+2. On first launch, the onboarding walks you through four steps:
+   - **Welcome.**
+   - **Runtimes**: Studio checks that `claude` and/or `codex` are installed and signed in. One runtime is enough. A missing sign-in opens Terminal on the CLI's own login command; Studio never sees your password or tokens.
+   - **First project**: pick a repository. If it has no `.conclave/config.toml`, Studio shows what `conclave init` will write (language, SDD framework, solo or team mode) and does it on your click.
+   - **Your team**: the PO (you) and six bots: PM, Tech Lead, Backend, Frontend, Designer and QA. Each one runs on Claude Code by default; switch any of them to Codex here or later.
+3. Open **Requirements** in the sidebar once to see that everything is green, and use **Add to PATH** if you want the `conclave` command in your terminal. It is the same binary the app uses.
+
+Studio has no account of its own. Bots run the `claude` and `codex` CLIs under the login you already have in them, on your machine. Whether your plan allows that use is governed by each provider's terms (see the [README](../../README.md#desktop-app-macos)).
+
+## 2. Find your way around
+
+The **sidebar** is always on the left:
+
+- **Projects**: the open repository and the ones you opened before. Switch with a click; **Add repository…** opens another. Only one repository is open at a time, and Studio refuses to switch while bots are running in it.
+- **Screens**: Team board, Handoff flow, Decision inbox (with a count of what waits for you), Documents, Sprints, Team settings and Requirements.
+- **Team**: you and each bot, with what it is doing right now (Thinking, Working, Waiting for PO, Blocked, Idle). Click a bot to open its detail.
+- **Runtimes and Usage**: how full the context window of each runtime is and, once a bot run reports it, how much of your plan's 5-hour and weekly limits you have used. **Pause all** / **Resume all** stops or restarts every bot at once.
+- **Footer**: the git branch, the language switch (EN/ES) and the light/dark theme switch.
+
+Every screen has a toolbar with its title, a breadcrumb, a **Search** field (⌘K) and, on the board, **New idea**. Panels can be resized by dragging their edge and collapsed; the window remembers the sizes.
+
+## 3. The loop: idea → ADR → spec → tasks → code → review
+
+The **Team board** is the whole pipeline in columns: **Idea, ADR, Spec, Tasks, Code, Review, Done**. Each card is one document or task; its avatar is the role that holds it now. A pulsing card is waiting for you. **Board / List** switches between columns and a table, and the header shows the active sprint and its day.
+
+Who holds a card next is fixed by the app, not chosen by the bots:
+
+| Stage | Holder | What happens | Moves on when |
+|---|---|---|---|
+| Idea | PM bot | Writes your idea as an `IDEA-NNN` document: problem, users, outcome. | The PM finishes → ADR, Tech Lead |
+| ADR | Tech Lead bot | Researches and drafts the `ADR-NNNN`, with evidence tags and `MUST` rules. Anything it cannot settle becomes a grey zone for you. | It finishes → ADR, you |
+| ADR | You | Answer grey zones, then **Accept** or **Request changes**. | Accept → Spec, Tech Lead. Changes → back to Tech Lead with your note |
+| Spec | Tech Lead bot | Writes the `SPEC-NNNN` with business rules, scenarios and `## Tasks`. | It finishes → Spec, you |
+| Spec | You | Same as an ADR: answer, then accept (marks it `ready`) or send it back. | Ready → its tasks appear in Tasks |
+| Tasks | You | Pick who builds each task: Backend, Frontend or Designer bot. | Assigned → the bot starts → Code |
+| Code | Implementing bot | Works in its own git worktree and branch, runs the task's verify command, opens one PR per task. | It finishes → Review, QA |
+| Review | QA bot | Reviews the PR against the spec and runs `conclave check`. | Pass → Review, you. Changes → back to the implementer |
+| Review | You | Approve, or request changes with a note. | Approve → Done |
+
+Two rules hold everywhere:
+
+- **No grey zones, no progress.** A document with open questions or `[?]` assumptions cannot move to a later stage. Studio tells you how many are left.
+- **Only a person accepts.** Accepting writes `status: accepted` to the repository as you, after a click and a native confirmation dialog. Bots cannot do it, and an accepted ADR is never edited again: a changed decision is a new ADR that `supersedes` it.
+
+### Start a feature
+
+1. Click **New idea** (or type in the Activity composer at the bottom right, "Tell the team what to do next…"). Describe the problem in plain words; it goes to the PM bot.
+2. Watch the card appear in **Idea**, then move to **ADR** when the PM hands it to the Tech Lead.
+3. When the ADR card pulses, it is your turn: open the **Decision inbox**.
+
+## 4. The Decision inbox
+
+Everything that needs you lands here, newest first, under **Needs your decision**; what you already decided is under **Decided**.
+
+- **ADRs and specs ready for you.** The detail shows each grey zone as a question with the options the bot found and the one it recommends. Pick one per question (or add a note), then **Accept**. Studio writes your answers into the document, and the bot sees your note on its next turn. **Request changes** sends it back and needs a note.
+  - **If you accept** lists what accepting unlocks or changes: tasks that can start, documents that become superseded.
+  - **Verify** shows the `conclave check <ID>` command and the result of its last run; **Ready to accept** lists the sections with no grey zones left.
+- **Questions from a bot.** When a bot asks you something mid-run, its question shows as a card with options. Your answer goes straight back to the waiting bot.
+- **Tool approvals.** Risky tool calls (anything outside a bot's allowed list) wait here with **Approve** / **Deny**. The bot stays paused until you choose, even if you switch the app language or restart the app.
+- **Tasks to assign.** A ready spec's tasks show **Who takes it?**: the bot you pick starts on the task in its own worktree and hands it to QA when it is done.
+
+## 5. Reading a document
+
+Click any card or document id to open **Document detail**:
+
+- **Rendered / Source** and **Diff vs** a previous version or the last commit.
+- **On this page**: an outline of the sections.
+- **Status** and the grey zones left. If any remain, the app sends you to the Decision inbox to answer them first.
+- **Ask the author**: a side chat with the bot that wrote the document. Ask why it chose something, ask for the alternatives considered, or ask it to explain the rules. It answers there and changes nothing in the repository.
+
+## 6. Watching the team: Handoff flow, Activity and Bot detail
+
+**Handoff flow** is the live view of the team:
+
+- **Map**: one card per bot with its status, what it is doing right now and how full its context window is. Packets moving on the routes are artifacts changing hands; the bubble shows the last note one bot left another.
+- **Interaction**: a timeline with one lane per bot, its work as bars and each handoff as a link with the artifact it carried. Zoom between 15 minutes, 1 hour and the whole sprint.
+- **Live feed**: every event as it happens. Filter by **All**, **Between bots** or **For you**; approvals can be answered right there with **Approve** / **Deny**.
+- **Pause bots** stops every run; **Resume** continues them.
+
+In a narrow window the three views become tabs.
+
+**Activity** (the right panel on the board) keeps every bot message as a folded card you can expand, plus each handoff. The composer at the bottom sends a message to the PM bot.
+
+**Bot detail** (click a bot in the sidebar) shows one bot up close: its current task and history, the handoffs it sent and received, its context meter, and its worktrees (one branch per task). From there you can:
+
+- **Pause**, **Resume** or **Stop** it, or **Run** it with a message.
+- **Assign task** from the ready tasks.
+- **Continue** a run that was cut off (for example by quitting the app); Studio resumes the same Claude Code session. Bot turns are saved in `.conclave/studio/bots/`, so they survive a restart.
+- Open **Settings** to change its runtime, model, effort, allowed tools and instructions.
+
+## 7. Documents, Sprints and search
+
+- **Documents** lists every idea, ADR, spec and sprint in the repository, filtered by kind, with status, version, grey zones and rules. Click one to open it.
+- **Sprints** shows each sprint with its dates and the progress of its specs' tasks. Create one with `conclave new sprint` or `/conclave:sprint`; a sprint lists the `ready` specs it covers.
+- **⌘K** opens search over ADRs, specs, ideas and notes from anywhere. ↑/↓ move, Enter opens, Esc closes.
+
+## 8. Your team: runtimes, models and effort
+
+**Team settings** lists you and the six bots. For each bot you choose:
+
+- **Runtime**: Claude Code or Codex. A runtime that is not signed in is flagged, and **Runtimes and sign-in** helps you fix it.
+- **Tools**: what it may run without asking. Everything else waits for your approval in the inbox.
+- **Instructions**: the bot's role prompt.
+
+Saving writes the bot's file under `.conclave/team/<role>.md`, so the team's setup is versioned and reviewed like code.
+
+**Models and effort** (from the Team settings toolbar) chooses how much each bot spends:
+
+- **Templates**: Max quality, **Balanced** (the default: Tech Lead and Backend on the strongest model, the rest on a lighter one) and Economy. Change any single bot afterwards and the template becomes Custom.
+- **Model and effort per bot.** Claude Code bots take the aliases `opus`, `sonnet` and `haiku`, which follow the newest version of each model; Codex bots take the models your Codex account lists. Picking a Codex model switches that bot to Codex.
+- **One model for the whole team**, for a while, without losing each bot's own choice.
+- **Usage guard**: above a share of your plan limit (80% by default) it moves the PM, Designer and QA bots one level down until the limit resets. The Tech Lead and Backend never change. **Keep full models** turns it off until the reset.
+
+Team-wide choices live in `.conclave/team/models.toml`.
+
+## 9. Requirements, logs and troubleshooting
+
+**Requirements** is a health check of **This Mac** (`claude`, `codex`, `git`, `gh`, and `conclave` on your `PATH`) and **This project** (conclave config, `.conclave/team`, the `conclave` Claude Code plugin, `.gitignore`). Each missing piece has a fix that shows you the exact command or diff before it runs, runs only on your click, never uses `sudo` and never edits your shell profile. Project repairs are left uncommitted for you to review. An old `conclave-sdd@giolabs` plugin is offered a one-click move to `conclave@giolabs`.
+
+When something goes wrong:
+
+- **Open logs** (on Requirements) shows `~/Library/Logs/Conclave Studio/studio.log` in Finder. It holds errors and warnings from the app and from bot runs, never prompts, document text or credentials.
+- A bot shows **Blocked** or "The last run failed": open its Bot detail, read the last turn, then **Continue** or **Run** it again.
+- A card does not move: check its grey zones. A document with any left cannot advance.
+- The app was closed during a run: the run shows as interrupted in Bot detail; **Continue** resumes it.
+
+## 10. The same work from the terminal and Claude Code
+
+The app and the CLI share the documents, so use whichever is closer at hand.
+
+In Claude Code, with the plugin installed (`claude plugin install conclave@giolabs`):
+
+| Skill | What it does |
+|---|---|
+| `/conclave:init` | Sets up the repo: stack, SDD framework, harness, memory |
+| `/conclave:adr` | Researches and drafts an ADR with you, down to zero grey zones |
+| `/conclave:spec` | Feature or bug spec with business rules and scenarios |
+| `/conclave:sprint` | Sprint with `ready` specs, capacity and risks |
+| `/conclave:check` | Reviews the diff against the rules of the ADRs that apply |
+
+In the terminal:
+
+```bash
+conclave new idea "Offline mode"
+conclave lint --strict              # structure and grey zones, with line numbers
+conclave context src/api/orders.ts  # which ADRs govern this file: run it before you edit
+conclave accept ADR-0007            # the terminal way to accept, interactive only
+conclave check                      # runs the Verify commands of every accepted ADR
+conclave tui                        # live dashboard in another terminal
+conclave export SPEC-0005           # to OpenSpec, Spec Kit or GSD
+```
+
+When you write code by hand next to the bots, follow the same habit they do: `conclave context <files>` before editing, and `conclave check` before you open a PR.
+
+## Where things live in your repo
+
+| Path | What it is | Committed |
+|---|---|---|
+| `docs/adr/`, `docs/specs/`, `docs/ideas/`, `docs/sprints/` (configurable) | The documents: the source of truth | Yes |
+| `.conclave/config.toml` | Language, mode, SDD framework, folders | Yes |
+| `.conclave/team/<role>.md` | Each bot's runtime, model, effort, tools and instructions | Yes |
+| `.conclave/team/models.toml` | Team template, global model, usage guard | Yes |
+| `.conclave/memory.idx` | Local index of every markdown file; regenerated with `conclave scan` | No |
+| `.conclave/studio/` | Handoff log, saved bot turns, worktrees of coding bots | No (ignored by its own `.gitignore`) |
+
+Coding bots work in `.conclave/studio/worktrees/<role>-<task>` on a branch named `bot/<role>/<task>`, never in your working tree.
+
+## Keyboard shortcuts
+
+| Keys | Action |
+|---|---|
+| ⌘K | Search ADRs, specs, ideas and notes |
+| ↑ / ↓, Enter | Move through search results and open one |
+| Esc | Close search or the model picker |
