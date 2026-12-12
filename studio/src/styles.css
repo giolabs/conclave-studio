@@ -449,3 +449,104 @@ body {
     transition: none;
   }
 }
+
+/* First-launch intro: the glow blooms, the mark springs in step by step, the pulse pings,
+   the rings draw, the team joins around them, then the name. About three seconds, once
+   per install. Reduce Motion shows the last frame still. */
+.intro-glow {
+  background: radial-gradient(circle, color-mix(in srgb, var(--accent) 30%, transparent), transparent 70%);
+  animation: intro-fade 0.5s ease-out both;
+}
+@keyframes intro-fade {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes intro-spring {
+  0% {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+  70% {
+    opacity: 1;
+    transform: scale(1.06);
+  }
+}
+@keyframes intro-rise {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+@keyframes intro-ping {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  40% {
+    transform: scale(1.8);
+  }
+}
+@keyframes intro-draw {
+  from {
+    opacity: 0;
+    transform: scale(0.85);
+  }
+}
+.intro-logo {
+  animation: intro-spring 0.45s ease-out 0.25s both;
+}
+.intro-step {
+  animation: intro-rise 0.3s ease-out both;
+}
+.intro-dot {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: intro-ping 0.5s ease-in-out 0.65s both;
+}
+.intro-ring {
+  animation: intro-draw 0.5s ease-out 0.7s both;
+}
+.intro-ring-inner {
+  animation-delay: 0.65s;
+}
+.intro-avatar {
+  animation: intro-spring 0.4s ease-out both;
+}
+.intro-text {
+  animation: intro-rise 0.3s ease-out 1.5s both;
+}
+.intro-tagline {
+  animation: intro-rise 0.3s ease-out 1.62s both;
+}
+.intro-body {
+  transition:
+    transform 0.4s ease-in-out,
+    opacity 0.4s ease-in-out;
+}
+.intro-leave .intro-body {
+  opacity: 0;
+  transform: translateY(-24px);
+}
+.intro-leave {
+  background: transparent;
+  transition: background 0.4s ease-in-out;
+}
+@media (prefers-reduced-motion: reduce) {
+  .intro-glow,
+  .intro-logo,
+  .intro-step,
+  .intro-dot,
+  .intro-ring,
+  .intro-avatar,
+  .intro-text,
+  .intro-tagline {
+    animation: none;
+  }
+  .intro-body {
+    transition: opacity 0.3s;
+  }
+  .intro-leave .intro-body {
+    transform: none;
+  }
+}

@@ -106,7 +106,7 @@ function useRepo() {
     backend.forgetRepo(path).then(setProjects).catch(fail);
   };
   // The first-launch screens open the repo themselves and hand it over with the list to show.
-  const adopt = (repo: Opened, list: Project[]) => {
+  const adopt = (repo: Opened | null, list: Project[]) => {
     setOpened(repo);
     setProjects(list);
   };
@@ -365,12 +365,12 @@ function Studio({ onStatus }: { onStatus: (status: { ready: boolean; opening: st
 
   if (onboarding === undefined) return <Opening name={null} />;
   if (onboarding) {
-    const done = (repo: Opened, list: Project[]) => {
+    const done = (repo: Opened | null, list: Project[]) => {
       adopt(repo, list);
       endOnboarding();
       leaveSetup();
     };
-    return <Onboarding api={onboardingApi} requirements={requirementsApi} setup={setupFor} state={onboarding} onDone={done} />;
+    return <Onboarding api={onboardingApi} requirements={requirementsApi} state={onboarding} intro={backend.inTauri() || new URLSearchParams(window.location.search).has("intro")} onDone={done} />;
   }
   if (setup) {
     return (
