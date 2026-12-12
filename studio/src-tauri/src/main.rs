@@ -1,5 +1,6 @@
 //! Conclave Studio desktop app (Tauri 2). Opens one repo and keeps the webview's board live.
 
+use conclave_studio::actions::{self, Planned, Proposal};
 use conclave_studio::board::{self, Board};
 use conclave_studio::document::{self, DocumentView};
 use conclave_studio::inbox::{self, InboxItem};
@@ -11,6 +12,7 @@ use conclave_studio::logs;
 use conclave_studio::models::{self, Choice, CodexModel, PlanPeak, Plans, Template, TeamModels};
 use conclave_studio::pipeline::log::studio_dir;
 use conclave_studio::replay::{self, Replay};
+use conclave_studio::route::Action;
 use conclave_studio::onboarding::{self, InitOptions, InitPreview, RepoInfo, ToolCheck};
 use conclave::verify::{self, Outcome};
 use conclave_studio::bridge;
@@ -245,7 +247,10 @@ fn team_list(repo: State<Repo>) -> Result<Vec<BotDef>, String> {
 
 #[tauri::command]
 fn team_save(repo: State<Repo>, def: BotDef) -> Result<BotDef, String> {
-    team::save(&root(&repo)?, &def).map_err(text)
+    let root = root(&repo)?;
+    // A bad `handles` or `owns` would break routing for the whole team (ADR-0005).
+    team::profile(&def, &actions::areas(&root).map_err(text)?).map_err(text)?;
+    team::save(&root, &def).map_err(text)
 }
 
 #[tauri::command]
@@ -326,17 +331,37 @@ fn deliver(app: &AppHandle, root: &Path, runtime: team::Runtime, env: &Envelope)
     }
 }
 
-/// Send every event to the webview. A coding run that ends well hands its task to QA.
-fn emitter(app: AppHandle, root: PathBuf, runtime: team::Runtime, task: Option<String>) -> impl FnMut(Envelope) + Send + 'static {
+/// The next steps a run proposed through the bridge's `next` tool (ADR-0005).
+fn proposals(root: &Path, role: Role) -> anyhow::Result<Vec<Action>> {
+    bridge::take_next(&bridge::socket_path(root, role)?)
+}
+
+/// What the run left besides its own events when its turn ends: the next steps it proposed,
+/// and for a coding run that ended well, its task handed to QA.
+fn turn_end(root: &Path, role: Role, task: Option<&str>, ok: bool) -> Vec<BotEvent> {
+    let mut out = vec![];
+    match proposals(root, role) {
+        Ok(actions) if !actions.is_empty() => out.push(BotEvent::NextActions { actions }),
+        Ok(_) => {}
+        Err(e) => out.push(BotEvent::Warning { message: format!("the next steps it proposed are lost: {e:#}") }),
+    }
+    if let (true, Some(task)) = (ok, task)
+        && let Err(e) = dispatch::finished(root, task, now_ms())
+    {
+        out.push(BotEvent::Warning { message: format!("{task} stays where it is: {e:#}") });
+    }
+    out
+}
+
+/// Send every event to the webview. When the turn ends, the run's proposals come first.
+fn emitter(app: AppHandle, root: PathBuf, runtime: team::Runtime, role: Role, task: Option<String>) -> impl FnMut(Envelope) + Send + 'static {
     move |env: Envelope| {
-        let done_ok = matches!(env.event, BotEvent::TurnCompleted { ok: true, .. });
-        let bot = env.bot.clone();
-        let mut events = vec![env];
-        if let (true, Some(task)) = (done_ok, &task)
-            && let Err(e) = dispatch::finished(&root, task, now_ms())
-        {
-            events.push(Envelope::new(&bot, BotEvent::Warning { message: format!("{task} stays where it is: {e:#}") }));
-        }
+        let extra = match env.event {
+            BotEvent::TurnCompleted { ok, .. } => turn_end(&root, role, task.as_deref(), ok),
+            _ => vec![],
+        };
+        let (next, warnings): (Vec<_>, Vec<_>) = extra.into_iter().map(|e| Envelope::new(&env.bot, e)).partition(|e| matches!(e.event, BotEvent::NextActions { .. }));
+        let events: Vec<Envelope> = next.into_iter().chain([env]).chain(warnings).collect();
         for env in &events {
             deliver(&app, &root, runtime, env);
         }
@@ -372,15 +397,29 @@ fn launch(app: AppHandle, runs: &State<Runs>, root: PathBuf, spec: runner::RunSp
         return Err(format!("{} is already running; stop it first", team::key(role)));
     }
     let runtime = spec.runtime;
-    let run = runner::start(spec, emitter(app, root, runtime, task));
+    // Steps a crashed run proposed are not this run's.
+    let stale = proposals(&root, role).map_err(text)?;
+    if !stale.is_empty() {
+        logs::info("app", &format!("dropped {} next step(s) a previous {} run left", stale.len(), team::key(role)));
+    }
+    let run = runner::start(spec, emitter(app, root, runtime, role, task));
     live.insert(role, run);
     Ok(())
 }
 
-/// The PO hands a ready task to a coding bot: worktree, handoffs, then the run (BR-4).
+/// The PO hands a ready task to a coding bot: worktree, handoffs, then the run (BR-4). A story
+/// of the repo's own plugin (`FS-005`) has no handoffs: it runs as a routed action with that bot.
 #[tauri::command]
 fn assign_task(app: AppHandle, repo: State<Repo>, runs: State<Runs>, task: String, role: Role) -> Result<(), String> {
     let root = root(&repo)?;
+    if !task.contains(" · T") {
+        let board = board::snapshot(&root).map_err(text)?;
+        let card = board.cards.iter().find(|c| c.id == task).ok_or_else(|| format!("{task} is not on the board"))?;
+        let action = actions::task_action(card);
+        let routing = actions::Routing::load(&root, board).map_err(text)?;
+        let decided = actions::decide(&root, &routing, &action, Some(role), false, now_ms()).map_err(text)?;
+        return run_decided(app, &runs, root, &decided, &action).map(|_| ());
+    }
     let def = bot_for_run(&app, &root, role)?;
     let prompt = dispatch::task_prompt(&root, &task).map_err(text)?;
     if runs_lock(&runs)?.get(&role).is_some_and(|r| !r.is_finished()) {
@@ -432,6 +471,55 @@ fn discovery_start(app: AppHandle, repo: State<Repo>, runs: State<Runs>, brief: 
 #[tauri::command(async)]
 fn discovery_state(repo: State<Repo>) -> Result<DiscoveryState, String> {
     discovery::state(&root(&repo)?).map_err(text)
+}
+
+/// The next actions with the bot Studio would send each one to (ADR-0005): what the bots
+/// proposed, through the `next` tool or as commands in their replies, and the tasks that wait.
+#[tauri::command]
+fn next_actions(repo: State<Repo>, proposals: Vec<Proposal>) -> Result<Vec<Planned>, String> {
+    let root = root(&repo)?;
+    let routing = actions::Routing::load(&root, board::snapshot(&root).map_err(text)?).map_err(text)?;
+    Ok(actions::plan(&routing, &proposals))
+}
+
+/// Where the decided run works and what it is told. A conclave task waiting for the PO goes
+/// through the handoffs (BR-4); other coding work gets a worktree named after its artifact.
+fn workplace(root: &Path, decided: &actions::Decided, action: &Action) -> Result<(PathBuf, String, Option<String>), String> {
+    let role = decided.entry.bot;
+    if let Some(task) = &decided.task {
+        let prompt = dispatch::task_prompt(root, task).map_err(text)?;
+        let wt = dispatch::assign(root, task, role, now_ms()).map_err(text)?;
+        return Ok((PathBuf::from(wt.path), prompt, Some(task.clone())));
+    }
+    let cwd = match &decided.entry.worktree {
+        Some(label) => PathBuf::from(worktree::ensure(root, role, label).map_err(text)?.path),
+        None => root.to_path_buf(),
+    };
+    Ok((cwd, actions::prompt(action), None))
+}
+
+/// Run a next action with the bot its route names, or the one the PO picked, and log it
+/// (R-0005-5). `remember` saves the PO's pick for this kind of action and area.
+#[tauri::command]
+fn dispatch_action(app: AppHandle, repo: State<Repo>, runs: State<Runs>, action: Action, runner: Option<Role>, remember: bool) -> Result<Role, String> {
+    let root = root(&repo)?;
+    let routing = actions::Routing::load(&root, board::snapshot(&root).map_err(text)?).map_err(text)?;
+    let decided = actions::decide(&root, &routing, &action, runner, remember, now_ms()).map_err(text)?;
+    run_decided(app, &runs, root, &decided, &action)
+}
+
+/// Start the run a dispatch decided, and log it (R-0005-5).
+fn run_decided(app: AppHandle, runs: &State<Runs>, root: PathBuf, decided: &actions::Decided, action: &Action) -> Result<Role, String> {
+    let role = decided.entry.bot;
+    if runs_lock(runs)?.get(&role).is_some_and(|r| !r.is_finished()) {
+        return Err(format!("{} is already running; stop it first", team::key(role)));
+    }
+    let def = bot_for_run(&app, &root, role)?;
+    let (cwd, prompt, task) = workplace(&root, decided, action)?;
+    actions::log(&root, &decided.entry).map_err(text)?;
+    let spec = prepare(&root, &def, &cwd, &prompt)?;
+    launch(app, runs, root, spec, task)?;
+    Ok(role)
 }
 
 /// Run a bot on the repo itself with the PO's words (the PM writing an idea, the Tech Lead
@@ -849,6 +937,7 @@ fn main() {
     use_login_shell_path();
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_notification::init())
         .manage(Repo::default())
         .manage(Runs::default())
         .manage(Job::default())
@@ -896,6 +985,8 @@ fn main() {
             worktrees,
             worktree_remove,
             assign_task,
+            next_actions,
+            dispatch_action,
             run_bot,
             stop_bot,
             set_paused,

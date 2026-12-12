@@ -2,7 +2,7 @@
 // commands; tests and the browser preview pass their own implementation.
 import { createContext, useContext } from "react";
 import type { CodexModel, ModelsView, Template, TeamModels } from "./models";
-import type { BotDef, DocRow, DocumentView, InboxItem, Outcome, Role, Runtime, RuntimeCheck, SearchHit, Worktree } from "./types";
+import type { BotDef, DocRow, DocumentView, InboxItem, NextAction, Outcome, Planned, Proposal, Role, Runtime, RuntimeCheck, SearchHit, Worktree } from "./types";
 
 export interface Api {
   inbox(): Promise<InboxItem[]>;
@@ -35,6 +35,10 @@ export interface Api {
   assignTask(task: string, role: Role): Promise<void>;
   /** Run a bot that doesn't write code on the repo, with the PO's words. */
   runBot(role: Role, prompt: string): Promise<void>;
+  /** The next actions with the bot the Studio core routes each one to (ADR-0005). */
+  nextActions(proposals: Proposal[]): Promise<Planned[]>;
+  /** Run a next action with its routed bot, or `runner` when the PO picks; `remember` saves the pick. Returns the bot. */
+  dispatchAction(action: NextAction, runner: Role | null, remember: boolean): Promise<Role>;
   /** Send `prompt` into the bot's last conversation (Claude Code only), after a cut-off run. */
   continueBot(role: Role, prompt: string): Promise<void>;
   stopBot(role: Role): Promise<void>;
@@ -75,6 +79,8 @@ export const tauriApi: Api = {
   removeWorktree: (role, task) => call("worktree_remove", { role, task }),
   assignTask: (task, role) => call("assign_task", { task, role }),
   runBot: (role, prompt) => call("run_bot", { role, prompt }),
+  nextActions: (proposals) => call("next_actions", { proposals }),
+  dispatchAction: (action, runner, remember) => call("dispatch_action", { action, runner, remember }),
   continueBot: (role, prompt) => call("continue_bot", { role, prompt }),
   stopBot: (role) => call("stop_bot", { role }),
   approve: (role, requestId, approve) => call("approve", { role, requestId, approve }),

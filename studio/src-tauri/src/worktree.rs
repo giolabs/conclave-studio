@@ -23,10 +23,16 @@ pub struct Worktree {
     pub path: String,
 }
 
-/// `SPEC-0003 · T2` → `SPEC-0003-t2`.
+/// `SPEC-0003 · T2` → `SPEC-0003-t2`. A label that is not a conclave task (`FS-005`, a task
+/// of the repo's own tracker) is used as it is, when it is safe in a branch and a path.
 fn task_slug(task: &str) -> Result<String> {
-    let (spec, n) = task.split_once(" · T").with_context(|| format!("`{task}` is not a task id like `SPEC-0003 · T2`"))?;
     let valid = |s: &str, f: fn(char) -> bool| !s.is_empty() && s.chars().all(f);
+    let Some((spec, n)) = task.split_once(" · T") else {
+        if valid(task, |c| c.is_ascii_alphanumeric() || c == '-' || c == '_') && !task.starts_with('-') {
+            return Ok(task.to_string());
+        }
+        bail!("`{task}` is not a task id like `SPEC-0003 · T2` or `FS-005`");
+    };
     if !valid(spec, |c| c.is_ascii_alphanumeric() || c == '-') || !valid(n, |c| c.is_ascii_digit()) {
         bail!("`{task}` is not a task id like `SPEC-0003 · T2`");
     }

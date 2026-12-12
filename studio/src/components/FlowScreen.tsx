@@ -10,6 +10,8 @@ import { ROLES } from "../lib/format";
 import { useFlash } from "../lib/motion";
 import { useWidth } from "../lib/resize";
 import type { Activity } from "../lib/types";
+import type { NextStep } from "../lib/nextSteps";
+import { NextStepsStrip } from "./NextStep";
 import { Feed } from "./flow/Feed";
 import { Graph } from "./flow/Graph";
 import { type TimeRange, Timeline, firstRange } from "./flow/Timeline";
@@ -38,6 +40,10 @@ export interface FlowScreenProps {
   onOpen?: (id: string) => void;
   onInbox?: () => void;
   onPauseAll?: (paused: boolean) => void;
+  /** What the PO can do next, shown above the map. */
+  steps?: NextStep[];
+  onStep?: (step: NextStep) => void;
+  onDismissStep?: (step: NextStep) => void;
 }
 
 /** In a narrow window: the newest handoff between bots, for a few seconds. */
@@ -59,14 +65,15 @@ function Toast({ activity, onFeed }: { activity: Activity[]; onFeed: () => void 
   );
 }
 
-export function FlowScreen({ activity, bots, now, repo, pending = 0, onOpen, onInbox, onPauseAll }: FlowScreenProps) {
+export function FlowScreen({ activity, bots, now, repo, pending = 0, onOpen, onInbox, onPauseAll, steps = [], onStep = () => {}, onDismissStep = () => {} }: FlowScreenProps) {
   const [range, setRange] = useState<TimeRange>(() => firstRange(activity, now));
   const [tab, setTab] = useState<Tab>("map");
   const [area, width] = useWidth<HTMLDivElement>(1272);
   const compact = width < COMPACT;
   const working = Object.values(bots).filter((b) => b && (b.status === "thinking" || b.status === "working")).length;
   const running = Object.values(bots).some((b) => b && ["thinking", "working", "waiting_for_po"].includes(b.status));
-  const graph = <Graph activity={activity} bots={bots} pending={pending} className="h-full w-full" />;
+  const graph = <Graph activity={activity} bots={bots} pending={pending} next={steps[0]?.title} className="h-full w-full" />;
+  const strip = <NextStepsStrip steps={steps} onDo={onStep} onDismiss={onDismissStep} />;
   const timeline = <Timeline activity={activity} bots={bots} now={now} range={range} onRange={setRange} onOpen={onOpen} />;
   const feed = (className: string) => <Feed activity={activity} bots={bots} now={now} onOpen={onOpen} onInbox={onInbox} className={className} />;
   const tabs: [Tab, string][] = [["map", t("Map")], ["interaction", t("Interaction")], ["feed", t("Live feed")]];
@@ -90,6 +97,7 @@ export function FlowScreen({ activity, bots, now, repo, pending = 0, onOpen, onI
                 </button>
               ))}
             </div>
+            {tab === "map" && strip}
             {tab === "map" && <div data-tour="flow-map" className="min-h-0 flex-1 bg-subtle p-3">{graph}</div>}
             {tab === "interaction" && <div className="min-h-0 flex-1 overflow-y-auto">{timeline}</div>}
             {tab === "feed" && feed("min-h-0 flex-1")}
@@ -97,7 +105,8 @@ export function FlowScreen({ activity, bots, now, repo, pending = 0, onOpen, onI
           </div>
         ) : (
           <>
-            <div className="flex min-w-0 flex-1 flex-col">
+            <div className="flex min-w-0 flex-1 flex-col bg-subtle">
+              {strip}
               <div data-tour="flow-map" className="min-h-[280px] flex-1 bg-subtle px-4 py-3">{graph}</div>
               <div className="shrink-0 overflow-y-auto">{timeline}</div>
             </div>

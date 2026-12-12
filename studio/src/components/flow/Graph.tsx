@@ -1,6 +1,7 @@
 // The map of the team: one live card per bot and the routes work takes between them.
 // Positions follow the "Handoff Flow · Live" frame of conclave-studio.pen (952 × 520). Routes are
 // SVG and cards are HTML on one fixed-size stage that is scaled as a whole to fit its box.
+import { firstLine } from "../../lib/notices";
 import { type RefObject, useEffect, useRef, useState } from "react";
 import { type BotLive, type Bots, statusLabel } from "../../lib/bots";
 import { type HandoffState, LEGEND_STATES, STATE_COLORS, STATE_LABELS, handoffState } from "../../lib/flow";
@@ -183,15 +184,17 @@ const BORDER: Record<BotStatus, string> = {
 function cardLine(role: Role, live: BotLive | undefined, activity: Activity[]): string {
   if (live?.action) return live.action;
   const last = activity.find((a) => a.handoff.to === role || a.handoff.from === role);
-  return last ? t("last: {0}", last.handoff.artifact) : t("no work yet");
+  if (last) return t("last: {0}", last.handoff.artifact);
+  const said = live?.lastText ? firstLine(live.lastText) : "";
+  return said ? t("done: {0}", said) : t("no work yet");
 }
 
-function Card({ role, bots, activity, pending }: { role: Role; bots: Bots; activity: Activity[]; pending: number }) {
+function Card({ role, bots, activity, pending, next }: { role: Role; bots: Bots; activity: Activity[]; pending: number; next?: string }) {
   const [x, y] = NODES[role];
   const live = bots[role];
   const status: BotStatus = role === "po" ? (pending ? "waiting_for_po" : "idle") : (live?.status ?? "idle");
   const label = role === "po" ? (pending ? plural(pending, "{0} decision pending", "{0} decisions pending") : t("Human")) : statusLabel(live);
-  const line = role === "po" ? (pending ? t("decide in the inbox") : t("nothing waits for you")) : cardLine(role, live, activity);
+  const line = role === "po" ? (pending ? t("decide in the inbox") : next ? t("next: {0}", next) : t("nothing waits for you")) : cardLine(role, live, activity);
   const full = fullness(live?.context);
   return (
     // Plain HTML over the SVG: WebKit draws positioned content inside <foreignObject> unscaled.
@@ -254,7 +257,7 @@ function Legend() {
   );
 }
 
-export function Graph({ activity, bots, pending, className = "" }: { activity: Activity[]; bots: Bots; pending: number; className?: string }) {
+export function Graph({ activity, bots, pending, next, className = "" }: { activity: Activity[]; bots: Bots; pending: number; next?: string; className?: string }) {
   const reduced = useReducedMotion();
   const latest = activity[0]?.handoff;
   const key = latest ? `${latest.from}>${latest.to}@${latest.at_ms}` : null;
@@ -274,7 +277,7 @@ export function Graph({ activity, bots, pending, className = "" }: { activity: A
           ))}
         </svg>
         {(Object.keys(NODES) as Role[]).map((role) => (
-          <Card key={role} role={role} bots={bots} activity={activity} pending={pending} />
+          <Card key={role} role={role} bots={bots} activity={activity} pending={pending} next={next} />
         ))}
         <svg {...layer} viewBox={`0 0 ${VIEW_W} ${VIEW_H}`} className="pointer-events-none absolute inset-0" aria-hidden>
           {EDGES.map(([from, to]) => (

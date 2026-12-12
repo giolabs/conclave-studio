@@ -5,8 +5,8 @@ use serde::{Deserialize, Serialize};
 
 /// Bump when a variant is added, or a variant or field changes meaning. Readers skip envelopes
 /// with a newer version. v2 added `Paused` and `Resumed`; v3 added `ContextUsage`; v4 added `PlanUsage`;
-/// v5 added `QuestionAsked`.
-pub const BOT_EVENT_VERSION: u32 = 5;
+/// v5 added `QuestionAsked`; v6 added `NextActions`.
+pub const BOT_EVENT_VERSION: u32 = 6;
 
 /// What a bot run reports, whatever runtime it runs on.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -31,6 +31,9 @@ pub enum BotEvent {
     QuestionAsked { request_id: String, questions: Vec<Question> },
     /// The runtime refused a tool call, for example `conclave accept` (BR-1).
     PermissionDenied { tool: String, detail: String },
+    /// The next steps the bot proposed through the `next` tool, just before its turn ended
+    /// (ADR-0005). Studio routes them; the bot doesn't pick who runs them.
+    NextActions { actions: Vec<crate::route::Action> },
     /// The turn ended. `ok` is false when the runtime reported an error.
     TurnCompleted { ok: bool, summary: String, duration_ms: Option<u64>, cost_usd: Option<f64> },
     /// How full the run's context window is. Each runtime reports the two numbers at different
