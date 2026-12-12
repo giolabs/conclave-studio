@@ -86,9 +86,9 @@ pub fn ensure_setup(root: &Path, lang: &str) -> Result<bool> {
     Ok(true)
 }
 
-/// The PM's definition for the discovery. Questions only reach Studio from Claude Code, so a
-/// PM set to Codex runs this one on Claude Code with its default model.
-pub fn pm_for_discovery(mut def: BotDef) -> BotDef {
+/// A bot's definition for a run that asks the PO questions. Questions only reach Studio from
+/// Claude Code, so a bot set to Codex runs this one on Claude Code with its default model.
+pub fn for_questions(mut def: BotDef) -> BotDef {
     if def.runtime != Runtime::Claude {
         def.runtime = Runtime::Claude;
         def.model = None;
@@ -189,14 +189,15 @@ pub fn state(root: &Path) -> Result<DiscoveryState> {
     let scrum = texts[5].2.as_deref().unwrap_or("");
     let tracks = TRACKS.iter().map(|h| Track { heading: h, done: has_heading(discovery, h) }).collect();
     let open_questions = texts.iter().filter_map(|t| t.2.as_deref()).map(open_in).sum();
-    let preview = newest(&texts)?;
+    let written: Vec<(PathBuf, String)> = texts.iter().filter_map(|t| t.2.clone().map(|x| (t.1.clone(), x))).collect();
+    let preview = newest_of(root, &written)?;
     let (idea, proposed_adrs) = docs_of_discovery(root)?;
     let finished = phases.iter().all(|p| p.written);
     let (epics, sprints) = (count_prefixed(scrum, "### EP-"), count_prefixed(scrum, "### Sprint "));
     Ok(DiscoveryState { phases, tracks, preview, open_questions, epics, sprints, idea, proposed_adrs, finished })
 }
 
-fn read_if_there(path: &Path) -> Result<Option<String>> {
+pub(crate) fn read_if_there(path: &Path) -> Result<Option<String>> {
     match std::fs::read_to_string(path) {
         Ok(text) => Ok(Some(text)),
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
@@ -217,21 +218,20 @@ fn open_in(text: &str) -> usize {
     text.lines().filter(|l| doc::strip_inline_code(l).contains("[?]") || l.trim_start().starts_with("- [ ]")).count()
 }
 
-type Written<'a> = (&'a str, PathBuf, Option<String>);
-
-fn newest(texts: &[Written]) -> Result<Option<Preview>> {
-    let mut best: Option<(SystemTime, &Written)> = None;
-    for t in texts.iter().filter(|t| t.2.is_some()) {
-        let modified = std::fs::metadata(&t.1).and_then(|m| m.modified()).with_context(|| format!("cannot read {}", t.1.display()))?;
+/// The most recently written of `docs`, as the preview shows it, with a repo-relative path.
+pub(crate) fn newest_of(root: &Path, docs: &[(PathBuf, String)]) -> Result<Option<Preview>> {
+    let mut best: Option<(SystemTime, &(PathBuf, String))> = None;
+    for d in docs {
+        let modified = std::fs::metadata(&d.0).and_then(|m| m.modified()).with_context(|| format!("cannot read {}", d.0.display()))?;
         if best.as_ref().is_none_or(|(when, _)| modified > *when) {
-            best = Some((modified, t));
+            best = Some((modified, d));
         }
     }
-    Ok(best.map(|(_, (name, _, text))| {
-        let text = text.as_deref().unwrap_or("");
+    Ok(best.map(|(_, (path, text))| {
         let cut = text.char_indices().map(|(i, _)| i).take_while(|i| *i <= PREVIEW_BYTES).last().unwrap_or(0);
-        let text = if text.len() > PREVIEW_BYTES { &text[..cut] } else { text };
-        Preview { path: format!("{PRODUCT_DIR}/{name}"), text: text.to_string() }
+        let text = if text.len() > PREVIEW_BYTES { &text[..cut] } else { text.as_str() };
+        let rel = path.strip_prefix(root).unwrap_or(path).to_string_lossy().into_owned();
+        Preview { path: rel, text: text.to_string() }
     }))
 }
 

@@ -3,20 +3,22 @@ import type { ReactNode } from "react";
 import { STEPS } from "../../lib/discovery";
 import { t } from "../../lib/i18n";
 
-/** Map, Idea and the six phases. Steps before `step` are done. */
+/** Map, Idea, the six phases, Design and Screens. Steps before `step` are done. */
 export function DiscoveryStepper({ step }: { step: number }) {
+  // Past the plan, done steps show only their check so the row fits on one line.
+  const crowded = step > STEPS.length - 3;
   return (
-    <ol aria-label={t("Discovery steps")} className="flex flex-wrap items-center justify-center gap-2">
+    <ol aria-label={t("Discovery steps")} className="flex flex-wrap items-center justify-center gap-1">
       {STEPS.map((label, i) => {
         const state = i < step ? "done" : i === step ? "current" : "todo";
         return (
-          <li key={label} aria-current={state === "current" ? "step" : undefined} data-state={state} className="flex items-center gap-2">
-            {i > 0 && <span className="h-px w-[18px] bg-line-strong" />}
-            <span className={`flex h-[34px] items-center gap-2 rounded-full py-1.5 pr-3 pl-1.5 ${state === "current" ? "bg-primary-soft" : ""}`}>
+          <li key={label} title={label} aria-current={state === "current" ? "step" : undefined} data-state={state} className="flex items-center gap-1">
+            {i > 0 && <span className="h-px w-3 bg-line-strong" />}
+            <span className={`flex h-[34px] items-center gap-2 rounded-full py-1.5 pr-2.5 pl-1.5 ${state === "current" ? "bg-primary-soft" : ""}`}>
               <span className={`flex h-[22px] w-[22px] items-center justify-center rounded-full text-2xs font-semibold ${state === "todo" ? "border border-line bg-surface text-ink-3" : "bg-primary text-primary-foreground"}`}>
                 {state === "done" ? <Check size={12} /> : i + 1}
               </span>
-              <span className={`text-sm ${state === "current" ? "font-semibold text-primary-text" : state === "done" ? "font-medium text-ink" : "font-medium text-ink-3"}`}>{label}</span>
+              <span className={`text-[13px] ${state === "current" ? "font-semibold text-primary-text" : state === "done" ? (crowded ? "sr-only" : "font-medium text-ink") : "font-medium text-ink-3"}`}>{label}</span>
             </span>
           </li>
         );
@@ -108,5 +110,14 @@ export function ScoreBar({ states }: { states: ("done" | "partial" | "missing")[
         <span key={i} className={`h-1.5 flex-1 rounded-full ${s === "done" ? "bg-ok" : s === "partial" ? "bg-busy" : "bg-line"}`} />
       ))}
     </span>
+  );
+}
+
+/** A choice that toggles on and off, for short lists of options. */
+export function Chip({ on, label, onClick }: { on: boolean; label: string; onClick: () => void }) {
+  return (
+    <button type="button" aria-pressed={on} onClick={onClick} className={`flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-sm ${on ? "border-primary bg-primary-soft font-semibold text-primary-text" : "border-line-strong bg-surface font-medium"}`}>
+      {on && <Check size={12} />} {label}
+    </button>
   );
 }

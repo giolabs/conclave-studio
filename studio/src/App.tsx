@@ -16,8 +16,10 @@ import { Onboarding } from "./components/onboarding/Onboarding";
 import { Opening } from "./components/RepoStates";
 import { SetupWizard } from "./components/setup/SetupWizard";
 import { DocMapScreen } from "./components/discovery/DocMapScreen";
+import { Design } from "./components/discovery/Design";
 import { Discovery } from "./components/discovery/Discovery";
 import { StartProject } from "./components/start/StartProject";
+import { designMark, sampleDesignApi, tauriDesign } from "./lib/design";
 import { discoveryMark, sampleDiscovery, tauriDiscovery } from "./lib/discovery";
 import { type SetupApi, sampleSetup, tauriSetup } from "./lib/setup";
 import { RequirementsScreen } from "./components/requirements/RequirementsScreen";
@@ -238,7 +240,7 @@ function StartPage({ onBack, ...props }: { onBack: () => void } & Omit<Parameter
 }
 
 /** Where a repository that was just added goes before the board: its document map, or the discovery. */
-type Stage = { path: string; kind: "map" | "discovery"; inputs: string[] };
+type Stage = { path: string; kind: "map" | "discovery" | "design"; inputs: string[] };
 
 /** The stage a browser preview opens on: `?map` or `?discovery` in the address. */
 function previewStage(path: string | undefined): Stage | null {
@@ -246,6 +248,7 @@ function previewStage(path: string | undefined): Stage | null {
   if (backend.inTauri() || !path) return null;
   if (q.has("map")) return { path, kind: "map", inputs: [] };
   if (q.has("discovery")) return { path, kind: "discovery", inputs: [] };
+  if (q.has("design")) return { path, kind: "design", inputs: [] };
   return null;
 }
 
@@ -283,10 +286,15 @@ function useStage(path: string | undefined, pick: (then: (path: string) => void)
   });
   const leaveDiscovery = (at: string, to: View) => {
     discoveryMark.clear(at);
+    designMark.clear(at);
     setStage(null);
     setView(to);
   };
-  return { stage, setStage, starting, setStarting, addRepo, toDiscovery, created, leaveDiscovery };
+  const toDesign = (at: string) => {
+    discoveryMark.clear(at);
+    setStage({ path: at, kind: "design", inputs: [] });
+  };
+  return { stage, setStage, starting, setStarting, addRepo, toDiscovery, toDesign, created, leaveDiscovery };
 }
 
 /** The sprint the board names in its summary: the active one, if the repo has one. */
@@ -386,6 +394,7 @@ function setupFor(path: string): SetupApi {
 
 const onboardingApi = backend.inTauri() ? tauriOnboarding : sampleOnboarding();
 const discoveryApi = backend.inTauri() ? tauriDiscovery : sampleDiscovery();
+const designApi = backend.inTauri() ? tauriDesign : sampleDesignApi();
 const requirementsApi = localized(backend.inTauri() ? tauriRequirements : sampleRequirements());
 
 // In the browser preview, `?update` offers a release and `?updated=0.1.4` plays the first launch after one.
@@ -422,7 +431,7 @@ function Studio({ onStatus }: { onStatus: (status: { ready: boolean; opening: st
   const { opened, projects, error, opening, pick, openNew, switchTo, close, forget, ready, adopt, clearError } = useRepo();
   const path = opened?.path;
   const [view, setView] = useView(path);
-  const { stage, setStage, starting, setStarting, addRepo, toDiscovery, created, leaveDiscovery } = useStage(path, pick, openNew, setView);
+  const { stage, setStage, starting, setStarting, addRepo, toDiscovery, toDesign, created, leaveDiscovery } = useStage(path, pick, openNew, setView);
   const onLive = useRef<((before: Bots, env: Envelope) => void) | null>(null);
   const bots = useBots(path, onLive);
   // The setup screen opens on start when no runtime is ready, and from a blocked bot.
@@ -579,6 +588,8 @@ function Studio({ onStatus }: { onStatus: (status: { ready: boolean; opening: st
           <RequirementsScreen api={requirementsApi} repo={repo} onSetup={() => setView({ screen: "board" })} />
         ) : stage?.path === opened.path && stage.kind === "map" ? (
           <DocMapScreen key={opened.path} api={discoveryApi} repo={repo} onDiscovery={(inputs) => toDiscovery(opened.path, inputs)} onContinue={() => setStage(null)} />
+        ) : onBoard && ((stage?.path === opened.path && stage.kind === "design") || designMark.get(opened.path)) ? (
+          <Design key={opened.path} api={designApi} bots={bots} started={designMark.get(opened.path)} onStarted={() => designMark.set(opened.path)} onBoard={() => leaveDiscovery(opened.path, { screen: "board" })} />
         ) : onBoard && ((stage?.path === opened.path && stage.kind === "discovery") || discoveryMark.get(opened.path)) ? (
           <Discovery
             key={opened.path}
@@ -589,6 +600,7 @@ function Studio({ onStatus }: { onStatus: (status: { ready: boolean; opening: st
             onStarted={() => discoveryMark.set(opened.path)}
             onBoard={() => leaveDiscovery(opened.path, { screen: "board" })}
             onInbox={() => leaveDiscovery(opened.path, { screen: "inbox" })}
+            onDesign={() => toDesign(opened.path)}
           />
         ) : !opened.board.initialized ? (
           <SetupWizard key={opened.path} api={setupFor(opened.path)} repo={repo} onDone={(board, next) => {

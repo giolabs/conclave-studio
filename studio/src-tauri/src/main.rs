@@ -18,6 +18,7 @@ use conclave_studio::route::Action;
 use conclave_studio::onboarding::{self, InitOptions, InitPreview, RepoInfo, ToolCheck};
 use conclave::verify::{self, Outcome};
 use conclave_studio::bridge;
+use conclave_studio::design::{self, DesignBrief, DesignState};
 use conclave_studio::discovery::{self, Brief, DiscoveryState};
 use conclave_studio::dispatch;
 use conclave_studio::event::{BotEvent, Envelope};
@@ -464,9 +465,57 @@ fn discovery_start(app: AppHandle, repo: State<Repo>, runs: State<Runs>, brief: 
     if discovery::ensure_setup(&root, &brief.lang).map_err(text)? {
         logs::info("app", &format!("discovery: set up conclave with defaults in {}", root.display()));
     }
-    let def = discovery::pm_for_discovery(bot_for_run(&app, &root, Role::Pm)?);
+    let def = discovery::for_questions(bot_for_run(&app, &root, Role::Pm)?);
     let spec = prepare(&root, &def, &root, &prompt)?;
     launch(app, &runs, root, spec, None)
+}
+
+/// Start the Designer on the design of a repo that has its product documents.
+#[tauri::command]
+fn design_start(app: AppHandle, repo: State<Repo>, runs: State<Runs>, brief: DesignBrief) -> Result<(), String> {
+    let root = root(&repo)?;
+    let prompt = design::prompt(&brief).map_err(text)?;
+    if runs_lock(&runs)?.get(&Role::Designer).is_some_and(|r| !r.is_finished()) {
+        return Err("the Designer is already running; stop it first".to_string());
+    }
+    let def = discovery::for_questions(bot_for_run(&app, &root, Role::Designer)?);
+    let spec = prepare(&root, &def, &root, &prompt)?;
+    launch(app, &runs, root, spec, None)
+}
+
+/// Pick the Designer's design run up where it stopped, in the same conversation.
+#[tauri::command]
+fn design_continue(app: AppHandle, repo: State<Repo>, runs: State<Runs>, live: State<Live>) -> Result<(), String> {
+    let session = live_lock(&live)?.session(&team::key(Role::Designer)).ok_or_else(|| "the Designer has no conversation to continue".to_string())?;
+    let root = root(&repo)?;
+    let def = discovery::for_questions(bot_for_run(&app, &root, Role::Designer)?);
+    let mut spec = prepare(&root, &def, &root, "Continue the design where you left off.")?;
+    runner::resume(&mut spec, &session).map_err(text)?;
+    launch(app, &runs, root, spec, None)
+}
+
+/// A screen's prompt, to copy.
+#[tauri::command(async)]
+fn design_prompt(repo: State<Repo>, path: String) -> Result<String, String> {
+    design::prompt_text(&root(&repo)?, &path).map_err(text)
+}
+
+/// Whether Pencil is on this Mac, for the design brief.
+#[tauri::command]
+fn design_tools() -> design::Tools {
+    design::tools()
+}
+
+/// What the design has written and drawn so far.
+#[tauri::command(async)]
+fn design_state(repo: State<Repo>) -> Result<DesignState, String> {
+    design::state(&root(&repo)?).map_err(text)
+}
+
+/// A screen the Designer exported to the repo, as a data URL.
+#[tauri::command(async)]
+fn design_image(repo: State<Repo>, path: String) -> Result<String, String> {
+    design::image(&root(&repo)?, &path).map_err(text)
 }
 
 /// What the discovery has written so far.
@@ -1022,6 +1071,12 @@ fn main() {
             project_create,
             discovery_start,
             discovery_state,
+            design_start,
+            design_state,
+            design_image,
+            design_tools,
+            design_prompt,
+            design_continue,
             app_update::update_status,
             app_update::update_check,
             app_update::update_install,

@@ -82,13 +82,16 @@ export const tauriDiscovery: DiscoveryApi = {
 
 /** The phases after the map, in the order the PM writes their documents. */
 export const PHASES = [t("Discovery"), t("MVP"), t("Stack"), t("Model"), t("Rules"), t("Plan")] as const;
-export const STEPS = [t("Map"), t("Idea"), ...PHASES] as const;
+export const STEPS = [t("Map"), t("Idea"), ...PHASES, t("Design"), t("Screens")] as const;
+/** The steps of the design phase, after the discovery's, as indexes into STEPS. */
+export const DESIGN_STEP = PHASES.length + 2;
+export const SCREENS_STEP = PHASES.length + 3;
 
 /** Which step of STEPS the discovery is on: the first document not written yet, after Map and Idea. */
 export function currentStep(state: DiscoveryState | null): number {
   if (!state) return 1;
   const next = state.phases.findIndex((p) => !p.written);
-  return next === -1 ? STEPS.length : next + 2;
+  return next === -1 ? DESIGN_STEP : next + 2;
 }
 
 const KEY = "conclave-studio-discovery:";

@@ -1,10 +1,12 @@
 // The document map, the start page and the PM's guided discovery.
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
+import { Design } from "./components/discovery/Design";
 import { Discovery } from "./components/discovery/Discovery";
 import { DocMapScreen } from "./components/discovery/DocMapScreen";
 import { StartProject } from "./components/start/StartProject";
 import { ApiContext } from "./lib/api";
+import { sampleDesign, sampleDesignApi } from "./lib/design";
 import { currentStep, SAMPLE_MAP, sampleDiscovery, sampleState } from "./lib/discovery";
 import { sampleApi } from "./lib/sampleApi";
 
@@ -66,7 +68,7 @@ describe("Discovery", () => {
   const renderDiscovery = (props: Partial<Parameters<typeof Discovery>[0]> = {}) =>
     render(
       <ApiContext.Provider value={sampleApi()}>
-        <Discovery api={sampleDiscovery()} bots={{}} started={false} inputs={["wiki/booking-flow.md"]} onStarted={() => undefined} onBoard={() => undefined} onInbox={() => undefined} {...props} />
+        <Discovery api={sampleDiscovery()} bots={{}} started={false} inputs={["wiki/booking-flow.md"]} onStarted={() => undefined} onBoard={() => undefined} onInbox={() => undefined} onDesign={() => undefined} {...props} />
       </ApiContext.Provider>,
     );
 
@@ -92,11 +94,51 @@ describe("Discovery", () => {
     await screen.findByText("Discovery finished");
     click(/Open the board/);
     expect(onBoard).toHaveBeenCalled();
+    expect(screen.getByRole("button", { name: /Design the screens/ })).toBeInTheDocument();
   });
 
   it("follows the documents the PM has written", () => {
     expect(currentStep(null)).toBe(1);
     expect(currentStep(sampleState(0))).toBe(2);
     expect(currentStep(sampleState(3))).toBe(5);
+    expect(currentStep(sampleState(6))).toBe(8);
+  });
+});
+
+describe("Design", () => {
+  it("starts the Designer with the tool and the starting point the PO picked", async () => {
+    const api = sampleDesignApi();
+    const start = vi.spyOn(api, "start");
+    const onStarted = vi.fn();
+    render(<Design api={api} bots={{}} started={false} onStarted={onStarted} onBoard={() => undefined} />);
+    expect(await screen.findByText("Pencil app found")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("radio", { name: "Claude Design" }));
+    fireEvent.click(screen.getByRole("button", { name: "Light only" }));
+    click(/Start design/);
+    await waitFor(() => expect(onStarted).toHaveBeenCalled());
+    expect(start).toHaveBeenCalledWith({ tool: "claude-design", platform: "Both", dark: false, references: "" });
+  });
+
+  it("shows the screens and the prompt of the one picked", async () => {
+    const api = sampleDesignApi();
+    api.state = async () => sampleDesign(2);
+    render(<Design api={api} bots={{}} started onStarted={() => undefined} onBoard={() => undefined} />);
+    const gallery = await screen.findByRole("list", { name: "Screens" });
+    expect(screen.getByText("Screens · 2 of 5 approved")).toBeInTheDocument();
+    expect(within(gallery).getAllByText("Approved")).toHaveLength(2);
+    expect(within(gallery).getByText("Your review")).toBeInTheDocument();
+    fireEvent.click(within(gallery).getByRole("button", { name: /Clinic agenda/ }));
+    expect(await screen.findByText("docs/design/prompts/clinic-agenda.md")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Copy prompt/ })).toBeInTheDocument();
+  });
+
+  it("ends when every screen is approved", async () => {
+    const api = sampleDesignApi();
+    api.state = async () => sampleDesign(5);
+    const onBoard = vi.fn();
+    render(<Design api={api} bots={{}} started onStarted={() => undefined} onBoard={onBoard} />);
+    await screen.findByText("Design finished");
+    click(/Open the board/);
+    expect(onBoard).toHaveBeenCalled();
   });
 });

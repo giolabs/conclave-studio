@@ -1,12 +1,12 @@
-import { Check, CircleCheck, FilePen, FileText, Inbox, Kanban, LayoutDashboard, Lightbulb, ListChecks, LoaderCircle, ShieldCheck } from "lucide-react";
+import { CircleCheck, Palette, FilePen, FileText, Inbox, Kanban, LayoutDashboard, Lightbulb, ListChecks, LoaderCircle, ShieldCheck } from "lucide-react";
 import { useEffect, useState } from "react";
 import Markdown from "react-markdown";
 import { useApi } from "../../lib/api";
 import type { BotLive, Bots } from "../../lib/bots";
-import { type Brief, type DiscoveryApi, type DiscoveryState, PHASES, type Profile, STEPS, currentStep } from "../../lib/discovery";
+import { type Brief, DESIGN_STEP, type DiscoveryApi, type DiscoveryState, PHASES, type Profile, currentStep } from "../../lib/discovery";
 import { plural, t } from "../../lib/i18n";
 import { BotQuestions } from "../BotQuestions";
-import { Header, Page, Panel, Pill, Primary, ScoreBar, Secondary } from "./parts";
+import { Chip, Header, Page, Panel, Pill, Primary, ScoreBar, Secondary } from "./parts";
 
 const KINDS = [t("SaaS B2B"), t("Marketplace"), t("Consumer app"), t("Internal tool"), t("Other")];
 const PROFILES: [Profile, string, string][] = [
@@ -22,14 +22,6 @@ const WRITES = [
   [t("Business rules"), "docs/product/business-logic.md", t("Invariants, states and guardrails for bots")],
   [t("Plan"), "docs/product/scrum.md", t("Epics and sprints")],
 ];
-
-function Chip({ on, label, onClick }: { on: boolean; label: string; onClick: () => void }) {
-  return (
-    <button type="button" aria-pressed={on} onClick={onClick} className={`flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-sm ${on ? "border-primary bg-primary-soft font-semibold text-primary-text" : "border-line-strong bg-surface font-medium"}`}>
-      {on && <Check size={12} />} {label}
-    </button>
-  );
-}
 
 function PhaseList() {
   return (
@@ -176,9 +168,9 @@ function Count({ n, label, detail }: { n: number | string; label: string; detail
 }
 
 /** What the discovery left in the repo, and what to do next. */
-function DoneStep({ state, onBoard, onInbox }: { state: DiscoveryState; onBoard: () => void; onInbox: () => void }) {
+function DoneStep({ state, onBoard, onInbox, onDesign }: { state: DiscoveryState; onBoard: () => void; onInbox: () => void; onDesign: () => void }) {
   return (
-    <Page step={STEPS.length} side={<DocPreview state={state} />}>
+    <Page step={DESIGN_STEP} side={<DocPreview state={state} />}>
       <Header eyebrow={t("Discovery finished")} title={t("Ready to plan")}>
         {t("Everything the team needs is now in the repo, in files you can read and change. Nothing was committed.")}
       </Header>
@@ -206,8 +198,11 @@ function DoneStep({ state, onBoard, onInbox }: { state: DiscoveryState; onBoard:
             <Inbox size={15} /> {plural(state.proposed_adrs.length, "Review {0} ADR", "Review {0} ADRs")}
           </button>
         )}
-        <button onClick={onBoard} className="flex h-10 items-center gap-2 rounded-full bg-primary px-[18px] text-base font-semibold text-primary-foreground">
+        <button onClick={onBoard} className="flex h-10 items-center gap-2 rounded-full border border-line bg-surface px-4 text-base font-medium hover:border-line-strong">
           <LayoutDashboard size={15} /> {t("Open the board")}
+        </button>
+        <button onClick={onDesign} className="flex h-10 items-center gap-2 rounded-full bg-primary px-[18px] text-base font-semibold text-primary-foreground">
+          <Palette size={15} /> {t("Design the screens")}
         </button>
       </div>
     </Page>
@@ -238,10 +233,12 @@ interface DiscoveryProps {
   onStarted: () => void;
   onBoard: () => void;
   onInbox: () => void;
+  /** Go on to the design phase with the Designer. */
+  onDesign: () => void;
 }
 
 /** Idea, then the PM's discovery live, then what it left. */
-export function Discovery({ api, bots, started, inputs, onStarted, onBoard, onInbox }: DiscoveryProps) {
+export function Discovery({ api, bots, started, inputs, onStarted, onBoard, onInbox, onDesign }: DiscoveryProps) {
   const studio = useApi();
   const [running, setRunning] = useState(started);
   const [busy, setBusy] = useState(false);
@@ -258,7 +255,7 @@ export function Discovery({ api, bots, started, inputs, onStarted, onBoard, onIn
   if (!running) return <IdeaStep inputs={inputs} busy={busy} error={error} onStart={start} />;
   if (!state) return <Page step={2}>{error ? <p role="alert" className="text-xs text-bad">{error}</p> : <Kanban size={16} className="text-ink-3" />}</Page>;
   const pmIdle = !bots.pm || bots.pm.status === "idle";
-  if (state.finished && pmIdle) return <DoneStep state={state} onBoard={onBoard} onInbox={onInbox} />;
+  if (state.finished && pmIdle) return <DoneStep state={state} onBoard={onBoard} onInbox={onInbox} onDesign={onDesign} />;
   return <LiveStep state={state} bots={bots} error={error} onContinue={() => void resume()} onError={setError} />;
 }
 
