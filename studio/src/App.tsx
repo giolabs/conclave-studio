@@ -19,7 +19,7 @@ import { ModelsScreen } from "./components/models/ModelsScreen";
 import { NewIdea, SearchField, Toolbar } from "./components/Toolbar";
 import { ApiContext, tauriApi } from "./lib/api";
 import * as backend from "./lib/backend";
-import { Segmented } from "./components/ui";
+import { Segmented } from "./components/shared";
 import { type Bots, type Envelope, reduce } from "./lib/bots";
 import { report } from "./lib/errors";
 import { sampleApi } from "./lib/sampleApi";
@@ -323,7 +323,7 @@ export default function App() {
     <ApiContext.Provider value={api}>
       <div className="relative flex h-full">
         {notice && (
-          <p role="alert" onClick={dismiss} className="absolute top-2 left-1/2 z-10 -translate-x-1/2 cursor-pointer rounded-[9px] border border-bad bg-surface px-3 py-1.5 text-xs text-bad">
+          <p role="alert" onClick={dismiss} className="absolute top-2 left-1/2 z-10 -translate-x-1/2 cursor-pointer rounded-lg border border-bad bg-surface px-3 py-1.5 text-xs text-bad">
             {notice}
           </p>
         )}

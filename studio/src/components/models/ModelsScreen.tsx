@@ -10,9 +10,10 @@ import { type Choice, type CodexModel, type ModelsView, TEMPLATES, type Template
 import type { BotDef, Role, Runtime } from "../../lib/types";
 import { Avatar } from "../Avatar";
 import { Toolbar } from "../Toolbar";
-import { windowName } from "../ui";
+import { windowName } from "../shared";
 import { plural, t } from "../../lib/i18n";
 import { ModelPicker } from "./ModelPicker";
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 
 const SHORT: Record<Exclude<Role, "po">, string> = { pm: t("PM"), tech_lead: t("Tech Lead"), backend: t("Backend"), frontend: t("Frontend"), designer: t("Designer"), qa: t("QA") };
 const BLURB: Record<Exclude<Role, "po">, string> = { pm: t("ideas → specs"), tech_lead: t("ADRs, reviews"), backend: t("code + PRs"), frontend: t("code + PRs"), designer: t("screens, tokens"), qa: t("scenarios") };
@@ -23,7 +24,7 @@ const short = (role: Role) => SHORT[role as Exclude<Role, "po">];
 
 function Switch({ label, on, onChange }: { label: string; on: boolean; onChange: (on: boolean) => void }) {
   return (
-    <button role="switch" aria-label={label} aria-checked={on} onClick={() => onChange(!on)} className={`relative h-5 w-[34px] shrink-0 rounded-full transition-colors ${on ? "bg-accent" : "bg-line-strong"}`}>
+    <button role="switch" aria-label={label} aria-checked={on} onClick={() => onChange(!on)} className={`relative h-5 w-[34px] shrink-0 rounded-full transition-colors ${on ? "bg-primary" : "bg-line-strong"}`}>
       <span className={`absolute top-0.5 h-4 w-4 rounded-full bg-white shadow transition-[left] ${on ? "left-4" : "left-0.5"}`} />
     </button>
   );
@@ -36,13 +37,13 @@ function Templates({ view, onPick }: { view: ModelsView; onPick: (t: Template) =
   return (
     <div role="radiogroup" aria-label={t("Templates")} className="grid grid-cols-4 gap-2.5">
       {cards.map((c) => (
-        <button key={c.id} role="radio" aria-checked={current === c.id} disabled={c.id === "custom"} onClick={() => c.id !== "custom" && onPick(c.id)} className={`flex flex-col gap-1.5 rounded-xl border px-3.5 py-3 text-left ${current === c.id ? "border-accent bg-accent-soft" : "border-line bg-surface hover:border-line-strong"}`}>
-          <span className="flex items-center gap-1.5 text-[13px] font-semibold text-ink">
-            <Layers size={13} className={current === c.id ? "text-accent" : "text-ink-3"} />
+        <button key={c.id} role="radio" aria-checked={current === c.id} disabled={c.id === "custom"} onClick={() => c.id !== "custom" && onPick(c.id)} className={`flex flex-col gap-1.5 rounded-xl border px-3.5 py-3 text-left ${current === c.id ? "border-primary bg-primary-soft" : "border-line bg-surface hover:border-line-strong"}`}>
+          <span className="flex items-center gap-1.5 text-sm font-semibold text-ink">
+            <Layers size={13} className={current === c.id ? "text-primary" : "text-ink-3"} />
             {c.name}
           </span>
-          <span className="text-[11.5px] leading-[1.4] text-ink-2">{c.about}</span>
-          <span className={`truncate text-[11px] ${current === c.id ? "font-medium text-accent-text" : "text-ink-3"}`} title={c.note}>{c.note}</span>
+          <span className="text-xs leading-[1.4] text-ink-2">{c.about}</span>
+          <span className={`truncate text-2xs ${current === c.id ? "font-medium text-primary-text" : "text-ink-3"}`} title={c.note}>{c.note}</span>
         </button>
       ))}
     </div>
@@ -51,9 +52,9 @@ function Templates({ view, onPick }: { view: ModelsView; onPick: (t: Template) =
 
 function EffortSelect({ label, value, options, onChange }: { label: string; value: string; options: string[]; onChange: (v: string) => void }) {
   return (
-    <select aria-label={label} value={value} onChange={(e) => onChange(e.target.value)} className="h-7 rounded-[9px] border border-line bg-surface px-2 text-[12px] text-ink">
-      {options.map((o) => <option key={o} value={o}>{o}</option>)}
-    </select>
+    <NativeSelect size="sm" aria-label={label} value={value} onChange={(e) => onChange(e.target.value)} className="text-xs">
+      {options.map((o) => <NativeSelectOption key={o} value={o}>{o}</NativeSelectOption>)}
+    </NativeSelect>
   );
 }
 
@@ -61,11 +62,11 @@ function TeamModelRow({ settings, codex, onSave }: { settings: TeamModels; codex
   const tm = settings.team_model;
   const set = (patch: Partial<TeamModels["team_model"]>) => onSave({ ...settings, team_model: { ...tm, ...patch } });
   return (
-    <div className={`flex items-center gap-3 rounded-xl border px-4 py-3 ${tm.enabled ? "border-accent bg-accent-soft" : "border-line bg-surface"}`}>
+    <div className={`flex items-center gap-3 rounded-xl border px-4 py-3 ${tm.enabled ? "border-primary bg-primary-soft" : "border-line bg-surface"}`}>
       <Switch label={t("Use one model for the whole team")} on={tm.enabled} onChange={(enabled) => set({ enabled })} />
       <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <span className="text-[13px] font-semibold text-ink">{t("Use one model for the whole team")}</span>
-        <span className="text-[11.5px] text-ink-2">{tm.enabled ? t("Every bot runs on this model and effort. Templates and per-bot choices are kept for when you turn it off.") : t("Off: each bot uses its own model from the table below.")}</span>
+        <span className="text-sm font-semibold text-ink">{t("Use one model for the whole team")}</span>
+        <span className="text-xs text-ink-2">{tm.enabled ? t("Every bot runs on this model and effort. Templates and per-bot choices are kept for when you turn it off.") : t("Off: each bot uses its own model from the table below.")}</span>
       </div>
       {tm.enabled && (
         <>
@@ -84,12 +85,12 @@ function GuardRow({ settings, onSave }: { settings: TeamModels; onSave: (s: Team
     <div className="flex items-center gap-3 rounded-xl border border-line bg-surface px-4 py-3">
       <Switch label={t("Usage guard")} on={g.enabled} onChange={(enabled) => set({ enabled })} />
       <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <span className="flex items-center gap-1.5 text-[13px] font-semibold text-ink"><Gauge size={13} className="text-ink-3" />{t("Usage guard")}</span>
-        <span className="text-[11.5px] text-ink-2">{t("Above {0}% of a plan limit, step support bots down one level. Tech Lead and Backend never change.", g.threshold)}</span>
+        <span className="flex items-center gap-1.5 text-sm font-semibold text-ink"><Gauge size={13} className="text-ink-3" />{t("Usage guard")}</span>
+        <span className="text-xs text-ink-2">{t("Above {0}% of a plan limit, step support bots down one level. Tech Lead and Backend never change.", g.threshold)}</span>
       </div>
-      <select aria-label={t("Guard threshold")} value={g.threshold} onChange={(e) => set({ threshold: Number(e.target.value) })} className="h-7 rounded-[9px] border border-line bg-surface px-2 text-[12px] text-ink">
-        {[70, 80, 90].map((v) => <option key={v} value={v}>{t("at {0}%", v)}</option>)}
-      </select>
+      <NativeSelect size="sm" aria-label={t("Guard threshold")} value={g.threshold} onChange={(e) => set({ threshold: Number(e.target.value) })}>
+        {[70, 80, 90].map((v) => <NativeSelectOption key={v} value={v}>{t("at {0}%", v)}</NativeSelectOption>)}
+      </NativeSelect>
     </div>
   );
 }
@@ -107,19 +108,19 @@ function GuardBanner({ view, onKeep }: { view: ModelsView; onKeep: () => void })
   return (
     <div role="status" className="flex items-center gap-3 rounded-xl border border-needs-po bg-needs-po-soft px-4 py-3">
       <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <span className="text-[12.5px] font-semibold text-ink">{t("{0} plan at {1}% of the {2}", RUNTIME_NAMES[peak.runtime], Math.round(peak.percent), windowName(peak.window))}{reset}</span>
-        <span className="text-[11.5px] text-ink-2">{moved.length ? t("Usage guard moved {0} one level down until the reset. Your {1} template comes back on its own.", listNames(moved), template) : t("Support bots are already on their lightest level.")}</span>
+        <span className="text-sm font-semibold text-ink">{t("{0} plan at {1}% of the {2}", RUNTIME_NAMES[peak.runtime], Math.round(peak.percent), windowName(peak.window))}{reset}</span>
+        <span className="text-xs text-ink-2">{moved.length ? t("Usage guard moved {0} one level down until the reset. Your {1} template comes back on its own.", listNames(moved), template) : t("Support bots are already on their lightest level.")}</span>
       </div>
-      <button onClick={onKeep} className="h-7 shrink-0 rounded-[9px] border border-line bg-surface px-3 text-[12px] font-medium text-ink hover:bg-hover">{t("Keep full models")}</button>
+      <button onClick={onKeep} className="h-7 shrink-0 rounded-full border border-line bg-surface px-3 text-xs font-medium text-ink hover:bg-hover">{t("Keep full models")}</button>
     </div>
   );
 }
 
 function Efforts({ label, value, options, guarded, disabled, onChange }: { label: string; value: string | null; options: string[]; guarded: boolean; disabled: boolean; onChange: (v: string) => void }) {
   return (
-    <div role="radiogroup" aria-label={label} className="flex h-7 items-center rounded-[9px] bg-hover p-0.5">
+    <div role="radiogroup" aria-label={label} className="flex h-7 items-center rounded-lg bg-hover p-0.5">
       {options.map((o) => (
-        <button key={o} role="radio" aria-checked={value === o} disabled={disabled} onClick={() => onChange(o)} className={`h-full rounded-[7px] px-2 text-[11px] disabled:cursor-default ${value === o ? (guarded ? "bg-needs-po font-semibold text-white" : "bg-accent font-semibold text-on-accent") : "text-ink-2 hover:text-ink"}`}>
+        <button key={o} role="radio" aria-checked={value === o} disabled={disabled} onClick={() => onChange(o)} className={`h-full rounded-md px-2 text-2xs disabled:cursor-default ${value === o ? (guarded ? "bg-needs-po font-semibold text-white" : "bg-primary font-semibold text-primary-foreground") : "text-ink-2 hover:text-ink"}`}>
           {o}
         </button>
       ))}
@@ -147,16 +148,16 @@ function BotRow({ def, choice, codex, codexError, context, onSave }: RowProps) {
       <span className="flex min-w-0 items-center gap-2.5">
         <Avatar role={def.role} size={26} />
         <span className="flex min-w-0 flex-col">
-          <span className="truncate text-[12.5px] font-semibold text-ink">{name}</span>
-          <span className="truncate text-[11px] text-ink-3">{BLURB[def.role as Exclude<Role, "po">]}</span>
+          <span className="truncate text-sm font-semibold text-ink">{name}</span>
+          <span className="truncate text-2xs text-ink-3">{BLURB[def.role as Exclude<Role, "po">]}</span>
         </span>
       </span>
-      <span className="text-[12px] text-ink-2">{RUNTIME_NAMES[runtime]}</span>
+      <span className="text-xs text-ink-2">{RUNTIME_NAMES[runtime]}</span>
       <ModelPicker label={t("Model of {0}", name)} value={model} runtime={runtime} codex={codex} codexError={codexError} disabled={team} suffix={team ? t("(team)") : undefined} guarded={guarded} onPick={(m, rt) => onSave({ ...def, model: m, runtime: rt })} />
       <Efforts label={t("Effort of {0}", name)} value={choice?.effort ?? def.effort} options={effortsFor(runtime, model, codex)} guarded={guarded} disabled={team} onChange={(effort) => onSave({ ...def, effort })} />
       <span className="flex items-center gap-2">
-        <span className="h-1 flex-1 overflow-hidden rounded-full bg-hover">{context !== null && <span className="block h-full rounded-full bg-accent" style={{ width: `${Math.max(2, context * 100)}%` }} />}</span>
-        <span className="font-mono text-[10.5px] text-ink-3">{context === null ? "—" : t("{0}% used", Math.round(context * 100))}</span>
+        <span className="h-1 flex-1 overflow-hidden rounded-full bg-hover">{context !== null && <span className="block h-full rounded-full bg-primary" style={{ width: `${Math.max(2, context * 100)}%` }} />}</span>
+        <span className="font-mono text-2xs text-ink-3">{context === null ? "—" : t("{0}% used", Math.round(context * 100))}</span>
       </span>
     </li>
   );
@@ -193,13 +194,13 @@ export function ModelsScreen({ bots }: { bots: Bots }) {
       <div className="min-h-0 flex-1 overflow-y-auto">
         {view && (
           <div className="mx-auto flex max-w-[1000px] flex-col gap-3.5 px-6 py-5">
-            <p className="text-[12.5px] text-ink-2">{t("Pick a template for the whole team, then fine-tune any bot. Strong models stay where a wrong call is expensive: decisions, reviews and code.")}</p>
+            <p className="text-sm text-ink-2">{t("Pick a template for the whole team, then fine-tune any bot. Strong models stay where a wrong call is expensive: decisions, reviews and code.")}</p>
             <Templates view={view} onPick={(tpl) => api.applyTemplate(tpl).then(setView, fail)} />
             <TeamModelRow settings={view.settings} codex={codex} onSave={saveTeam} />
             <GuardRow settings={view.settings} onSave={saveTeam} />
             <GuardBanner view={view} onKeep={() => api.keepFullModels().then(setView, fail)} />
             <section aria-label={t("Bots")} className="rounded-xl border border-line bg-surface">
-              <div className="grid grid-cols-[200px_120px_180px_1fr_120px] gap-3 px-4 py-2 text-[11px] font-medium text-ink-3">
+              <div className="grid grid-cols-[200px_120px_180px_1fr_120px] gap-3 px-4 py-2 text-2xs font-medium text-ink-3">
                 <span>{t("Bot")}</span><span>{t("Runtime")}</span><span>{t("Model")}</span><span>{t("Effort")}</span><span>{t("Context")}</span>
               </div>
               <ul>
@@ -208,8 +209,8 @@ export function ModelsScreen({ bots }: { bots: Bots }) {
                 ))}
               </ul>
             </section>
-            <p className="text-[11.5px] text-ink-3">{t("Models come from each CLI: Claude Code aliases (opus, sonnet, haiku) track the newest version; Codex models are read from codex app-server.")}</p>
-            {view.settings.team_model.enabled && <p className="text-[11.5px] text-ink-3">{t("With one model, every bot runs on {0} with {1}.", RUNTIME_NAMES[view.settings.team_model.runtime], modelName(view.settings.team_model.model, codex))}</p>}
+            <p className="text-xs text-ink-3">{t("Models come from each CLI: Claude Code aliases (opus, sonnet, haiku) track the newest version; Codex models are read from codex app-server.")}</p>
+            {view.settings.team_model.enabled && <p className="text-xs text-ink-3">{t("With one model, every bot runs on {0} with {1}.", RUNTIME_NAMES[view.settings.team_model.runtime], modelName(view.settings.team_model.model, codex))}</p>}
           </div>
         )}
       </div>

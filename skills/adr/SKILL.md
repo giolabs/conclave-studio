@@ -1,6 +1,6 @@
 ---
 name: adr
-description: Draft an ADR (architecture decision) together with the user, in short rounds and with no grey zones. Use with "/conclave-sdd:adr", "write an ADR", "decide between X and Y", "what do we use for X and why?" (also in Spanish: "generá un ADR", "decidí entre X e Y").
+description: Draft an ADR (architecture decision) together with the user, in short rounds and with no grey zones. Use with "/conclave:adr", "write an ADR", "decide between X and Y", "what do we use for X and why?" (also in Spanish: "generá un ADR", "decidí entre X e Y").
 argument-hint: "[question or decision]"
 ---
 

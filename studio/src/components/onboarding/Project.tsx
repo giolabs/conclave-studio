@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import type { InitOptions, Project as Remembered, RepoInfo } from "../../lib/types";
 import { BackButton, CARD, NextButton, SECONDARY, StatusPill, StepHeader } from "./Frame";
 import { plural, t } from "../../lib/i18n";
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 
 const FRAMEWORKS: [string, string][] = [["none", t("None")], ["openspec", "OpenSpec"], ["spec-kit", t("Spec Kit")], ["gsd", "GSD"]];
 const LANGS: [string, string][] = [["en", t("English")], ["es", t("Spanish")]];
@@ -18,12 +19,12 @@ function RepoCard({ info, onPick }: { info: RepoInfo; onPick: () => void }) {
   return (
     <div data-testid="repo-card" className={`flex flex-col gap-3.5 p-[18px] ${CARD}`}>
       <div className="flex items-center gap-3">
-        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[10px] bg-accent-soft text-accent-text">
+        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-primary-soft text-primary-text">
           <Folder size={20} />
         </span>
         <div className="flex min-w-0 flex-1 flex-col gap-0.5">
           <span className="truncate text-[15px] font-semibold text-ink">{info.name}</span>
-          <span className="truncate font-mono text-[11.5px] text-ink-3">{info.branch ? `${info.path} · ${info.branch}` : info.path}</span>
+          <span className="truncate font-mono text-xs text-ink-3">{info.branch ? `${info.path} · ${info.branch}` : info.path}</span>
         </div>
         <button onClick={onPick} className={SECONDARY}>
           {t("Change…")}
@@ -53,15 +54,15 @@ const CREATED: [LucideIcon, string, string][] = [
 
 function Choice({ label, value, options, onChange }: { label: string; value: string; options: [string, string][]; onChange: (value: string) => void }) {
   return (
-    <label className="flex min-w-0 flex-1 flex-col gap-1.5 text-[11.5px] font-medium text-ink-2">
+    <label className="flex min-w-0 flex-1 flex-col gap-1.5 text-xs font-medium text-ink-2">
       {label}
-      <select value={value} onChange={(e) => onChange(e.target.value)} className="h-9 rounded-lg border border-line bg-surface px-2.5 text-[13px] font-normal text-ink">
+      <NativeSelect value={value} onChange={(e) => onChange(e.target.value)} className="w-full font-normal text-ink [&_select]:h-9">
         {options.map(([key, text]) => (
-          <option key={key} value={key}>
+          <NativeSelectOption key={key} value={key}>
             {text}
-          </option>
+          </NativeSelectOption>
         ))}
-      </select>
+      </NativeSelect>
     </label>
   );
 }
@@ -71,7 +72,7 @@ function InitPlan({ info, options, onChange }: { info: RepoInfo; options: InitOp
   const detected = FRAMEWORKS.map(([key, text]): [string, string] => [key, key === info.framework && key !== "none" ? t("{0} (detected)", text) : text]);
   return (
     <div className={`flex flex-col gap-4 p-[18px] ${CARD}`}>
-      <span className="text-[13px] font-semibold text-ink">{t("conclave init will create")}</span>
+      <span className="text-sm font-semibold text-ink">{t("conclave init will create")}</span>
       <ul className="flex flex-col gap-2.5">
         {CREATED.map(([Icon, path, note]) => (
           <li key={path} className="flex items-center gap-2.5">
@@ -95,7 +96,7 @@ function ImportPrevious({ previous, checked, onChange }: { previous: Remembered[
     <label className={`flex cursor-pointer items-start gap-3 px-4 py-3.5 ${CARD} rounded-xl`}>
       <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} className="mt-0.5 h-4 w-4 accent-[var(--accent)]" />
       <span className="flex min-w-0 flex-col gap-0.5">
-        <span className="text-[13px] font-medium text-ink">{plural(previous.length, "Also import {0} project from a previous install", "Also import {0} projects from a previous install")}</span>
+        <span className="text-sm font-medium text-ink">{plural(previous.length, "Also import {0} project from a previous install", "Also import {0} projects from a previous install")}</span>
         <span className="truncate text-xs text-ink-3">{t("{0}. Off by default: a fresh install starts empty.", previous.map((p) => p.name).join(", "))}</span>
       </span>
     </label>
@@ -106,7 +107,7 @@ function Empty({ onPick }: { onPick: () => void }) {
   return (
     <div className={`flex flex-col items-center gap-3 px-6 py-10 ${CARD}`}>
       <FolderOpen size={28} className="text-ink-3" />
-      <p className="text-[13px] text-ink-2">{t("No repository chosen yet.")}</p>
+      <p className="text-sm text-ink-2">{t("No repository chosen yet.")}</p>
       <button onClick={onPick} className={SECONDARY}>
         {t("Choose a folder…")}
       </button>

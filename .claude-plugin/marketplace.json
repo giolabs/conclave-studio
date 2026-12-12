@@ -4,11 +4,14 @@
   "owner": { "name": "Giolabs", "url": "https://github.com/giolabs" },
   "plugins": [
     {
-      "name": "conclave-sdd",
+      "name": "conclave",
       "source": "./",
-      "description": "ADRs and specs with no grey zones for Claude Code (Rust binary).",
+      "description": "Conclave Studio's plugin: ADRs and specs with no grey zones for Claude Code (Rust binary).",
       "category": "development",
       "tags": ["adr", "spec", "sdd"]
     }
-  ]
+  ],
+  "renames": {
+    "conclave-sdd": "conclave"
+  }
 }

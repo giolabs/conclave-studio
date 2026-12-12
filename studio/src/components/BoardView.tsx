@@ -7,7 +7,7 @@ import { STAGES } from "../lib/types";
 import { Avatar } from "./Avatar";
 import type { Bots } from "../lib/bots";
 import type { BotStatus, DocRow } from "../lib/types";
-import { Pill } from "./ui";
+import { Pill } from "./shared";
 import { plural, t } from "../lib/i18n";
 
 
@@ -51,16 +51,16 @@ export function Card({ card, onOpen, reduced = false, live = "idle" }: CardProps
       onClick={open}
       onKeyDown={(e) => e.key === "Enter" && open?.()}
       tabIndex={open ? 0 : undefined}
-      className={`flex shrink-0 flex-col gap-1.5 rounded-[9px] border bg-surface p-2 ${border} ${card.needs_you ? "needs-po" : ""} ${open ? "cursor-pointer hover:border-line-strong" : ""}`}
+      className={`flex shrink-0 flex-col gap-1.5 rounded-lg border bg-surface p-2 ${border} ${card.needs_you ? "needs-po" : ""} ${open ? "cursor-pointer hover:border-line-strong" : ""}`}
     >
       <div className="flex items-center justify-between">
-        <span className="font-mono text-[10.5px] text-ink-2">{card.id}</span>
+        <span className="font-mono text-2xs text-ink-2">{card.id}</span>
         {dot && <span data-testid={`card-dot-${card.id}`} className={`h-[7px] w-[7px] rounded-full ${dot}`} />}
       </div>
       <h3 className="text-xs leading-[1.3] font-medium text-ink">{card.title}</h3>
       <div className="flex items-center gap-1.5">
         <Avatar role={owner(card)} size={16} />
-        {card.needs_you ? <Pill tone="needs-po">{t("Needs you")}</Pill> : <span className="text-[10.5px] text-ink-2 first-letter:uppercase">{cardStatus(card)}</span>}
+        {card.needs_you ? <Pill tone="needs-po">{t("Needs you")}</Pill> : <span className="text-2xs text-ink-2 first-letter:uppercase">{cardStatus(card)}</span>}
       </div>
     </article>
   );
@@ -71,7 +71,7 @@ function Column({ stage, cards, onOpen, reduced, bots }: { stage: Stage; cards: 
     <section aria-label={STAGE_LABELS[stage]} className="flex min-w-[126px] flex-1 flex-col gap-2 overflow-y-auto rounded-xl bg-subtle p-1.5">
       <header className="flex items-center gap-1.5 px-2 pt-1 pb-0.5">
         <h2 className="text-xs font-semibold text-ink">{STAGE_LABELS[stage]}</h2>
-        <span className="font-mono text-[11px] text-ink-3">{cards.length}</span>
+        <span className="font-mono text-2xs text-ink-3">{cards.length}</span>
         <span className="flex-1" />
         <ChevronRight size={12} className="text-ink-3" />
       </header>
@@ -116,7 +116,7 @@ export function Summary({ cards, bots = {}, sprint, now = Date.now() }: SummaryP
       <span className={sprint ? "text-ink-2" : "font-semibold text-ink"}>{plural(cards.length, "{0} card", "{0} cards")}</span>
       <span className="text-ink-2">{t("{0} done", done)}</span>
       <span role="progressbar" aria-label={t("Done")} aria-valuenow={share} aria-valuemin={0} aria-valuemax={100} className="h-1 w-[120px] shrink-0 overflow-hidden rounded-full bg-hover">
-        <span className="block h-full rounded-full bg-accent" style={{ width: `${share}%` }} />
+        <span className="block h-full rounded-full bg-primary" style={{ width: `${share}%` }} />
       </span>
       <span className="flex-1" />
       {needYou > 0 && <Pill tone="needs-po">{plural(needYou, "{0} needs you", "{0} need you")}</Pill>}
@@ -132,7 +132,7 @@ function ListView({ cards, onOpen }: { cards: BoardCard[]; onOpen?: (id: string)
   return (
     <div className="min-h-0 flex-1 overflow-y-auto border-t border-line">
       <table aria-label={t("Cards")} className="w-full table-fixed text-left text-xs">
-        <thead className="sticky top-0 border-b border-line bg-toolbar text-[11px] text-ink-3 backdrop-blur">
+        <thead className="sticky top-0 border-b border-line bg-toolbar text-2xs text-ink-3">
           <tr>
             <th className={`${th} w-[150px] pl-6`}>ID</th>
             <th className={th}>{t("Title")}</th>
@@ -146,8 +146,8 @@ function ListView({ cards, onOpen }: { cards: BoardCard[]; onOpen?: (id: string)
             const open = onOpen && c.status !== null ? () => onOpen(c.id) : undefined;
             return (
               <tr key={c.id} onClick={open} className={`h-9 border-b border-line ${open ? "cursor-pointer hover:bg-hover" : ""}`}>
-                <td className="pl-6 font-mono text-[11px] font-semibold text-ink">{c.id}</td>
-                <td className="truncate pr-3 text-[12.5px] font-medium text-ink">{c.title}</td>
+                <td className="pl-6 font-mono text-2xs font-semibold text-ink">{c.id}</td>
+                <td className="truncate pr-3 text-sm font-medium text-ink">{c.title}</td>
                 <td className="text-ink-2">{STAGE_LABELS[c.stage]}</td>
                 <td>
                   <span className="flex items-center gap-1.5 text-ink-2">

@@ -1,11 +1,11 @@
 {
-  "name": "conclave-sdd",
-  "displayName": "Conclave SDD",
+  "name": "conclave",
+  "displayName": "Conclave Studio",
   "version": "0.1.1",
-  "description": "ADRs and specs with no grey zones: local repo memory, versionable SDD-compatible templates, refinement in short rounds and executable verification. Rust binary.",
+  "description": "Conclave Studio's Claude Code plugin. ADRs and specs with no grey zones: local repo memory, versionable SDD-compatible templates, refinement in short rounds and executable verification. Rust binary.",
   "author": { "name": "Giolabs" },
   "license": "MIT",
-  "homepage": "https://github.com/giolabs/conclave-sdd",
-  "repository": "https://github.com/giolabs/conclave-sdd",
-  "keywords": ["adr", "spec", "sdd", "openspec", "spec-kit", "rust"]
+  "homepage": "https://github.com/giolabs/conclave-studio",
+  "repository": "https://github.com/giolabs/conclave-studio",
+  "keywords": ["adr", "spec", "sdd", "openspec", "spec-kit", "rust", "desktop"]
 }
