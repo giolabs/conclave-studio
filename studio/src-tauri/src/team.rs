@@ -5,7 +5,9 @@
 //! Studio renders a definition into `--agents` for Claude Code and into the thread's developer
 //! instructions for Codex. Every run denies `conclave accept` (BR-1, R-0003-5).
 
+use crate::bridge;
 use crate::models;
+use crate::route::{self, Handle, Profile};
 use crate::pipeline::Role;
 use anyhow::{Context, Result};
 use conclave::doc;
@@ -52,6 +54,12 @@ pub struct BotDef {
     pub effort: Option<String>,
     /// Claude Code tool names the bot may use; empty means the runtime's default set.
     pub tools: Vec<String>,
+    /// Action kinds the bot takes, optionally per area: `implement:api` (ADR-0005).
+    #[serde(default)]
+    pub handles: Vec<String>,
+    /// Globs of repo paths the bot owns: `src/api/**`.
+    #[serde(default)]
+    pub owns: Vec<String>,
     /// Markdown body: what the bot does and how.
     pub instructions: String,
     /// Repo-relative path of the definition file.
@@ -98,6 +106,8 @@ pub fn default_def(role: Role) -> BotDef {
         model: Some(model.into()),
         effort: Some(effort.into()),
         tools: vec![],
+        handles: route::default_handles(role).iter().map(ToString::to_string).collect(),
+        owns: vec![],
         instructions: body.to_string(),
         path: rel_path(role),
         customized: false,
@@ -140,13 +150,16 @@ fn parse(role: Role, raw: &str) -> BotDef {
         Some("codex") => Runtime::Codex,
         _ => Runtime::Claude,
     };
-    let tools = field("tools").map(|t| t.split(',').map(|s| s.trim().to_string()).filter(|s| !s.is_empty()).collect()).unwrap_or_default();
+    let list = |k: &str| field(k).map(|t| t.split(',').map(|s| s.trim().to_string()).filter(|s| !s.is_empty()).collect::<Vec<_>>());
+    let tools = list("tools").unwrap_or_default();
     BotDef {
         description: field("description").unwrap_or(base.description),
         runtime,
         model: field("model"),
         effort: field("effort"),
         tools,
+        handles: list("handles").unwrap_or(base.handles),
+        owns: list("owns").unwrap_or_default(),
         instructions: doc::split_frontmatter(raw).1.trim_start_matches('\n').to_string(),
         customized: true,
         ..base
@@ -166,14 +179,29 @@ pub fn render(def: &BotDef) -> String {
     if let Some(effort) = &def.effort {
         fm.push(format!("effort: {effort}  # low | medium | high | xhigh | max"));
     }
-    if !def.tools.is_empty() {
-        fm.push(format!("tools: {}", yaml_str(&def.tools.join(", "))));
+    for (key, values) in [("tools", &def.tools), ("handles", &def.handles), ("owns", &def.owns)] {
+        if !values.is_empty() {
+            fm.push(format!("{key}: {}", yaml_str(&values.join(", "))));
+        }
     }
     format!("---\n{}\n---\n{}", fm.join("\n"), def.instructions)
 }
 
 fn yaml_str(s: &str) -> String {
     serde_json::to_string(s.trim()).expect("a string always serializes")
+}
+
+/// What the bot takes and owns, for routing. Fails on a handle that is not in the catalog or
+/// an area the repo doesn't define, and on an `owns` entry that is not a glob.
+pub fn profile(def: &BotDef, areas: &[String]) -> Result<Profile> {
+    let handles = def.handles.iter().map(|h| Handle::parse(h)).collect::<Result<Vec<_>>>().with_context(|| format!("handles of {}", def.path))?;
+    if let Some(h) = handles.iter().find(|h| h.area.as_ref().is_some_and(|a| !areas.contains(a))) {
+        anyhow::bail!("{}: `{h}` names an area this repo doesn't define (areas: {})", def.path, areas.join(", "));
+    }
+    for glob in &def.owns {
+        globset::Glob::new(glob).with_context(|| format!("{}: `{glob}` in owns is not a glob", def.path))?;
+    }
+    Ok(Profile { role: def.role, handles, owns: def.owns.clone() })
 }
 
 /// Write a definition to `.conclave/team/<role>.md`. The file is meant to be committed.
@@ -186,12 +214,16 @@ pub fn save(root: &Path, def: &BotDef) -> Result<BotDef> {
 }
 
 /// Arguments that make a `claude -p` run take on the bot: the role as the session's agent,
-/// its tools, model and effort, and the deny rule for `conclave accept`.
+/// its tools, model and effort, and the deny rule for `conclave accept`. The agent is also told
+/// to propose its next steps through the bridge's `next` tool (ADR-0005).
 pub fn claude_args(def: &BotDef) -> Vec<String> {
     let name = slug(def.role);
-    let mut agent = json!({"description": def.description, "prompt": def.instructions});
+    let prompt = format!("{}{}", def.instructions.trim_end(), bridge::NEXT_HINT);
+    let mut agent = json!({"description": def.description, "prompt": prompt});
     if !def.tools.is_empty() {
-        agent["tools"] = json!(def.tools);
+        let mut tools = def.tools.clone();
+        tools.push(bridge::NEXT_TOOL.into());
+        agent["tools"] = json!(tools);
     }
     let mut args = vec!["--agents".into(), json!({ name.clone(): agent }).to_string(), "--agent".into(), name, "--disallowedTools".into(), DENY_ACCEPT.into()];
     if let Some(model) = &def.model {
@@ -273,6 +305,41 @@ mod tests {
         assert_eq!(args[2..4], ["--agent", "tech-lead"]);
         assert_eq!(args[4..6], ["--disallowedTools", DENY_ACCEPT]);
         assert_eq!(args[6..], ["--model", "opus", "--effort", "xhigh"]);
+    }
+
+    #[test]
+    fn claude_args_offer_the_next_tool() {
+        let mut def = default_def(Role::Qa);
+        def.tools = vec!["Read".into()];
+        let agents: Value = serde_json::from_str(&claude_args(&def)[1]).unwrap();
+        assert_eq!(agents["qa"]["tools"], json!(["Read", bridge::NEXT_TOOL]));
+        assert!(agents["qa"]["prompt"].as_str().unwrap().contains("`next` tool"));
+    }
+
+    #[test]
+    fn profile_checks_handles_areas_and_globs() {
+        let areas = vec!["api".to_string(), "web".to_string()];
+        let mut def = default_def(Role::Frontend);
+        def.owns = vec!["web/**".into()];
+        assert_eq!(profile(&def, &areas).unwrap().handles, route::default_handles(Role::Frontend));
+        def.handles = vec!["implement:mobile".into()];
+        assert!(profile(&def, &areas).unwrap_err().to_string().contains("doesn't define"));
+        def.handles = vec!["ship".into()];
+        assert!(profile(&def, &areas).is_err());
+        def.handles = vec![];
+        def.owns = vec!["web/[".into()];
+        assert!(profile(&def, &areas).is_err());
+    }
+
+    #[test]
+    fn handles_and_owns_round_trip() {
+        let dir = std::env::temp_dir().join(format!("team-handles-{}", std::process::id()));
+        let mut def = default_def(Role::Backend);
+        def.owns = vec!["src/api/**".into(), "migrations/**".into()];
+        let saved = save(&dir, &def).unwrap();
+        std::fs::remove_dir_all(&dir).unwrap();
+        assert_eq!(saved.handles, ["implement:api", "implement:db", "implement:infra"]);
+        assert_eq!(saved.owns, def.owns);
     }
 
     #[test]

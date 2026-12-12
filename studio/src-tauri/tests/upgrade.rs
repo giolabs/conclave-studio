@@ -15,7 +15,8 @@
 //! A release writes its own snapshot before it is tagged (the release workflow checks it):
 //! `UPDATE_UPGRADE_FIXTURE=v0.1.5 cargo test -p conclave-studio --test upgrade`.
 //! When a release changes on purpose how an earlier snapshot reads, it adds a data migration
-//! (`src/upgrade.rs`) or says so in its release notes, and updates the older `expected/`.
+//! (`src/upgrade.rs`) or says so in its release notes, and updates the older `expected/`
+//! from the snapshot as it is: `UPDATE_UPGRADE_EXPECTED=v0.1.4 cargo test -p conclave-studio --test upgrade`.
 
 use conclave_studio::board;
 use conclave_studio::event::{BotEvent, Envelope};
@@ -153,6 +154,10 @@ fn every_earlier_release_still_works_after_the_update() {
 fn check_snapshot(tag: &str, snapshot: &Path) {
     let work = temp(tag);
     copy_tree(snapshot, &work);
+    if std::env::var_os("UPDATE_UPGRADE_EXPECTED").is_some_and(|t| t == tag) {
+        let expected = serde_json::to_string_pretty(&read_back(&work.join("repo"))).unwrap() + "\n";
+        write(&snapshot.join("expected/read-back.json"), &expected);
+    }
 
     let app_data = work.join("app-data");
     let remembered = projects::paths(&app_data).unwrap();

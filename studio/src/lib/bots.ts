@@ -2,7 +2,7 @@
 // produced an event: it reads the same envelope for Claude Code and Codex.
 import { STATUS_LABELS } from "./format";
 import { t } from "./i18n";
-import type { BotStatus, Role } from "./types";
+import type { BotStatus, NextAction, Role } from "./types";
 
 export type Action =
   | { kind: "command"; command: string }
@@ -21,6 +21,7 @@ export type BotEvent =
   | { type: "approval_requested"; request_id: string; action: Action; reason: string | null }
   | { type: "question_asked"; request_id: string; questions: BotQuestion[] }
   | { type: "permission_denied"; tool: string; detail: string }
+  | { type: "next_actions"; actions: NextAction[] }
   | { type: "turn_completed"; ok: boolean; summary: string; duration_ms: number | null; cost_usd: number | null }
   | { type: "context_usage"; used_tokens: number | null; window_tokens: number | null }
   | { type: "plan_usage"; window: string; used_percent: number | null; resets_at_ms: number | null; status: LimitStatus }
@@ -29,7 +30,7 @@ export type BotEvent =
   | { type: "warning"; message: string };
 
 /** Must match BOT_EVENT_VERSION in studio/src-tauri/src/event.rs. */
-export const BOT_EVENT_VERSION = 5;
+export const BOT_EVENT_VERSION = 6;
 
 /** One question a bot asks the PO, with the options it offers. */
 export interface BotQuestion {
@@ -85,6 +86,8 @@ export interface BotLive {
   before?: BotStatus;
   /** The runtime's conversation id, kept so a cut-off run can be continued. */
   sessionId?: string | null;
+  /** The next steps the bot proposed through the `next` tool when its last turn ended. */
+  next?: NextAction[] | null;
 }
 
 export type Bots = Partial<Record<Role, BotLive>>;
@@ -115,7 +118,7 @@ function next(bot: BotLive, e: BotEvent): BotLive {
   switch (e.type) {
     case "session_started":
       // A new session starts with an empty context; the window is the model's and stays.
-      return { ...bot, status: "thinking", action: null, sessionId: e.session_id || bot.sessionId, context: bot.context ? { used: null, window: bot.context.window } : undefined };
+      return { ...bot, status: "thinking", action: null, next: null, sessionId: e.session_id || bot.sessionId, context: bot.context ? { used: null, window: bot.context.window } : undefined };
     case "thinking":
       return { ...bot, status: "thinking", action: null };
     case "plan_usage":
@@ -134,6 +137,8 @@ function next(bot: BotLive, e: BotEvent): BotLive {
       return { ...bot, status: "waiting_for_po", action: t("asks to {0}", describe(e.action)), approval: { requestId: e.request_id, action: describe(e.action) } };
     case "question_asked":
       return { ...bot, status: "waiting_for_po", action: t("asks you a question"), question: { requestId: e.request_id, questions: e.questions } };
+    case "next_actions":
+      return { ...bot, next: e.actions };
     case "turn_completed":
       return { ...bot, status: e.ok ? "idle" : "blocked", action: e.ok ? null : t(e.summary), streaming: "", approval: null, question: null };
     case "paused":
