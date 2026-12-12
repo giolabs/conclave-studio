@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import App from "./App";
-import { OpenRepo } from "./components/OpenRepo";
+import { Home } from "./components/home/Home";
 import { Sidebar } from "./components/Sidebar";
 import type { Project } from "./lib/types";
 
@@ -44,7 +44,7 @@ describe("other repositories", () => {
 
   it("offers recent repos before any is open", () => {
     const opened: string[] = [];
-    render(<OpenRepo onOpen={() => {}} error={null} projects={PROJECTS} onSwitch={(p) => opened.push(p)} />);
+    render(<Home onOpen={() => {}} error={null} projects={PROJECTS} onSwitch={(p) => opened.push(p)} />);
     const recent = within(screen.getByRole("list", { name: "Recent repositories" }));
     expect(recent.getByText("Folder not found")).toBeInTheDocument();
     fireEvent.click(recent.getByText("shop"));
@@ -79,8 +79,8 @@ describe("closing a repository", () => {
   it("goes back to the picker, with the repos opened before", () => {
     render(<App />);
     fireEvent.click(screen.getByRole("button", { name: "Close checkout-api" }));
-    expect(screen.getByRole("heading", { name: "Open a repository" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Choose folder…" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Conclave Studio" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Open a repository…/ })).toBeInTheDocument();
     expect(screen.getAllByText("checkout-api").length).toBeGreaterThan(0);
   });
 });

@@ -23,10 +23,14 @@ pub enum Tool {
     Plugin,
     /// The `conclave` command in the PO's terminal: a link to Studio's own executable.
     Conclave,
+    /// SDD frameworks the setup wizard can add to the open repository.
+    OpenSpec,
+    SpecKit,
+    Gsd,
 }
 
 impl Tool {
-    pub const ALL: [Tool; 6] = [Tool::Claude, Tool::Codex, Tool::Git, Tool::Gh, Tool::Plugin, Tool::Conclave];
+    pub const ALL: [Tool; 9] = [Tool::Claude, Tool::Codex, Tool::Git, Tool::Gh, Tool::Plugin, Tool::Conclave, Tool::OpenSpec, Tool::SpecKit, Tool::Gsd];
 
     pub fn id(self) -> &'static str {
         match self {
@@ -36,7 +40,24 @@ impl Tool {
             Tool::Gh => "gh",
             Tool::Plugin => "plugin",
             Tool::Conclave => "conclave",
+            Tool::OpenSpec => "openspec",
+            Tool::SpecKit => "spec-kit",
+            Tool::Gsd => "gsd",
         }
+    }
+
+    /// The program on PATH that shows the tool is installed. GSD runs through npx and has none.
+    fn program(self) -> Option<&'static str> {
+        match self {
+            Tool::SpecKit => Some("specify"),
+            Tool::Gsd | Tool::Plugin => None,
+            other => Some(other.id()),
+        }
+    }
+
+    /// Whether its commands run inside the open repository.
+    pub fn in_repo(self) -> bool {
+        matches!(self, Tool::Plugin | Tool::OpenSpec | Tool::SpecKit | Tool::Gsd)
     }
 
     fn name(self) -> &'static str {
@@ -47,6 +68,9 @@ impl Tool {
             Tool::Gh => "GitHub CLI",
             Tool::Plugin => "the conclave plugin",
             Tool::Conclave => "the conclave command",
+            Tool::OpenSpec => "OpenSpec",
+            Tool::SpecKit => "GitHub Spec Kit",
+            Tool::Gsd => "GSD",
         }
     }
 }
@@ -76,6 +100,8 @@ pub fn origin_of(real_path: &str) -> Origin {
 pub struct Env {
     pub brew: bool,
     pub npm: bool,
+    /// uv, the Python tool runner Spec Kit installs with.
+    pub uv: bool,
     /// Set when the tool is installed: the plan is then an update.
     pub origin: Option<Origin>,
     /// Studio's own executable, which answers as `conclave` when started under that name.
@@ -104,9 +130,9 @@ fn find(program: &str) -> Option<PathBuf> {
 
 /// Look at this Mac for `tool`.
 pub fn env_for(tool: Tool) -> Env {
-    let origin = find(tool.id()).and_then(|path| std::fs::canonicalize(path).ok()).map(|real| origin_of(&real.to_string_lossy()));
+    let origin = tool.program().and_then(find).and_then(|path| std::fs::canonicalize(path).ok()).map(|real| origin_of(&real.to_string_lossy()));
     let local_bin = std::env::var_os("HOME").map(|home| Path::new(&home).join(".local").join("bin"));
-    Env { brew: find("brew").is_some(), npm: find("npm").is_some(), origin, exe: std::env::current_exe().ok(), local_bin_on_path: local_bin.is_some_and(|dir| on_path(&dir)) }
+    Env { brew: find("brew").is_some(), npm: find("npm").is_some(), uv: find("uv").is_some(), origin, exe: std::env::current_exe().ok(), local_bin_on_path: local_bin.is_some_and(|dir| on_path(&dir)) }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -199,6 +225,55 @@ fn conclave_methods(env: &Env) -> Vec<(Origin, Method)> {
     vec![(Origin::Script, method("link", "Link in ~/.local/bin", note, &command, "Conclave Studio, this app", "Add to PATH"))]
 }
 
+const OPENSPEC_DOCS: &str = "github.com/Fission-AI/OpenSpec · docs/installation.md";
+const SPEC_KIT_DOCS: &str = "github.github.com/spec-kit/installation.html";
+const GSD_DOCS: &str = "github.com/open-gsd/gsd-core";
+const OPENSPEC_ARGS: &str = "init --tools claude,codex";
+const SPECIFY_INIT: &str = "init --here --force --non-interactive --integration claude";
+
+/// Install an SDD framework (unless it is there already) and set the open repository up for
+/// it, with the framework's own commands. Nothing is offered that this Mac cannot run: Studio
+/// never installs Node.js, Python or uv.
+fn framework_methods(tool: Tool, env: &Env) -> Vec<Method> {
+    let label = "Install and set up";
+    let installed = env.origin.is_some();
+    let mut methods = match tool {
+        Tool::OpenSpec if installed => vec![method("init", "Set up this repository", "OpenSpec is already installed.", &format!("openspec {OPENSPEC_ARGS}"), OPENSPEC_DOCS, "Set up")],
+        Tool::OpenSpec => {
+            let binary = format!("curl -fsSL https://raw.githubusercontent.com/Fission-AI/OpenSpec/main/scripts/binary/install.sh | sh && \"$HOME/.local/bin/openspec\" {OPENSPEC_ARGS}");
+            let mut list = vec![method("binary", "Standalone binary", "No Node.js needed. Installs to ~/.local/bin and checks the download against the release's SHA256SUMS.", &binary, OPENSPEC_DOCS, label)];
+            if env.npm {
+                list.push(method("npm", "npm", "The global npm package. Needs Node.js 22.20 or newer.", &format!("npm install -g @fission-ai/openspec@latest && openspec {OPENSPEC_ARGS}"), OPENSPEC_DOCS, label));
+            }
+            list
+        }
+        Tool::SpecKit if installed => vec![method("init", "Set up this repository", "Spec Kit is already installed.", &format!("specify {SPECIFY_INIT}"), SPEC_KIT_DOCS, "Set up")],
+        Tool::SpecKit if env.uv => {
+            let command = format!("uv tool install specify-cli && \"$(uv tool dir --bin)/specify\" {SPECIFY_INIT}");
+            vec![method("uv", "uv", "Installs the specify command with uv. Needs Python 3.11 or newer.", &command, SPEC_KIT_DOCS, label)]
+        }
+        Tool::Gsd if env.npm => vec![method("npx", "npx", "Adds the GSD commands for Claude Code to this repository only.", "npx -y @opengsd/gsd-core@latest --claude --local", GSD_DOCS, label)],
+        _ => vec![],
+    };
+    if let Some(first) = methods.first_mut() {
+        first.recommended = true;
+    }
+    methods
+}
+
+fn framework_plan(tool: Tool, env: &Env) -> Plan {
+    let title = format!("Set up {}", tool.name());
+    Plan { tool: tool.id().to_string(), title, summary: framework_summary(tool, env), update: false, methods: framework_methods(tool, env) }
+}
+
+fn framework_summary(tool: Tool, env: &Env) -> String {
+    match tool {
+        Tool::SpecKit if env.origin.is_none() && !env.uv => "Spec Kit needs Python 3.11 or newer and uv, and uv is not on this Mac. Install uv from docs.astral.sh/uv, then check again.".to_string(),
+        Tool::Gsd if !env.npm => "GSD installs with npx, and Node.js is not on this Mac. Install Node.js from nodejs.org, then check again.".to_string(),
+        _ => "Installs the framework's command, then runs its own setup in this repository. Nothing is committed: you will see the new files in git status.".to_string(),
+    }
+}
+
 /// Keep the methods this Mac can use. An update keeps only the way the tool was installed.
 fn usable(all: Vec<(Origin, Method)>, env: &Env) -> Vec<Method> {
     let fits = |origin: Origin| match (env.origin, origin) {
@@ -225,6 +300,7 @@ fn summary(tool: Tool, env: &Env) -> String {
         (Tool::Gh, None) => format!("Coding bots use gh to open pull requests. {brew}"),
         (Tool::Git, None) => "Bots work on branches and worktrees, and git comes with Apple's Command Line Tools.".to_string(),
         (Tool::Conclave, None) => "Optional. Lets you run conclave in your own terminal, and gives the Claude Code plugin the same version Studio uses.".to_string(),
+        (Tool::OpenSpec | Tool::SpecKit | Tool::Gsd, _) => framework_summary(tool, env),
         (Tool::Plugin, None) => "Gives bots on Claude Code the conclave skills. Nothing is committed: you will see the change in git status.".to_string(),
     }
 }
@@ -242,6 +318,7 @@ pub fn plan(tool: Tool, env: &Env) -> Plan {
         Tool::Git => git_methods(),
         Tool::Plugin => plugin_methods(),
         Tool::Conclave => conclave_methods(&env),
+        Tool::OpenSpec | Tool::SpecKit | Tool::Gsd => return framework_plan(tool, &env),
     };
     let title = match (tool, update) {
         (Tool::Conclave, _) => "Add conclave to your PATH".to_string(),
@@ -314,7 +391,7 @@ pub fn login_command(tool: Tool) -> Result<&'static str> {
         Tool::Claude => Ok("claude auth login"),
         Tool::Codex => Ok("codex login"),
         Tool::Gh => Ok("gh auth login"),
-        Tool::Git | Tool::Plugin | Tool::Conclave => bail!("{} has no sign-in", tool.id()),
+        Tool::Git | Tool::Plugin | Tool::Conclave | Tool::OpenSpec | Tool::SpecKit | Tool::Gsd => bail!("{} has no sign-in", tool.id()),
     }
 }
 
@@ -363,7 +440,7 @@ mod tests {
     fn no_command_uses_sudo_or_touches_a_shell_profile() {
         for tool in Tool::ALL {
             for origin in [None, Some(Origin::Brew), Some(Origin::Npm), Some(Origin::Script)] {
-                for m in plan(tool, &Env { brew: true, npm: true, origin, exe: Some("/Applications/Conclave Studio.app/Contents/MacOS/conclave-studio".into()), local_bin_on_path: false }).methods {
+                for m in plan(tool, &Env { brew: true, npm: true, uv: true, origin, exe: Some("/Applications/Conclave Studio.app/Contents/MacOS/conclave-studio".into()), local_bin_on_path: false }).methods {
                     assert!(!m.command.contains("sudo") && !m.command.contains("zshrc") && !m.command.contains("Homebrew/install"), "{}", m.command);
                 }
             }
@@ -417,5 +494,23 @@ mod tests {
         let mut child = spawn("sleep 30 & sleep 30", None).unwrap();
         stop(child.id()).unwrap();
         assert!(!child.wait().unwrap().success());
+    }
+
+    #[test]
+    fn a_framework_is_installed_with_its_own_commands_and_set_up_in_the_repo() {
+        let bare = plan(Tool::OpenSpec, &Env::default());
+        assert_eq!((bare.title.as_str(), ids(&bare)), ("Set up OpenSpec", vec!["binary"]));
+        assert!(bare.methods[0].command.ends_with("&& \"$HOME/.local/bin/openspec\" init --tools claude,codex"), "{}", bare.methods[0].command);
+        assert_eq!(ids(&plan(Tool::OpenSpec, &Env { npm: true, ..Env::default() })), ["binary", "npm"]);
+        let there = plan(Tool::OpenSpec, &Env { origin: Some(Origin::Script), ..Env::default() });
+        assert_eq!(there.methods[0].command, "openspec init --tools claude,codex");
+
+        let no_uv = plan(Tool::SpecKit, &Env::default());
+        assert!(no_uv.methods.is_empty() && no_uv.summary.contains("uv is not on this Mac"));
+        let uv = plan(Tool::SpecKit, &Env { uv: true, ..Env::default() });
+        assert!(uv.methods[0].command.starts_with("uv tool install specify-cli && "), "{}", uv.methods[0].command);
+        assert!(plan(Tool::Gsd, &Env::default()).methods.is_empty());
+        assert_eq!(plan(Tool::Gsd, &Env { npm: true, ..Env::default() }).methods[0].command, "npx -y @opengsd/gsd-core@latest --claude --local");
+        assert!(Tool::OpenSpec.in_repo() && Tool::Plugin.in_repo() && !Tool::Gh.in_repo());
     }
 }

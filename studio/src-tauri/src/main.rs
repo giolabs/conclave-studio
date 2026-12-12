@@ -11,7 +11,7 @@ use conclave_studio::logs;
 use conclave_studio::models::{self, Choice, CodexModel, PlanPeak, Plans, Template, TeamModels};
 use conclave_studio::pipeline::log::studio_dir;
 use conclave_studio::replay::{self, Replay};
-use conclave_studio::onboarding::{self, InitOptions, RepoInfo, ToolCheck};
+use conclave_studio::onboarding::{self, InitOptions, InitPreview, RepoInfo, ToolCheck};
 use conclave::verify::{self, Outcome};
 use conclave_studio::bridge;
 use conclave_studio::dispatch;
@@ -72,6 +72,12 @@ fn init_repo(repo: State<Repo>, options: Option<InitOptions>) -> Result<Board, S
     let root = root(&repo)?;
     onboarding::init(&root, options.unwrap_or_default()).map_err(|e| format!("cannot set up conclave: {e:#}"))?;
     board::snapshot(&root).map_err(|e| format!("{e:#}"))
+}
+
+/// The setup wizard's live preview of these answers. Writes nothing.
+#[tauri::command(async)]
+fn init_preview(repo: State<Repo>, options: InitOptions) -> Result<InitPreview, String> {
+    onboarding::preview(&root(&repo)?, options).map_err(|e| format!("{e:#}"))
 }
 
 /// What the first-launch screens need to start: whether they were finished before, the
@@ -539,10 +545,11 @@ fn install_plan(tool_id: String) -> Result<Plan, String> {
     Ok(install::plan(tool, &install::env_for(tool)))
 }
 
-/// The command of a method, and the folder it runs in: the plugin is enabled inside the repo.
+/// The command of a method, and the folder it runs in: the plugin and the SDD frameworks are
+/// set up inside the repo.
 fn job_for(repo: &State<Repo>, tool_id: &str, method: &str) -> Result<(String, Option<PathBuf>), String> {
     let tool = tool(tool_id)?;
-    let cwd = if tool == Tool::Plugin { Some(root(repo)?) } else { None };
+    let cwd = if tool.in_repo() { Some(root(repo)?) } else { None };
     Ok((install::command_for(tool, method).map_err(text)?, cwd))
 }
 
@@ -620,6 +627,23 @@ fn logs_open(app: AppHandle) -> Result<String, String> {
         return Err(format!("could not open {}", dir.display()));
     }
     Ok(log.display().to_string())
+}
+
+/// Where Studio may send the browser: the project's own pages on GitHub, nothing else.
+const LINK_PREFIX: &str = "https://github.com/giolabs/conclave-studio";
+
+/// Open one of the project's pages, such as the notes of this release, in the browser.
+#[tauri::command(async)]
+fn open_link(url: String) -> Result<(), String> {
+    let allowed = url == LINK_PREFIX || url.strip_prefix(LINK_PREFIX).is_some_and(|rest| rest.starts_with('/'));
+    if !allowed {
+        return Err(format!("Studio only opens pages under {LINK_PREFIX}, not {url}"));
+    }
+    let status = runner::command(Path::new("open")).arg(&url).status().map_err(|e| format!("could not run `open`: {e}"))?;
+    if !status.success() {
+        return Err(format!("could not open {url}"));
+    }
+    Ok(())
 }
 
 /// The files the open repository still needs, with their content before and after.
@@ -800,6 +824,7 @@ fn main() {
             repo_path,
             open_repo,
             init_repo,
+            init_preview,
             onboarding_state,
             onboarding_tools,
             repo_inspect,
@@ -843,6 +868,7 @@ fn main() {
             bot_replay,
             log_error,
             logs_open,
+            open_link,
             approve,
             answer_questions,
             continue_bot
