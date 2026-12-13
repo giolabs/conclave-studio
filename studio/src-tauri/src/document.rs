@@ -69,11 +69,18 @@ pub fn view(root: &Path, id: &str) -> Result<DocumentView> {
     })
 }
 
-/// A document Studio shows but does not own: the Scrum plugin's ADRs and stories. It has no
-/// conclave kind, so there is nothing to lint, answer or accept here.
+/// Who owns a file that carries an id but no conclave kind, when Studio does not.
+pub const OTHER_OWNER: &str = "other";
+
+/// A document Studio shows but does not own: the Scrum plugin's ADRs and stories, or any other
+/// file with an id (an archived ADR). It has no conclave kind, so there is nothing to lint,
+/// answer or accept here.
 fn read_only(root: &Path, d: &Doc, source: String) -> Result<DocumentView> {
-    let steps = scrum::steps(&d.path).with_context(|| format!("{} has no `kind` in its frontmatter, so it is not a conclave document", d.path))?;
-    Ok(DocumentView { owner: Some(scrum::OWNER.to_string()), steps: steps.iter().map(|s| s.to_string()).collect(), ..base(root, d, source)? })
+    let (owner, steps) = match scrum::steps(&d.path) {
+        Some(steps) => (scrum::OWNER, steps.iter().map(|s| s.to_string()).collect()),
+        None => (OTHER_OWNER, vec![]),
+    };
+    Ok(DocumentView { owner: Some(owner.to_string()), steps, ..base(root, d, source)? })
 }
 
 /// What every document shows: id, title, status, body and history.

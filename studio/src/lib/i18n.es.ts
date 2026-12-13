@@ -977,6 +977,7 @@ export const ES: Record<string, string> = {
   "{0} specs and changes": "{0} specs y cambios",
   "{0} planning file": "{0} archivo de planificación",
   "{0} planning files": "{0} archivos de planificación",
+  "This file is not a conclave document: Studio shows it read-only.": "Este archivo no es un documento de conclave: Studio lo muestra en solo lectura.",
   "Closes {0} and switches to a new branch, conclave-import-scrum.": "Cierra {0} y cambia a una rama nueva, conclave-import-scrum.",
   "Writes {0}, keeping the numbers: ADR-001 → ADR-0001, FS-005 → SPEC-0005.": "Escribe {0}, manteniendo los números: ADR-001 → ADR-0001, FS-005 → SPEC-0005.",
   "{0} conclave document": "{0} documento conclave",

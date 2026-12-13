@@ -122,7 +122,7 @@ fn review_stage(kind: Kind) -> Option<Stage> {
 }
 
 fn lookup<'a>(idx: &'a Index, id: &str) -> Option<&'a Doc> {
-    idx.docs.values().find(|d| d.id.as_deref().is_some_and(|x| x.eq_ignore_ascii_case(id)))
+    idx.by_id(id)
 }
 
 pub fn find<'a>(idx: &'a Index, id: &str) -> Result<&'a Doc> {

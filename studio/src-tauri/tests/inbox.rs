@@ -146,8 +146,17 @@ fn scrum_plugin_documents_open_read_only() {
     assert_eq!(v.steps, ["proposed", "accepted"]);
     assert!(v.questions.is_empty() && v.errors.is_empty() && v.impact.is_empty());
     std::fs::write(r.0.join("notes.md"), "---\nid: NOTE-1\n---\n# Note\n").unwrap();
-    let e = document::view(&r.0, "NOTE-1").unwrap_err();
-    assert!(format!("{e:#}").contains("no `kind`"), "{e:#}");
+    let note = document::view(&r.0, "NOTE-1").unwrap();
+    assert_eq!((note.kind, note.owner.as_deref(), note.steps.len()), (None, Some("other"), 0));
+}
+
+#[test]
+fn an_archived_adr_with_the_same_id_does_not_hide_the_conclave_one() {
+    let r = repo("archive");
+    std::fs::create_dir_all(r.0.join("_archive/adr")).unwrap();
+    std::fs::write(r.0.join("_archive/adr/0001-old.md"), "---\nid: ADR-0005\nstatus: accepted\n---\n# ADR-0005: Old\n").unwrap();
+    let v = document::view(&r.0, "ADR-0005").unwrap();
+    assert_eq!((v.kind, v.path.as_str()), (Some(conclave::doc::Kind::Adr), "docs/adr/ADR-0005-auth.md"));
 }
 
 #[test]

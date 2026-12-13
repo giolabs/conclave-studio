@@ -107,7 +107,9 @@ export function DocumentScreen({ id, bots = {} }: { id: string; bots?: Bots }) {
       </div>
       {doc.owner && (
         <p role="note" className="border-b border-line bg-subtle px-6 py-2 text-xs text-ink-2">
-          {t("The Scrum Conclave plugin owns this document: Studio shows it read-only. Studio offers to convert the plugin's documents when the project opens.")}
+          {doc.owner === "scrum"
+            ? t("The Scrum Conclave plugin owns this document: Studio shows it read-only. Studio offers to convert the plugin's documents when the project opens.")
+            : t("This file is not a conclave document: Studio shows it read-only.")}
         </p>
       )}
       <div className="flex min-h-0 flex-1">

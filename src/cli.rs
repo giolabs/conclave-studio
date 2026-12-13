@@ -378,10 +378,7 @@ fn lint_cmd(root: &Path, j: bool, paths: &[String], strict: bool) -> Result<bool
 }
 
 fn find_by_id<'a>(idx: &'a Index, id: &str) -> Result<&'a doc::Doc> {
-    idx.docs
-        .values()
-        .find(|d| d.id.as_deref().map(|x| x.eq_ignore_ascii_case(id)).unwrap_or(false))
-        .with_context(|| format!("cannot find {id} in the memory (did you run `conclave scan`?)"))
+    idx.by_id(id).with_context(|| format!("cannot find {id} in the memory (did you run `conclave scan`?)"))
 }
 
 fn accept(root: &Path, j: bool, id: &str) -> Result<bool> {

@@ -10,7 +10,8 @@ use crate::route::{self, Action, ActionKind, Profile, Route, Rule, Runner, Saved
 use crate::team;
 use anyhow::{Context, Result, bail};
 use serde::{Deserialize, Serialize};
-use std::collections::BTreeMap;
+use conclave::index::Index;
+use std::collections::{BTreeMap, HashMap};
 use std::io::Write;
 use std::path::{Path, PathBuf};
 
@@ -134,13 +135,23 @@ pub struct Routing {
     pub rules: Vec<SavedRule>,
     pub manifest: Manifest,
     pub cards: Vec<BoardCard>,
+    /// Ids a conversion replaced, to the conclave id that took their place: `ADR-001` → `ADR-0001`.
+    pub renamed: HashMap<String, String>,
 }
 
 impl Routing {
     pub fn load(root: &Path, board: Board) -> Result<Routing> {
         let areas = areas(root)?;
         let team = team::load_all(root)?.iter().map(|d| team::profile(d, &areas)).collect::<Result<Vec<_>>>()?;
-        Ok(Routing { team, rules: rules(root)?, manifest: Manifest::load(root)?, cards: board.cards })
+        Ok(Routing { team, rules: rules(root)?, manifest: Manifest::load(root)?, cards: board.cards, renamed: renamed(&Index::build(root)?) })
+    }
+
+    /// The action with the id a bot used before a conversion replaced by the current one.
+    fn current(&self, action: Action) -> Action {
+        match action.artifact.as_deref().and_then(|id| self.renamed.get(&id.to_ascii_uppercase())) {
+            Some(id) => Action { artifact: Some(id.clone()), ..action },
+            None => action,
+        }
     }
 
     fn card(&self, action: &Action) -> Option<&BoardCard> {
@@ -181,6 +192,7 @@ pub fn plan(routing: &Routing, proposals: &[Proposal]) -> Vec<Planned> {
             (None, Some(c)) => Some(routing.manifest.action_for(c, Some(p.from))),
             (None, None) => None,
         })
+        .map(|a| routing.current(a))
         .collect();
     let mut waiting: Vec<Action> = routing.cards.iter().filter(|c| c.stage == Stage::Tasks && c.holder == Role::Po).map(|c| waiting_task(c, &proposed)).collect();
     // Tasks a bot proposed come first, in the order it proposed them.
@@ -284,6 +296,21 @@ pub fn decide(root: &Path, routing: &Routing, action: &Action, pick: Option<Role
     Ok(Decided { entry, task })
 }
 
+/// Each id that only a file outside conclave still carries (`ADR-001` in the Scrum plugin's
+/// folder) and the conclave document a conversion made of it.
+fn renamed(idx: &Index) -> HashMap<String, String> {
+    idx.docs
+        .values()
+        .filter(|d| d.kind.is_none())
+        .filter_map(|d| {
+            let old = d.id.as_deref()?;
+            let new = idx.by_id(old).filter(|n| n.kind.is_some())?.id.clone()?;
+            (!new.eq_ignore_ascii_case(old)).then(|| (old.to_ascii_uppercase(), new))
+        })
+        .collect()
+}
+
 #[cfg(test)]
 #[path = "actions_tests.rs"]
 mod tests;
+
