@@ -6,11 +6,19 @@ import { type BotEvent, BOT_EVENT_VERSION, type Envelope, describe } from "./bot
 import { t } from "./i18n";
 import type { Role } from "./types";
 
+/** What the PO asked a bot, in the PO's words, and the document it was about. */
+export interface Asked {
+  text: string;
+  about?: string | null;
+}
+
+/** One thing a bot said or did, or what the PO asked it. */
 export interface HistoryEntry {
   at_ms: number;
   v: number;
   bot: Role;
-  event: BotEvent;
+  event?: BotEvent | null;
+  asked?: Asked | null;
 }
 
 /** The events the app keeps in a conversation; the rest (deltas, usage) only feed live state. */
@@ -41,8 +49,30 @@ export function summary(e: BotEvent): string | null {
 }
 
 /** Whether the entry waits for the PO: a question or an approval. */
-export function asksYou(e: BotEvent): boolean {
-  return e.type === "question_asked" || e.type === "approval_requested";
+export function asksYou(e: BotEvent | null | undefined): boolean {
+  return e?.type === "question_asked" || e?.type === "approval_requested";
+}
+
+/** One exchange with a bot: what the PO asked and what the bot said until its turn ended. */
+export interface Exchange {
+  asked: HistoryEntry;
+  replies: HistoryEntry[];
+}
+
+/** The last `limit` exchanges with `bot`, oldest first; with `about`, only those about that document. */
+export function exchanges(history: HistoryEntry[], bot: Role, about: string | null, limit: number): Exchange[] {
+  const out: Exchange[] = [];
+  let open: Exchange | null = null;
+  for (const e of history) {
+    if (e.bot !== bot) continue;
+    if (e.asked) {
+      open = (about === null || e.asked.about === about) ? { asked: e, replies: [] } : null;
+      if (open) out.push(open);
+    } else if (open && e.event) {
+      open.replies.push(e);
+    }
+  }
+  return out.slice(-limit);
 }
 
 async function read(): Promise<HistoryEntry[]> {
@@ -63,7 +93,13 @@ export function useHistory(path: string | undefined, sample: HistoryEntry[] = []
       setEntries((all) => [...all, { at_ms: Date.now(), v: env.v, bot: env.bot as Role, event: env.event }]);
     };
     (async () => {
-      const listening = await backend.onBotEvent(add);
+      const { listen } = await import("@tauri-apps/api/event");
+      const events = await backend.onBotEvent(add);
+      const asks = await listen<HistoryEntry>("bot-asked", (e) => setEntries((all) => [...all, e.payload]));
+      const listening = () => {
+        events();
+        asks();
+      };
       if (closed) return listening();
       stop = listening;
       const kept = await read();

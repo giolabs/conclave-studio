@@ -1126,6 +1126,7 @@ export const ES: Record<string, string> = {
   "Conversation": "Conversación",
   "Nothing yet: what the bot says and does in its runs stays here.": "Nada todavía: lo que el bot dice y hace en sus ejecuciones queda acá.",
   "Show older messages": "Mostrar mensajes anteriores",
+  "{0} documents wait for you": "{0} documentos te esperan",
   "Your answer": "Tu respuesta",
   "No options here: write your answer, or request changes and ask the bot for options.": "Acá no hay opciones: escribí tu respuesta, o pedí cambios y pedile opciones al bot.",
   "Also unresolved": "También sin resolver",

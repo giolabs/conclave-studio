@@ -1,10 +1,12 @@
 // The chat column of Document detail: the PO asks the document's author about it. Each
-// question is a bot run that answers without editing files; the answer streams in live.
+// question is a bot run that answers without editing files; the answer streams in live, and
+// the last exchanges about the document come back from the bot's kept conversation.
 import { HidePanel, Rail, Resizer, usePanel } from "../lib/resize";
 import { CornerDownLeft, PanelRight } from "lucide-react";
 import { useState } from "react";
 import { useApi } from "../lib/api";
 import type { BotLive } from "../lib/bots";
+import { type Exchange, type HistoryEntry, exchanges } from "../lib/history";
 import { ROLES } from "../lib/format";
 import { BotText } from "./shared";
 import type { DocumentView, Role } from "../lib/types";
@@ -23,29 +25,75 @@ export function questionPrompt(doc: DocumentView, question: string): string {
   return `Answer the Product Owner's question about ${doc.id} (${doc.path}). Reply in a few sentences and do not edit any file.\n\nQuestion: ${question}`;
 }
 
-export function AskBot({ doc, live }: { doc: DocumentView; live: BotLive | undefined }) {
+/** How many earlier exchanges about the document the chat shows. */
+const KEPT = 10;
+
+/** A question the PO sent in this window, with the bot's last words when it was sent. */
+interface Sent {
+  text: string;
+  at: number;
+  before: string | null;
+}
+
+/** One exchange from the kept conversation: the question and what the bot answered. */
+function Kept({ x, role }: { x: Exchange; role: Role }) {
+  const said = x.replies.flatMap((r) => (r.event?.type === "text" ? [r.event.text] : r.event?.type === "turn_completed" && !r.event.ok ? [t("stopped: {0}", r.event.summary)] : []));
+  return (
+    <>
+      <Question text={x.asked.asked?.text ?? ""} />
+      {said.map((text, i) => (
+        <div key={i} className="flex gap-[9px]">
+          <Avatar role={role} size={20} />
+          <BotText testId="bot-kept" text={text} className="min-w-0 flex-1" />
+        </div>
+      ))}
+    </>
+  );
+}
+
+function Question({ text }: { text: string }) {
+  return <p className="max-w-[85%] self-end rounded-xl bg-primary-soft px-2.5 py-[7px] text-sm leading-[1.45] text-ink">{text}</p>;
+}
+
+/** The chat's state: the kept exchanges about the document, questions sent here that are not
+ *  kept yet, the live answer, and `send`. */
+function useConversation(doc: DocumentView, live: BotLive | undefined, history: HistoryEntry[]) {
   const api = useApi();
   const role = authorOf(doc);
-  const name = ROLES[role].name;
-  const [asked, setAsked] = useState<string[]>([]);
+  const [sent, setSent] = useState<Sent[]>([]);
   const [text, setText] = useState("");
   const [error, setError] = useState<string | null>(null);
   const busy = live !== undefined && ["thinking", "working", "waiting_for_po", "paused"].includes(live.status);
   const send = (question: string) => {
     const q = question.trim();
     if (!q || busy) return;
-    api.runBot(role, questionPrompt(doc, q)).then(
+    const before = live?.lastText ?? null;
+    api.runBot(role, questionPrompt(doc, q), { text: q, about: doc.id }).then(
       () => {
-        setAsked((a) => [...a, q]);
+        setSent((a) => [...a, { text: q, at: Date.now(), before }]);
         setText("");
         setError(null);
       },
       (e: unknown) => setError(String(e)),
     );
   };
+  const kept = exchanges(history, role, doc.id, KEPT);
+  // Questions sent here that the kept conversation does not have yet.
+  const waiting = sent.filter((q) => !kept.some((x) => x.asked.asked?.text === q.text && x.asked.at_ms >= q.at - 60_000));
+  const last = waiting[waiting.length - 1];
+  const fresh = live?.lastText && live.lastText !== last?.before ? live.lastText : null;
+  // The last kept question is still being answered when its turn has not ended.
+  const open = kept.length > 0 && !kept[kept.length - 1].replies.some((r) => r.event?.type === "turn_completed");
+  // The bot's words as they come, while a question asked here is being answered.
+  const answer = last || (busy && open) ? live?.streaming || (last ? fresh : null) : null;
+  return { kept, waiting, answer, busy, send, text, setText, error };
+}
+
+export function AskBot({ doc, live, history = [] }: { doc: DocumentView; live: BotLive | undefined; history?: HistoryEntry[] }) {
+  const role = authorOf(doc);
+  const name = ROLES[role].name;
+  const { kept, waiting, answer, busy, send, text, setText, error } = useConversation(doc, live, history);
   const panel = usePanel("ask", 300, 260, 560);
-  // Only what the bot said after the first question belongs to this conversation.
-  const answer = asked.length > 0 ? live?.streaming || live?.lastText : null;
   if (panel.collapsed) {
     return (
       <Rail panel={panel} side="right" label={t("Show chat")}>
@@ -65,11 +113,12 @@ export function AskBot({ doc, live }: { doc: DocumentView; live: BotLive | undef
         <HidePanel onClick={panel.toggle} label={t("Hide chat")} />
       </header>
       <div className="flex min-h-0 flex-1 flex-col gap-3.5 overflow-y-auto p-4">
-        {asked.length === 0 && <p className="text-xs leading-[1.45] text-ink-3">{t("Ask {0} why it wrote {1} this way. It answers here and changes nothing.", name, doc.id)}</p>}
-        {asked.map((q, i) => (
-          <p key={i} className="max-w-[85%] self-end rounded-xl bg-primary-soft px-2.5 py-[7px] text-sm leading-[1.45] text-ink">
-            {q}
-          </p>
+        {kept.length === 0 && waiting.length === 0 && <p className="text-xs leading-[1.45] text-ink-3">{t("Ask {0} why it wrote {1} this way. It answers here and changes nothing.", name, doc.id)}</p>}
+        {kept.map((x) => (
+          <Kept key={x.asked.at_ms} x={x} role={role} />
+        ))}
+        {waiting.map((q) => (
+          <Question key={q.at} text={q.text} />
         ))}
         {answer && (
           <div className="flex gap-[9px]">

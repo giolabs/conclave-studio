@@ -37,16 +37,13 @@ pub struct InboxItem {
     pub other: Vec<String>,
 }
 
-/// Cards held by the PO, and documents with grey zones that no handoff ever moved (written by
-/// hand or converted from another tool: only the PO answers them), oldest handoff first,
-/// each with its open questions. A document a bot is reworking waits for its handoff back.
+/// Cards that need the PO (see `board`: held by the PO, or with grey zones no handoff ever
+/// moved), oldest handoff first, each with its open questions.
 pub fn inbox(root: &Path) -> Result<Vec<InboxItem>> {
     let idx = Index::build(root)?;
     let handoffs = HandoffLog::open(root)?.handoffs()?;
     let layout = board::layout(idx.docs.values(), &handoffs);
-    let untouched = |c: &BoardCard| !handoffs.iter().any(|h| h.artifact == c.id);
-    let waits = |c: &BoardCard| c.needs_you || (c.grey_zones > 0 && c.stage != Stage::Done && untouched(c));
-    let mut items: Vec<InboxItem> = layout.cards.into_iter().filter(waits).map(|card| item(root, &idx, &handoffs, card)).collect::<Result<_>>()?;
+    let mut items: Vec<InboxItem> = layout.cards.into_iter().filter(|c| c.needs_you).map(|card| item(root, &idx, &handoffs, card)).collect::<Result<_>>()?;
     items.sort_by_key(|i| i.since_ms.unwrap_or(0));
     Ok(items)
 }

@@ -93,7 +93,7 @@ Click any card or document id to open **Document detail**:
 - **Rendered / Source** and **Diff vs** a previous version or the last commit.
 - **On this page**: an outline of the sections.
 - **Status** and the grey zones left. If any remain, the app sends you to the Decision inbox to answer them first.
-- **Ask the author**: a side chat with the bot that wrote the document. Ask why it chose something, ask for the alternatives considered, or ask it to explain the rules. It answers there and changes nothing in the repository.
+- **Ask the author**: a side chat with the bot that wrote the document. Ask why it chose something, ask for the alternatives considered, or ask it to explain the rules. It answers there and changes nothing in the repository. The last ten exchanges about the document stay in the chat when you come back to it.
 
 ## 6. Watching the team: Handoff flow, Activity and Bot detail
 

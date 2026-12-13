@@ -87,19 +87,23 @@ function HandoffItem({ a, now, onOpen }: { a: Activity; now: number; onOpen?: (i
 
 /** What a bot said or did in an earlier moment of its conversation. */
 function SaidItem({ e, now }: { e: HistoryEntry; now: number }) {
-  const line = summary(e.event);
-  const toYou = asksYou(e.event);
-  const failed = e.event.type === "turn_completed" && !e.event.ok;
+  const event = e.event ?? null;
+  const line = event ? summary(event) : null;
+  const toYou = asksYou(event);
+  const failed = event?.type === "turn_completed" && !event.ok;
+  const head = e.asked ? `${ROLES.po.short} → ${ROLES[e.bot].short}` : ROLES[e.bot].short;
   return (
     <li data-testid="feed-said" className={`flex flex-col gap-1 border-b border-line px-4 py-2 ${toYou ? "bg-needs-po-soft" : ""}`}>
       <div className="flex items-center gap-1.5 text-xs">
-        <Route from={e.bot} to={toYou ? "po" : undefined} />
-        <span className={`truncate font-semibold ${toYou ? "text-needs-po" : failed ? "text-bad" : "text-ink"}`}>{ROLES[e.bot].short}</span>
+        {e.asked ? <Route from="po" to={e.bot} /> : <Route from={e.bot} to={toYou ? "po" : undefined} />}
+        <span className={`truncate font-semibold ${toYou ? "text-needs-po" : failed ? "text-bad" : "text-ink"}`}>{head}</span>
         {line !== null && <span className={`min-w-0 truncate ${failed ? "text-bad" : "text-ink-2"}`}>{line}</span>}
+        {e.asked?.about && <span className="shrink-0 font-mono text-2xs text-ink-3">{e.asked.about}</span>}
         <span className="flex-1" />
         <span className="shrink-0 font-mono text-2xs text-ink-3">{ago(e.at_ms, now)}</span>
       </div>
-      {e.event.type === "text" && <BotText text={e.event.text} className="text-xs text-ink-2" />}
+      {e.asked && <p className="text-xs leading-[1.4] text-ink">{e.asked.text}</p>}
+      {event?.type === "text" && <BotText text={event.text} className="text-xs text-ink-2" />}
     </li>
   );
 }
@@ -112,7 +116,7 @@ type Past = { at: number; key: string; handoff: Activity } | { at: number; key: 
 /** Handoffs and conversation entries the filter keeps, newest first. */
 function past(activity: Activity[], history: HistoryEntry[], filter: FeedFilter): Past[] {
   const handoffs = activity.filter((a) => (filter === "bots" ? isBetweenBots(a) : filter === "you" ? a.handoff.to === "po" && a.handoff.stage !== "done" : true));
-  const said = history.filter((e) => (filter === "you" ? asksYou(e.event) : true));
+  const said = history.filter((e) => (filter === "you" ? asksYou(e.event) : filter === "bots" ? !e.asked : true));
   const all: Past[] = [
     ...handoffs.map((a) => ({ at: a.handoff.at_ms, key: `h-${handoffKey(a)}`, handoff: a })),
     ...said.map((e, i) => ({ at: e.at_ms, key: `s-${e.bot}-${e.at_ms}-${i}`, said: e })),

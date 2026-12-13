@@ -1,6 +1,7 @@
 // What the inbox and document screens need from the backend. `tauriApi` calls the Rust
 // commands; tests and the browser preview pass their own implementation.
 import { createContext, useContext } from "react";
+import type { Asked } from "./history";
 import type { CodexModel, ModelsView, Template, TeamModels } from "./models";
 import type { BotDef, DocRow, DocumentView, InboxItem, NextAction, Outcome, Planned, Proposal, Role, Runtime, RuntimeCheck, SearchHit, Worktree } from "./types";
 
@@ -36,7 +37,8 @@ export interface Api {
   /** Hand a ready task to a coding bot: worktree, handoffs, then the run. */
   assignTask(task: string, role: Role): Promise<void>;
   /** Run a bot that doesn't write code on the repo, with the PO's words. */
-  runBot(role: Role, prompt: string): Promise<void>;
+  /** Start a run. `asked` is what the PO typed, kept in the bot's conversation; the prompt by default. */
+  runBot(role: Role, prompt: string, asked?: Asked): Promise<void>;
   /** The next actions with the bot the Studio core routes each one to (ADR-0005). */
   nextActions(proposals: Proposal[]): Promise<Planned[]>;
   /** Run a next action with its routed bot, or `runner` when the PO picks; `remember` saves the pick. Returns the bot. */
@@ -81,7 +83,7 @@ export const tauriApi: Api = {
   worktrees: () => call("worktrees"),
   removeWorktree: (role, task) => call("worktree_remove", { role, task }),
   assignTask: (task, role) => call("assign_task", { task, role }),
-  runBot: (role, prompt) => call("run_bot", { role, prompt }),
+  runBot: (role, prompt, asked) => call("run_bot", { role, prompt, asked: asked ?? null }),
   nextActions: (proposals) => call("next_actions", { proposals }),
   dispatchAction: (action, runner, remember) => call("dispatch_action", { action, runner, remember }),
   continueBot: (role, prompt) => call("continue_bot", { role, prompt }),

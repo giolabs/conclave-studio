@@ -13,13 +13,33 @@ use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::time::UNIX_EPOCH;
 
-/// One thing a bot said or did, and when.
+/// One thing a bot said or did, or what the PO asked it, and when.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Entry {
     pub at_ms: u64,
     pub v: u32,
     pub bot: String,
-    pub event: BotEvent,
+    /// What the bot said or did. `None` on an entry that records what the PO asked.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub event: Option<BotEvent>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub asked: Option<Asked>,
+}
+
+/// What the PO asked a bot to do, in the PO's words (not the prompt Studio built around them).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Asked {
+    pub text: String,
+    /// The document the PO asked about, from Document detail.
+    #[serde(default)]
+    pub about: Option<String>,
+}
+
+/// Write what the PO asked `bot`, before the run starts, and return the entry for the webview.
+pub fn ask(studio: &Path, bot: &str, asked: Asked, at_ms: u64) -> Result<Entry> {
+    let entry = Entry { at_ms, v: BOT_EVENT_VERSION, bot: bot.to_string(), event: None, asked: Some(asked) };
+    write(studio, bot, std::slice::from_ref(&entry))?;
+    Ok(entry)
 }
 
 /// Where the conversations of a repository's bots are kept.
@@ -49,15 +69,20 @@ pub fn append(studio: &Path, env: &Envelope, at_ms: u64) -> Result<()> {
     if !keeps(&env.event) {
         return Ok(());
     }
+    write(studio, &env.bot, &[Entry { at_ms, v: env.v, bot: env.bot.clone(), event: Some(env.event.clone()), asked: None }])
+}
+
+/// Append `new` to `bot`'s conversation; its first entries bring the older kept turn along.
+fn write(studio: &Path, bot: &str, new: &[Entry]) -> Result<()> {
     let dir = dir(studio);
     std::fs::create_dir_all(&dir).with_context(|| format!("cannot create {}", dir.display()))?;
-    let path = dir.join(format!("{}.jsonl", env.bot));
+    let path = dir.join(format!("{bot}.jsonl"));
     let mut entries = Vec::new();
-    let kept = crate::replay::dir(studio).join(format!("{}.jsonl", env.bot));
+    let kept = crate::replay::dir(studio).join(format!("{bot}.jsonl"));
     if !path.exists() && kept.exists() {
         entries = earlier_turn(&kept)?;
     }
-    entries.push(Entry { at_ms, v: env.v, bot: env.bot.clone(), event: env.event.clone() });
+    entries.extend_from_slice(new);
     let mut text = String::new();
     for entry in &entries {
         text.push_str(&serde_json::to_string(entry).context("cannot write a bot event as JSON")?);
@@ -119,7 +144,7 @@ fn earlier_turn(path: &Path) -> Result<Vec<Entry>> {
     for line in text.lines().filter(|l| !l.trim().is_empty()) {
         let env: Envelope = serde_json::from_str(line).with_context(|| format!("{} has a line that is not a bot event", path.display()))?;
         if env.v <= BOT_EVENT_VERSION && keeps(&env.event) {
-            out.push(Entry { at_ms, v: env.v, bot: env.bot, event: env.event });
+            out.push(Entry { at_ms, v: env.v, bot: env.bot, event: Some(env.event), asked: None });
         }
     }
     Ok(out)
@@ -165,11 +190,23 @@ mod tests {
         std::fs::write(turns.join("pm.jsonl"), format!("{line}\n")).unwrap();
         let all = read(&s, 100).unwrap();
         assert_eq!(all.len(), 1);
-        assert_eq!(all[0].event, BotEvent::Text { text: "Todo salió bien".into() });
+        assert_eq!(all[0].event, Some(BotEvent::Text { text: "Todo salió bien".into() }));
         append(&s, &text("pm", "new"), u64::MAX).unwrap();
         std::fs::write(turns.join("pm.jsonl"), "").unwrap();
-        let said: Vec<BotEvent> = read(&s, 100).unwrap().into_iter().map(|e| e.event).collect();
+        let said: Vec<BotEvent> = read(&s, 100).unwrap().into_iter().filter_map(|e| e.event).collect();
         assert_eq!(said, [BotEvent::Text { text: "Todo salió bien".into() }, BotEvent::Text { text: "new".into() }]);
+        std::fs::remove_dir_all(&s).unwrap();
+    }
+
+    #[test]
+    fn what_the_po_asked_comes_before_the_answer() {
+        let s = studio("asked");
+        let asked = Asked { text: "Explain the rules".into(), about: Some("ADR-0001".into()) };
+        let entry = ask(&s, "tech_lead", asked.clone(), 10).unwrap();
+        append(&s, &text("tech_lead", "R-0001-1 says…"), 20).unwrap();
+        let all = read(&s, 100).unwrap();
+        assert_eq!(all[0], entry);
+        assert_eq!((all[0].asked.as_ref(), all[1].event.is_some()), (Some(&asked), true));
         std::fs::remove_dir_all(&s).unwrap();
     }
 }

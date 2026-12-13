@@ -628,14 +628,23 @@ fn run_decided(app: AppHandle, runs: &State<Runs>, root: PathBuf, decided: &acti
 /// Run a bot on the repo itself with the PO's words (the PM writing an idea, the Tech Lead
 /// revising an ADR). Bots that write code only run through `assign_task` (R-0003-7).
 #[tauri::command]
-fn run_bot(app: AppHandle, repo: State<Repo>, runs: State<Runs>, role: Role, prompt: String) -> Result<(), String> {
+fn run_bot(app: AppHandle, repo: State<Repo>, runs: State<Runs>, role: Role, prompt: String, asked: Option<history::Asked>) -> Result<(), String> {
     if role.implements_tasks() || role == Role::Po {
         return Err(format!("{} works on tasks: assign it one from the board", team::key(role)));
     }
     let root = root(&repo)?;
     let def = bot_for_run(&app, &root, role)?;
     let spec = prepare(&root, &def, &root, &prompt)?;
+    let asked = asked.unwrap_or(history::Asked { text: prompt, about: None });
+    record_ask(&app, &root, role, asked)?;
     launch(app, &runs, root, spec, None)
+}
+
+/// Keep what the PO asked in the bot's conversation and show it in the open window.
+fn record_ask(app: &AppHandle, root: &Path, role: Role, asked: history::Asked) -> Result<(), String> {
+    let studio = studio_dir(root).map_err(text)?;
+    let entry = history::ask(&studio, &team::key(role), asked, now_ms()).map_err(text)?;
+    app.emit("bot-asked", &entry).map_err(|e| format!("cannot show the question in the window: {e}"))
 }
 
 /// Continue a bot's last Claude Code session with the PO's words, for a run that Studio's

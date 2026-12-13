@@ -642,7 +642,7 @@ function Studio({ onStatus }: { onStatus: (status: { ready: boolean; opening: st
         ) : "bot" in view ? (
           <BotScreen key={view.bot} role={view.bot} live={bots[view.bot]} cards={opened.board.cards} activity={opened.board.activity} history={history} now={now} onSetup={() => setSetup(true)} />
         ) : "document" in view ? (
-          <DocumentScreen key={view.document} id={view.document} bots={bots} />
+          <DocumentScreen key={view.document} id={view.document} bots={bots} history={history} />
         ) : view.screen === "inbox" ? (
           <InboxScreen now={now} onOpen={open} bots={bots} activity={opened.board.activity} />
         ) : view.screen === "documents" ? (

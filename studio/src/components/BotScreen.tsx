@@ -224,15 +224,20 @@ function Conversation({ said, now }: { said: HistoryEntry[]; now: number }) {
       {said.length === 0 && <p className="text-xs text-ink-3">{t("Nothing yet: what the bot says and does in its runs stays here.")}</p>}
       <ol className="flex flex-col">
         {shown.map((e, i) => {
-          const line = summary(e.event);
-          const failed = e.event.type === "turn_completed" && !e.event.ok;
+          const event = e.event ?? null;
+          const failed = event?.type === "turn_completed" && !event.ok;
           return (
             <li key={`${e.at_ms}-${i}`} data-testid="said" className="flex gap-2.5 border-b border-line py-2">
               <span className="w-10 shrink-0 pt-px font-mono text-2xs text-ink-3">{ago(e.at_ms, now)}</span>
-              {e.event.type === "text" ? (
-                <BotText text={e.event.text} className="min-w-0 flex-1 text-sm" />
+              {e.asked ? (
+                <p className="min-w-0 flex-1 rounded-lg bg-primary-soft px-2.5 py-1.5 text-sm text-ink">
+                  <span className="font-semibold">{t("You")}:</span> {e.asked.text}
+                  {e.asked.about && <span className="ml-1.5 font-mono text-2xs text-ink-3">{e.asked.about}</span>}
+                </p>
+              ) : event?.type === "text" ? (
+                <BotText text={event.text} className="min-w-0 flex-1 text-sm" />
               ) : (
-                <span className={`min-w-0 flex-1 text-xs ${failed ? "text-bad" : asksYou(e.event) ? "text-needs-po" : "text-ink-2"}`}>{line}</span>
+                <span className={`min-w-0 flex-1 text-xs ${failed ? "text-bad" : asksYou(event) ? "text-needs-po" : "text-ink-2"}`}>{event ? summary(event) : null}</span>
               )}
             </li>
           );
