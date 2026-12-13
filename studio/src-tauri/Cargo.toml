@@ -1,6 +1,6 @@
 [package]
 name = "conclave-studio"
-version = "0.1.4"
+version = "0.1.5"
 edition = "2024"
 description = "Conclave Studio backend: bot runtimes, events and the pipeline (ADR-0003)."
 license = "MIT"

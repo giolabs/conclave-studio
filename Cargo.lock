@@ -706,7 +706,7 @@ dependencies = [
 
 [[package]]
 name = "conclave"
-version = "0.1.4"
+version = "0.1.5"
 dependencies = [
  "anyhow",
  "bincode",
@@ -724,7 +724,7 @@ dependencies = [
 
 [[package]]
 name = "conclave-studio"
-version = "0.1.4"
+version = "0.1.5"
 dependencies = [
  "anyhow",
  "conclave",
