@@ -99,6 +99,8 @@ Bump `version` in `Cargo.toml`, `.claude-plugin/plugin.json`, `studio/src-tauri/
 | `/conclave:spec` | Feature or bug spec with business rules and scenarios |
 | `/conclave:sprint` | Sprint with `ready` specs, capacity and risks |
 | `/conclave:check` | Reviews the diff against the rules of the ADRs that apply |
+| `/conclave:discovery` | Turns an idea into a discovery, MVP manifesto, stack, model, rules and a plan of epics and sprints |
+| `/conclave:design` | Design system, screen map, one prompt per screen and the screens, in Pencil or Claude Design |
 
 ## Usage in the terminal
 
