@@ -84,6 +84,7 @@ export function ModelPicker({ label, value, runtime, codex, codexError, disabled
           <Group title={t("CLAUDE CODE")} list={shown.filter((i) => i.runtime === "claude")} value={runtime === "claude" ? value : null} onPick={pick} />
           <Group title={t("CODEX")} note={runtime === "codex" ? undefined : t("switches this bot to Codex")} list={shown.filter((i) => i.runtime === "codex")} value={runtime === "codex" ? value : null} onPick={pick} />
           {codex === null && <p className="px-3 pb-2 text-2xs text-ink-3">{codexError ? t("Codex models are not available: {0}", codexError) : t("Reading Codex models…")}</p>}
+          {codex?.length === 0 && <p className="px-3 pb-2 text-2xs text-ink-3">{t("Codex offered no models. Check that you are signed in to Codex in Requirements.")}</p>}
         </div>
         <p className="border-t border-line px-3 py-2 text-2xs text-ink-2">{t("Claude Code aliases follow the newest version of each model.")}</p>
       </PopoverContent>
