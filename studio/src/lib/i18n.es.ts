@@ -513,6 +513,7 @@ export const ES: Record<string, string> = {
   "switches this bot to Codex": "pasa este bot a Codex",
   "Codex models are not available: {0}": "Los modelos de Codex no están disponibles: {0}",
   "Reading Codex models…": "Leyendo los modelos de Codex…",
+  "Codex offered no models. Check that you are signed in to Codex in Requirements.": "Codex no ofreció modelos. Revisá en Requisitos que tengas la sesión iniciada en Codex.",
   "Claude Code aliases follow the newest version of each model.": "Los alias de Claude Code siguen la versión más nueva de cada modelo.",
   "PM": "PM",
   "Tech Lead": "Tech Lead",

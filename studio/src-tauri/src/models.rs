@@ -305,10 +305,11 @@ pub fn parse_model_list(result: &serde_json::Value) -> Vec<CodexModel> {
 }
 
 /// Ask `codex app-server` (started from `program`) which models the signed-in account can use.
+/// It is found on the login shell's PATH, like bot runs: an app started from Finder has a minimal one.
 pub fn codex_models(program: &Path) -> Result<Vec<CodexModel>> {
-    use std::io::{BufRead, BufReader, Write};
-    use std::process::{Command, Stdio};
-    let mut child = Command::new(program)
+    use std::io::{BufRead, BufReader};
+    use std::process::Stdio;
+    let mut child = crate::runner::command(program)
         .args(crate::codex_adapter::ARGS)
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
@@ -325,17 +326,34 @@ pub fn codex_models(program: &Path) -> Result<Vec<CodexModel>> {
             }
         }
     });
-    let version = env!("CARGO_PKG_VERSION");
-    let talk = |stdin: &mut std::process::ChildStdin, line: String| writeln!(stdin, "{line}").context("write to codex app-server");
-    talk(&mut stdin, crate::codex_adapter::initialize(1, version))?;
-    let listed = answer(&rx, 1).and_then(|_| {
-        talk(&mut stdin, crate::codex_adapter::initialized())?;
-        talk(&mut stdin, serde_json::json!({"id": 2, "method": "model/list", "params": {}}).to_string())?;
-        answer(&rx, 2)
-    });
+    let listed = list_all(&mut stdin, &rx);
     child.kill().context("stop codex app-server")?;
     child.wait().context("wait for codex app-server")?;
-    Ok(parse_model_list(&listed?))
+    listed
+}
+
+/// Pages a `model/list` answer may take before Studio stops asking.
+const MAX_PAGES: u64 = 20;
+
+/// Initialize, then read every page of `model/list`.
+fn list_all(stdin: &mut std::process::ChildStdin, rx: &std::sync::mpsc::Receiver<String>) -> Result<Vec<CodexModel>> {
+    use std::io::Write;
+    let mut talk = |line: String| writeln!(stdin, "{line}").context("write to codex app-server");
+    talk(crate::codex_adapter::initialize(1, env!("CARGO_PKG_VERSION")))?;
+    answer(rx, 1)?;
+    talk(crate::codex_adapter::initialized())?;
+    let mut models = Vec::new();
+    let mut cursor: Option<String> = None;
+    for id in 2..2 + MAX_PAGES {
+        talk(serde_json::json!({"id": id, "method": "model/list", "params": {"cursor": cursor}}).to_string())?;
+        let page = answer(rx, id)?;
+        models.extend(parse_model_list(&page));
+        cursor = page["nextCursor"].as_str().map(str::to_string);
+        if cursor.is_none() {
+            return Ok(models);
+        }
+    }
+    anyhow::bail!("codex app-server kept paging model/list after {MAX_PAGES} pages")
 }
 
 /// The `result` of the response with `id`, skipping notifications.
@@ -358,6 +376,27 @@ fn answer(rx: &std::sync::mpsc::Receiver<String>, id: u64) -> Result<serde_json:
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn codex_models_reads_every_page_of_model_list() {
+        let dir = std::env::temp_dir().join(format!("conclave-codex-list-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let fake = dir.join("codex");
+        let script = r#"#!/bin/sh
+while read -r line; do
+  case "$line" in
+    *'"id":1,'*) echo '{"id":1,"result":{}}' ;;
+    *'"id":2,'*) echo '{"method":"note"}'; echo '{"id":2,"result":{"data":[{"model":"gpt-a","displayName":"A"}],"nextCursor":"1"}}' ;;
+    *'"id":3,'*) echo '{"id":3,"result":{"data":[{"model":"gpt-b","displayName":"B"}],"nextCursor":null}}' ;;
+  esac
+done
+"#;
+        std::fs::write(&fake, script).unwrap();
+        std::fs::set_permissions(&fake, std::os::unix::fs::PermissionsExt::from_mode(0o755)).unwrap();
+        let models = codex_models(&fake).unwrap();
+        assert_eq!(models.iter().map(|m| m.model.as_str()).collect::<Vec<_>>(), ["gpt-a", "gpt-b"]);
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
 
     fn team_on(template: Template) -> Vec<BotDef> {
         team::BOTS
