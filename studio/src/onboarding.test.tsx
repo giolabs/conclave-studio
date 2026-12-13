@@ -3,6 +3,7 @@ import { act, fireEvent, render, screen, waitFor, within } from "@testing-librar
 import { describe, expect, it, vi } from "vitest";
 import { INTRO_LEAVE_MS, INTRO_MS } from "./components/onboarding/Intro";
 import { Onboarding } from "./components/onboarding/Onboarding";
+import { sampleDiscovery } from "./lib/discovery";
 import { SAMPLE_ONBOARDING, SAMPLE_REPO, sampleOnboarding } from "./lib/sampleOnboarding";
 import type { Opened, Project, RuntimeCheck } from "./lib/types";
 
@@ -21,7 +22,7 @@ async function toGetStarted() {
   click("Next");
   await heading("You make the calls");
   click("Next");
-  return heading("Add your first project");
+  return heading("Start your first project");
 }
 
 describe("Onboarding", () => {
@@ -29,7 +30,7 @@ describe("Onboarding", () => {
     const api = sampleOnboarding();
     const open = vi.spyOn(api, "open");
     const finish = vi.spyOn(api, "finish");
-    const done = vi.fn<(opened: Opened | null, projects: Project[]) => void>();
+    const done = vi.fn<(opened: Opened | null, projects: Project[], next?: string) => void>();
     render(<Onboarding api={api} state={SAMPLE_ONBOARDING} onDone={done} />);
     expect(current()).toHaveTextContent("Welcome");
     click("Get started");
@@ -42,8 +43,7 @@ describe("Onboarding", () => {
     expect(screen.getByRole("list", { name: "From idea to code" }).children).toHaveLength(5);
     click("Next");
     click("Next");
-    await heading("Add your first project");
-    expect(current()).toHaveTextContent("Get started");
+    await heading("Start your first project");
     expect(screen.getByRole("checkbox", { name: /Also import 2 projects/ })).not.toBeChecked();
     click("Choose folder…");
     await waitFor(() => expect(done).toHaveBeenCalled());
@@ -51,6 +51,23 @@ describe("Onboarding", () => {
     expect(finish).toHaveBeenCalledWith(false);
     expect(done.mock.calls[0][0]?.path).toBe(SAMPLE_REPO.path);
     expect(done.mock.calls[0][1]).toHaveLength(1);
+    expect(done.mock.calls[0][2]).toBe("map");
+  });
+
+  it("creates a new project and sends it to the discovery", async () => {
+    const api = sampleOnboarding();
+    const discovery = sampleDiscovery();
+    const create = vi.spyOn(discovery, "createProject");
+    const done = vi.fn<(opened: Opened | null, projects: Project[], next?: string) => void>();
+    render(<Onboarding api={api} discovery={discovery} state={SAMPLE_ONBOARDING} onDone={done} />);
+    await toGetStarted();
+    fireEvent.click(screen.getByRole("radio", { name: "Start a new project from an idea" }));
+    fireEvent.change(await screen.findByLabelText("Project name"), { target: { value: "vetbook" } });
+    await waitFor(() => expect(screen.getByRole("button", { name: /Create and start discovery/ })).toBeEnabled());
+    click(/Create and start discovery/);
+    await waitFor(() => expect(done).toHaveBeenCalled());
+    expect(create).toHaveBeenCalledWith(expect.any(String), "vetbook", true);
+    expect(done.mock.calls[0][2]).toBe("discovery");
   });
 
   it("does not go past the runtimes while none is signed in", async () => {
@@ -91,7 +108,7 @@ describe("Onboarding", () => {
     const done = vi.fn<(opened: Opened | null, projects: Project[]) => void>();
     render(<Onboarding api={api} state={SAMPLE_ONBOARDING} onDone={done} />);
     await toGetStarted();
-    fireEvent.click(screen.getByRole("checkbox"));
+    fireEvent.click(screen.getByRole("checkbox", { name: /Also import/ }));
     click("Skip, go to Home");
     await waitFor(() => expect(done).toHaveBeenCalled());
     expect(done.mock.calls[0][0]).toBeNull();

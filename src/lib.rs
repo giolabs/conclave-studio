@@ -8,6 +8,7 @@ extern crate self as conclave;
 pub mod cli;
 pub mod config;
 pub mod detect;
+pub mod docmap;
 pub mod doc;
 pub mod export;
 pub mod grey;

@@ -18,6 +18,8 @@ use conclave_studio::route::Action;
 use conclave_studio::onboarding::{self, InitOptions, InitPreview, RepoInfo, ToolCheck};
 use conclave::verify::{self, Outcome};
 use conclave_studio::bridge;
+use conclave_studio::design::{self, DesignBrief, DesignState};
+use conclave_studio::discovery::{self, Brief, DiscoveryState};
 use conclave_studio::dispatch;
 use conclave_studio::event::{BotEvent, Envelope};
 use conclave_studio::pipeline::Role;
@@ -429,6 +431,97 @@ fn assign_task(app: AppHandle, repo: State<Repo>, runs: State<Runs>, task: Strin
     let wt = dispatch::assign(&root, &task, role, now_ms()).map_err(text)?;
     let spec = prepare(&root, &def, Path::new(&wt.path), &prompt)?;
     launch(app, &runs, root, spec, Some(task))
+}
+
+/// Every markdown file of the open repo, grouped by whether Studio reads it, and whether the
+/// repo says enough to plan without a discovery.
+#[tauri::command(async)]
+fn doc_map(repo: State<Repo>) -> Result<conclave::docmap::DocMap, String> {
+    conclave::docmap::map(&root(&repo)?).map_err(text)
+}
+
+/// The folder new projects go in by default.
+#[tauri::command]
+fn projects_dir() -> Result<String, String> {
+    Ok(discovery::projects_dir().map_err(text)?.to_string_lossy().into_owned())
+}
+
+/// A new project folder for an idea with no code yet. Returns its path, to open next.
+#[tauri::command(async)]
+fn project_create(parent: String, name: String, git_init: bool) -> Result<String, String> {
+    let dir = discovery::create_project(Path::new(&parent), &name, git_init).map_err(text)?;
+    Ok(dir.to_string_lossy().into_owned())
+}
+
+/// Start the PM on a discovery with the PO's brief. A repo with no conclave config gets the
+/// defaults first, since the discovery writes an idea and ADRs.
+#[tauri::command]
+fn discovery_start(app: AppHandle, repo: State<Repo>, runs: State<Runs>, brief: Brief) -> Result<(), String> {
+    let root = root(&repo)?;
+    let prompt = discovery::prompt(&root, &brief).map_err(text)?;
+    if runs_lock(&runs)?.get(&Role::Pm).is_some_and(|r| !r.is_finished()) {
+        return Err("the PM is already running; stop it first".to_string());
+    }
+    if discovery::ensure_setup(&root, &brief.lang).map_err(text)? {
+        logs::info("app", &format!("discovery: set up conclave with defaults in {}", root.display()));
+    }
+    let def = discovery::for_questions(bot_for_run(&app, &root, Role::Pm)?);
+    let spec = prepare(&root, &def, &root, &prompt)?;
+    launch(app, &runs, root, spec, None)
+}
+
+/// Start the Designer on the design of a repo that has its product documents.
+#[tauri::command]
+fn design_start(app: AppHandle, repo: State<Repo>, runs: State<Runs>, brief: DesignBrief) -> Result<(), String> {
+    let root = root(&repo)?;
+    let prompt = design::prompt(&brief).map_err(text)?;
+    if runs_lock(&runs)?.get(&Role::Designer).is_some_and(|r| !r.is_finished()) {
+        return Err("the Designer is already running; stop it first".to_string());
+    }
+    let def = discovery::for_questions(bot_for_run(&app, &root, Role::Designer)?);
+    let spec = prepare(&root, &def, &root, &prompt)?;
+    launch(app, &runs, root, spec, None)
+}
+
+/// Pick the Designer's design run up where it stopped, in the same conversation.
+#[tauri::command]
+fn design_continue(app: AppHandle, repo: State<Repo>, runs: State<Runs>, live: State<Live>) -> Result<(), String> {
+    let session = live_lock(&live)?.session(&team::key(Role::Designer)).ok_or_else(|| "the Designer has no conversation to continue".to_string())?;
+    let root = root(&repo)?;
+    let def = discovery::for_questions(bot_for_run(&app, &root, Role::Designer)?);
+    let mut spec = prepare(&root, &def, &root, "Continue the design where you left off.")?;
+    runner::resume(&mut spec, &session).map_err(text)?;
+    launch(app, &runs, root, spec, None)
+}
+
+/// A screen's prompt, to copy.
+#[tauri::command(async)]
+fn design_prompt(repo: State<Repo>, path: String) -> Result<String, String> {
+    design::prompt_text(&root(&repo)?, &path).map_err(text)
+}
+
+/// Whether Pencil is on this Mac, for the design brief.
+#[tauri::command]
+fn design_tools() -> design::Tools {
+    design::tools()
+}
+
+/// What the design has written and drawn so far.
+#[tauri::command(async)]
+fn design_state(repo: State<Repo>) -> Result<DesignState, String> {
+    design::state(&root(&repo)?).map_err(text)
+}
+
+/// A screen the Designer exported to the repo, as a data URL.
+#[tauri::command(async)]
+fn design_image(repo: State<Repo>, path: String) -> Result<String, String> {
+    design::image(&root(&repo)?, &path).map_err(text)
+}
+
+/// What the discovery has written so far.
+#[tauri::command(async)]
+fn discovery_state(repo: State<Repo>) -> Result<DiscoveryState, String> {
+    discovery::state(&root(&repo)?).map_err(text)
 }
 
 /// The next actions with the bot Studio would send each one to (ADR-0005): what the bots
@@ -973,6 +1066,17 @@ fn main() {
             approve,
             answer_questions,
             continue_bot,
+            doc_map,
+            projects_dir,
+            project_create,
+            discovery_start,
+            discovery_state,
+            design_start,
+            design_state,
+            design_image,
+            design_tools,
+            design_prompt,
+            design_continue,
             app_update::update_status,
             app_update::update_check,
             app_update::update_install,

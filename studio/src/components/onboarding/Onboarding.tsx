@@ -7,6 +7,8 @@ import type { OnboardingState, Opened, Project as Remembered, Runtime, RuntimeCh
 import { FEATURE_PAGES, Features } from "./Features";
 import { Frame } from "./Frame";
 import { GetStarted } from "./GetStarted";
+import { StartProject } from "../start/StartProject";
+import { type DiscoveryApi, sampleDiscovery } from "../../lib/discovery";
 import { Intro } from "./Intro";
 import { Runtimes } from "./Runtimes";
 import { Welcome } from "./Welcome";
@@ -35,8 +37,13 @@ interface OnboardingProps {
   state: OnboardingState;
   /** Play the animated intro before Welcome. Tests and previews of a single step leave it off. */
   intro?: boolean;
-  /** The repository the PO opened, or null to land on Home. One with no conclave config gets the setup wizard next. */
-  onDone: (opened: Opened | null, projects: Remembered[]) => void;
+  /** Creates a new project and reads the folder new projects go in. */
+  discovery?: DiscoveryApi;
+  /**
+   * The repository the PO opened, or null to land on Home, and where it goes next: the
+   * document map for a repository they had, the discovery for a new project.
+   */
+  onDone: (opened: Opened | null, projects: Remembered[], next?: "map" | "discovery") => void;
 }
 
 /** Step 3 has several pages; Back and Next walk them before leaving the step. */
@@ -54,7 +61,7 @@ function useSteps(onError: (e: string | null) => void) {
 }
 
 /** Open the chosen repository and end onboarding; a folder that is not a git repository stays on the step with an error. */
-function useFinish(api: OnboardingApi, importPrevious: boolean, onDone: OnboardingProps["onDone"], onError: (e: string | null) => void) {
+function useFinish(api: OnboardingApi, discovery: DiscoveryApi, importPrevious: boolean, onDone: OnboardingProps["onDone"], onError: (e: string | null) => void) {
   const [busy, setBusy] = useState(false);
   const run = (work: () => Promise<void>) => {
     onError(null);
@@ -68,21 +75,27 @@ function useFinish(api: OnboardingApi, importPrevious: boolean, onDone: Onboardi
       const info = await api.inspect(path);
       if (!info.is_git) return onError(t("{0} is not a git repository. Run git init in it, or choose another folder.", info.name));
       const opened = await api.open(info.path);
-      onDone(opened, await api.finish(importPrevious));
+      onDone(opened, await api.finish(importPrevious), "map");
+    });
+  const create = (parent: string, name: string, git: boolean) =>
+    run(async () => {
+      const path = await discovery.createProject(parent, name, git);
+      const opened = await api.open(path);
+      onDone(opened, await api.finish(importPrevious), "discovery");
     });
   const skip = () => run(async () => onDone(null, await api.finish(importPrevious)));
-  return { busy, choose, skip };
+  return { busy, choose, create, skip };
 }
 
 /** The intro, then four first-launch steps. Nothing is written to a repository here: setup happens when a project is added. */
-export function Onboarding({ api, requirements, state, intro = false, onDone }: OnboardingProps) {
+export function Onboarding({ api, requirements, discovery = sampleDiscovery(), state, intro = false, onDone }: OnboardingProps) {
   const [playing, setPlaying] = useState(intro);
   const [error, setError] = useState<string | null>(null);
   const [importPrevious, setImportPrevious] = useState(false);
   const [installing, setInstalling] = useState<Runtime | null>(null);
   const { checks, tools, reload } = useChecks(api, setError);
   const { step, page, go, back, next } = useSteps(setError);
-  const { busy, choose, skip } = useFinish(api, importPrevious, onDone, setError);
+  const { busy, choose, create, skip } = useFinish(api, discovery, importPrevious, onDone, setError);
   const endIntro = useCallback(() => setPlaying(false), []);
   return (
     <Frame step={step} version={state.version}>
@@ -101,7 +114,11 @@ export function Onboarding({ api, requirements, state, intro = false, onDone }: 
         />
       )}
       {step === 2 && <Features page={page} onBack={back} onNext={next} />}
-      {step === 3 && <GetStarted previous={state.previous} importPrevious={importPrevious} onImport={setImportPrevious} busy={busy} error={error} onChoose={choose} onBack={back} onSkip={skip} />}
+      {step === 3 && (
+        <StartProject api={discovery} eyebrow={t("You're set up")} title={t("Start your first project")} busy={busy} error={error} onChoose={choose} onCreate={create}>
+          <GetStarted previous={state.previous} importPrevious={importPrevious} onImport={setImportPrevious} busy={busy} onBack={back} onSkip={skip} />
+        </StartProject>
+      )}
     </Frame>
   );
 }

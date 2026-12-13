@@ -1,4 +1,4 @@
-import { BookOpen, ChevronRight, FolderGit2, X } from "lucide-react";
+import { BookOpen, ChevronRight, FolderGit2, Sparkles, X } from "lucide-react";
 import { useEffect } from "react";
 import type { Project } from "../../lib/types";
 import { t } from "../../lib/i18n";
@@ -13,12 +13,14 @@ interface HomeProps {
   onSwitch?: (path: string) => void;
   onForget?: (path: string) => void;
   onGuide?: () => void;
+  /** Start a new project from an idea. */
+  onNew?: () => void;
   /** Opens a page of the project in the browser. */
   onLink?: (url: string) => void;
 }
 
 /** What Studio shows when no repository is open: who it is, what it does and where to start. */
-export function Home({ onOpen, error, projects = [], onSwitch, onForget, onGuide, onLink }: HomeProps) {
+export function Home({ onOpen, error, projects = [], onSwitch, onForget, onGuide, onNew, onLink }: HomeProps) {
   useOpenShortcut(onOpen);
   return (
     <main className="flex h-full flex-col" data-tauri-drag-region>
@@ -29,6 +31,12 @@ export function Home({ onOpen, error, projects = [], onSwitch, onForget, onGuide
             {t("Open a repository…")}
             <kbd className="font-sans text-2xs font-normal opacity-70">⌘O</kbd>
           </button>
+          {onNew && (
+            <button onClick={onNew} className="flex h-9 items-center gap-2 rounded-full border border-line-strong bg-surface px-4 text-sm font-medium hover:bg-hover">
+              {t("New project")}
+              <Sparkles size={14} className="text-ink-2" />
+            </button>
+          )}
           {onGuide && (
             <button onClick={onGuide} className="flex h-9 items-center gap-2 rounded-full border border-line-strong bg-surface px-4 text-sm font-medium hover:bg-hover">
               {t("Developer guide")}
