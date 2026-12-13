@@ -135,6 +135,14 @@ export function sampleApi(plan: PlanPeak | null = null): Api & { calls: string[]
     document: async () => doc(),
     diff: async () => "--- a/docs/adr/ADR-0005-auth-with-clerk.md\n+++ b/docs/adr/ADR-0005-auth-with-clerk.md\n-- [ ] Where does the user record of truth live?\n+- [x] Where does the user record of truth live? → a) Clerk",
     documents: async () => sampleDocuments(),
+    importScrum: async (dryRun) => {
+      calls.push(`import scrum${dryRun ? " --dry-run" : ""}`);
+      const files = [
+        { from: "conclave/product/adr/ADR-001-monorepo.md", to: "docs/adr/ADR-0001-monorepo.md", id: "ADR-0001", kind: "adr" as const, exists: false },
+        { from: "conclave/sprints/SPRINT-000/stories/FS-001-scaffold.md", to: "docs/specs/SPEC-0001-scaffold.md", id: "SPEC-0001", kind: "spec" as const, exists: false },
+      ];
+      return { files, written: dryRun ? 0 : files.length, branch: dryRun ? null : "conclave-import-scrum" };
+    },
     search: async (query) => {
       calls.push(`search ${query}`);
       const q = query.toLowerCase();

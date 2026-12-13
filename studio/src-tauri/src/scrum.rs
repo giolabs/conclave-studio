@@ -8,13 +8,59 @@
 //! `/conclave-dev <ID>`.
 
 use crate::board::BoardCard;
+use anyhow::{Context, Result, bail};
+use conclave::config::Config;
+use conclave::import::{self, Converted};
+use std::path::Path;
+use std::process::Command;
 use crate::pipeline::{Role, Stage};
 use conclave::doc::Doc;
 use conclave::lint;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 const ADR_DIR: &str = "conclave/product/adr/";
 const SPRINTS_DIR: &str = "conclave/sprints/";
+/// The branch the import writes on, so the PO reviews it apart from their work.
+pub const IMPORT_BRANCH: &str = "conclave-import-scrum";
+
+/// What `conclave import scrum` did, or would do with `dry_run`.
+#[derive(Debug, serde::Serialize)]
+pub struct Imported {
+    pub files: Vec<Converted>,
+    pub written: usize,
+    /// The branch it wrote on; `None` for a dry run or a folder without git.
+    pub branch: Option<String>,
+}
+
+/// Convert the plugin's documents to conclave documents (`conclave import scrum`). A real run
+/// first switches to a new branch; nothing is committed.
+pub fn import(root: &Path, dry_run: bool) -> Result<Imported> {
+    let files = import::plan(root, &Config::load(root)?)?;
+    if dry_run {
+        return Ok(Imported { files, written: 0, branch: None });
+    }
+    let branch = if root.join(".git").exists() { Some(switch_to_import_branch(root)?) } else { None };
+    let written = import::write(root, &files, false)?;
+    conclave::index::Index::build(root)?.save(root)?;
+    Ok(Imported { files, written, branch })
+}
+
+fn switch_to_import_branch(root: &Path) -> Result<String> {
+    let current = git(root, &["symbolic-ref", "--short", "HEAD"])?;
+    if current.trim() != IMPORT_BRANCH {
+        git(root, &["switch", "-c", IMPORT_BRANCH])?;
+    }
+    Ok(IMPORT_BRANCH.to_string())
+}
+
+fn git(root: &Path, args: &[&str]) -> Result<String> {
+    let o = Command::new("git").args(args).current_dir(root).output().context("could not run git")?;
+    if !o.status.success() {
+        bail!("git {} failed: {}", args.join(" "), String::from_utf8_lossy(&o.stderr).trim());
+    }
+    Ok(String::from_utf8_lossy(&o.stdout).into_owned())
+}
+
 /// The owner id the document screen shows for these files.
 pub const OWNER: &str = "scrum";
 /// The plugin's command that implements a story.
@@ -110,8 +156,11 @@ fn adr_card(d: &Doc) -> Option<BoardCard> {
 }
 
 /// The board cards of the plugin's ADRs and of the stories of every sprint that is not closed.
+/// A file that `conclave import scrum` already converted shows as its conclave document only.
 pub fn cards<'a>(docs: impl IntoIterator<Item = &'a Doc>) -> Vec<BoardCard> {
-    let docs: Vec<&Doc> = docs.into_iter().filter(|d| d.path.starts_with("conclave/")).collect();
+    let all: Vec<&Doc> = docs.into_iter().collect();
+    let imported: HashSet<&str> = all.iter().filter_map(|d| d.fm("imported_from")).collect();
+    let docs: Vec<&Doc> = all.into_iter().filter(|d| d.path.starts_with("conclave/") && !imported.contains(d.path.as_str())).collect();
     let sprint_status: HashMap<&str, &str> = docs.iter().filter(|d| d.path.ends_with("/meta.md")).filter_map(|d| Some((sprint_of(&d.path)?, d.fm("status")?))).collect();
     let open = |d: &Doc| sprint_of(&d.path).is_some_and(|s| sprint_status.get(s).is_none_or(|st| *st != "closed"));
     let stories = docs.iter().filter(|d| is_story(&d.path) && open(d)).filter_map(|d| story_card(d));
@@ -163,6 +212,12 @@ mod tests {
         assert_eq!(steps("conclave/sprints/SPRINT-000/stories/FS-005-x.md").map(<[_]>::len), Some(4));
         assert_eq!(steps("conclave/product/backlog.md"), Some(&[][..]));
         assert_eq!(steps("notes/plan.md"), None);
+    }
+
+    #[test]
+    fn imported_files_leave_the_board_to_their_conclave_documents() {
+        let docs = [meta("SPRINT-000", "active"), story("SPRINT-000", "FS-005", "ready", "devops"), story("SPRINT-000", "FS-006", "ready", "devops"), parse("docs/specs/SPEC-0005-x.md", "---\nkind: spec\nid: SPEC-0005\nimported_from: conclave/sprints/SPRINT-000/stories/FS-005-x.md\n---\n")];
+        assert_eq!(cards(&docs).iter().map(|c| c.id.as_str()).collect::<Vec<_>>(), ["FS-006"]);
     }
 
     #[test]

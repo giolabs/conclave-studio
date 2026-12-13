@@ -105,6 +105,23 @@ export interface DocumentView {
   impact: Impact[];
 }
 
+/** A document `conclave import scrum` writes, from the plugin file it converts. */
+export interface Converted {
+  from: string;
+  to: string;
+  id: string;
+  kind: Kind;
+  /** Imported before from the same file: left as it is. */
+  exists: boolean;
+}
+
+export interface Imported {
+  files: Converted[];
+  written: number;
+  /** The branch it wrote on; null for a dry run or a folder without git. */
+  branch: string | null;
+}
+
 export interface Outcome {
   id: string | null;
   path: string;

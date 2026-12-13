@@ -10,6 +10,7 @@ use conclave_studio::install::{self, Plan, Tool};
 use conclave_studio::repair::{self, Change};
 use conclave_studio::requirements::{self, Requirement};
 use conclave_studio::library;
+use conclave_studio::scrum;
 use conclave_studio::logs;
 use conclave_studio::models::{self, Choice, CodexModel, PlanPeak, Plans, Template, TeamModels};
 use conclave_studio::pipeline::log::studio_dir;
@@ -175,6 +176,12 @@ fn text(e: anyhow::Error) -> String {
 #[tauri::command(async)]
 fn inbox_items(repo: State<Repo>) -> Result<Vec<InboxItem>, String> {
     inbox::inbox(&root(&repo)?).map_err(text)
+}
+
+/// `conclave import scrum`: list what it would write, or write it on a new branch.
+#[tauri::command(async)]
+fn import_scrum(repo: State<Repo>, dry_run: bool) -> Result<scrum::Imported, String> {
+    scrum::import(&root(&repo)?, dry_run).map_err(text)
 }
 
 #[tauri::command(async)]
@@ -934,6 +941,7 @@ fn main() {
             board_snapshot,
             inbox_items,
             document_view,
+            import_scrum,
             document_diff,
             documents,
             search,

@@ -116,6 +116,7 @@ conclave status                     # text summary
 conclave tui                        # live dashboard (see below)
 conclave search "authentication"
 conclave export SPEC-0003           # to OpenSpec, Spec Kit or GSD (the repo's framework)
+conclave import scrum --dry-run     # convert the Scrum Conclave plugin's conclave/ folder
 ```
 
 Every command accepts `--json` (that is what the agent uses).

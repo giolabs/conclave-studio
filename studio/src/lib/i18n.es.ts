@@ -952,8 +952,19 @@ export const ES: Record<string, string> = {
   "You chose the {0} for this": "Elegiste a {0} para esto",
   "Studio doesn't know this command: pick the bot": "Studio no conoce este comando: elegí el bot",
   "More than one bot can do it: pick one": "Más de un bot puede hacerlo: elegí uno",
-  "The Scrum Conclave plugin owns this document: Studio shows it read-only. Change or accept it with that plugin's commands.":
-    "Este documento es del plugin Scrum Conclave: Studio lo muestra en solo lectura. Cambialo o aceptalo con los comandos de ese plugin.",
+  "The Scrum Conclave plugin owns this document: Studio shows it read-only. Convert the plugin's documents to work on them here.":
+    "Este documento es del plugin Scrum Conclave: Studio lo muestra en solo lectura. Convertí los documentos del plugin para trabajarlos acá.",
+  "Convert to conclave format…": "Convertir a formato conclave…",
+  "Convert to conclave format": "Convertir a formato conclave",
+  "Each ADR, story and sprint becomes a conclave document in a new branch. The plugin's files stay as they are. What the plugin did not record becomes a grey zone for you, and accepted ADRs come back as proposed so you accept them again.":
+    "Cada ADR, historia y sprint pasa a ser un documento conclave en una rama nueva. Los archivos del plugin quedan como están. Lo que el plugin no registró queda como zona gris para vos, y los ADR aceptados vuelven como propuestos para que los aceptes de nuevo.",
+  "{0} written on branch {1}. Nothing is committed: review them in Documents, answer their grey zones and commit.":
+    "{0} escritos en la rama {1}. No se commiteó nada: revisalos en Documentos, respondé sus zonas grises y commiteá.",
+  "{0} written. Nothing is committed: review them in Documents, answer their grey zones and commit.":
+    "{0} escritos. No se commiteó nada: revisalos en Documentos, respondé sus zonas grises y commiteá.",
+  "(imported before, left as it is)": "(ya importado, queda como está)",
+  "Converting…": "Convirtiendo…",
+  "Convert on a new branch": "Convertir en una rama nueva",
   "Could not plan the next steps: {0}": "No se pudieron planificar los próximos pasos: {0}",
   "Write the idea": "Escribí la idea",
   "Plan the sprint": "Planificá el sprint",
