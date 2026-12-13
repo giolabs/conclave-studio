@@ -2,6 +2,7 @@
 // layout follows the room it gets ("Handoff Flow · Live" frames of conclave-studio.pen): a wide
 // window gives the feed more room, a narrow one shows one view at a time in tabs and announces
 // new handoffs between bots with a toast.
+import type { HistoryEntry } from "../lib/history";
 import { Pause } from "lucide-react";
 import { useState } from "react";
 import type { Bots } from "../lib/bots";
@@ -32,6 +33,8 @@ type Tab = "map" | "interaction" | "feed";
 
 export interface FlowScreenProps {
   activity: Activity[];
+  /** The bots' kept conversations, for the live feed. */
+  history?: HistoryEntry[];
   bots: Bots;
   now: number;
   repo: string;
@@ -65,7 +68,7 @@ function Toast({ activity, onFeed }: { activity: Activity[]; onFeed: () => void 
   );
 }
 
-export function FlowScreen({ activity, bots, now, repo, pending = 0, onOpen, onInbox, onPauseAll, steps = [], onStep = () => {}, onDismissStep = () => {} }: FlowScreenProps) {
+export function FlowScreen({ activity, history = [], bots, now, repo, pending = 0, onOpen, onInbox, onPauseAll, steps = [], onStep = () => {}, onDismissStep = () => {} }: FlowScreenProps) {
   const [range, setRange] = useState<TimeRange>(() => firstRange(activity, now));
   const [tab, setTab] = useState<Tab>("map");
   const [area, width] = useWidth<HTMLDivElement>(1272);
@@ -75,7 +78,7 @@ export function FlowScreen({ activity, bots, now, repo, pending = 0, onOpen, onI
   const graph = <Graph activity={activity} bots={bots} pending={pending} next={steps[0]?.title} className="h-full w-full" />;
   const strip = <NextStepsStrip steps={steps} onDo={onStep} onDismiss={onDismissStep} />;
   const timeline = <Timeline activity={activity} bots={bots} now={now} range={range} onRange={setRange} onOpen={onOpen} />;
-  const feed = (className: string) => <Feed activity={activity} bots={bots} now={now} onOpen={onOpen} onInbox={onInbox} className={className} />;
+  const feed = (className: string) => <Feed activity={activity} history={history} bots={bots} now={now} onOpen={onOpen} onInbox={onInbox} className={className} />;
   const tabs: [Tab, string][] = [["map", t("Map")], ["interaction", t("Interaction")], ["feed", t("Live feed")]];
   return (
     <main className="flex min-w-0 flex-1 flex-col">

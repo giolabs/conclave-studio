@@ -1,11 +1,13 @@
-// The live feed: what each bot is doing and saying right now, then every handoff, newest first.
-// Approvals are answered here; questions go to the Decision inbox.
+// The live feed: what each bot is doing and saying right now, then everything that happened,
+// newest first: the bots' messages and actions from their kept conversations, and every
+// handoff. Approvals are answered here; questions go to the Decision inbox.
 import { ArrowRight } from "lucide-react";
 import { useState } from "react";
 import { useApi } from "../../lib/api";
 import { type BotLive, type Bots, statusLabel } from "../../lib/bots";
 import { type FeedFilter, handoffKey, isBetweenBots } from "../../lib/flow";
 import { ROLES, activityVerb, ago } from "../../lib/format";
+import { type HistoryEntry, asksYou, summary } from "../../lib/history";
 import type { Activity, BotStatus, Role } from "../../lib/types";
 import { Avatar } from "../Avatar";
 import { BotText } from "../shared";
@@ -83,6 +85,41 @@ function HandoffItem({ a, now, onOpen }: { a: Activity; now: number; onOpen?: (i
   );
 }
 
+/** What a bot said or did in an earlier moment of its conversation. */
+function SaidItem({ e, now }: { e: HistoryEntry; now: number }) {
+  const line = summary(e.event);
+  const toYou = asksYou(e.event);
+  const failed = e.event.type === "turn_completed" && !e.event.ok;
+  return (
+    <li data-testid="feed-said" className={`flex flex-col gap-1 border-b border-line px-4 py-2 ${toYou ? "bg-needs-po-soft" : ""}`}>
+      <div className="flex items-center gap-1.5 text-xs">
+        <Route from={e.bot} to={toYou ? "po" : undefined} />
+        <span className={`truncate font-semibold ${toYou ? "text-needs-po" : failed ? "text-bad" : "text-ink"}`}>{ROLES[e.bot].short}</span>
+        {line !== null && <span className={`min-w-0 truncate ${failed ? "text-bad" : "text-ink-2"}`}>{line}</span>}
+        <span className="flex-1" />
+        <span className="shrink-0 font-mono text-2xs text-ink-3">{ago(e.at_ms, now)}</span>
+      </div>
+      {e.event.type === "text" && <BotText text={e.event.text} className="text-xs text-ink-2" />}
+    </li>
+  );
+}
+
+/** How many past entries show before "Show older". */
+const PAGE = 150;
+
+type Past = { at: number; key: string; handoff: Activity } | { at: number; key: string; said: HistoryEntry };
+
+/** Handoffs and conversation entries the filter keeps, newest first. */
+function past(activity: Activity[], history: HistoryEntry[], filter: FeedFilter): Past[] {
+  const handoffs = activity.filter((a) => (filter === "bots" ? isBetweenBots(a) : filter === "you" ? a.handoff.to === "po" && a.handoff.stage !== "done" : true));
+  const said = history.filter((e) => (filter === "you" ? asksYou(e.event) : true));
+  const all: Past[] = [
+    ...handoffs.map((a) => ({ at: a.handoff.at_ms, key: `h-${handoffKey(a)}`, handoff: a })),
+    ...said.map((e, i) => ({ at: e.at_ms, key: `s-${e.bot}-${e.at_ms}-${i}`, said: e })),
+  ];
+  return all.sort((a, b) => b.at - a.at);
+}
+
 const FILTERS: [FeedFilter, string][] = [
   ["all", t("All")],
   ["bots", t("Between bots")],
@@ -91,6 +128,8 @@ const FILTERS: [FeedFilter, string][] = [
 
 export interface FeedProps {
   activity: Activity[];
+  /** The bots' kept conversations, oldest first. */
+  history?: HistoryEntry[];
   bots: Bots;
   now: number;
   onOpen?: (id: string) => void;
@@ -98,11 +137,12 @@ export interface FeedProps {
   className?: string;
 }
 
-export function Feed({ activity, bots, now, onOpen, onInbox, className = "" }: FeedProps) {
+export function Feed({ activity, history = [], bots, now, onOpen, onInbox, className = "" }: FeedProps) {
   const [filter, setFilter] = useState<FeedFilter>("all");
+  const [shown, setShown] = useState(PAGE);
   const working = (Object.entries(bots) as [Role, BotLive][]).filter(([, b]) => SHOWN.includes(b.status));
   const live = working.filter(([, b]) => filter === "all" || (filter === "you" ? b.status === "waiting_for_po" : b.status !== "waiting_for_po"));
-  const handoffs = activity.filter((a) => (filter === "bots" ? isBetweenBots(a) : filter === "you" ? a.handoff.to === "po" && a.handoff.stage !== "done" : true));
+  const earlier = past(activity, history, filter);
   const forYou = working.filter(([, b]) => b.status === "waiting_for_po").length + activity.filter((a) => a.handoff.to === "po" && a.handoff.stage !== "done").length;
   return (
     <section aria-label={t("Live feed")} className={`flex min-h-0 flex-col bg-surface ${className}`}>
@@ -125,9 +165,14 @@ export function Feed({ activity, bots, now, onOpen, onInbox, className = "" }: F
         {live.map(([role, b]) => (
           <LiveItem key={role} role={role} b={b} task={activity.find((a) => a.handoff.to === role)} onInbox={onInbox} />
         ))}
-        {handoffs.map((a) => (
-          <HandoffItem key={handoffKey(a)} a={a} now={now} onOpen={onOpen} />
-        ))}
+        {earlier.slice(0, shown).map((p) => ("handoff" in p ? <HandoffItem key={p.key} a={p.handoff} now={now} onOpen={onOpen} /> : <SaidItem key={p.key} e={p.said} now={now} />))}
+        {earlier.length > shown && (
+          <li>
+            <button onClick={() => setShown((n) => n + PAGE)} className="w-full px-4 py-2.5 text-left text-xs font-medium text-ink-2 hover:text-ink">
+              {t("Show older")}
+            </button>
+          </li>
+        )}
       </ul>
     </section>
   );

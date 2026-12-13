@@ -105,6 +105,26 @@ function Assign({ task, onDone }: { task: string; onDone: () => void }) {
   );
 }
 
+/** Grey zones with nothing to pick: an assumption marked [?], an empty `applies_to`. */
+function OtherGreyZones({ id, other, onOpen }: { id: string; other: string[]; onOpen: (id: string) => void }) {
+  return (
+    <section aria-label={t("Also unresolved")} className="flex flex-col gap-2">
+      <h3 className="text-sm font-semibold text-ink">{t("Also unresolved")}</h3>
+      <p className="text-xs text-ink-3">{t("These are fixed in the document itself, or ask the bot with Request changes.")}</p>
+      <ul className="flex flex-col gap-1.5">
+        {other.map((o) => (
+          <li key={o} className="rounded-lg border border-line bg-surface px-3 py-2 text-xs leading-[1.4] text-ink-2">
+            {o}
+          </li>
+        ))}
+      </ul>
+      <button onClick={() => onOpen(id)} className="flex items-center gap-1 self-start text-xs text-ink-2 hover:text-ink">
+        {t("Open document")}{" "}<ArrowUpRight size={12} />
+      </button>
+    </section>
+  );
+}
+
 function Detail({ item, now, onOpen, onDone }: { item: InboxItem; now: number; onOpen: (id: string) => void; onDone: () => void }) {
   const api = useApi();
   const [picked, setPicked] = useState<Record<number, string>>({});
@@ -113,10 +133,12 @@ function Detail({ item, now, onOpen, onDone }: { item: InboxItem; now: number; o
   const unassigned = isTask && item.card.stage === "tasks";
   const blockedBy = item.errors[0] ?? (item.card.grey_zones > 0 ? t("Answer the {0} before accepting.", greyLabel(item.card.grey_zones)) : null);
   const since = item.since_ms === null || ago(item.since_ms, now) === t("now") ? "" : ` ${t("{0} ago", ago(item.since_ms, now))}`;
+  // An option's key, or the PO's own words for a question without options.
+  const answered = item.questions.filter((q) => picked[q.line]?.trim());
   const save = async (note: string) => {
-    for (const q of item.questions) {
-      const key = picked[q.line];
-      if (key) await api.answer(item.card.id, q.line, key, note.trim() || null);
+    for (const q of answered) {
+      const value = picked[q.line].trim();
+      await (q.options.length ? api.answer(item.card.id, q.line, value, note.trim() || null) : api.answerInWords(item.card.id, q.line, value));
     }
   };
   return (
@@ -140,7 +162,7 @@ function Detail({ item, now, onOpen, onDone }: { item: InboxItem; now: number; o
             </div>
             <h2 className="text-[22px] leading-tight font-semibold tracking-[-0.3px]">{item.card.title}</h2>
             <p className="flex items-center gap-[7px] text-xs text-ink-2">
-              <Avatar role={item.author} size={18} /> {ROLES[item.author].name}{" "}{t("handed this to you")}{since}
+              <Avatar role={item.author} size={18} /> {ROLES[item.author].name}{" "}{item.since_ms === null ? t("wrote it: only you answer its grey zones") : t("handed this to you")}{since}
             </p>
           </header>
           {unassigned && <Assign task={item.card.id} onDone={onDone} />}
@@ -153,6 +175,7 @@ function Detail({ item, now, onOpen, onDone }: { item: InboxItem; now: number; o
           {item.questions.map((q, i) => (
             <QuestionCard key={q.line} q={q} n={i + 1} picked={picked[q.line]} onPick={(k) => setPicked((p) => ({ ...p, [q.line]: k }))} />
           ))}
+          {item.other.length > 0 && <OtherGreyZones id={item.card.id} other={item.other} onOpen={onOpen} />}
         </div>
         {!isTask && (
           <aside className="flex w-[260px] shrink-0 flex-col gap-[18px] border-l border-line bg-subtle px-4 py-5">
@@ -172,7 +195,7 @@ function Detail({ item, now, onOpen, onDone }: { item: InboxItem; now: number; o
           </aside>
         )}
       </div>
-      {!unassigned && <DecisionBar id={item.card.id} canAccept={!isTask && blockedBy === null} blockedBy={isTask ? t("Approving reviewed tasks comes with bot runs.") : blockedBy} pending={Object.keys(picked).length} onSave={save} onDone={onDone} />}
+      {!unassigned && <DecisionBar id={item.card.id} canAccept={!isTask && blockedBy === null} blockedBy={isTask ? t("Approving reviewed tasks comes with bot runs.") : blockedBy} pending={answered.length} onSave={save} onDone={onDone} />}
     </div>
   );
 }

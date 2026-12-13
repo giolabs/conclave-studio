@@ -13,6 +13,8 @@ export interface Api {
   /** Full-text search over the repo's markdown, best match first. */
   search(query: string): Promise<SearchHit[]>;
   answer(id: string, line: number, key: string, note: string | null): Promise<void>;
+  /** Answer a grey zone that came without options in the PO's own words. */
+  answerInWords(id: string, line: number, words: string): Promise<void>;
   requestChanges(id: string, note: string): Promise<void>;
   runCheck(id: string): Promise<Outcome[]>;
   /** Shows the native confirmation in the backend. Resolves to the new status, or null when cancelled. */
@@ -65,6 +67,7 @@ export const tauriApi: Api = {
   documents: () => call("documents"),
   search: (query) => call("search", { query }),
   answer: (id, line, key, note) => call("answer_question", { id, line, key, note }),
+  answerInWords: (id, line, words) => call("answer_in_words", { id, line, words }),
   requestChanges: (id, note) => call("request_changes", { id, note }),
   runCheck: (id) => call("run_check", { id }),
   accept: (id) => call("accept", { id }),

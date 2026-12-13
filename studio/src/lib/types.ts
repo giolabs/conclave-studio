@@ -74,6 +74,8 @@ export interface InboxItem {
   impact: Impact[];
   /** [sections without grey zones, sections]. */
   sections: [number, number];
+  /** Grey zones that are not questions (an assumption marked [?]): fixed in the document or by the bot. */
+  other: string[];
 }
 
 export type Kind = "idea" | "adr" | "spec" | "sprint";

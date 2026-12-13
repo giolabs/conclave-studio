@@ -110,7 +110,7 @@ export function sampleApi(plan: PlanPeak | null = null): Api & { calls: string[]
           { id: "SPEC-0003", effect: "unblocks", note: "builds on this decision" },
           { id: "ADR-0002", effect: "replaces", note: "is replaced by this one: mark it superseded" },
         ];
-  const item = (): InboxItem => ({ card: { ...card, grey_zones: questions.length }, author: "tech_lead", questions, errors: [], verify: ['! grep -rn "jsonwebtoken" src'], since_ms: SAMPLE_NOW - 4 * 60_000, impact: impact(), sections: [4 - Math.min(questions.length, 1), 4] });
+  const item = (): InboxItem => ({ card: { ...card, grey_zones: questions.length }, author: "tech_lead", questions, errors: [], verify: ['! grep -rn "jsonwebtoken" src'], since_ms: SAMPLE_NOW - 4 * 60_000, impact: impact(), sections: [4 - Math.min(questions.length, 1), 4], other: [] });
   const doc = (): DocumentView => ({
     id: "ADR-0005",
     kind: "adr",
@@ -141,6 +141,9 @@ export function sampleApi(plan: PlanPeak | null = null): Api & { calls: string[]
       return sampleDocuments()
         .filter((d) => `${d.id} ${d.title}`.toLowerCase().includes(q))
         .map((d) => ({ id: d.id, kind: d.kind, path: d.path, title: d.title, status: d.status, snippet: `${d.title} (${d.status})` }));
+    },
+    answerInWords: async (id, line, words) => {
+      calls.push(`answer ${id} ${line} "${words}"`);
     },
     answer: async (id, line, key, note) => {
       calls.push(`answer ${id} ${line} ${key} ${note ?? ""}`.trim());

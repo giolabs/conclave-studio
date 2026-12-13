@@ -4,6 +4,7 @@ import { type ReactNode, useCallback, useEffect, useState } from "react";
 import { useApi } from "../lib/api";
 import { type BotLive, statusLabel } from "../lib/bots";
 import { CODERS, ROLES, activityVerb, ago } from "../lib/format";
+import { type HistoryEntry, asksYou, summary } from "../lib/history";
 import type { Activity, BotDef, BoardCard, Role, Runtime, Worktree } from "../lib/types";
 import { Avatar } from "./Avatar";
 import { EDGES } from "./FlowScreen";
@@ -210,6 +211,42 @@ function Handoffs({ role }: { role: Role }) {
   );
 }
 
+/** How many conversation entries show before "Show older messages". */
+const SAID = 40;
+
+/** What the bot said and did in its runs, newest first, kept across turns and restarts. */
+function Conversation({ said, now }: { said: HistoryEntry[]; now: number }) {
+  const [all, setAll] = useState(false);
+  const newest = [...said].reverse();
+  const shown = all ? newest : newest.slice(0, SAID);
+  return (
+    <Section title={t("Conversation")}>
+      {said.length === 0 && <p className="text-xs text-ink-3">{t("Nothing yet: what the bot says and does in its runs stays here.")}</p>}
+      <ol className="flex flex-col">
+        {shown.map((e, i) => {
+          const line = summary(e.event);
+          const failed = e.event.type === "turn_completed" && !e.event.ok;
+          return (
+            <li key={`${e.at_ms}-${i}`} data-testid="said" className="flex gap-2.5 border-b border-line py-2">
+              <span className="w-10 shrink-0 pt-px font-mono text-2xs text-ink-3">{ago(e.at_ms, now)}</span>
+              {e.event.type === "text" ? (
+                <BotText text={e.event.text} className="min-w-0 flex-1 text-sm" />
+              ) : (
+                <span className={`min-w-0 flex-1 text-xs ${failed ? "text-bad" : asksYou(e.event) ? "text-needs-po" : "text-ink-2"}`}>{line}</span>
+              )}
+            </li>
+          );
+        })}
+      </ol>
+      {shown.length < newest.length && (
+        <button onClick={() => setAll(true)} className="flex items-center gap-1.5 py-2 text-xs font-medium text-ink-2 hover:text-ink">
+          <ChevronDown size={12} />{" "}{t("Show older messages")}
+        </button>
+      )}
+    </Section>
+  );
+}
+
 /** How many history entries show before "Show older history". */
 const RECENT = 12;
 
@@ -287,6 +324,8 @@ export interface BotScreenProps {
   live: BotLive | undefined;
   cards: BoardCard[];
   activity: Activity[];
+  /** Every bot's kept conversation; Bot detail shows this bot's. */
+  history?: HistoryEntry[];
   now: number;
   /** Opens the setup screen, offered when a run is blocked (CLI missing or signed out). */
   onSetup?: () => void;
@@ -327,7 +366,7 @@ function Current({ role, live, running, tasks, onSetup, onError }: { role: Role;
   );
 }
 
-export function BotScreen({ role, live, cards, activity, now, onSetup }: BotScreenProps) {
+export function BotScreen({ role, live, cards, activity, history = [], now, onSetup }: BotScreenProps) {
   const api = useApi();
   const [def, setDef] = useState<BotDef | null>(null);
   const [trees, setTrees] = useState<Worktree[]>([]);
@@ -355,6 +394,7 @@ export function BotScreen({ role, live, cards, activity, now, onSetup }: BotScre
           <Header role={role} live={live} def={def} activity={activity} />
           <div className="flex flex-col gap-[22px] px-6 py-5">
             <Current role={role} live={live} running={running} tasks={ready} onSetup={onSetup} onError={setError} />
+            <Conversation said={history.filter((e) => e.bot === role)} now={now} />
             {def && <Settings def={def} onSaved={setDef} onError={setError} />}
             {def && <Tools def={def} />}
             {CODERS.includes(role) && <Worktrees role={role} list={trees} onRemoved={load} onError={setError} />}

@@ -15,6 +15,7 @@ pub mod design;
 pub mod discovery;
 pub mod dispatch;
 pub mod event;
+pub mod history;
 pub mod impact;
 pub mod inbox;
 pub mod install;

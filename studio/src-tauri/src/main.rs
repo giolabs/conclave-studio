@@ -11,6 +11,7 @@ use conclave_studio::repair::{self, Change};
 use conclave_studio::requirements::{self, Requirement};
 use conclave_studio::library;
 use conclave_studio::convert;
+use conclave_studio::history;
 use conclave_studio::logs;
 use conclave_studio::models::{self, Choice, CodexModel, PlanPeak, Plans, Template, TeamModels};
 use conclave_studio::pipeline::log::studio_dir;
@@ -234,6 +235,12 @@ fn answer_question(repo: State<Repo>, id: String, line: usize, key: char, note: 
     inbox::answer(&root(&repo)?, &id, line, key, note.as_deref(), now_ms()).map_err(text)
 }
 
+/// Answer a grey zone that has no options with the PO's own words.
+#[tauri::command]
+fn answer_in_words(repo: State<Repo>, id: String, line: usize, words: String) -> Result<(), String> {
+    inbox::answer_in_words(&root(&repo)?, &id, line, &words, now_ms()).map_err(text)
+}
+
 #[tauri::command]
 fn request_changes(repo: State<Repo>, id: String, note: String) -> Result<(), String> {
     inbox::request_changes(&root(&repo)?, &id, &note, now_ms()).map(|_| ()).map_err(text)
@@ -329,6 +336,17 @@ fn bot_replay(live: State<Live>) -> Result<Vec<Envelope>, String> {
     Ok(live_lock(&live)?.events())
 }
 
+/// How many conversation entries the webview gets: the newest, across every bot.
+const HISTORY_SHOWN: usize = 2000;
+
+/// What every bot of the open repository said and did, oldest first, for the live feed and
+/// Bot detail. It outlives turns, restarts and quitting the app.
+#[tauri::command(async)]
+fn bot_history(repo: State<Repo>) -> Result<Vec<history::Entry>, String> {
+    let root = root(&repo)?;
+    history::read(&studio_dir(&root).map_err(text)?, HISTORY_SHOWN).map_err(text)
+}
+
 /// What goes wrong in a run, in Studio's log. Bot text and prompts stay out of it.
 fn log_event(env: &Envelope) {
     let source = format!("bot {}", env.bot);
@@ -348,6 +366,10 @@ fn deliver(app: &AppHandle, root: &Path, runtime: team::Runtime, env: &Envelope)
             Ok(mut plans) => plans.record(runtime, env),
             Err(e) => logs::error("app", &format!("plan usage state is poisoned, the usage guard misses this report: {e}")),
         }
+    }
+    let kept = studio_dir(root).and_then(|dir| history::append(&dir, env, now_ms()));
+    if let Err(e) = kept {
+        logs::warn("app", &format!("{}'s conversation history misses an event: {e:#}", env.bot));
     }
     match app.state::<Live>().0.lock() {
         Ok(mut replay) => {
@@ -1064,6 +1086,7 @@ fn main() {
             documents,
             search,
             answer_question,
+            answer_in_words,
             request_changes,
             run_check,
             accept,
@@ -1093,6 +1116,7 @@ fn main() {
             repair_changes,
             repair_apply,
             bot_replay,
+            bot_history,
             log_error,
             logs_open,
             open_link,

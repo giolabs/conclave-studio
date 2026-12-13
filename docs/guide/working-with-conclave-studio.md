@@ -81,6 +81,7 @@ Everything that needs you lands here, newest first, under **Needs your decision*
 - **ADRs and specs ready for you.** The detail shows each grey zone as a question with the options the bot found and the one it recommends. Pick one per question (or add a note), then **Accept**. Studio writes your answers into the document, and the bot sees your note on its next turn. **Request changes** sends it back and needs a note.
   - **If you accept** lists what accepting unlocks or changes: tasks that can start, documents that become superseded.
   - **Verify** shows the `conclave check <ID>` command and the result of its last run; **Ready to accept** lists the sections with no grey zones left.
+  - A document with grey zones that no bot handed to you (written by hand, or converted from another tool) waits here too. A question that came without options takes your answer in words; assumptions marked `[?]` and an empty `applies_to` are listed under **Also unresolved** and are fixed in the document or by the bot.
 - **Questions from a bot.** When a bot asks you something mid-run, its question shows as a card with options. Your answer goes straight back to the waiting bot.
 - **Tool approvals.** Risky tool calls (anything outside a bot's allowed list) wait here with **Approve** / **Deny**. The bot stays paused until you choose, even if you switch the app language or restart the app.
 - **Tasks to assign.** A ready spec's tasks show **Who takes it?**: the bot you pick starts on the task in its own worktree and hands it to QA when it is done.
@@ -111,7 +112,7 @@ In a narrow window the three views become tabs.
 
 - **Pause**, **Resume** or **Stop** it, or **Run** it with a message.
 - **Assign task** from the ready tasks.
-- **Continue** a run that was cut off (for example by quitting the app); Studio resumes the same Claude Code session. Bot turns are saved in `.conclave/studio/bots/`, so they survive a restart.
+- **Continue** a run that was cut off (for example by quitting the app); Studio resumes the same Claude Code session. Bot turns are saved in `.conclave/studio/bots/`, so they survive a restart. Everything each bot says and does is also kept in `.conclave/studio/history/`: Bot detail shows it under **Conversation**, and the **Live feed** of the Handoff flow lists it with the handoffs, newest first.
 - Open **Settings** to change its runtime, model, effort, allowed tools and instructions.
 
 ### Next steps: who runs what

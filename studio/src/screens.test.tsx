@@ -34,6 +34,18 @@ describe("Decision inbox", () => {
     await waitFor(() => expect(screen.queryByText("Which session strategy does the API use?")).not.toBeInTheDocument());
   });
 
+  it("takes a written answer for a grey zone without options and lists the other ones", async () => {
+    const api = sampleApi();
+    const [item] = await api.inbox();
+    const converted = { ...item, since_ms: null, questions: [{ line: 89, text: "When do we enable the remote cache?", options: [] }], other: ["unresolved assumption: L63: - [?] Options considered."] };
+    render(<ApiContext.Provider value={{ ...api, inbox: async () => [converted] }}>{<InboxScreen now={SAMPLE_NOW} onOpen={() => {}} />}</ApiContext.Provider>);
+    fireEvent.change(await screen.findByLabelText("Your answer"), { target: { value: "When CI takes over 10 minutes" } });
+    expect(screen.getByText(/Options considered/)).toBeInTheDocument();
+    expect(screen.getByText(/only you answer its grey zones/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Save 1 answer" }));
+    await waitFor(() => expect(api.calls).toContain('answer ADR-0005 89 "When CI takes over 10 minutes"'));
+  });
+
   it("needs a note to request changes", async () => {
     const api = withApi(<InboxScreen now={SAMPLE_NOW} onOpen={() => {}} />);
     const button = await screen.findByRole("button", { name: "Request changes" });

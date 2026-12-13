@@ -14,6 +14,9 @@ use conclave::{lint, workflow};
 use serde::Serialize;
 use std::path::Path;
 
+/// How `lint` names a grey zone that is an open question; the inbox lists those as questions.
+const OPEN_QUESTION: &str = "open question:";
+
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct InboxItem {
     pub card: BoardCard,
@@ -29,14 +32,21 @@ pub struct InboxItem {
     pub impact: Vec<Impact>,
     /// (sections without grey zones, sections), for the "ready to accept" bar.
     pub sections: (usize, usize),
+    /// Grey zones that are not open questions: an assumption marked `[?]`, an empty
+    /// `applies_to`. They are fixed in the document or by the bot, not answered here.
+    pub other: Vec<String>,
 }
 
-/// Cards held by the PO, oldest handoff first, each with its open questions.
+/// Cards held by the PO, and documents with grey zones that no handoff ever moved (written by
+/// hand or converted from another tool: only the PO answers them), oldest handoff first,
+/// each with its open questions. A document a bot is reworking waits for its handoff back.
 pub fn inbox(root: &Path) -> Result<Vec<InboxItem>> {
     let idx = Index::build(root)?;
     let handoffs = HandoffLog::open(root)?.handoffs()?;
     let layout = board::layout(idx.docs.values(), &handoffs);
-    let mut items: Vec<InboxItem> = layout.cards.into_iter().filter(|c| c.needs_you).map(|card| item(root, &idx, &handoffs, card)).collect::<Result<_>>()?;
+    let untouched = |c: &BoardCard| !handoffs.iter().any(|h| h.artifact == c.id);
+    let waits = |c: &BoardCard| c.needs_you || (c.grey_zones > 0 && c.stage != Stage::Done && untouched(c));
+    let mut items: Vec<InboxItem> = layout.cards.into_iter().filter(waits).map(|card| item(root, &idx, &handoffs, card)).collect::<Result<_>>()?;
     items.sort_by_key(|i| i.since_ms.unwrap_or(0));
     Ok(items)
 }
@@ -46,14 +56,16 @@ fn item(root: &Path, idx: &Index, handoffs: &[Handoff], card: BoardCard) -> Resu
     let author = card.implementer.or(last.map(|h| h.from)).unwrap_or(Role::TechLead);
     // Tasks waiting for review have no document of their own.
     let Some(d) = lookup(idx, &card.id) else {
-        return Ok(InboxItem { since_ms: last.map(|h| h.at_ms), author, questions: vec![], errors: vec![], verify: vec![], impact: vec![], sections: (0, 0), card });
+        return Ok(InboxItem { since_ms: last.map(|h| h.at_ms), author, questions: vec![], errors: vec![], verify: vec![], impact: vec![], sections: (0, 0), other: vec![], card });
     };
     let raw = read(root, d)?;
+    let report = lint::check(d);
     Ok(InboxItem {
         since_ms: last.map(|h| h.at_ms),
         author,
         questions: grey::questions(&raw),
-        errors: lint::check(d).errors,
+        other: report.blockers.into_iter().filter(|b| !b.starts_with(OPEN_QUESTION)).collect(),
+        errors: report.errors,
         verify: d.verify.clone(),
         impact: impact::of(idx, d),
         sections: grey::section_stats(&raw),
@@ -74,6 +86,17 @@ pub fn answer(root: &Path, id: &str, line: usize, key: char, note: Option<&str>,
     let option = q.options.iter().find(|o| o.key == key).map(|o| format!("{key}) {}", o.text)).unwrap_or_default();
     let note = note.map(str::trim).filter(|n| !n.is_empty()).map(str::to_string);
     HandoffLog::open(root)?.append_decision(&Decision { artifact: id.to_string(), question: q.text, option, note, at_ms })
+}
+
+/// Answer a grey zone that came without options in the PO's own words: `- [x] Q → words`.
+pub fn answer_in_words(root: &Path, id: &str, line: usize, words: &str, at_ms: u64) -> Result<()> {
+    let idx = Index::build(root)?;
+    let d = find(&idx, id)?;
+    let path = root.join(&d.path);
+    let raw = std::fs::read_to_string(&path).with_context(|| format!("cannot read {}", d.path))?;
+    let q = grey::questions(&raw).into_iter().find(|q| q.line == line).with_context(|| format!("{id} line {line} is not an open question any more"))?;
+    std::fs::write(&path, grey::answer_in_words(&raw, line, words)?).with_context(|| format!("cannot write {}", d.path))?;
+    HandoffLog::open(root)?.append_decision(&Decision { artifact: id.to_string(), question: q.text, option: words.trim().to_string(), note: None, at_ms })
 }
 
 /// Accept an ADR or idea, or mark a spec ready, then hand the card on. The caller has already

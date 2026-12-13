@@ -115,6 +115,31 @@ pub fn choose(raw: &str, line: usize, key: char) -> Result<String> {
     Ok(lines.join("\n"))
 }
 
+/// Tick the question at `line` with the person's own answer, for a question that came
+/// without options (`- [ ] Q` becomes `- [x] Q → answer`). Its option lines, if any, go.
+pub fn answer_in_words(raw: &str, line: usize, words: &str) -> Result<String> {
+    let words = words.split_whitespace().collect::<Vec<_>>().join(" ");
+    if words.is_empty() {
+        bail!("write the answer first");
+    }
+    if !questions(raw).iter().any(|q| q.line == line) {
+        bail!("the question on line {line} is no longer open (was the file edited?)");
+    }
+    let mut lines: Vec<String> = raw.split('\n').map(str::to_string).collect();
+    let idx = line - 1;
+    let cur = lines[idx].trim_end_matches('\r');
+    let cr = if lines[idx].ends_with('\r') { "\r" } else { "" };
+    let ticked = cur.replacen("[ ]", "[x]", 1);
+    let ticked = if ticked == cur { cur.replacen("- ", "- [x] ", 1) } else { ticked };
+    lines[idx] = format!("{ticked} → {words}{cr}");
+    let mut end = idx + 1;
+    while end < lines.len() && option_of(lines[end].trim_end_matches('\r')).is_some() {
+        end += 1;
+    }
+    lines.drain(idx + 1..end);
+    Ok(lines.join("\n"))
+}
+
 /// Remove the `[?]` marker(s) of one line: the person confirms the assumption as written.
 pub fn confirm_assumption(raw: &str, line: usize) -> Result<String> {
     let mut lines: Vec<String> = raw.split('\n').map(str::to_string).collect();
@@ -214,5 +239,15 @@ mod tests {
     fn section_helpers() {
         assert_eq!(section_stats(SPEC), (1, 3));
         assert_eq!(section(SPEC, "Why"), vec!["The total is wrong.".to_string()]);
+    }
+
+    #[test]
+    fn a_question_without_options_takes_the_answer_in_words() {
+        let raw = "# X\n\n## Open questions\n- [ ] When do we enable the remote cache?\n- [ ] Other\n";
+        let out = answer_in_words(raw, 4, "  When CI takes\n over 10 minutes ").unwrap();
+        assert!(out.contains("- [x] When do we enable the remote cache? → When CI takes over 10 minutes\n- [ ] Other"), "{out}");
+        assert_eq!(questions(&out).len(), 1);
+        assert!(answer_in_words(raw, 4, " ").is_err());
+        assert!(answer_in_words(&out, 4, "again").is_err());
     }
 }

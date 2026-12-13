@@ -6,6 +6,7 @@ import { useApi } from "../lib/api";
 import type { Impact, Outcome, Question } from "../lib/types";
 import { plural, t } from "../lib/i18n";
 
+/** A grey zone to answer: pick an option, or, when the bot left none, write the answer. */
 export function QuestionCard({ q, n, picked, onPick }: { q: Question; n: number; picked: string | undefined; onPick: (key: string) => void }) {
   return (
     <fieldset className="flex flex-col gap-2">
@@ -13,7 +14,16 @@ export function QuestionCard({ q, n, picked, onPick }: { q: Question; n: number;
         <span className="w-fit rounded bg-needs-po-soft px-1.5 py-0.5 font-mono text-2xs font-semibold text-needs-po">GZ-{n}</span>
         <span className="text-sm font-semibold text-ink">{q.text}</span>
       </legend>
-      {q.options.length === 0 && <p className="text-xs text-ink-3">{t("No options yet: answer it in the document, or request changes and ask the bot for options.")}</p>}
+      {q.options.length === 0 && (
+        <textarea
+          aria-label={t("Your answer")}
+          value={picked ?? ""}
+          onChange={(e) => onPick(e.target.value)}
+          rows={2}
+          placeholder={t("No options here: write your answer, or request changes and ask the bot for options.")}
+          className="resize-y rounded-lg border border-line bg-surface px-3 py-2 text-sm text-ink outline-none placeholder:text-ink-3 focus:border-primary"
+        />
+      )}
       {q.options.map((o) => {
         const on = picked === o.key;
         return (
