@@ -41,7 +41,7 @@ The **sidebar** is always on the left:
 - **Screens**: Team board, Handoff flow, Decision inbox (with a count of what waits for you), Documents, Sprints, Team settings and Requirements.
 - **Team**: you and each bot, with what it is doing right now (Thinking, Working, Waiting for PO, Blocked, Idle). Click a bot to open its detail.
 - **Runtimes and Usage**: how full the context window of each runtime is and, once a bot run reports it, how much of your plan's 5-hour and weekly limits you have used. **Pause all** / **Resume all** stops or restarts every bot at once.
-- **Footer**: **Help** (⌘?), with the guided tour, a jump to any of its stops, this guide and the logs; then the git branch, the language switch (EN/ES) and the light/dark theme switch.
+- **Footer**: **Help** (⌘?), with the guided tour, a jump to any of its stops, this guide and the logs; then the git branch, the language switch (EN/ES: bots write to you in that language from their next run; documents keep the repository's `lang`) and the light/dark theme switch.
 
 Every screen has a toolbar with its title, a breadcrumb, a **Search** field (⌘K) and, on the board, **New idea**. Panels can be resized by dragging their edge and collapsed; the window remembers the sizes.
 
@@ -81,6 +81,7 @@ Everything that needs you lands here, newest first, under **Needs your decision*
 - **ADRs and specs ready for you.** The detail shows each grey zone as a question with the options the bot found and the one it recommends. Pick one per question (or add a note), then **Accept**. Studio writes your answers into the document, and the bot sees your note on its next turn. **Request changes** sends it back and needs a note.
   - **If you accept** lists what accepting unlocks or changes: tasks that can start, documents that become superseded.
   - **Verify** shows the `conclave check <ID>` command and the result of its last run; **Ready to accept** lists the sections with no grey zones left.
+  - A document with grey zones that no bot handed to you (written by hand, or converted from another tool) waits here too. A question that came without options takes your answer in words; assumptions marked `[?]` and an empty `applies_to` are listed under **Also unresolved** and are fixed in the document or by the bot.
 - **Questions from a bot.** When a bot asks you something mid-run, its question shows as a card with options. Your answer goes straight back to the waiting bot.
 - **Tool approvals.** Risky tool calls (anything outside a bot's allowed list) wait here with **Approve** / **Deny**. The bot stays paused until you choose, even if you switch the app language or restart the app.
 - **Tasks to assign.** A ready spec's tasks show **Who takes it?**: the bot you pick starts on the task in its own worktree and hands it to QA when it is done.
@@ -92,7 +93,7 @@ Click any card or document id to open **Document detail**:
 - **Rendered / Source** and **Diff vs** a previous version or the last commit.
 - **On this page**: an outline of the sections.
 - **Status** and the grey zones left. If any remain, the app sends you to the Decision inbox to answer them first.
-- **Ask the author**: a side chat with the bot that wrote the document. Ask why it chose something, ask for the alternatives considered, or ask it to explain the rules. It answers there and changes nothing in the repository.
+- **Ask the author**: a side chat with the bot that wrote the document. Ask why it chose something, ask for the alternatives considered, or ask it to explain the rules. It answers there and changes nothing in the repository. The last ten exchanges about the document stay in the chat when you come back to it.
 
 ## 6. Watching the team: Handoff flow, Activity and Bot detail
 
@@ -111,7 +112,7 @@ In a narrow window the three views become tabs.
 
 - **Pause**, **Resume** or **Stop** it, or **Run** it with a message.
 - **Assign task** from the ready tasks.
-- **Continue** a run that was cut off (for example by quitting the app); Studio resumes the same Claude Code session. Bot turns are saved in `.conclave/studio/bots/`, so they survive a restart.
+- **Continue** a run that was cut off (for example by quitting the app); Studio resumes the same Claude Code session. Bot turns are saved in `.conclave/studio/bots/`, so they survive a restart. Everything each bot says and does is also kept in `.conclave/studio/history/`: Bot detail shows it under **Conversation**, and the **Live feed** of the Handoff flow lists it with the handoffs, newest first.
 - Open **Settings** to change its runtime, model, effort, allowed tools and instructions.
 
 ### Next steps: who runs what

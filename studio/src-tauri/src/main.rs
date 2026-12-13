@@ -11,6 +11,7 @@ use conclave_studio::repair::{self, Change};
 use conclave_studio::requirements::{self, Requirement};
 use conclave_studio::library;
 use conclave_studio::convert;
+use conclave_studio::history;
 use conclave_studio::logs;
 use conclave_studio::models::{self, Choice, CodexModel, PlanPeak, Plans, Template, TeamModels};
 use conclave_studio::pipeline::log::studio_dir;
@@ -234,6 +235,18 @@ fn answer_question(repo: State<Repo>, id: String, line: usize, key: char, note: 
     inbox::answer(&root(&repo)?, &id, line, key, note.as_deref(), now_ms()).map_err(text)
 }
 
+/// Resolve an assumption marked `[?]`, or an empty `applies_to`, with what the PO wrote.
+#[tauri::command]
+fn resolve_grey_zone(repo: State<Repo>, id: String, line: usize, field: Option<String>, text: String) -> Result<(), String> {
+    inbox::resolve(&root(&repo)?, &id, line, field.as_deref(), &text, now_ms()).map_err(self::text)
+}
+
+/// Answer a grey zone that has no options with the PO's own words.
+#[tauri::command]
+fn answer_in_words(repo: State<Repo>, id: String, line: usize, words: String) -> Result<(), String> {
+    inbox::answer_in_words(&root(&repo)?, &id, line, &words, now_ms()).map_err(text)
+}
+
 #[tauri::command]
 fn request_changes(repo: State<Repo>, id: String, note: String) -> Result<(), String> {
     inbox::request_changes(&root(&repo)?, &id, &note, now_ms()).map(|_| ()).map_err(text)
@@ -329,6 +342,17 @@ fn bot_replay(live: State<Live>) -> Result<Vec<Envelope>, String> {
     Ok(live_lock(&live)?.events())
 }
 
+/// How many conversation entries the webview gets: the newest, across every bot.
+const HISTORY_SHOWN: usize = 2000;
+
+/// What every bot of the open repository said and did, oldest first, for the live feed and
+/// Bot detail. It outlives turns, restarts and quitting the app.
+#[tauri::command(async)]
+fn bot_history(repo: State<Repo>) -> Result<Vec<history::Entry>, String> {
+    let root = root(&repo)?;
+    history::read(&studio_dir(&root).map_err(text)?, HISTORY_SHOWN).map_err(text)
+}
+
 /// What goes wrong in a run, in Studio's log. Bot text and prompts stay out of it.
 fn log_event(env: &Envelope) {
     let source = format!("bot {}", env.bot);
@@ -348,6 +372,10 @@ fn deliver(app: &AppHandle, root: &Path, runtime: team::Runtime, env: &Envelope)
             Ok(mut plans) => plans.record(runtime, env),
             Err(e) => logs::error("app", &format!("plan usage state is poisoned, the usage guard misses this report: {e}")),
         }
+    }
+    let kept = studio_dir(root).and_then(|dir| history::append(&dir, env, now_ms()));
+    if let Err(e) = kept {
+        logs::warn("app", &format!("{}'s conversation history misses an event: {e:#}", env.bot));
     }
     match app.state::<Live>().0.lock() {
         Ok(mut replay) => {
@@ -414,8 +442,22 @@ fn bot_for_run(app: &AppHandle, root: &Path, role: Role) -> Result<BotDef, Strin
     Ok(models::for_run(def, &choice))
 }
 
-/// The run for `def` in `cwd`, with Claude's permission prompts routed to Studio.
+/// The language of the window (`en` or `es`), which the webview reports when it loads. Bots
+/// write to the PO in it.
+static UI_LANG: Mutex<String> = Mutex::new(String::new());
+
+/// The webview's language, for the runs started from now on.
+#[tauri::command]
+fn set_ui_language(lang: String) -> Result<(), String> {
+    *UI_LANG.lock().map_err(|e| format!("the window language is poisoned: {e}"))? = lang;
+    Ok(())
+}
+
+/// The run for `def` in `cwd`, with Claude's permission prompts routed to Studio and the bot
+/// told to write to the PO in the window's language.
 fn prepare(root: &Path, def: &BotDef, cwd: &Path, prompt: &str) -> Result<runner::RunSpec, String> {
+    let ui = UI_LANG.lock().map_err(|e| format!("the window language is poisoned: {e}"))?.clone();
+    let prompt = &runner::in_language(prompt, &ui);
     // Claude asks for permissions through Studio's own executable, started as the bridge.
     let exe = std::env::current_exe().map_err(|e| format!("cannot find Studio's executable: {e}"))?;
     let socket = bridge::socket_path(root, def.role).map_err(text)?;
@@ -606,14 +648,23 @@ fn run_decided(app: AppHandle, runs: &State<Runs>, root: PathBuf, decided: &acti
 /// Run a bot on the repo itself with the PO's words (the PM writing an idea, the Tech Lead
 /// revising an ADR). Bots that write code only run through `assign_task` (R-0003-7).
 #[tauri::command]
-fn run_bot(app: AppHandle, repo: State<Repo>, runs: State<Runs>, role: Role, prompt: String) -> Result<(), String> {
+fn run_bot(app: AppHandle, repo: State<Repo>, runs: State<Runs>, role: Role, prompt: String, asked: Option<history::Asked>) -> Result<(), String> {
     if role.implements_tasks() || role == Role::Po {
         return Err(format!("{} works on tasks: assign it one from the board", team::key(role)));
     }
     let root = root(&repo)?;
     let def = bot_for_run(&app, &root, role)?;
     let spec = prepare(&root, &def, &root, &prompt)?;
+    let asked = asked.unwrap_or(history::Asked { text: prompt, about: None });
+    record_ask(&app, &root, role, asked)?;
     launch(app, &runs, root, spec, None)
+}
+
+/// Keep what the PO asked in the bot's conversation and show it in the open window.
+fn record_ask(app: &AppHandle, root: &Path, role: Role, asked: history::Asked) -> Result<(), String> {
+    let studio = studio_dir(root).map_err(text)?;
+    let entry = history::ask(&studio, &team::key(role), asked, now_ms()).map_err(text)?;
+    app.emit("bot-asked", &entry).map_err(|e| format!("cannot show the question in the window: {e}"))
 }
 
 /// Continue a bot's last Claude Code session with the PO's words, for a run that Studio's
@@ -1064,6 +1115,8 @@ fn main() {
             documents,
             search,
             answer_question,
+            answer_in_words,
+            resolve_grey_zone,
             request_changes,
             run_check,
             accept,
@@ -1093,6 +1146,8 @@ fn main() {
             repair_changes,
             repair_apply,
             bot_replay,
+            bot_history,
+            set_ui_language,
             log_error,
             logs_open,
             open_link,

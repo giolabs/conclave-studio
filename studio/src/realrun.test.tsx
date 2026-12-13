@@ -19,6 +19,7 @@ const TASK: InboxItem = {
   since_ms: null,
   impact: [],
   sections: [0, 0],
+  unresolved: [],
 };
 
 describe("found on a real run", () => {

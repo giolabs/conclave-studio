@@ -60,10 +60,16 @@ export function noticeFor(bots: Bots, env: Envelope, at: number): Notice | null 
 export function cardNotices(before: BoardCard[], after: BoardCard[], activity: Activity[], at: number): Notice[] {
   const waited = new Set(before.filter((c) => c.needs_you).map((c) => c.id));
   const author = (id: string) => activity.find((a) => a.handoff.artifact === id && a.handoff.to === "po")?.handoff.from ?? "po";
-  return after
-    .filter((c) => c.needs_you && c.status !== null && !waited.has(c.id))
-    .map((c) => ({ id: `card:${c.id}:${at}`, kind: "needs_you" as const, from: author(c.id), title: t("{0} is ready for you", c.id), body: c.title, target: { document: c.id }, at, read: false, pending: { card: c.id } }));
+  const fresh = after.filter((c) => c.needs_you && c.status !== null && !waited.has(c.id));
+  // Many at once (a conversion, a pull): one notice that opens the inbox.
+  if (fresh.length > MANY) {
+    return [{ id: `cards:${at}`, kind: "needs_you", from: "po", title: t("{0} documents wait for you", fresh.length), body: fresh.map((c) => c.id).join(", "), target: { screen: "inbox" }, at, read: false, pending: { card: fresh[0].id } }];
+  }
+  return fresh.map((c) => ({ id: `card:${c.id}:${at}`, kind: "needs_you" as const, from: author(c.id), title: t("{0} is ready for you", c.id), body: c.title, target: { document: c.id }, at, read: false, pending: { card: c.id } }));
 }
+
+/** More new documents than this at once make a single notice. */
+const MANY = 3;
 
 /** Whether what the notice waits on still waits. */
 export function stillPending(n: Notice, bots: Bots, cards: BoardCard[]): boolean {

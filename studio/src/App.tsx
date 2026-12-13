@@ -40,18 +40,19 @@ import { Segmented } from "./components/shared";
 import { type BotLive, type Bots, type Envelope, reduce } from "./lib/bots";
 import { report } from "./lib/errors";
 import { sampleApi } from "./lib/sampleApi";
-import { SAMPLE_BOARD, SAMPLE_NOW } from "./lib/sample";
+import { SAMPLE_BOARD, SAMPLE_HISTORY, SAMPLE_NOW } from "./lib/sample";
 import { tauriOnboarding } from "./lib/onboarding";
 import { localized, needsAttention, sampleRequirements, tauriRequirements } from "./lib/requirements";
 import { SAMPLE_ONBOARDING, SAMPLE_REPO, sampleOnboarding } from "./lib/sampleOnboarding";
 import type { Activity, Board, BoardCard, BotStatus, DocRow, OnboardingState, Opened, Project, Role, Runtime, RuntimeCheck } from "./lib/types";
-import { t } from "./lib/i18n";
+import { lang, t } from "./lib/i18n";
 import { useNextSteps } from "./lib/nextSteps";
 import { NoticesContext, useNotices } from "./lib/useNotices";
 import { NextStepCard } from "./components/NextStep";
 import { NoticeToasts } from "./components/notify/Notifications";
 import { ConvertLayer, ConvertScreen } from "./components/convert/Convert";
 import { tauriConvert, useConvert } from "./lib/convert";
+import { useHistory } from "./lib/history";
 import { sampleConvert } from "./lib/sampleConvert";
 
 const SAMPLE_PROJECTS: Project[] = [
@@ -434,13 +435,23 @@ export default function App() {
   );
 }
 
+/** The window's language goes to the app once: switching it reloads the window. */
+function useUiLanguage() {
+  useEffect(() => {
+    if (!backend.inTauri()) return;
+    backend.setUiLanguage(lang()).catch((e: unknown) => report(`the bots will not know the window's language: ${String(e)}`));
+  }, []);
+}
+
 function Studio({ onStatus }: { onStatus: (status: { ready: boolean; opening: string | null }) => void }) {
+  useUiLanguage();
   const { opened, projects, error, opening, pick, openNew, switchTo, close, forget, ready, adopt, reopen, clearError } = useRepo();
   const path = opened?.path;
   const [view, setView] = useView(path);
   const { stage, setStage, starting, setStarting, addRepo, toDiscovery, toDesign, created, leaveDiscovery } = useStage(path, pick, openNew, setView);
   const onLive = useRef<((before: Bots, env: Envelope) => void) | null>(null);
   const bots = useBots(path, onLive);
+  const history = useHistory(path, SAMPLE_HISTORY);
   // The setup screen opens on start when no runtime is ready, and from a blocked bot.
   const [setup, setSetup] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
@@ -638,9 +649,9 @@ function Studio({ onStatus }: { onStatus: (status: { ready: boolean; opening: st
             if (next === "tour") setTimeout(() => startTour(0), 0);
           }} />
         ) : "bot" in view ? (
-          <BotScreen key={view.bot} role={view.bot} live={bots[view.bot]} cards={opened.board.cards} activity={opened.board.activity} now={now} onSetup={() => setSetup(true)} />
+          <BotScreen key={view.bot} role={view.bot} live={bots[view.bot]} cards={opened.board.cards} activity={opened.board.activity} history={history} now={now} onSetup={() => setSetup(true)} />
         ) : "document" in view ? (
-          <DocumentScreen key={view.document} id={view.document} bots={bots} />
+          <DocumentScreen key={view.document} id={view.document} bots={bots} history={history} />
         ) : view.screen === "inbox" ? (
           <InboxScreen now={now} onOpen={open} bots={bots} activity={opened.board.activity} />
         ) : view.screen === "documents" ? (
@@ -652,7 +663,7 @@ function Studio({ onStatus }: { onStatus: (status: { ready: boolean; opening: st
         ) : view.screen === "models" ? (
           <ModelsScreen bots={bots} />
         ) : view.screen === "flow" ? (
-          <FlowScreen activity={opened.board.activity} bots={bots} now={now} repo={repo} pending={inbox} onOpen={open} onInbox={() => setView({ screen: "inbox" })} onPauseAll={pauseAll} steps={next.steps} onStep={next.act} onDismissStep={next.dismiss} />
+          <FlowScreen activity={opened.board.activity} history={history} bots={bots} now={now} repo={repo} pending={inbox} onOpen={open} onInbox={() => setView({ screen: "inbox" })} onPauseAll={pauseAll} steps={next.steps} onStep={next.act} onDismissStep={next.dismiss} />
         ) : (
           <main className="flex min-w-0 flex-1 flex-col">
             <Toolbar title={t("Team board")} breadcrumb={sprint ? `${repo} / ${sprint.id}` : repo}>

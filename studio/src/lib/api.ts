@@ -1,6 +1,7 @@
 // What the inbox and document screens need from the backend. `tauriApi` calls the Rust
 // commands; tests and the browser preview pass their own implementation.
 import { createContext, useContext } from "react";
+import type { Asked } from "./history";
 import type { CodexModel, ModelsView, Template, TeamModels } from "./models";
 import type { BotDef, DocRow, DocumentView, InboxItem, NextAction, Outcome, Planned, Proposal, Role, Runtime, RuntimeCheck, SearchHit, Worktree } from "./types";
 
@@ -13,6 +14,10 @@ export interface Api {
   /** Full-text search over the repo's markdown, best match first. */
   search(query: string): Promise<SearchHit[]>;
   answer(id: string, line: number, key: string, note: string | null): Promise<void>;
+  /** Answer a grey zone that came without options in the PO's own words. */
+  answerInWords(id: string, line: number, words: string): Promise<void>;
+  /** Rewrite an assumption marked [?], or fill an empty `applies_to` (comma-separated globs). */
+  resolveGreyZone(id: string, line: number, field: string | null, text: string): Promise<void>;
   requestChanges(id: string, note: string): Promise<void>;
   runCheck(id: string): Promise<Outcome[]>;
   /** Shows the native confirmation in the backend. Resolves to the new status, or null when cancelled. */
@@ -34,7 +39,8 @@ export interface Api {
   /** Hand a ready task to a coding bot: worktree, handoffs, then the run. */
   assignTask(task: string, role: Role): Promise<void>;
   /** Run a bot that doesn't write code on the repo, with the PO's words. */
-  runBot(role: Role, prompt: string): Promise<void>;
+  /** Start a run. `asked` is what the PO typed, kept in the bot's conversation; the prompt by default. */
+  runBot(role: Role, prompt: string, asked?: Asked): Promise<void>;
   /** The next actions with the bot the Studio core routes each one to (ADR-0005). */
   nextActions(proposals: Proposal[]): Promise<Planned[]>;
   /** Run a next action with its routed bot, or `runner` when the PO picks; `remember` saves the pick. Returns the bot. */
@@ -65,6 +71,8 @@ export const tauriApi: Api = {
   documents: () => call("documents"),
   search: (query) => call("search", { query }),
   answer: (id, line, key, note) => call("answer_question", { id, line, key, note }),
+  answerInWords: (id, line, words) => call("answer_in_words", { id, line, words }),
+  resolveGreyZone: (id, line, field, text) => call("resolve_grey_zone", { id, line, field, text }),
   requestChanges: (id, note) => call("request_changes", { id, note }),
   runCheck: (id) => call("run_check", { id }),
   accept: (id) => call("accept", { id }),
@@ -78,7 +86,7 @@ export const tauriApi: Api = {
   worktrees: () => call("worktrees"),
   removeWorktree: (role, task) => call("worktree_remove", { role, task }),
   assignTask: (task, role) => call("assign_task", { task, role }),
-  runBot: (role, prompt) => call("run_bot", { role, prompt }),
+  runBot: (role, prompt, asked) => call("run_bot", { role, prompt, asked: asked ?? null }),
   nextActions: (proposals) => call("next_actions", { proposals }),
   dispatchAction: (action, runner, remember) => call("dispatch_action", { action, runner, remember }),
   continueBot: (role, prompt) => call("continue_bot", { role, prompt }),

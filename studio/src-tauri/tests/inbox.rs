@@ -192,3 +192,32 @@ fn converting_writes_on_its_own_branch_and_the_board_shows_each_document_once() 
     let board = conclave_studio::board::snapshot(&r.0).unwrap();
     assert_eq!(board.cards.iter().map(|c| c.id.as_str()).collect::<Vec<_>>(), ["ADR-0001"]);
 }
+
+#[test]
+fn a_converted_document_with_grey_zones_waits_in_the_inbox_without_a_handoff() {
+    let root = std::env::temp_dir().join(format!("conclave-studio-inbox-converted-{}", std::process::id()));
+    std::fs::create_dir_all(root.join("docs/adr")).unwrap();
+    let r = Repo(root);
+    let adr = ADR
+        .replace("status: proposed\n", "status: proposed\nimported_from: conclave/product/adr/ADR-005-auth.md\n")
+        .replace("applies_to: [\"src/**\"]", "applies_to: []")
+        .replace("- Auth0: rejected.", "- [?] Options considered.")
+        .replace("  - a) Clerk, mirrored to Postgres by webhook ★\n  - b) Postgres, Clerk only authenticates\n", "");
+    std::fs::write(r.0.join("docs/adr/ADR-0005-auth.md"), adr).unwrap();
+    let items = inbox::inbox(&r.0).unwrap();
+    let item = items.iter().find(|i| i.card.id == "ADR-0005").expect("the ADR waits in the inbox");
+    assert_eq!(item.questions.len(), 1);
+    assert!(item.questions[0].options.is_empty());
+    assert_eq!(item.unresolved.len(), 2, "{:?}", item.unresolved);
+    let assumption = item.unresolved.iter().find(|u| u.field.is_none()).unwrap();
+    assert_eq!(assumption.text, "Options considered.");
+    inbox::resolve(&r.0, "ADR-0005", assumption.line, None, "Auth0: no free organizations tier.", 4).unwrap();
+    inbox::resolve(&r.0, "ADR-0005", 0, Some("applies_to"), "apps/api/**, packages/auth/**", 4).unwrap();
+    assert!(inbox::inbox(&r.0).unwrap()[0].unresolved.is_empty());
+    inbox::answer_in_words(&r.0, "ADR-0005", item.questions[0].line, "Clerk, mirrored to Postgres", 5).unwrap();
+    let after = inbox::inbox(&r.0).unwrap();
+    assert_eq!((after[0].questions.len(), after[0].card.grey_zones), (0, 0), "a converted document waits until it is accepted");
+    let text = std::fs::read_to_string(r.0.join("docs/adr/ADR-0005-auth.md")).unwrap();
+    assert!(text.contains("- [x] Where does the user record of truth live? → Clerk, mirrored to Postgres"));
+    assert!(text.contains("- Auth0: no free organizations tier.") && text.contains(r#"applies_to: ["apps/api/**","packages/auth/**"]"#), "{text}");
+}

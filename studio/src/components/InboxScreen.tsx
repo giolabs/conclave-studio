@@ -9,6 +9,7 @@ import type { Activity, InboxItem, Role } from "../lib/types";
 import { Avatar } from "./Avatar";
 import { Approval } from "./BotScreen";
 import { DecisionBar, ImpactPanel, QuestionCard, ReadyPanel, VerifyPanel } from "./Decide";
+import { UnresolvedGreyZones } from "./inbox/Unresolved";
 import { SearchField, Toolbar } from "./Toolbar";
 import { Pill, Segmented } from "./shared";
 import { plural, t } from "../lib/i18n";
@@ -113,10 +114,12 @@ function Detail({ item, now, onOpen, onDone }: { item: InboxItem; now: number; o
   const unassigned = isTask && item.card.stage === "tasks";
   const blockedBy = item.errors[0] ?? (item.card.grey_zones > 0 ? t("Answer the {0} before accepting.", greyLabel(item.card.grey_zones)) : null);
   const since = item.since_ms === null || ago(item.since_ms, now) === t("now") ? "" : ` ${t("{0} ago", ago(item.since_ms, now))}`;
+  // An option's key, or the PO's own words for a question without options.
+  const answered = item.questions.filter((q) => picked[q.line]?.trim());
   const save = async (note: string) => {
-    for (const q of item.questions) {
-      const key = picked[q.line];
-      if (key) await api.answer(item.card.id, q.line, key, note.trim() || null);
+    for (const q of answered) {
+      const value = picked[q.line].trim();
+      await (q.options.length ? api.answer(item.card.id, q.line, value, note.trim() || null) : api.answerInWords(item.card.id, q.line, value));
     }
   };
   return (
@@ -140,7 +143,7 @@ function Detail({ item, now, onOpen, onDone }: { item: InboxItem; now: number; o
             </div>
             <h2 className="text-[22px] leading-tight font-semibold tracking-[-0.3px]">{item.card.title}</h2>
             <p className="flex items-center gap-[7px] text-xs text-ink-2">
-              <Avatar role={item.author} size={18} /> {ROLES[item.author].name}{" "}{t("handed this to you")}{since}
+              <Avatar role={item.author} size={18} /> {ROLES[item.author].name}{" "}{item.since_ms === null ? t("wrote it: only you answer its grey zones") : t("handed this to you")}{since}
             </p>
           </header>
           {unassigned && <Assign task={item.card.id} onDone={onDone} />}
@@ -153,6 +156,7 @@ function Detail({ item, now, onOpen, onDone }: { item: InboxItem; now: number; o
           {item.questions.map((q, i) => (
             <QuestionCard key={q.line} q={q} n={i + 1} picked={picked[q.line]} onPick={(k) => setPicked((p) => ({ ...p, [q.line]: k }))} />
           ))}
+          {item.unresolved.length > 0 && <UnresolvedGreyZones id={item.card.id} author={item.author} unresolved={item.unresolved} onOpen={onOpen} onDone={onDone} />}
         </div>
         {!isTask && (
           <aside className="flex w-[260px] shrink-0 flex-col gap-[18px] border-l border-line bg-subtle px-4 py-5">
@@ -172,7 +176,7 @@ function Detail({ item, now, onOpen, onDone }: { item: InboxItem; now: number; o
           </aside>
         )}
       </div>
-      {!unassigned && <DecisionBar id={item.card.id} canAccept={!isTask && blockedBy === null} blockedBy={isTask ? t("Approving reviewed tasks comes with bot runs.") : blockedBy} pending={Object.keys(picked).length} onSave={save} onDone={onDone} />}
+      {!unassigned && <DecisionBar id={item.card.id} canAccept={!isTask && blockedBy === null} blockedBy={isTask ? t("Approving reviewed tasks comes with bot runs.") : blockedBy} pending={answered.length} onSave={save} onDone={onDone} />}
     </div>
   );
 }

@@ -1,4 +1,5 @@
 import { statusName } from "../lib/format";
+import type { HistoryEntry } from "../lib/history";
 import { ChevronRight } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import Markdown from "react-markdown";
@@ -70,7 +71,7 @@ function Body({ doc, mode, diff }: { doc: DocumentView; mode: Mode; diff: string
   );
 }
 
-export function DocumentScreen({ id, bots = {} }: { id: string; bots?: Bots }) {
+export function DocumentScreen({ id, bots = {}, history = [] }: { id: string; bots?: Bots; history?: HistoryEntry[] }) {
   const api = useApi();
   const [doc, setDoc] = useState<DocumentView | null>(null);
   const [mode, setMode] = useState<Mode>("rendered");
@@ -123,7 +124,7 @@ export function DocumentScreen({ id, bots = {} }: { id: string; bots?: Bots }) {
             <VerifyPanel id={doc.id} commands={doc.verify} />
           </aside>
         </div>
-        <AskBot doc={doc} live={bots[authorOf(doc)]} />
+        <AskBot doc={doc} live={bots[authorOf(doc)]} history={history} />
       </div>
       {acceptable && <DecisionBar id={doc.id} canAccept={blockedBy === null} blockedBy={blockedBy} pending={0} onDone={load} />}
     </main>

@@ -1,5 +1,6 @@
 // The board shown in a plain browser (vite dev) and used by tests: the example from the
 // Team board design in conclave-studio.pen, with task ids as Studio shows them.
+import type { HistoryEntry } from "./history";
 import type { Board, BoardCard, Handoff } from "./types";
 
 const card = (id: string, title: string, stage: BoardCard["stage"], holder: BoardCard["holder"], extra: Partial<BoardCard> = {}): BoardCard => ({
@@ -52,3 +53,12 @@ export const SAMPLE_BOARD: Board = {
     { handoff: handoff("po", "tech_lead", "ADR-0004", "spec", 60), title: "Markdown as source of truth" },
   ],
 };
+
+/** What the sample bots said and did, for the live feed and Bot detail in a browser. */
+export const SAMPLE_HISTORY: HistoryEntry[] = [
+  { at_ms: SAMPLE_NOW - 3 * 3600_000, v: 6, bot: "pm", event: { type: "session_started", session_id: "s1", model: null } },
+  { at_ms: SAMPLE_NOW - 3 * 3600_000 + 60_000, v: 6, bot: "pm", event: { type: "text", text: "I wrote IDEA-0014 from your note. Two grey zones are left for you." } },
+  { at_ms: SAMPLE_NOW - 3 * 3600_000 + 90_000, v: 6, bot: "pm", event: { type: "turn_completed", ok: true, summary: "", duration_ms: 90_000, cost_usd: null } },
+  { at_ms: SAMPLE_NOW - 20 * 60_000, v: 6, bot: "tech_lead", event: { type: "action_started", call_id: "c1", action: { kind: "edit_file", path: "docs/adr/ADR-0005-auth-with-clerk.md" } } },
+  { at_ms: SAMPLE_NOW - 18 * 60_000, v: 6, bot: "tech_lead", event: { type: "text", text: "ADR-0005 is ready for you: Clerk for auth, with one open question on where the user record lives." } },
+];

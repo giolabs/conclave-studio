@@ -57,6 +57,17 @@ pub fn resume(spec: &mut RunSpec, session: &str) -> Result<()> {
     Ok(())
 }
 
+/// `prompt` with what the bot is told about the language of the PO's Studio window: its
+/// messages to the PO follow the window (English or Spanish), while documents keep the
+/// repository's own `lang` and code, commands and ids stay as they are.
+pub fn in_language(prompt: &str, ui: &str) -> String {
+    let note = match ui {
+        "es" => "Write every message to the Product Owner in Spanish (Rioplatense, using \"vos\"), the language of their Conclave Studio window.",
+        _ => "Write every message to the Product Owner in English, the language of their Conclave Studio window.",
+    };
+    format!("{prompt}\n\n{note} Documents keep the language set by `lang` in .conclave/config.toml, and code, commands, file names and ids stay as they are.")
+}
+
 /// The run for a bot's definition in `cwd` (its worktree when it writes code).
 pub fn spec_for(def: &BotDef, cwd: &Path, prompt: &str, bridge_to: Option<BridgeTarget>) -> RunSpec {
     let mut args: Vec<String> = match def.runtime {
@@ -461,7 +472,7 @@ fn read_stderr(child: &mut Child) -> Receiver<String> {
 
 #[cfg(test)]
 mod tests {
-    use super::is_accept;
+    use super::{in_language, is_accept};
 
     #[test]
     fn runner_reads_the_login_shell_path() {
@@ -476,5 +487,13 @@ mod tests {
         assert!(is_accept("/usr/local/bin/conclave accept SPEC-0001"));
         assert!(!is_accept("conclave check ADR-0005"));
         assert!(!is_accept("echo accept"));
+    }
+
+    #[test]
+    fn the_bot_answers_in_the_language_of_the_window() {
+        let es = in_language("Explain ADR-0001.", "es");
+        assert!(es.starts_with("Explain ADR-0001.\n\n") && es.contains("in Spanish") && es.contains("`lang`"));
+        assert!(in_language("x", "en").contains("in English"));
+        assert!(in_language("x", "fr").contains("in English"), "an unknown language falls back to English");
     }
 }

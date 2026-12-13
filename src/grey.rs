@@ -115,6 +115,31 @@ pub fn choose(raw: &str, line: usize, key: char) -> Result<String> {
     Ok(lines.join("\n"))
 }
 
+/// Tick the question at `line` with the person's own answer, for a question that came
+/// without options (`- [ ] Q` becomes `- [x] Q → answer`). Its option lines, if any, go.
+pub fn answer_in_words(raw: &str, line: usize, words: &str) -> Result<String> {
+    let words = words.split_whitespace().collect::<Vec<_>>().join(" ");
+    if words.is_empty() {
+        bail!("write the answer first");
+    }
+    if !questions(raw).iter().any(|q| q.line == line) {
+        bail!("the question on line {line} is no longer open (was the file edited?)");
+    }
+    let mut lines: Vec<String> = raw.split('\n').map(str::to_string).collect();
+    let idx = line - 1;
+    let cur = lines[idx].trim_end_matches('\r');
+    let cr = if lines[idx].ends_with('\r') { "\r" } else { "" };
+    let ticked = cur.replacen("[ ]", "[x]", 1);
+    let ticked = if ticked == cur { cur.replacen("- ", "- [x] ", 1) } else { ticked };
+    lines[idx] = format!("{ticked} → {words}{cr}");
+    let mut end = idx + 1;
+    while end < lines.len() && option_of(lines[end].trim_end_matches('\r')).is_some() {
+        end += 1;
+    }
+    lines.drain(idx + 1..end);
+    Ok(lines.join("\n"))
+}
+
 /// Remove the `[?]` marker(s) of one line: the person confirms the assumption as written.
 pub fn confirm_assumption(raw: &str, line: usize) -> Result<String> {
     let mut lines: Vec<String> = raw.split('\n').map(str::to_string).collect();
@@ -126,6 +151,40 @@ pub fn confirm_assumption(raw: &str, line: usize) -> Result<String> {
     }
     let fixed = l.replace(" [?]", "").replace("[?] ", "").replace("[?]", "");
     *l = fixed;
+    Ok(lines.join("\n"))
+}
+
+/// An assumption's line split into what stays (indent, list marker) and what the person
+/// rewrites, without its `[?]` markers: `1. BR-1: [?]` gives (`1. `, `BR-1:`).
+pub fn assumption_parts(line: &str) -> (String, String) {
+    let indent = &line[..line.len() - line.trim_start().len()];
+    let rest = line.trim_start();
+    let marker_len = ["- ", "* "].iter().find(|m| rest.starts_with(**m)).map(|m| m.len()).or_else(|| {
+        let digits = rest.chars().take_while(char::is_ascii_digit).count();
+        (digits > 0 && rest[digits..].starts_with(". ")).then_some(digits + 2)
+    });
+    let (marker, content) = rest.split_at(marker_len.unwrap_or(0));
+    let content = content.replace("`[?]`", "").replace("[?]", "");
+    (format!("{indent}{marker}"), content.split_whitespace().collect::<Vec<_>>().join(" "))
+}
+
+/// Replace the content of the assumption on `line` with the person's text, keeping its indent
+/// and list marker. The line must still hold a `[?]`.
+pub fn rewrite_assumption(raw: &str, line: usize, text: &str) -> Result<String> {
+    let text = text.split_whitespace().collect::<Vec<_>>().join(" ");
+    if text.is_empty() || text.contains("[?]") {
+        bail!("write what it should say, without `[?]`");
+    }
+    let mut lines: Vec<String> = raw.split('\n').map(str::to_string).collect();
+    let Some(l) = lines.get_mut(line.wrapping_sub(1)) else {
+        bail!("line {line} does not exist");
+    };
+    if !l.contains("[?]") {
+        bail!("line {line} no longer has `[?]` (was the file edited?)");
+    }
+    let cr = if l.ends_with('\r') { "\r" } else { "" };
+    let (keep, _) = assumption_parts(l.trim_end_matches('\r'));
+    *l = format!("{keep}{text}{cr}");
     Ok(lines.join("\n"))
 }
 
@@ -214,5 +273,27 @@ mod tests {
     fn section_helpers() {
         assert_eq!(section_stats(SPEC), (1, 3));
         assert_eq!(section(SPEC, "Why"), vec!["The total is wrong.".to_string()]);
+    }
+
+    #[test]
+    fn a_question_without_options_takes_the_answer_in_words() {
+        let raw = "# X\n\n## Open questions\n- [ ] When do we enable the remote cache?\n- [ ] Other\n";
+        let out = answer_in_words(raw, 4, "  When CI takes\n over 10 minutes ").unwrap();
+        assert!(out.contains("- [x] When do we enable the remote cache? → When CI takes over 10 minutes\n- [ ] Other"), "{out}");
+        assert_eq!(questions(&out).len(), 1);
+        assert!(answer_in_words(raw, 4, " ").is_err());
+        assert!(answer_in_words(&out, 4, "again").is_err());
+    }
+
+    #[test]
+    fn an_assumption_is_rewritten_in_place_keeping_its_marker() {
+        assert_eq!(assumption_parts("1. BR-1: [?]"), ("1. ".to_string(), "BR-1:".to_string()));
+        assert_eq!(assumption_parts("- [?] What this spec covers."), ("- ".to_string(), "What this spec covers.".to_string()));
+        assert_eq!(assumption_parts("1. [?] Steps → verify: `[?]`").1, "Steps → verify:");
+        let raw = "# S\n\n## Business rules\n1. BR-1: [?]\n";
+        let out = rewrite_assumption(raw, 4, "BR-1: every service has a healthcheck").unwrap();
+        assert_eq!(out, "# S\n\n## Business rules\n1. BR-1: every service has a healthcheck\n");
+        assert!(rewrite_assumption(&out, 4, "again").is_err(), "the line has no [?] any more");
+        assert!(rewrite_assumption(raw, 4, "still [?]").is_err());
     }
 }

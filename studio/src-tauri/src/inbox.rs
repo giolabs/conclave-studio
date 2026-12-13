@@ -7,12 +7,15 @@ use crate::impact::{self, Impact};
 use crate::pipeline::log::{Decision, HandoffLog};
 use crate::pipeline::{Card, Handoff, Role, Stage, Step, advance};
 use anyhow::{Context, Result, bail};
-use conclave::doc::{Doc, Kind};
+use conclave::doc::{Doc, Kind, set_frontmatter};
 use conclave::grey::{self, Question};
 use conclave::index::Index;
 use conclave::{lint, workflow};
 use serde::Serialize;
 use std::path::Path;
+
+/// The frontmatter key whose emptiness `lint` reports as a grey zone.
+const EMPTY_SCOPE: &str = "applies_to";
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct InboxItem {
@@ -29,9 +32,24 @@ pub struct InboxItem {
     pub impact: Vec<Impact>,
     /// (sections without grey zones, sections), for the "ready to accept" bar.
     pub sections: (usize, usize),
+    /// Grey zones that are not open questions: assumptions marked `[?]` and an empty
+    /// `applies_to`. The PO rewrites them here, or asks the bot to.
+    pub unresolved: Vec<Unresolved>,
 }
 
-/// Cards held by the PO, oldest handoff first, each with its open questions.
+/// A grey zone the PO resolves by writing what the document should say.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct Unresolved {
+    /// 1-based line in the file; 0 for a frontmatter key that is not there yet.
+    pub line: usize,
+    /// The frontmatter key it is about (`applies_to`), or `None` for a line of the body.
+    pub field: Option<String>,
+    /// What it says now, without its `[?]` markers, for the PO to edit.
+    pub text: String,
+}
+
+/// Cards that need the PO (see `board`: held by the PO, or with grey zones no handoff ever
+/// moved), oldest handoff first, each with its open questions.
 pub fn inbox(root: &Path) -> Result<Vec<InboxItem>> {
     let idx = Index::build(root)?;
     let handoffs = HandoffLog::open(root)?.handoffs()?;
@@ -46,14 +64,16 @@ fn item(root: &Path, idx: &Index, handoffs: &[Handoff], card: BoardCard) -> Resu
     let author = card.implementer.or(last.map(|h| h.from)).unwrap_or(Role::TechLead);
     // Tasks waiting for review have no document of their own.
     let Some(d) = lookup(idx, &card.id) else {
-        return Ok(InboxItem { since_ms: last.map(|h| h.at_ms), author, questions: vec![], errors: vec![], verify: vec![], impact: vec![], sections: (0, 0), card });
+        return Ok(InboxItem { since_ms: last.map(|h| h.at_ms), author, questions: vec![], errors: vec![], verify: vec![], impact: vec![], sections: (0, 0), unresolved: vec![], card });
     };
     let raw = read(root, d)?;
+    let report = lint::check(d);
     Ok(InboxItem {
         since_ms: last.map(|h| h.at_ms),
         author,
         questions: grey::questions(&raw),
-        errors: lint::check(d).errors,
+        unresolved: unresolved(&raw, d, &report.blockers),
+        errors: report.errors,
         verify: d.verify.clone(),
         impact: impact::of(idx, d),
         sections: grey::section_stats(&raw),
@@ -74,6 +94,61 @@ pub fn answer(root: &Path, id: &str, line: usize, key: char, note: Option<&str>,
     let option = q.options.iter().find(|o| o.key == key).map(|o| format!("{key}) {}", o.text)).unwrap_or_default();
     let note = note.map(str::trim).filter(|n| !n.is_empty()).map(str::to_string);
     HandoffLog::open(root)?.append_decision(&Decision { artifact: id.to_string(), question: q.text, option, note, at_ms })
+}
+
+/// The `[?]` assumptions of `d` and, when its blockers say so, its empty `applies_to`.
+fn unresolved(raw: &str, d: &Doc, blockers: &[String]) -> Vec<Unresolved> {
+    let lines: Vec<&str> = raw.split('\n').collect();
+    let mut out: Vec<Unresolved> = d
+        .assumptions
+        .iter()
+        .filter_map(|a| match a.strip_prefix('L').and_then(|r| r.split_once(": ")).and_then(|(n, _)| n.parse::<usize>().ok()) {
+            Some(n) => Some(Unresolved { line: n, field: None, text: grey::assumption_parts(lines.get(n - 1)?.trim_end_matches('\r')).1 }),
+            None => {
+                let (key, value) = a.split_once(": ")?;
+                Some(Unresolved { line: grey::frontmatter_line(raw, key).unwrap_or(0), field: Some(key.to_string()), text: grey::assumption_parts(value).1 })
+            }
+        })
+        .collect();
+    if blockers.iter().any(|b| b.contains(EMPTY_SCOPE)) {
+        out.push(Unresolved { line: grey::frontmatter_line(raw, EMPTY_SCOPE).unwrap_or(0), field: Some(EMPTY_SCOPE.to_string()), text: String::new() });
+    }
+    out
+}
+
+/// Resolve an assumption or the empty `applies_to` with what the PO wrote. For `applies_to`
+/// the text is a comma-separated list of globs.
+pub fn resolve(root: &Path, id: &str, line: usize, field: Option<&str>, text: &str, at_ms: u64) -> Result<()> {
+    let idx = Index::build(root)?;
+    let d = find(&idx, id)?;
+    let path = root.join(&d.path);
+    let raw = std::fs::read_to_string(&path).with_context(|| format!("cannot read {}", d.path))?;
+    let text = text.trim();
+    if text.is_empty() || text.contains("[?]") {
+        bail!("write what it should say, without `[?]`");
+    }
+    let new = match field {
+        None => grey::rewrite_assumption(&raw, line, text)?,
+        Some(EMPTY_SCOPE) => {
+            let globs: Vec<&str> = text.split(',').map(str::trim).filter(|g| !g.is_empty()).collect();
+            set_frontmatter(&raw, EMPTY_SCOPE, &serde_json::to_string(&globs).context("cannot write the globs")?)
+        }
+        Some(key) => set_frontmatter(&raw, key, &serde_json::to_string(text).context("cannot write the value")?),
+    };
+    std::fs::write(&path, new).with_context(|| format!("cannot write {}", d.path))?;
+    let question = field.map_or_else(|| format!("line {line}"), str::to_string);
+    HandoffLog::open(root)?.append_decision(&Decision { artifact: id.to_string(), question, option: text.to_string(), note: None, at_ms })
+}
+
+/// Answer a grey zone that came without options in the PO's own words: `- [x] Q → words`.
+pub fn answer_in_words(root: &Path, id: &str, line: usize, words: &str, at_ms: u64) -> Result<()> {
+    let idx = Index::build(root)?;
+    let d = find(&idx, id)?;
+    let path = root.join(&d.path);
+    let raw = std::fs::read_to_string(&path).with_context(|| format!("cannot read {}", d.path))?;
+    let q = grey::questions(&raw).into_iter().find(|q| q.line == line).with_context(|| format!("{id} line {line} is not an open question any more"))?;
+    std::fs::write(&path, grey::answer_in_words(&raw, line, words)?).with_context(|| format!("cannot write {}", d.path))?;
+    HandoffLog::open(root)?.append_decision(&Decision { artifact: id.to_string(), question: q.text, option: words.trim().to_string(), note: None, at_ms })
 }
 
 /// Accept an ADR or idea, or mark a spec ready, then hand the card on. The caller has already
