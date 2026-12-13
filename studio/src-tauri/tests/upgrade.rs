@@ -133,7 +133,11 @@ fn write_snapshot(tag: &str) {
     projects::remember(&app_data, Path::new("/Users/po/shop")).unwrap();
     projects::remember(&app_data, Path::new("/Users/po/blog")).unwrap();
     onboarding::finish(&app_data, None, true).unwrap();
-    let expected = serde_json::to_string_pretty(&read_back(&repo)).unwrap() + "\n";
+    // Read it back from a copy: in place, `fixtures/upgrade/.ignore` hides its documents.
+    let work = temp(&format!("{tag}-write"));
+    copy_tree(&repo, &work);
+    let expected = serde_json::to_string_pretty(&read_back(&work)).unwrap() + "\n";
+    std::fs::remove_dir_all(&work).unwrap();
     write(&out.join("expected/read-back.json"), &expected);
 }
 
