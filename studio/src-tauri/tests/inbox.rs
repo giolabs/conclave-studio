@@ -162,7 +162,7 @@ fn a_repo_without_commits_shows_no_versions() {
 }
 
 #[test]
-fn scrum_import_writes_on_its_own_branch_and_the_board_shows_each_document_once() {
+fn converting_writes_on_its_own_branch_and_the_board_shows_each_document_once() {
     let root = std::env::temp_dir().join(format!("conclave-studio-inbox-import-{}", std::process::id()));
     let r = Repo(root);
     let adr = r.0.join("conclave/product/adr");
@@ -170,11 +170,14 @@ fn scrum_import_writes_on_its_own_branch_and_the_board_shows_each_document_once(
     std::fs::write(adr.join("ADR-001-stack.md"), "---\nid: \"ADR-001\"\ntitle: \"Stack\"\nstatus: proposed\n---\n# ADR-001: Stack\n\n## Decision\n\nRust.\n").unwrap();
     conclave::config::Config::defaults("none", vec![]).save(&r.0).unwrap();
     git(&r.0, &["init", "-q"]);
-    let dry = conclave_studio::scrum::import(&r.0, true).unwrap();
-    assert_eq!((dry.files.len(), dry.written, dry.branch.as_deref()), (1, 0, None));
-    assert!(!r.0.join(&dry.files[0].to).exists());
-    let done = conclave_studio::scrum::import(&r.0, false).unwrap();
-    assert_eq!((done.written, done.branch.as_deref()), (1, Some("conclave-import-scrum")));
+    let mut branch = None;
+    conclave_studio::convert::run(&r.0, &mut |p| {
+        if let conclave_studio::convert::Progress::Branch { name } = p {
+            branch = name;
+        }
+    })
+    .unwrap();
+    assert_eq!(branch.as_deref(), Some("conclave-import-scrum"));
     let head = Command::new("git").args(["symbolic-ref", "--short", "HEAD"]).current_dir(&r.0).output().unwrap();
     assert_eq!(String::from_utf8_lossy(&head.stdout).trim(), "conclave-import-scrum");
     let board = conclave_studio::board::snapshot(&r.0).unwrap();

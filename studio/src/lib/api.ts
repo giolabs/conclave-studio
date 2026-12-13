@@ -2,14 +2,12 @@
 // commands; tests and the browser preview pass their own implementation.
 import { createContext, useContext } from "react";
 import type { CodexModel, ModelsView, Template, TeamModels } from "./models";
-import type { BotDef, DocRow, DocumentView, Imported, InboxItem, NextAction, Outcome, Planned, Proposal, Role, Runtime, RuntimeCheck, SearchHit, Worktree } from "./types";
+import type { BotDef, DocRow, DocumentView, InboxItem, NextAction, Outcome, Planned, Proposal, Role, Runtime, RuntimeCheck, SearchHit, Worktree } from "./types";
 
 export interface Api {
   inbox(): Promise<InboxItem[]>;
   document(id: string): Promise<DocumentView>;
   diff(path: string, commit: string): Promise<string>;
-  /** `conclave import scrum`: what it would write, or write it on a new branch. */
-  importScrum(dryRun: boolean): Promise<Imported>;
   /** Every document of the repo with a kind and an id. */
   documents(): Promise<DocRow[]>;
   /** Full-text search over the repo's markdown, best match first. */
@@ -64,7 +62,6 @@ export const tauriApi: Api = {
   inbox: () => call("inbox_items"),
   document: (id) => call("document_view", { id }),
   diff: (path, commit) => call("document_diff", { path, commit }),
-  importScrum: (dryRun) => call("import_scrum", { dryRun }),
   documents: () => call("documents"),
   search: (query) => call("search", { query }),
   answer: (id, line, key, note) => call("answer_question", { id, line, key, note }),

@@ -9,8 +9,6 @@
 
 use crate::board::BoardCard;
 use anyhow::{Context, Result, bail};
-use conclave::config::Config;
-use conclave::import::{self, Converted};
 use std::path::Path;
 use std::process::Command;
 use crate::pipeline::{Role, Stage};
@@ -23,29 +21,8 @@ const SPRINTS_DIR: &str = "conclave/sprints/";
 /// The branch the import writes on, so the PO reviews it apart from their work.
 pub const IMPORT_BRANCH: &str = "conclave-import-scrum";
 
-/// What `conclave import scrum` did, or would do with `dry_run`.
-#[derive(Debug, serde::Serialize)]
-pub struct Imported {
-    pub files: Vec<Converted>,
-    pub written: usize,
-    /// The branch it wrote on; `None` for a dry run or a folder without git.
-    pub branch: Option<String>,
-}
-
-/// Convert the plugin's documents to conclave documents (`conclave import scrum`). A real run
-/// first switches to a new branch; nothing is committed.
-pub fn import(root: &Path, dry_run: bool) -> Result<Imported> {
-    let files = import::plan(root, &Config::load(root)?)?;
-    if dry_run {
-        return Ok(Imported { files, written: 0, branch: None });
-    }
-    let branch = if root.join(".git").exists() { Some(switch_to_import_branch(root)?) } else { None };
-    let written = import::write(root, &files, false)?;
-    conclave::index::Index::build(root)?.save(root)?;
-    Ok(Imported { files, written, branch })
-}
-
-fn switch_to_import_branch(root: &Path) -> Result<String> {
+/// Switch to the import branch, unless the repo is on it already.
+pub fn switch_to_import_branch(root: &Path) -> Result<String> {
     let current = git(root, &["symbolic-ref", "--short", "HEAD"])?;
     if current.trim() != IMPORT_BRANCH {
         git(root, &["switch", "-c", IMPORT_BRANCH])?;

@@ -94,9 +94,5 @@ describe("Document detail", () => {
     expect(await screen.findByRole("note")).toHaveTextContent("The Scrum Conclave plugin owns this document");
     expect(within(screen.getByRole("list", { name: "Status" })).getByText("proposed")).toBeInTheDocument();
     expect(screen.queryByText("Accept")).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Convert to conclave format…" }));
-    expect(await screen.findByText("docs/adr/ADR-0001-monorepo.md")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Convert on a new branch" }));
-    expect(await screen.findByRole("status")).toHaveTextContent("2 documents written on branch conclave-import-scrum");
   });
 });

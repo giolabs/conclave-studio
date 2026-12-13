@@ -7,7 +7,6 @@ import type { DocumentView } from "../lib/types";
 import type { Bots } from "../lib/bots";
 import { AskBot, authorOf } from "./AskBot";
 import { DecisionBar, ImpactPanel, VerifyPanel } from "./Decide";
-import { ImportScrum } from "./ImportScrum";
 import { Toolbar } from "./Toolbar";
 import { Pill, Segmented } from "./shared";
 import { plural, t } from "../lib/i18n";
@@ -77,7 +76,6 @@ export function DocumentScreen({ id, bots = {} }: { id: string; bots?: Bots }) {
   const [mode, setMode] = useState<Mode>("rendered");
   const [diff, setDiff] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [importing, setImporting] = useState(false);
   const load = useCallback(() => {
     api.document(id).then(setDoc, (e: unknown) => setError(String(e)));
   }, [api, id]);
@@ -108,16 +106,10 @@ export function DocumentScreen({ id, bots = {} }: { id: string; bots?: Bots }) {
         {doc.grey_zones > 0 && <Pill tone="needs-po">{plural(doc.grey_zones, "{0} grey zone", "{0} grey zones")}</Pill>}
       </div>
       {doc.owner && (
-        <p role="note" className="flex items-center gap-3 border-b border-line bg-subtle px-6 py-2 text-xs text-ink-2">
-          <span className="flex-1">{t("The Scrum Conclave plugin owns this document: Studio shows it read-only. Convert the plugin's documents to work on them here.")}</span>
-          {!importing && (
-            <button onClick={() => setImporting(true)} className="shrink-0 font-semibold text-primary hover:underline">
-              {t("Convert to conclave format…")}
-            </button>
-          )}
+        <p role="note" className="border-b border-line bg-subtle px-6 py-2 text-xs text-ink-2">
+          {t("The Scrum Conclave plugin owns this document: Studio shows it read-only. Studio offers to convert the plugin's documents when the project opens.")}
         </p>
       )}
-      {doc.owner && importing && <ImportScrum onClose={() => setImporting(false)} />}
       <div className="flex min-h-0 flex-1">
         <div className="flex min-w-0 flex-1 gap-8 overflow-y-auto px-6 py-[22px]">
           <article className="max-w-[720px] min-w-0 flex-1">

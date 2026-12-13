@@ -32,6 +32,7 @@ pub struct Converted {
     pub kind: Kind,
     /// Already imported from the same source: written again only with `force`.
     pub exists: bool,
+    /// The new document's text.
     #[serde(skip)]
     pub content: String,
 }
@@ -121,12 +122,17 @@ pub fn plan(root: &Path, cfg: &Config) -> Result<Vec<Converted>> {
 pub fn write(root: &Path, planned: &[Converted], force: bool) -> Result<usize> {
     let mut n = 0;
     for c in planned.iter().filter(|c| force || !c.exists) {
-        let path = root.join(&c.to);
-        std::fs::create_dir_all(path.parent().context("target has no folder")?)?;
-        std::fs::write(&path, &c.content).with_context(|| format!("cannot write {}", c.to))?;
+        write_one(root, c)?;
         n += 1;
     }
     Ok(n)
+}
+
+/// Write one planned document, for callers that report progress file by file.
+pub fn write_one(root: &Path, c: &Converted) -> Result<()> {
+    let path = root.join(&c.to);
+    std::fs::create_dir_all(path.parent().context("target has no folder")?)?;
+    std::fs::write(&path, &c.content).with_context(|| format!("cannot write {}", c.to))
 }
 
 fn read_dir_md(root: &Path, dir: &str) -> Result<Vec<Source>> {
