@@ -37,10 +37,14 @@ describe("Decision inbox", () => {
   it("takes a written answer for a grey zone without options and lists the other ones", async () => {
     const api = sampleApi();
     const [item] = await api.inbox();
-    const converted = { ...item, since_ms: null, questions: [{ line: 89, text: "When do we enable the remote cache?", options: [] }], other: ["unresolved assumption: L63: - [?] Options considered."] };
+    const converted = { ...item, since_ms: null, questions: [{ line: 89, text: "When do we enable the remote cache?", options: [] }], unresolved: [{ line: 63, field: null, text: "Options considered." }, { line: 7, field: "applies_to", text: "" }] };
     render(<ApiContext.Provider value={{ ...api, inbox: async () => [converted] }}>{<InboxScreen now={SAMPLE_NOW} onOpen={() => {}} />}</ApiContext.Provider>);
     fireEvent.change(await screen.findByLabelText("Your answer"), { target: { value: "When CI takes over 10 minutes" } });
-    expect(screen.getByText(/Options considered/)).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("Line 63"), { target: { value: "Auth0: no free organizations tier." } });
+    fireEvent.click(screen.getAllByRole("button", { name: "Save" })[0]);
+    await waitFor(() => expect(api.calls).toContain('resolve ADR-0005 63 "Auth0: no free organizations tier."'));
+    fireEvent.click(screen.getByRole("button", { name: "Ask the Tech Lead bot to fill them in" }));
+    await waitFor(() => expect(api.calls.some((c) => c.startsWith("run tech_lead Fill in the grey zones of ADR-0005"))).toBe(true));
     expect(screen.getByText(/only you answer its grey zones/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Save 1 answer" }));
     await waitFor(() => expect(api.calls).toContain('answer ADR-0005 89 "When CI takes over 10 minutes"'));

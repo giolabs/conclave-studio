@@ -16,6 +16,8 @@ export interface Api {
   answer(id: string, line: number, key: string, note: string | null): Promise<void>;
   /** Answer a grey zone that came without options in the PO's own words. */
   answerInWords(id: string, line: number, words: string): Promise<void>;
+  /** Rewrite an assumption marked [?], or fill an empty `applies_to` (comma-separated globs). */
+  resolveGreyZone(id: string, line: number, field: string | null, text: string): Promise<void>;
   requestChanges(id: string, note: string): Promise<void>;
   runCheck(id: string): Promise<Outcome[]>;
   /** Shows the native confirmation in the backend. Resolves to the new status, or null when cancelled. */
@@ -70,6 +72,7 @@ export const tauriApi: Api = {
   search: (query) => call("search", { query }),
   answer: (id, line, key, note) => call("answer_question", { id, line, key, note }),
   answerInWords: (id, line, words) => call("answer_in_words", { id, line, words }),
+  resolveGreyZone: (id, line, field, text) => call("resolve_grey_zone", { id, line, field, text }),
   requestChanges: (id, note) => call("request_changes", { id, note }),
   runCheck: (id) => call("run_check", { id }),
   accept: (id) => call("accept", { id }),

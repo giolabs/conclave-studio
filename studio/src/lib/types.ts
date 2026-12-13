@@ -74,8 +74,18 @@ export interface InboxItem {
   impact: Impact[];
   /** [sections without grey zones, sections]. */
   sections: [number, number];
-  /** Grey zones that are not questions (an assumption marked [?]): fixed in the document or by the bot. */
-  other: string[];
+  /** Grey zones that are not questions: assumptions marked [?] and an empty `applies_to`. */
+  unresolved: Unresolved[];
+}
+
+/** A grey zone the PO resolves by writing what the document should say. */
+export interface Unresolved {
+  /** 1-based line in the file; 0 for a frontmatter key that is not there yet. */
+  line: number;
+  /** The frontmatter key (`applies_to`), or null for a line of the body. */
+  field: string | null;
+  /** What it says now, without its [?] markers. */
+  text: string;
 }
 
 export type Kind = "idea" | "adr" | "spec" | "sprint";

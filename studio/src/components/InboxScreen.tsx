@@ -9,6 +9,7 @@ import type { Activity, InboxItem, Role } from "../lib/types";
 import { Avatar } from "./Avatar";
 import { Approval } from "./BotScreen";
 import { DecisionBar, ImpactPanel, QuestionCard, ReadyPanel, VerifyPanel } from "./Decide";
+import { UnresolvedGreyZones } from "./inbox/Unresolved";
 import { SearchField, Toolbar } from "./Toolbar";
 import { Pill, Segmented } from "./shared";
 import { plural, t } from "../lib/i18n";
@@ -105,26 +106,6 @@ function Assign({ task, onDone }: { task: string; onDone: () => void }) {
   );
 }
 
-/** Grey zones with nothing to pick: an assumption marked [?], an empty `applies_to`. */
-function OtherGreyZones({ id, other, onOpen }: { id: string; other: string[]; onOpen: (id: string) => void }) {
-  return (
-    <section aria-label={t("Also unresolved")} className="flex flex-col gap-2">
-      <h3 className="text-sm font-semibold text-ink">{t("Also unresolved")}</h3>
-      <p className="text-xs text-ink-3">{t("These are fixed in the document itself, or ask the bot with Request changes.")}</p>
-      <ul className="flex flex-col gap-1.5">
-        {other.map((o) => (
-          <li key={o} className="rounded-lg border border-line bg-surface px-3 py-2 text-xs leading-[1.4] text-ink-2">
-            {o}
-          </li>
-        ))}
-      </ul>
-      <button onClick={() => onOpen(id)} className="flex items-center gap-1 self-start text-xs text-ink-2 hover:text-ink">
-        {t("Open document")}{" "}<ArrowUpRight size={12} />
-      </button>
-    </section>
-  );
-}
-
 function Detail({ item, now, onOpen, onDone }: { item: InboxItem; now: number; onOpen: (id: string) => void; onDone: () => void }) {
   const api = useApi();
   const [picked, setPicked] = useState<Record<number, string>>({});
@@ -175,7 +156,7 @@ function Detail({ item, now, onOpen, onDone }: { item: InboxItem; now: number; o
           {item.questions.map((q, i) => (
             <QuestionCard key={q.line} q={q} n={i + 1} picked={picked[q.line]} onPick={(k) => setPicked((p) => ({ ...p, [q.line]: k }))} />
           ))}
-          {item.other.length > 0 && <OtherGreyZones id={item.card.id} other={item.other} onOpen={onOpen} />}
+          {item.unresolved.length > 0 && <UnresolvedGreyZones id={item.card.id} author={item.author} unresolved={item.unresolved} onOpen={onOpen} onDone={onDone} />}
         </div>
         {!isTask && (
           <aside className="flex w-[260px] shrink-0 flex-col gap-[18px] border-l border-line bg-subtle px-4 py-5">

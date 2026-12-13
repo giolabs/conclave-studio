@@ -235,6 +235,12 @@ fn answer_question(repo: State<Repo>, id: String, line: usize, key: char, note: 
     inbox::answer(&root(&repo)?, &id, line, key, note.as_deref(), now_ms()).map_err(text)
 }
 
+/// Resolve an assumption marked `[?]`, or an empty `applies_to`, with what the PO wrote.
+#[tauri::command]
+fn resolve_grey_zone(repo: State<Repo>, id: String, line: usize, field: Option<String>, text: String) -> Result<(), String> {
+    inbox::resolve(&root(&repo)?, &id, line, field.as_deref(), &text, now_ms()).map_err(self::text)
+}
+
 /// Answer a grey zone that has no options with the PO's own words.
 #[tauri::command]
 fn answer_in_words(repo: State<Repo>, id: String, line: usize, words: String) -> Result<(), String> {
@@ -1096,6 +1102,7 @@ fn main() {
             search,
             answer_question,
             answer_in_words,
+            resolve_grey_zone,
             request_changes,
             run_check,
             accept,

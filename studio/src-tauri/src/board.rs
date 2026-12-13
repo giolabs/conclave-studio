@@ -99,9 +99,9 @@ fn doc_card(d: &Doc, logged: Option<&Card>) -> Option<BoardCard> {
     let holder = logged.filter(|c| c.stage == stage).map_or(default_holder, |c| c.holder);
     let title = d.title.as_deref().map(|t| strip_id(t, &id)).unwrap_or_default();
     let grey_zones = lint::check(d).blockers.len();
-    // A document no handoff ever moved (written by hand, converted from another tool) still
-    // needs the PO while it has grey zones: only the PO answers them.
-    let unanswered = logged.is_none() && grey_zones > 0 && stage != Stage::Done;
+    // A document no handoff ever moved still needs the PO: while it has grey zones (only the PO
+    // answers them), and when it came from another tool, until the PO accepts it.
+    let unanswered = logged.is_none() && stage != Stage::Done && (grey_zones > 0 || d.fm("imported_from").is_some());
     Some(BoardCard { needs_you: needs_you(stage, holder) || unanswered, id, title, stage, holder, implementer: None, status: d.status.clone(), grey_zones, area: None, command: None })
 }
 
