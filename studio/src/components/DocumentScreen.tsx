@@ -19,7 +19,7 @@ function Steps({ doc }: { doc: DocumentView }) {
       {doc.steps.map((s, i) => (
         <li key={s} className="flex items-center gap-1.5 capitalize">
           {i > 0 && <ChevronRight size={11} className="text-ink-3" />}
-          {s === doc.status ? <Pill tone={ACCEPTABLE_FROM[doc.kind] === s ? "needs-po" : s === "accepted" ? "ok" : "idle"}>{statusName(s)}</Pill> : <span className="text-ink-3">{statusName(s)}</span>}
+          {s === doc.status ? <Pill tone={ACCEPTABLE_FROM[doc.kind ?? ""] === s ? "needs-po" : s === "accepted" ? "ok" : "idle"}>{statusName(s)}</Pill> : <span className="text-ink-3">{statusName(s)}</span>}
         </li>
       ))}
     </ol>
@@ -89,7 +89,7 @@ export function DocumentScreen({ id, bots = {} }: { id: string; bots?: Bots }) {
 
   if (error) return <p role="alert" className="p-6 text-xs text-bad">{error}</p>;
   if (!doc) return null;
-  const acceptable = ACCEPTABLE_FROM[doc.kind] === doc.status;
+  const acceptable = doc.owner === null && ACCEPTABLE_FROM[doc.kind ?? ""] === doc.status;
   const blockedBy = doc.errors[0] ?? (doc.grey_zones > 0 ? t("{0} grey zone(s) left: answer them in the Decision inbox first.", doc.grey_zones) : null);
   const modes: [Mode, string][] = [["rendered", t("Rendered")], ["source", t("Source")]];
   if (base) modes.push(["diff", t("Diff vs {0}", base.commit)]);
@@ -105,6 +105,13 @@ export function DocumentScreen({ id, bots = {} }: { id: string; bots?: Bots }) {
         <span className="flex-1" />
         {doc.grey_zones > 0 && <Pill tone="needs-po">{plural(doc.grey_zones, "{0} grey zone", "{0} grey zones")}</Pill>}
       </div>
+      {doc.owner && (
+        <p role="note" className="border-b border-line bg-subtle px-6 py-2 text-xs text-ink-2">
+          {doc.owner === "scrum"
+            ? t("The Scrum Conclave plugin owns this document: Studio shows it read-only. Studio offers to convert the plugin's documents when the project opens.")
+            : t("This file is not a conclave document: Studio shows it read-only.")}
+        </p>
+      )}
       <div className="flex min-h-0 flex-1">
         <div className="flex min-w-0 flex-1 gap-8 overflow-y-auto px-6 py-[22px]">
           <article className="max-w-[720px] min-w-0 flex-1">

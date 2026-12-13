@@ -3,8 +3,9 @@
 
 use crate::impact::{self, Impact};
 use crate::inbox::find;
+use crate::scrum;
 use anyhow::{Context, Result, bail};
-use conclave::doc::{Kind, split_frontmatter};
+use conclave::doc::{Doc, Kind, split_frontmatter};
 use conclave::grey::{self, Question};
 use conclave::index::Index;
 use conclave::lint::{self, valid_statuses};
@@ -22,7 +23,10 @@ pub struct Version {
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct DocumentView {
     pub id: String,
-    pub kind: Kind,
+    /// `None` for a document another tool owns, such as the Scrum plugin's ADRs and stories.
+    pub kind: Option<Kind>,
+    /// Who owns a document Studio only shows (`scrum`): nothing in it is accepted or answered here.
+    pub owner: Option<String>,
     pub path: String,
     pub title: String,
     pub status: String,
@@ -47,32 +51,65 @@ pub fn view(root: &Path, id: &str) -> Result<DocumentView> {
     let idx = Index::build(root)?;
     let d = find(&idx, id)?;
     let source = std::fs::read_to_string(root.join(&d.path)).with_context(|| format!("cannot read {}", d.path))?;
-    let kind = d.kind.context("the document has no kind")?;
+    let Some(kind) = d.kind else {
+        return read_only(root, d, source);
+    };
     let report = lint::check(d);
-    let id = d.id.clone().unwrap_or_default();
-    let title = d.title.as_deref().unwrap_or_default();
     Ok(DocumentView {
-        title: title.strip_prefix(&id).map_or(title, |t| t.trim_start_matches(':').trim()).to_string(),
-        id,
-        kind,
-        path: d.path.clone(),
-        status: d.status.clone().unwrap_or_default(),
+        kind: Some(kind),
+        owner: None,
         steps: valid_statuses(kind).iter().map(|s| s.to_string()).collect(),
         version: d.fm("version").map(str::to_string),
-        body: split_frontmatter(&source).1.to_string(),
         questions: grey::questions(&source),
         verify: d.verify.clone(),
         grey_zones: report.blockers.len(),
         errors: report.errors,
-        versions: versions(root, &d.path)?,
         impact: impact::of(&idx, d),
+        ..base(root, d, source)?
+    })
+}
+
+/// Who owns a file that carries an id but no conclave kind, when Studio does not.
+pub const OTHER_OWNER: &str = "other";
+
+/// A document Studio shows but does not own: the Scrum plugin's ADRs and stories, or any other
+/// file with an id (an archived ADR). It has no conclave kind, so there is nothing to lint,
+/// answer or accept here.
+fn read_only(root: &Path, d: &Doc, source: String) -> Result<DocumentView> {
+    let (owner, steps) = match scrum::steps(&d.path) {
+        Some(steps) => (scrum::OWNER, steps.iter().map(|s| s.to_string()).collect()),
+        None => (OTHER_OWNER, vec![]),
+    };
+    Ok(DocumentView { owner: Some(owner.to_string()), steps, ..base(root, d, source)? })
+}
+
+/// What every document shows: id, title, status, body and history.
+fn base(root: &Path, d: &Doc, source: String) -> Result<DocumentView> {
+    let id = d.id.clone().unwrap_or_default();
+    let title = d.title.as_deref().or(d.fm("title")).unwrap_or_default();
+    Ok(DocumentView {
+        title: title.strip_prefix(&id).map_or(title, |t| t.trim_start_matches(':').trim()).to_string(),
+        id,
+        kind: None,
+        owner: None,
+        path: d.path.clone(),
+        status: d.status.clone().or_else(|| d.fm("status").map(str::to_string)).unwrap_or_default(),
+        steps: vec![],
+        version: None,
+        body: split_frontmatter(&source).1.to_string(),
+        questions: vec![],
+        verify: vec![],
+        errors: vec![],
+        grey_zones: 0,
+        versions: versions(root, &d.path)?,
+        impact: vec![],
         source,
     })
 }
 
 /// Commits that touched `path`, newest first.
 pub fn versions(root: &Path, path: &str) -> Result<Vec<Version>> {
-    if !root.join(".git").exists() {
+    if !root.join(".git").exists() || !has_commits(root)? {
         return Ok(vec![]);
     }
     let out = git(root, &["log", "--follow", "--format=%h%x09%ad%x09%s", "--date=short", "--", path])?;
@@ -83,6 +120,12 @@ pub fn versions(root: &Path, path: &str) -> Result<Vec<Version>> {
             Some(Version { commit: parts.next()?.to_string(), date: parts.next()?.to_string(), subject: parts.next().unwrap_or_default().to_string() })
         })
         .collect())
+}
+
+/// Whether the repo has a first commit: a fresh `git init` has none, and `git log` fails there.
+fn has_commits(root: &Path) -> Result<bool> {
+    let o = Command::new("git").args(["rev-parse", "--quiet", "--verify", "HEAD"]).current_dir(root).output().context("could not run git")?;
+    Ok(o.status.success())
 }
 
 /// Unified diff of `path` between `commit` and the file on disk.

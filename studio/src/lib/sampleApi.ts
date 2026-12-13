@@ -114,6 +114,7 @@ export function sampleApi(plan: PlanPeak | null = null): Api & { calls: string[]
   const doc = (): DocumentView => ({
     id: "ADR-0005",
     kind: "adr",
+    owner: null,
     path: "docs/adr/ADR-0005-auth-with-clerk.md",
     title: "Auth with Clerk",
     status,

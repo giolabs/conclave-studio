@@ -156,6 +156,18 @@ impl Index {
         hits
     }
 
+    /// The document `id` names. A conclave document wins over a file that only carries the id
+    /// (an archived ADR, another tool's file), and an id a conversion replaced (`ADR-001`)
+    /// names the document it became.
+    pub fn by_id(&self, id: &str) -> Option<&Doc> {
+        let named = |d: &&Doc| d.id.as_deref().is_some_and(|x| x.eq_ignore_ascii_case(id));
+        let conclave = || self.docs.values().filter(|d| d.kind.is_some());
+        conclave()
+            .find(named)
+            .or_else(|| conclave().find(|d| d.fm("imported_from").is_some_and(|f| imported_as(f, id))))
+            .or_else(|| self.docs.values().find(named))
+    }
+
     pub fn of_kind(&self, kind: doc::Kind) -> Vec<&Doc> {
         let mut v: Vec<&Doc> = self.docs.values().filter(|d| d.kind == Some(kind)).collect();
         v.sort_by(|a, b| a.id.cmp(&b.id));
@@ -163,9 +175,30 @@ impl Index {
     }
 }
 
+/// Whether the source path a conversion recorded is the file or folder of `id`:
+/// `conclave/product/adr/ADR-001-x.md` and `conclave/sprints/SPRINT-000/meta.md`.
+fn imported_as(from: &str, id: &str) -> bool {
+    let id = id.to_ascii_lowercase();
+    from.split('/').map(str::to_ascii_lowercase).any(|part| part == id || part.strip_prefix(&id).is_some_and(|rest| rest.starts_with(['-', '.'])))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn an_id_names_the_conclave_document_before_other_files() {
+        let mut idx = Index::default();
+        idx.add(doc::parse("_archive/adr/0001-x.md", "---\nid: ADR-0001\nstatus: accepted\n---\n# ADR-0001: Old\n"));
+        idx.add(doc::parse("conclave/product/adr/ADR-001-x.md", "---\nid: ADR-001\n---\n# ADR-001: Plugin\n"));
+        idx.add(doc::parse("docs/adr/ADR-0001-x.md", "---\nkind: adr\nid: ADR-0001\nimported_from: conclave/product/adr/ADR-001-x.md\n---\n# ADR-0001: New\n"));
+        idx.add(doc::parse("docs/sprints/SPRINT-0000-x.md", "---\nkind: sprint\nid: SPRINT-0000\nimported_from: conclave/sprints/SPRINT-000/meta.md\n---\n# SPRINT-0000\n"));
+        let path = |id: &str| idx.by_id(id).map(|d| d.path.as_str());
+        assert_eq!(path("ADR-0001"), Some("docs/adr/ADR-0001-x.md"));
+        assert_eq!(path("adr-001"), Some("docs/adr/ADR-0001-x.md"), "a converted id names the new document");
+        assert_eq!(path("SPRINT-000"), Some("docs/sprints/SPRINT-0000-x.md"));
+        assert_eq!(path("ADR-00"), None);
+    }
 
     #[test]
     fn roundtrip_and_search() {

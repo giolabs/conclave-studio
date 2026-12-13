@@ -10,6 +10,7 @@ use conclave_studio::install::{self, Plan, Tool};
 use conclave_studio::repair::{self, Change};
 use conclave_studio::requirements::{self, Requirement};
 use conclave_studio::library;
+use conclave_studio::convert;
 use conclave_studio::logs;
 use conclave_studio::models::{self, Choice, CodexModel, PlanPeak, Plans, Template, TeamModels};
 use conclave_studio::pipeline::log::studio_dir;
@@ -177,6 +178,35 @@ fn text(e: anyhow::Error) -> String {
 #[tauri::command(async)]
 fn inbox_items(repo: State<Repo>) -> Result<Vec<InboxItem>, String> {
     inbox::inbox(&root(&repo)?).map_err(text)
+}
+
+/// The open project's document formats and what converting them would write.
+#[tauri::command(async)]
+fn convert_scan(repo: State<Repo>) -> Result<convert::Scan, String> {
+    convert::scan(&root(&repo)?).map_err(text)
+}
+
+/// "Don't ask again" for converting the open project.
+#[tauri::command]
+fn convert_dismiss(repo: State<Repo>) -> Result<(), String> {
+    convert::dismiss(&root(&repo)?).map_err(text)
+}
+
+/// Close the project at `path`, convert its documents with `convert-progress` events, and
+/// leave it closed: the webview reopens it, which is the last step the PO sees.
+#[tauri::command(async)]
+fn convert_run(app: AppHandle, repo: State<Repo>, runs: State<Runs>, live: State<Live>, path: String) -> Result<convert::Progress, String> {
+    if runs_lock(&runs)?.values().any(|run| !run.is_finished()) {
+        return Err("bots are still running in this repository: let them finish or stop them before you convert".to_string());
+    }
+    *live_lock(&live)? = Replay::default();
+    *repo.0.lock().map_err(|e| format!("repo state is poisoned: {e}"))? = None;
+    let mut emit = |p: convert::Progress| {
+        if let Err(e) = app.emit("convert-progress", &p) {
+            logs::warn("convert", &format!("cannot report progress: {e}"));
+        }
+    };
+    convert::run(Path::new(&path), &mut emit).map_err(text)
 }
 
 #[tauri::command(async)]
@@ -1027,6 +1057,9 @@ fn main() {
             board_snapshot,
             inbox_items,
             document_view,
+            convert_scan,
+            convert_dismiss,
+            convert_run,
             document_diff,
             documents,
             search,

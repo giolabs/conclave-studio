@@ -12,6 +12,7 @@ pub mod docmap;
 pub mod doc;
 pub mod export;
 pub mod grey;
+pub mod import;
 pub mod index;
 pub mod lint;
 pub mod templates;

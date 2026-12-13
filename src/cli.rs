@@ -6,7 +6,7 @@ mod tui;
 
 use anyhow::{Context, Result, bail};
 use clap::{Parser, Subcommand};
-use conclave::{config, detect, doc, export, index, lint, templates, verify, workflow};
+use conclave::{config, detect, doc, export, import, index, lint, templates, verify, workflow};
 use config::{Config, INDEX_FILE};
 use console::style;
 use doc::Kind;
@@ -114,6 +114,18 @@ enum Cmd {
         #[arg(long)]
         phase: Option<u32>,
     },
+    /// Convert another tool's documents into conclave documents, once.
+    #[command(after_help = "Examples:\n  conclave import scrum --dry-run   # list what would be written\n  conclave import scrum             # write the new documents\n\nThe source files stay untouched. Nothing lands in a final status: a person accepts the documents again.")]
+    Import {
+        /// Where the documents come from: `scrum` (the Scrum Conclave plugin's `conclave/` folder).
+        from: String,
+        /// Show what would be written, without writing anything.
+        #[arg(long)]
+        dry_run: bool,
+        /// Write again documents imported before from the same source.
+        #[arg(long)]
+        force: bool,
+    },
     /// Interactive tutorial: how to write a good ADR and a good spec.
     Learn,
     /// Live dashboard for a terminal next to Claude Code: docs, grey zones and init.
@@ -189,6 +201,7 @@ fn run(cli: &Cli) -> Result<bool> {
         Cmd::Context { paths } => context(&root, j, paths),
         Cmd::Status { brief } => status(&root, j, *brief),
         Cmd::Export { id, to, dry_run, force, phase } => export_cmd(&root, j, id, to.as_deref(), *dry_run, *force, *phase),
+        Cmd::Import { from, dry_run, force } => import_cmd(&root, j, from, *dry_run, *force),
         Cmd::Learn => learn(),
         Cmd::Tui => {
             if j || !interactive() {
@@ -365,10 +378,7 @@ fn lint_cmd(root: &Path, j: bool, paths: &[String], strict: bool) -> Result<bool
 }
 
 fn find_by_id<'a>(idx: &'a Index, id: &str) -> Result<&'a doc::Doc> {
-    idx.docs
-        .values()
-        .find(|d| d.id.as_deref().map(|x| x.eq_ignore_ascii_case(id)).unwrap_or(false))
-        .with_context(|| format!("cannot find {id} in the memory (did you run `conclave scan`?)"))
+    idx.by_id(id).with_context(|| format!("cannot find {id} in the memory (did you run `conclave scan`?)"))
 }
 
 fn accept(root: &Path, j: bool, id: &str) -> Result<bool> {
@@ -556,6 +566,30 @@ fn export_sources(idx: &Index, d: &doc::Doc) -> Result<(Vec<String>, Vec<export:
         errors.extend(r.blockers.iter().map(|b| format!("{sid}: {b}")));
     }
     Ok((errors, adrs))
+}
+
+fn import_cmd(root: &Path, j: bool, from: &str, dry_run: bool, force: bool) -> Result<bool> {
+    if from != "scrum" {
+        bail!("unknown source `{from}`: the only one is `scrum`");
+    }
+    let cfg = Config::load(root)?;
+    let planned = import::plan(root, &cfg)?;
+    let written = if dry_run { 0 } else { import::write(root, &planned, force)? };
+    if !dry_run {
+        Index::build(root)?.save(root)?;
+    }
+    out(j, json!({"ok": true, "from": from, "dry_run": dry_run, "written": written, "files": planned}), || {
+        for c in &planned {
+            let note = if c.exists && !force { " (imported before, skipped; --force writes it again)" } else { "" };
+            println!("  {} → {}{note}", c.from, style(&c.to).cyan());
+        }
+        let verb = if dry_run { "would be written (--dry-run)".to_string() } else { format!("written: {written}") };
+        println!("{} {} document(s) {verb}", style("✔").green(), planned.len());
+        if !dry_run {
+            println!("  Next: `conclave lint` lists the grey zones the import left for you to answer.");
+        }
+    });
+    Ok(true)
 }
 
 fn export_cmd(root: &Path, j: bool, id: &str, to: Option<&str>, dry_run: bool, force: bool, phase: Option<u32>) -> Result<bool> {

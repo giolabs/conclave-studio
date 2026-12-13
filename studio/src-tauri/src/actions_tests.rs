@@ -65,7 +65,7 @@ fn remember_replaces_the_rule_for_the_same_kind_and_area() {
 
 fn routing(cards: Vec<BoardCard>, manifest_text: &str) -> Routing {
     let team = crate::team::BOTS.into_iter().map(|role| Profile { role, handles: route::default_handles(role), owns: vec![] }).collect();
-    Routing { team, rules: vec![], manifest: manifest(manifest_text), cards }
+    Routing { team, rules: vec![], manifest: manifest(manifest_text), cards, renamed: Default::default() }
 }
 
 fn task(id: &str, area: Option<&str>) -> BoardCard {
@@ -131,4 +131,13 @@ fn plan_folds_a_suggested_command_into_the_story_it_starts() {
     std::fs::remove_dir_all(&root).unwrap();
     assert_eq!(d.task, None, "a plugin's story has no conclave handoffs");
     assert_eq!(prompt(&fs.action), "/conclave-dev FS-005");
+}
+
+#[test]
+fn a_proposal_with_an_id_a_conversion_replaced_opens_the_new_document() {
+    let mut r = routing(vec![], "");
+    r.renamed.insert("ADR-001".into(), "ADR-0001".into());
+    let action = Action { artifact: Some("ADR-001".into()), ..Action::new(ActionKind::Accept) };
+    let planned = plan(&r, &[Proposal { from: Role::TechLead, action: Some(action), command: None }]);
+    assert_eq!(planned[0].action.artifact.as_deref(), Some("ADR-0001"));
 }

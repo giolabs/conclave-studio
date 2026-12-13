@@ -134,3 +134,61 @@ fn document_view_has_steps_versions_and_a_diff() {
     assert!(d.contains("+- [x] Where does the user record of truth live?"), "{d}");
     assert!(document::diff(&r.0, &v.path, "HEAD; rm -rf /").is_err());
 }
+
+#[test]
+fn scrum_plugin_documents_open_read_only() {
+    let r = repo("scrum");
+    let dir = r.0.join("conclave/product/adr");
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(dir.join("ADR-001-stack.md"), "---\nid: \"ADR-001\"\ntitle: \"Stack\"\nstatus: proposed\n---\n# ADR-001: Stack\n\n- [ ] Open question?\n").unwrap();
+    let v = document::view(&r.0, "ADR-001").unwrap();
+    assert_eq!((v.kind, v.owner.as_deref(), v.status.as_str(), v.title.as_str()), (None, Some("scrum"), "proposed", "Stack"));
+    assert_eq!(v.steps, ["proposed", "accepted"]);
+    assert!(v.questions.is_empty() && v.errors.is_empty() && v.impact.is_empty());
+    std::fs::write(r.0.join("notes.md"), "---\nid: NOTE-1\n---\n# Note\n").unwrap();
+    let note = document::view(&r.0, "NOTE-1").unwrap();
+    assert_eq!((note.kind, note.owner.as_deref(), note.steps.len()), (None, Some("other"), 0));
+}
+
+#[test]
+fn an_archived_adr_with_the_same_id_does_not_hide_the_conclave_one() {
+    let r = repo("archive");
+    std::fs::create_dir_all(r.0.join("_archive/adr")).unwrap();
+    std::fs::write(r.0.join("_archive/adr/0001-old.md"), "---\nid: ADR-0005\nstatus: accepted\n---\n# ADR-0005: Old\n").unwrap();
+    let v = document::view(&r.0, "ADR-0005").unwrap();
+    assert_eq!((v.kind, v.path.as_str()), (Some(conclave::doc::Kind::Adr), "docs/adr/ADR-0005-auth.md"));
+}
+
+#[test]
+fn a_repo_without_commits_shows_no_versions() {
+    let root = std::env::temp_dir().join(format!("conclave-studio-inbox-nocommit-{}", std::process::id()));
+    std::fs::create_dir_all(root.join("docs/adr")).unwrap();
+    let r = Repo(root);
+    std::fs::write(r.0.join("docs/adr/ADR-0005-auth.md"), ADR).unwrap();
+    git(&r.0, &["init", "-q"]);
+    let v = document::view(&r.0, "ADR-0005").unwrap();
+    assert!(v.versions.is_empty());
+}
+
+#[test]
+fn converting_writes_on_its_own_branch_and_the_board_shows_each_document_once() {
+    let root = std::env::temp_dir().join(format!("conclave-studio-inbox-import-{}", std::process::id()));
+    let r = Repo(root);
+    let adr = r.0.join("conclave/product/adr");
+    std::fs::create_dir_all(&adr).unwrap();
+    std::fs::write(adr.join("ADR-001-stack.md"), "---\nid: \"ADR-001\"\ntitle: \"Stack\"\nstatus: proposed\n---\n# ADR-001: Stack\n\n## Decision\n\nRust.\n").unwrap();
+    conclave::config::Config::defaults("none", vec![]).save(&r.0).unwrap();
+    git(&r.0, &["init", "-q"]);
+    let mut branch = None;
+    conclave_studio::convert::run(&r.0, &mut |p| {
+        if let conclave_studio::convert::Progress::Branch { name } = p {
+            branch = name;
+        }
+    })
+    .unwrap();
+    assert_eq!(branch.as_deref(), Some("conclave-import-scrum"));
+    let head = Command::new("git").args(["symbolic-ref", "--short", "HEAD"]).current_dir(&r.0).output().unwrap();
+    assert_eq!(String::from_utf8_lossy(&head.stdout).trim(), "conclave-import-scrum");
+    let board = conclave_studio::board::snapshot(&r.0).unwrap();
+    assert_eq!(board.cards.iter().map(|c| c.id.as_str()).collect::<Vec<_>>(), ["ADR-0001"]);
+}

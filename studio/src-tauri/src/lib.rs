@@ -7,6 +7,7 @@ pub mod actions;
 pub mod board;
 pub mod bridge;
 pub mod claude_adapter;
+pub mod convert;
 pub mod document;
 pub mod codex_adapter;
 pub mod codex_protocol;

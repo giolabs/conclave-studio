@@ -8,13 +8,38 @@
 //! `/conclave-dev <ID>`.
 
 use crate::board::BoardCard;
+use anyhow::{Context, Result, bail};
+use std::path::Path;
+use std::process::Command;
 use crate::pipeline::{Role, Stage};
 use conclave::doc::Doc;
 use conclave::lint;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 const ADR_DIR: &str = "conclave/product/adr/";
 const SPRINTS_DIR: &str = "conclave/sprints/";
+/// The branch the import writes on, so the PO reviews it apart from their work.
+pub const IMPORT_BRANCH: &str = "conclave-import-scrum";
+
+/// Switch to the import branch, unless the repo is on it already.
+pub fn switch_to_import_branch(root: &Path) -> Result<String> {
+    let current = git(root, &["symbolic-ref", "--short", "HEAD"])?;
+    if current.trim() != IMPORT_BRANCH {
+        git(root, &["switch", "-c", IMPORT_BRANCH])?;
+    }
+    Ok(IMPORT_BRANCH.to_string())
+}
+
+fn git(root: &Path, args: &[&str]) -> Result<String> {
+    let o = Command::new("git").args(args).current_dir(root).output().context("could not run git")?;
+    if !o.status.success() {
+        bail!("git {} failed: {}", args.join(" "), String::from_utf8_lossy(&o.stderr).trim());
+    }
+    Ok(String::from_utf8_lossy(&o.stdout).into_owned())
+}
+
+/// The owner id the document screen shows for these files.
+pub const OWNER: &str = "scrum";
 /// The plugin's command that implements a story.
 const DEV_COMMAND: &str = "/conclave-dev";
 
@@ -25,6 +50,18 @@ fn sprint_of(path: &str) -> Option<&str> {
 
 fn is_story(path: &str) -> bool {
     path.strip_prefix(SPRINTS_DIR).is_some_and(|rest| rest.split('/').nth(1) == Some("stories"))
+}
+
+/// The status steps of one of the plugin's documents, or `None` when the path is not its own.
+/// Other files in `conclave/` (backlog, sprint meta) have no steps.
+pub fn steps(path: &str) -> Option<&'static [&'static str]> {
+    if path.starts_with(ADR_DIR) {
+        Some(&["proposed", "accepted"])
+    } else if is_story(path) {
+        Some(&["ready", "in_progress", "review", "done"])
+    } else {
+        path.starts_with("conclave/").then_some(&[])
+    }
 }
 
 /// A story's `discipline` as one of Studio's default areas, when there is an obvious one.
@@ -96,8 +133,11 @@ fn adr_card(d: &Doc) -> Option<BoardCard> {
 }
 
 /// The board cards of the plugin's ADRs and of the stories of every sprint that is not closed.
+/// A file that `conclave import scrum` already converted shows as its conclave document only.
 pub fn cards<'a>(docs: impl IntoIterator<Item = &'a Doc>) -> Vec<BoardCard> {
-    let docs: Vec<&Doc> = docs.into_iter().filter(|d| d.path.starts_with("conclave/")).collect();
+    let all: Vec<&Doc> = docs.into_iter().collect();
+    let imported: HashSet<&str> = all.iter().filter_map(|d| d.fm("imported_from")).collect();
+    let docs: Vec<&Doc> = all.into_iter().filter(|d| d.path.starts_with("conclave/") && !imported.contains(d.path.as_str())).collect();
     let sprint_status: HashMap<&str, &str> = docs.iter().filter(|d| d.path.ends_with("/meta.md")).filter_map(|d| Some((sprint_of(&d.path)?, d.fm("status")?))).collect();
     let open = |d: &Doc| sprint_of(&d.path).is_some_and(|s| sprint_status.get(s).is_none_or(|st| *st != "closed"));
     let stories = docs.iter().filter(|d| is_story(&d.path) && open(d)).filter_map(|d| story_card(d));
@@ -141,6 +181,20 @@ mod tests {
         let cards = cards(&[adr("ADR-001", "proposed"), adr("ADR-002", "accepted"), adr("ADR-003", "superseded")]);
         let at: Vec<_> = cards.iter().map(|c| (c.id.as_str(), c.stage, c.holder, c.needs_you)).collect();
         assert_eq!(at, [("ADR-001", Stage::Adr, Role::TechLead, false), ("ADR-002", Stage::Done, Role::Po, false)]);
+    }
+
+    #[test]
+    fn only_the_plugins_files_get_steps() {
+        assert_eq!(steps("conclave/product/adr/ADR-001-x.md"), Some(&["proposed", "accepted"][..]));
+        assert_eq!(steps("conclave/sprints/SPRINT-000/stories/FS-005-x.md").map(<[_]>::len), Some(4));
+        assert_eq!(steps("conclave/product/backlog.md"), Some(&[][..]));
+        assert_eq!(steps("notes/plan.md"), None);
+    }
+
+    #[test]
+    fn imported_files_leave_the_board_to_their_conclave_documents() {
+        let docs = [meta("SPRINT-000", "active"), story("SPRINT-000", "FS-005", "ready", "devops"), story("SPRINT-000", "FS-006", "ready", "devops"), parse("docs/specs/SPEC-0005-x.md", "---\nkind: spec\nid: SPEC-0005\nimported_from: conclave/sprints/SPRINT-000/stories/FS-005-x.md\n---\n")];
+        assert_eq!(cards(&docs).iter().map(|c| c.id.as_str()).collect::<Vec<_>>(), ["FS-006"]);
     }
 
     #[test]

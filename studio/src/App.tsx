@@ -50,6 +50,9 @@ import { useNextSteps } from "./lib/nextSteps";
 import { NoticesContext, useNotices } from "./lib/useNotices";
 import { NextStepCard } from "./components/NextStep";
 import { NoticeToasts } from "./components/notify/Notifications";
+import { ConvertLayer, ConvertScreen } from "./components/convert/Convert";
+import { tauriConvert, useConvert } from "./lib/convert";
+import { sampleConvert } from "./lib/sampleConvert";
 
 const SAMPLE_PROJECTS: Project[] = [
   { path: "~/sample/checkout-api", name: "checkout-api", exists: true },
@@ -126,7 +129,9 @@ function useRepo() {
     setOpened(repo);
     setProjects(list);
   };
-  return { opened, projects, error, opening, pick, openNew, switchTo, close, forget, ready, adopt, clearError: () => setError(null) };
+  // After a conversion: the project opens again from its files, like any open.
+  const reopen = useCallback((path: string) => (live ? open(path) : Promise.resolve()), [live]);
+  return { opened, projects, error, opening, pick, openNew, switchTo, close, forget, ready, adopt, reopen, clearError: () => setError(null) };
 }
 
 /** Whether the first-launch screens are still due: undefined while asking, null once they are not. */
@@ -400,6 +405,8 @@ const requirementsApi = localized(backend.inTauri() ? tauriRequirements : sample
 // In the browser preview, `?update` offers a release and `?updated=0.1.4` plays the first launch after one.
 const previewQuery = new URLSearchParams(window.location.search);
 const updateApi = backend.inTauri() ? tauriUpdate : sampleUpdate({ available: previewQuery.has("update"), updatedFrom: previewQuery.get("updated") });
+// `?convert` offers the conversion on sample data in the browser preview.
+const convertApi = backend.inTauri() ? tauriConvert : sampleConvert({ offer: previewQuery.has("convert") });
 const RUNNING: BotStatus[] = ["thinking", "working", "paused", "waiting_for_po"];
 const CUT_OFF = "Conclave Studio closed while this run was working. Its conversation is kept: continue it from Bot detail.";
 
@@ -428,7 +435,7 @@ export default function App() {
 }
 
 function Studio({ onStatus }: { onStatus: (status: { ready: boolean; opening: string | null }) => void }) {
-  const { opened, projects, error, opening, pick, openNew, switchTo, close, forget, ready, adopt, clearError } = useRepo();
+  const { opened, projects, error, opening, pick, openNew, switchTo, close, forget, ready, adopt, reopen, clearError } = useRepo();
   const path = opened?.path;
   const [view, setView] = useView(path);
   const { stage, setStage, starting, setStarting, addRepo, toDiscovery, toDesign, created, leaveDiscovery } = useStage(path, pick, openNew, setView);
@@ -475,8 +482,9 @@ function Studio({ onStatus }: { onStatus: (status: { ready: boolean; opening: st
   const activity = opened?.board.activity ?? NO_ACTIVITY;
   const notices = useNotices(path, cards, activity, bots, now, setView);
   onLive.current = notices.onEvent;
-  const next = useNextSteps(cards, activity, bots, api, setView, setFailure);
+  const next = useNextSteps(path, cards, activity, bots, api, setView, setFailure);
   const section = useGuide(showGuide);
+  const convert = useConvert(path, opened?.board.initialized ?? false, convertApi, reopen);
 
   useEffect(() => {
     if (!backend.inTauri()) return;
@@ -489,6 +497,10 @@ function Studio({ onStatus }: { onStatus: (status: { ready: boolean; opening: st
   useEffect(() => onStatus({ ready: started, opening: openingName }), [onStatus, started, openingName]);
 
   if (onboarding === undefined) return <Opening name={null} />;
+  if (convert.state.phase === "running") {
+    const run = convert.state.run;
+    return <ConvertScreen run={run} repo={name(run.path)} onRetry={() => void convert.start(run.path, run.total)} onGiveUp={() => convert.giveUp().catch((e: unknown) => setFailure(String(e)))} />;
+  }
   if (onboarding) {
     const done = (repo: Opened | null, list: Project[], next?: "map" | "discovery") => {
       adopt(repo, list);
@@ -551,6 +563,22 @@ function Studio({ onStatus }: { onStatus: (status: { ready: boolean; opening: st
       <NoticesContext.Provider value={notices}>
       <div className="relative flex h-full">
         <NoticeToasts onError={setFailure} />
+        <ConvertLayer
+          state={convert.state}
+          repo={repo}
+          onConvert={(scan) => void convert.start(opened.path, scan.pending)}
+          onLater={convert.later}
+          onNever={() => convert.never().catch((e: unknown) => setFailure(String(e)))}
+          onAnswer={() => {
+            convert.close();
+            setView({ screen: "inbox" });
+          }}
+          onChanges={() => {
+            convert.close();
+            setView({ screen: "documents" });
+          }}
+          onClose={convert.close}
+        />
         {notice && (
           <p role="alert" onClick={dismiss} className="absolute top-2 left-1/2 z-10 -translate-x-1/2 cursor-pointer rounded-lg border border-bad bg-surface px-3 py-1.5 text-xs text-bad">
             {notice}
@@ -559,7 +587,8 @@ function Studio({ onStatus }: { onStatus: (status: { ready: boolean; opening: st
         {loading}
         <UpdateLayer api={updateApi} {...turns(bots)} onOpenBot={(bot) => setView({ bot })} onNotes={() => openLink(LINKS.release)} now={Date.now} />
         {searching && <SearchPalette onOpen={open} onClose={() => setSearching(false)} />}
-        {opened.board.initialized && <TourLayer go={tourPlace} onIdea={focusComposer} />}
+        {/* The tour's welcome waits until the PO answers the conversion dialog. */}
+        {opened.board.initialized && convert.state.phase !== "offer" && <TourLayer go={tourPlace} onIdea={focusComposer} />}
         <Sidebar
           repo={repo}
           path={opened.path}
