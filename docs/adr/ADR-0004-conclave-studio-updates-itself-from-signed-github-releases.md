@@ -1,13 +1,14 @@
 ---
 kind: adr
 id: ADR-0004
-status: proposed        # proposed | accepted | superseded | rejected — only a person accepts (`conclave accept`)
-version: 0.1.0          # semver while proposed; accepting sets 1.0.0 and freezes it
+status: accepted  # proposed | accepted | superseded | rejected — only a person accepts (`conclave accept`)
+version: 1.0.0  # semver while proposed; accepting sets 1.0.0 and freezes it
 date: 2026-12-12
 deciders: [lucasgio]
 applies_to: ["studio/src-tauri/**", ".github/workflows/release.yml"]
 supersedes: []
 specs: []
+accepted: 2026-12-13
 ---
 # ADR-0004: Conclave Studio updates itself from signed GitHub releases
 
