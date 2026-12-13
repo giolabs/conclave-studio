@@ -102,7 +102,7 @@ fn base(root: &Path, d: &Doc, source: String) -> Result<DocumentView> {
 
 /// Commits that touched `path`, newest first.
 pub fn versions(root: &Path, path: &str) -> Result<Vec<Version>> {
-    if !root.join(".git").exists() {
+    if !root.join(".git").exists() || !has_commits(root)? {
         return Ok(vec![]);
     }
     let out = git(root, &["log", "--follow", "--format=%h%x09%ad%x09%s", "--date=short", "--", path])?;
@@ -113,6 +113,12 @@ pub fn versions(root: &Path, path: &str) -> Result<Vec<Version>> {
             Some(Version { commit: parts.next()?.to_string(), date: parts.next()?.to_string(), subject: parts.next().unwrap_or_default().to_string() })
         })
         .collect())
+}
+
+/// Whether the repo has a first commit: a fresh `git init` has none, and `git log` fails there.
+fn has_commits(root: &Path) -> Result<bool> {
+    let o = Command::new("git").args(["rev-parse", "--quiet", "--verify", "HEAD"]).current_dir(root).output().context("could not run git")?;
+    Ok(o.status.success())
 }
 
 /// Unified diff of `path` between `commit` and the file on disk.

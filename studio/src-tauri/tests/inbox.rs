@@ -149,3 +149,14 @@ fn scrum_plugin_documents_open_read_only() {
     let e = document::view(&r.0, "NOTE-1").unwrap_err();
     assert!(format!("{e:#}").contains("no `kind`"), "{e:#}");
 }
+
+#[test]
+fn a_repo_without_commits_shows_no_versions() {
+    let root = std::env::temp_dir().join(format!("conclave-studio-inbox-nocommit-{}", std::process::id()));
+    std::fs::create_dir_all(root.join("docs/adr")).unwrap();
+    let r = Repo(root);
+    std::fs::write(r.0.join("docs/adr/ADR-0005-auth.md"), ADR).unwrap();
+    git(&r.0, &["init", "-q"]);
+    let v = document::view(&r.0, "ADR-0005").unwrap();
+    assert!(v.versions.is_empty());
+}
