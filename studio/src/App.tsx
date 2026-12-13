@@ -45,7 +45,7 @@ import { tauriOnboarding } from "./lib/onboarding";
 import { localized, needsAttention, sampleRequirements, tauriRequirements } from "./lib/requirements";
 import { SAMPLE_ONBOARDING, SAMPLE_REPO, sampleOnboarding } from "./lib/sampleOnboarding";
 import type { Activity, Board, BoardCard, BotStatus, DocRow, OnboardingState, Opened, Project, Role, Runtime, RuntimeCheck } from "./lib/types";
-import { t } from "./lib/i18n";
+import { lang, t } from "./lib/i18n";
 import { useNextSteps } from "./lib/nextSteps";
 import { NoticesContext, useNotices } from "./lib/useNotices";
 import { NextStepCard } from "./components/NextStep";
@@ -435,7 +435,16 @@ export default function App() {
   );
 }
 
+/** The window's language goes to the app once: switching it reloads the window. */
+function useUiLanguage() {
+  useEffect(() => {
+    if (!backend.inTauri()) return;
+    backend.setUiLanguage(lang()).catch((e: unknown) => report(`the bots will not know the window's language: ${String(e)}`));
+  }, []);
+}
+
 function Studio({ onStatus }: { onStatus: (status: { ready: boolean; opening: string | null }) => void }) {
+  useUiLanguage();
   const { opened, projects, error, opening, pick, openNew, switchTo, close, forget, ready, adopt, reopen, clearError } = useRepo();
   const path = opened?.path;
   const [view, setView] = useView(path);

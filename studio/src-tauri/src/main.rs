@@ -442,8 +442,22 @@ fn bot_for_run(app: &AppHandle, root: &Path, role: Role) -> Result<BotDef, Strin
     Ok(models::for_run(def, &choice))
 }
 
-/// The run for `def` in `cwd`, with Claude's permission prompts routed to Studio.
+/// The language of the window (`en` or `es`), which the webview reports when it loads. Bots
+/// write to the PO in it.
+static UI_LANG: Mutex<String> = Mutex::new(String::new());
+
+/// The webview's language, for the runs started from now on.
+#[tauri::command]
+fn set_ui_language(lang: String) -> Result<(), String> {
+    *UI_LANG.lock().map_err(|e| format!("the window language is poisoned: {e}"))? = lang;
+    Ok(())
+}
+
+/// The run for `def` in `cwd`, with Claude's permission prompts routed to Studio and the bot
+/// told to write to the PO in the window's language.
 fn prepare(root: &Path, def: &BotDef, cwd: &Path, prompt: &str) -> Result<runner::RunSpec, String> {
+    let ui = UI_LANG.lock().map_err(|e| format!("the window language is poisoned: {e}"))?.clone();
+    let prompt = &runner::in_language(prompt, &ui);
     // Claude asks for permissions through Studio's own executable, started as the bridge.
     let exe = std::env::current_exe().map_err(|e| format!("cannot find Studio's executable: {e}"))?;
     let socket = bridge::socket_path(root, def.role).map_err(text)?;
@@ -1133,6 +1147,7 @@ fn main() {
             repair_apply,
             bot_replay,
             bot_history,
+            set_ui_language,
             log_error,
             logs_open,
             open_link,

@@ -155,6 +155,12 @@ export async function botReplay(): Promise<Envelope[]> {
   return invoke<Envelope[]>("bot_replay");
 }
 
+/** Tell the app the window's language, so the bots write to the PO in it. */
+export async function setUiLanguage(lang: string): Promise<void> {
+  const { invoke } = await import("@tauri-apps/api/core");
+  return invoke<void>("set_ui_language", { lang });
+}
+
 /** Keep an error of the webview in Studio's log file. */
 export async function logError(message: string): Promise<void> {
   const { invoke } = await import("@tauri-apps/api/core");
