@@ -112,7 +112,7 @@ describe("next steps", () => {
   it("asks the core for routes and dispatches through it, never a bot of its own", async () => {
     const api = { nextActions: vi.fn(async () => [DEV_005, DEV_001]), dispatchAction: vi.fn(async () => "backend" as const) };
     const go = vi.fn();
-    const { result } = renderHook(() => useNextSteps([], [], { pm: idle(PM_SAID) }, api, go, () => {}));
+    const { result } = renderHook(() => useNextSteps("/repo", [], [], { pm: idle(PM_SAID) }, api, go, () => {}));
     await waitFor(() => expect(result.current.steps).toHaveLength(2));
     expect(api.nextActions).toHaveBeenCalledWith(proposals({ pm: idle(PM_SAID) }));
     result.current.act(result.current.steps[1]);
@@ -121,6 +121,15 @@ describe("next steps", () => {
     result.current.act(result.current.steps[0]);
     expect(api.dispatchAction).toHaveBeenCalledWith(DEV_005.action, null, false);
     await waitFor(() => expect(go).toHaveBeenLastCalledWith({ bot: "backend" }));
+  });
+
+  it("asks for nothing before a repository is open", () => {
+    const api = { nextActions: vi.fn(async () => [DEV_005]), dispatchAction: vi.fn(async () => "backend" as const) };
+    const onError = vi.fn();
+    const { result } = renderHook(() => useNextSteps(undefined, [], [], {}, api, vi.fn(), onError));
+    expect(api.nextActions).not.toHaveBeenCalled();
+    expect(onError).not.toHaveBeenCalled();
+    expect(result.current.steps).toEqual([]);
   });
 
   it("shows the steps on the flow and tells the PO's card what is next", () => {

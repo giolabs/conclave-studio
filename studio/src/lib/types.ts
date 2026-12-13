@@ -86,7 +86,10 @@ export interface Version {
 
 export interface DocumentView {
   id: string;
-  kind: Kind;
+  /** Null for a document another tool owns (the Scrum plugin's ADRs and stories). */
+  kind: Kind | null;
+  /** Who owns a document Studio only shows: nothing in it is accepted or answered here. */
+  owner: "scrum" | null;
   path: string;
   title: string;
   status: string;

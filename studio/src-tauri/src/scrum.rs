@@ -15,6 +15,8 @@ use std::collections::HashMap;
 
 const ADR_DIR: &str = "conclave/product/adr/";
 const SPRINTS_DIR: &str = "conclave/sprints/";
+/// The owner id the document screen shows for these files.
+pub const OWNER: &str = "scrum";
 /// The plugin's command that implements a story.
 const DEV_COMMAND: &str = "/conclave-dev";
 
@@ -25,6 +27,18 @@ fn sprint_of(path: &str) -> Option<&str> {
 
 fn is_story(path: &str) -> bool {
     path.strip_prefix(SPRINTS_DIR).is_some_and(|rest| rest.split('/').nth(1) == Some("stories"))
+}
+
+/// The status steps of one of the plugin's documents, or `None` when the path is not its own.
+/// Other files in `conclave/` (backlog, sprint meta) have no steps.
+pub fn steps(path: &str) -> Option<&'static [&'static str]> {
+    if path.starts_with(ADR_DIR) {
+        Some(&["proposed", "accepted"])
+    } else if is_story(path) {
+        Some(&["ready", "in_progress", "review", "done"])
+    } else {
+        path.starts_with("conclave/").then_some(&[])
+    }
 }
 
 /// A story's `discipline` as one of Studio's default areas, when there is an obvious one.
@@ -141,6 +155,14 @@ mod tests {
         let cards = cards(&[adr("ADR-001", "proposed"), adr("ADR-002", "accepted"), adr("ADR-003", "superseded")]);
         let at: Vec<_> = cards.iter().map(|c| (c.id.as_str(), c.stage, c.holder, c.needs_you)).collect();
         assert_eq!(at, [("ADR-001", Stage::Adr, Role::TechLead, false), ("ADR-002", Stage::Done, Role::Po, false)]);
+    }
+
+    #[test]
+    fn only_the_plugins_files_get_steps() {
+        assert_eq!(steps("conclave/product/adr/ADR-001-x.md"), Some(&["proposed", "accepted"][..]));
+        assert_eq!(steps("conclave/sprints/SPRINT-000/stories/FS-005-x.md").map(<[_]>::len), Some(4));
+        assert_eq!(steps("conclave/product/backlog.md"), Some(&[][..]));
+        assert_eq!(steps("notes/plan.md"), None);
     }
 
     #[test]

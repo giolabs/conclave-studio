@@ -389,7 +389,7 @@ function Studio({ onStatus }: { onStatus: (status: { ready: boolean; opening: st
   const activity = opened?.board.activity ?? NO_ACTIVITY;
   const notices = useNotices(path, cards, activity, bots, now, setView);
   onLive.current = notices.onEvent;
-  const next = useNextSteps(cards, activity, bots, api, setView, setFailure);
+  const next = useNextSteps(path, cards, activity, bots, api, setView, setFailure);
   const section = useGuide(showGuide);
 
   useEffect(() => {

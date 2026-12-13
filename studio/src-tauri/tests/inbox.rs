@@ -134,3 +134,18 @@ fn document_view_has_steps_versions_and_a_diff() {
     assert!(d.contains("+- [x] Where does the user record of truth live?"), "{d}");
     assert!(document::diff(&r.0, &v.path, "HEAD; rm -rf /").is_err());
 }
+
+#[test]
+fn scrum_plugin_documents_open_read_only() {
+    let r = repo("scrum");
+    let dir = r.0.join("conclave/product/adr");
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(dir.join("ADR-001-stack.md"), "---\nid: \"ADR-001\"\ntitle: \"Stack\"\nstatus: proposed\n---\n# ADR-001: Stack\n\n- [ ] Open question?\n").unwrap();
+    let v = document::view(&r.0, "ADR-001").unwrap();
+    assert_eq!((v.kind, v.owner.as_deref(), v.status.as_str(), v.title.as_str()), (None, Some("scrum"), "proposed", "Stack"));
+    assert_eq!(v.steps, ["proposed", "accepted"]);
+    assert!(v.questions.is_empty() && v.errors.is_empty() && v.impact.is_empty());
+    std::fs::write(r.0.join("notes.md"), "---\nid: NOTE-1\n---\n# Note\n").unwrap();
+    let e = document::view(&r.0, "NOTE-1").unwrap_err();
+    assert!(format!("{e:#}").contains("no `kind`"), "{e:#}");
+}

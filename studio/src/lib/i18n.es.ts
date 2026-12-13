@@ -952,6 +952,8 @@ export const ES: Record<string, string> = {
   "You chose the {0} for this": "Elegiste a {0} para esto",
   "Studio doesn't know this command: pick the bot": "Studio no conoce este comando: elegí el bot",
   "More than one bot can do it: pick one": "Más de un bot puede hacerlo: elegí uno",
+  "The Scrum Conclave plugin owns this document: Studio shows it read-only. Change or accept it with that plugin's commands.":
+    "Este documento es del plugin Scrum Conclave: Studio lo muestra en solo lectura. Cambialo o aceptalo con los comandos de ese plugin.",
   "Could not plan the next steps: {0}": "No se pudieron planificar los próximos pasos: {0}",
   "Write the idea": "Escribí la idea",
   "Plan the sprint": "Planificá el sprint",

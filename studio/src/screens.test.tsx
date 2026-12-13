@@ -81,4 +81,18 @@ describe("Document detail", () => {
     await screen.findByRole("heading", { name: "T" });
     expect(document.querySelector("img")).toBeNull();
   });
+
+  it("shows a Scrum plugin document read-only, with nothing to accept", async () => {
+    const api = sampleApi();
+    const doc = await api.document("ADR-0005");
+    const scrum = { ...doc, id: "ADR-001", kind: null, owner: "scrum" as const, status: "proposed", steps: ["proposed", "accepted"], questions: [], grey_zones: 0 };
+    render(
+      <ApiContext.Provider value={{ ...api, document: async () => scrum }}>
+        <DocumentScreen id="ADR-001" />
+      </ApiContext.Provider>,
+    );
+    expect(await screen.findByRole("note")).toHaveTextContent("The Scrum Conclave plugin owns this document");
+    expect(within(screen.getByRole("list", { name: "Status" })).getByText("proposed")).toBeInTheDocument();
+    expect(screen.queryByText("Accept")).toBeNull();
+  });
 });

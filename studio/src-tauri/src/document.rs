@@ -3,8 +3,9 @@
 
 use crate::impact::{self, Impact};
 use crate::inbox::find;
+use crate::scrum;
 use anyhow::{Context, Result, bail};
-use conclave::doc::{Kind, split_frontmatter};
+use conclave::doc::{Doc, Kind, split_frontmatter};
 use conclave::grey::{self, Question};
 use conclave::index::Index;
 use conclave::lint::{self, valid_statuses};
@@ -22,7 +23,10 @@ pub struct Version {
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct DocumentView {
     pub id: String,
-    pub kind: Kind,
+    /// `None` for a document another tool owns, such as the Scrum plugin's ADRs and stories.
+    pub kind: Option<Kind>,
+    /// Who owns a document Studio only shows (`scrum`): nothing in it is accepted or answered here.
+    pub owner: Option<String>,
     pub path: String,
     pub title: String,
     pub status: String,
@@ -47,25 +51,51 @@ pub fn view(root: &Path, id: &str) -> Result<DocumentView> {
     let idx = Index::build(root)?;
     let d = find(&idx, id)?;
     let source = std::fs::read_to_string(root.join(&d.path)).with_context(|| format!("cannot read {}", d.path))?;
-    let kind = d.kind.context("the document has no kind")?;
+    let Some(kind) = d.kind else {
+        return read_only(root, d, source);
+    };
     let report = lint::check(d);
-    let id = d.id.clone().unwrap_or_default();
-    let title = d.title.as_deref().unwrap_or_default();
     Ok(DocumentView {
-        title: title.strip_prefix(&id).map_or(title, |t| t.trim_start_matches(':').trim()).to_string(),
-        id,
-        kind,
-        path: d.path.clone(),
-        status: d.status.clone().unwrap_or_default(),
+        kind: Some(kind),
+        owner: None,
         steps: valid_statuses(kind).iter().map(|s| s.to_string()).collect(),
         version: d.fm("version").map(str::to_string),
-        body: split_frontmatter(&source).1.to_string(),
         questions: grey::questions(&source),
         verify: d.verify.clone(),
         grey_zones: report.blockers.len(),
         errors: report.errors,
-        versions: versions(root, &d.path)?,
         impact: impact::of(&idx, d),
+        ..base(root, d, source)?
+    })
+}
+
+/// A document Studio shows but does not own: the Scrum plugin's ADRs and stories. It has no
+/// conclave kind, so there is nothing to lint, answer or accept here.
+fn read_only(root: &Path, d: &Doc, source: String) -> Result<DocumentView> {
+    let steps = scrum::steps(&d.path).with_context(|| format!("{} has no `kind` in its frontmatter, so it is not a conclave document", d.path))?;
+    Ok(DocumentView { owner: Some(scrum::OWNER.to_string()), steps: steps.iter().map(|s| s.to_string()).collect(), ..base(root, d, source)? })
+}
+
+/// What every document shows: id, title, status, body and history.
+fn base(root: &Path, d: &Doc, source: String) -> Result<DocumentView> {
+    let id = d.id.clone().unwrap_or_default();
+    let title = d.title.as_deref().or(d.fm("title")).unwrap_or_default();
+    Ok(DocumentView {
+        title: title.strip_prefix(&id).map_or(title, |t| t.trim_start_matches(':').trim()).to_string(),
+        id,
+        kind: None,
+        owner: None,
+        path: d.path.clone(),
+        status: d.status.clone().or_else(|| d.fm("status").map(str::to_string)).unwrap_or_default(),
+        steps: vec![],
+        version: None,
+        body: split_frontmatter(&source).1.to_string(),
+        questions: vec![],
+        verify: vec![],
+        errors: vec![],
+        grey_zones: 0,
+        versions: versions(root, &d.path)?,
+        impact: vec![],
         source,
     })
 }

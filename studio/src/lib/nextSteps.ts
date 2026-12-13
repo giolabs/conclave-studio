@@ -171,12 +171,14 @@ export function nextSteps(cards: BoardCard[], activity: Activity[], bots: Bots, 
   return [...waiting, ...reviews, ...routed].filter((s) => !dismissed.has(s.key) && !seen.has(s.key) && Boolean(seen.add(s.key)));
 }
 
-/** The routes for what the bots proposed and the tasks that wait, asked again when either changes. */
-function usePlanned(cards: BoardCard[], bots: Bots, api: Pick<Api, "nextActions">, onError: (e: string) => void): Planned[] {
+/** The routes for what the bots proposed and the tasks that wait, asked again when either changes.
+ *  Nothing is asked before a repository is open: the window renders before the app reopens it. */
+function usePlanned(repo: string | undefined, cards: BoardCard[], bots: Bots, api: Pick<Api, "nextActions">, onError: (e: string) => void): Planned[] {
   const [planned, setPlanned] = useState<Planned[]>([]);
   const asked = useMemo(() => proposals(bots), [bots]);
-  const key = JSON.stringify([asked, cards.filter((c) => c.stage === "tasks").map((c) => [c.id, c.holder, c.area])]);
+  const key = JSON.stringify([repo, asked, cards.filter((c) => c.stage === "tasks").map((c) => [c.id, c.holder, c.area])]);
   useEffect(() => {
+    if (!repo) return setPlanned([]);
     let live = true;
     api.nextActions(asked).then(
       (p) => live && setPlanned(p),
@@ -185,15 +187,15 @@ function usePlanned(cards: BoardCard[], bots: Bots, api: Pick<Api, "nextActions"
     return () => {
       live = false;
     };
-    // `key` stands for `asked` and the task cards; the callbacks are not inputs.
+    // `key` stands for `repo`, `asked` and the task cards; the callbacks are not inputs.
   }, [key]);
   return planned;
 }
 
 /** The steps to show and what their buttons do. */
-export function useNextSteps(cards: BoardCard[], activity: Activity[], bots: Bots, api: Pick<Api, "nextActions" | "dispatchAction">, go: (target: Target) => void, onError: (e: string) => void) {
+export function useNextSteps(repo: string | undefined, cards: BoardCard[], activity: Activity[], bots: Bots, api: Pick<Api, "nextActions" | "dispatchAction">, go: (target: Target) => void, onError: (e: string) => void) {
   const [dismissed, setDismissed] = useState<ReadonlySet<string>>(new Set());
-  const planned = usePlanned(cards, bots, api, onError);
+  const planned = usePlanned(repo, cards, bots, api, onError);
   const dismiss = (step: NextStep) => setDismissed((d) => new Set(d).add(step.key));
   /** Do the step. A route that is a choice needs the PO's pick; without one it opens the board. */
   const act = (step: NextStep, runner?: Role, remember = false) => {
