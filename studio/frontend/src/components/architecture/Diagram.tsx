@@ -49,5 +49,5 @@ export function ArchitectureDiagram({ diagram, tasks }: { diagram: Diagram; task
   if (!figure) return <p role="status" className="text-sm text-ink-2">{t("Drawing the diagram…")}</p>;
   if ("error" in figure) return <p role="alert" className="text-sm text-bad">{figure.error}</p>;
   // Only the strict-mode Mermaid output of the generated graph enters the document.
-  return <div data-testid="architecture-diagram" className="studio-architecture-svg" dangerouslySetInnerHTML={{ __html: figure.svg }} />;
+  return <div data-testid="architecture-mermaid" className="studio-architecture-svg" dangerouslySetInnerHTML={{ __html: figure.svg }} />;
 }

@@ -92,6 +92,7 @@ interface DocumentProps {
   bots?: Bots;
   history?: HistoryEntry[];
   onSprints?: () => void;
+  repo?: string;
   architecture?: { scenario?: string };
   onArchitecture?: (scenario?: string) => void;
   onCloseArchitecture?: () => void;
@@ -100,7 +101,7 @@ interface DocumentProps {
 }
 
 export function DocumentScreen({
-  id, bots = {}, history = [], onSprints, architecture, onArchitecture, onCloseArchitecture, onArchitectureAdr, onReturnToArchitecture,
+  id, bots = {}, history = [], onSprints, repo, architecture, onArchitecture, onCloseArchitecture, onArchitectureAdr, onReturnToArchitecture,
 }: DocumentProps) {
   const api = useApi();
   const [doc, setDoc] = useState<DocumentView | null>(null);
@@ -123,7 +124,8 @@ export function DocumentScreen({
   if (architecture && doc.kind === "spec" && onCloseArchitecture && onArchitectureAdr) {
     return <ArchitectureScreen
       key={id}
-      id={id}
+      doc={doc}
+      repo={repo}
       initialScenario={architecture.scenario}
       onClose={onCloseArchitecture}
       onAdr={onArchitectureAdr}

@@ -718,6 +718,7 @@ function Studio({ onStatus }: { onStatus: (status: { ready: boolean; opening: st
           <DocumentScreen
             key={view.document}
             id={view.document}
+            repo={repo}
             bots={bots}
             history={history}
             onSprints={() => setView({ screen: "sprints" })}
