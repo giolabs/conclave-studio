@@ -12,6 +12,8 @@ import { type DiscoveryApi, sampleDiscovery } from "../../lib/discovery";
 import { Intro } from "./Intro";
 import { Runtimes } from "./Runtimes";
 import { Welcome } from "./Welcome";
+import { graphiteEnabled } from "../graphite/TitleBar";
+import { GraphiteWelcome } from "./GraphiteWelcome";
 
 /** The runtime and tool checks, read on mount, on demand, and when the window gets focus back from Terminal. */
 function useChecks(api: OnboardingApi, onError: (e: string) => void) {
@@ -100,7 +102,7 @@ export function Onboarding({ api, requirements, discovery = sampleDiscovery(), s
   return (
     <Frame step={step} version={state.version}>
       {playing && <Intro onDone={endIntro} />}
-      {step === 0 && <Welcome onNext={() => go(1)} />}
+      {step === 0 && (graphiteEnabled() ? <GraphiteWelcome onNext={() => go(1)} onSkip={skip} busy={busy} error={error} /> : <Welcome onNext={() => go(1)} />)}
       {step === 1 && <Runtimes api={api} checks={checks} tools={tools} error={error} onRetry={reload} onError={setError} onInstall={requirements ? setInstalling : undefined} onBack={back} onNext={next} />}
       {requirements && installing && (
         <InstallFlow

@@ -12,12 +12,13 @@ function stored(): Theme | null {
 }
 
 function system(): Theme {
+  if (document.documentElement.dataset.ui === "graphite") return "dark";
   return window.matchMedia?.("(prefers-color-scheme: dark)").matches ? "dark" : "light";
 }
 
 /** Apply the PO's choice, if there is one. Called once before the first render. */
-export function applyStoredTheme(): void {
-  const theme = stored();
+export function applyStoredTheme(fallback?: Theme): void {
+  const theme = stored() ?? fallback;
   if (theme) document.documentElement.dataset.theme = theme;
 }
 

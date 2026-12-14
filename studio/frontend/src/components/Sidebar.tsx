@@ -179,7 +179,7 @@ export function Sidebar({ repo, path, projects = [], onSwitch, onAdd, onForget, 
     );
   }
   return (
-    <aside style={{ width: panel.width }} className="relative flex shrink-0 flex-col border-r border-line bg-sidebar" data-tauri-drag-region>
+    <aside style={{ width: panel.width }} className="studio-sidebar relative flex shrink-0 flex-col border-r border-line bg-sidebar" data-tauri-drag-region>
       <Resizer panel={panel} edge="right" label={t("Resize sidebar")} />
       <div className="flex h-[52px] items-center justify-end px-[18px] text-ink-3" data-tauri-drag-region data-window-titlebar>
         <button onClick={panel.toggle} aria-label={t("Hide sidebar")} title={t("Hide sidebar")} className="rounded-md p-1 hover:bg-hover hover:text-ink">
