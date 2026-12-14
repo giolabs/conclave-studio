@@ -35,6 +35,8 @@ Installed Studios check `latest.json` on the latest release at launch and once a
 2. Put the public key it prints (the contents of `~/.tauri/conclave-studio.key.pub`) in `plugins.updater.pubkey` in `src-tauri/tauri.conf.json`.
 3. `gh secret set TAURI_SIGNING_PRIVATE_KEY < ~/.tauri/conclave-studio.key` and `gh secret set TAURI_SIGNING_PRIVATE_KEY_PASSWORD` (it asks for the password).
 
+Never generate the key again once a release is out: installed Studios trust only the public key they were built with, and refuse updates signed with any other. The release workflow fails when the two do not match.
+
 Without `TAURI_SIGNING_PRIVATE_KEY` the release has no `latest.json` and installed Studios are not offered it. A pre-release is never offered.
 
 With bots running, the PO picks "Update when they finish" (Studio waits until no bot runs) or "Stop them and update now" (their turns are kept and each can be continued). Before installing, Studio backs up its data folder (`~/Library/Application Support/uy.com.giolabs.conclave-studio`) to `backups/`, and keeps the last 3 backups. The layout of that folder is numbered in `data-version`; a change to it is a new migration in `src-tauri/src/upgrade.rs`, with a test that starts from the data the previous release wrote.

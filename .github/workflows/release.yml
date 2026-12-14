@@ -146,6 +146,16 @@ jobs:
           cp "$(ls target/universal-apple-darwin/release/bundle/dmg/*.dmg)" "dist/Conclave-Studio-${GITHUB_REF_NAME#v}-universal${suffix}.dmg"
       # The archive the in-app updater downloads, and its signature. latest.json is written in
       # the publish job, which has the release notes.
+      # A key that does not match the public key built into Studio makes every installed Studio
+      # refuse the update ("signed with a different key"), as v0.1.5 and v0.1.6 did.
+      - name: The update archive is signed with the key Studio trusts
+        if: steps.mode.outputs.updater == 'true'
+        run: |
+          key_id() { base64 -d | sed -n 2p | base64 -d | head -c 10 | tail -c 8 | od -An -tx1 | tr -d ' \n'; }
+          signed="$(key_id < "target/universal-apple-darwin/release/bundle/macos/Conclave Studio.app.tar.gz.sig")"
+          trusted="$(jq -r '.plugins.updater.pubkey' studio/src-tauri/tauri.conf.json | key_id)"
+          echo "signed with key $signed, Studio trusts key $trusted"
+          [ "$signed" = "$trusted" ] || { echo "::error::TAURI_SIGNING_PRIVATE_KEY does not match plugins.updater.pubkey in tauri.conf.json (see studio/README.md)"; exit 1; }
       - name: Name the update archive
         if: steps.mode.outputs.updater == 'true'
         run: |
