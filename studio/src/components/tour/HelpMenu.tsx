@@ -1,8 +1,10 @@
-import { BookOpen, Circle, CircleCheck, Compass, Keyboard, LifeBuoy, ScrollText } from "lucide-react";
+import { BookOpen, Circle, CircleCheck, Compass, Keyboard, LifeBuoy, RefreshCw, ScrollText } from "lucide-react";
 import { type ReactNode, useEffect, useState } from "react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { t } from "../../lib/i18n";
 import { CHAPTERS, STOPS, chapterDone, openGuide, readProgress, startTour } from "../../lib/tour";
+import { requestUpdateCheck } from "../../lib/update";
+import { APP_VERSION } from "../../lib/version";
 
 
 function Item({ icon, label, hint, strong, onClick }: { icon: ReactNode; label: string; hint?: string; strong?: boolean; onClick: () => void }) {
@@ -15,7 +17,7 @@ function Item({ icon, label, hint, strong, onClick }: { icon: ReactNode; label: 
   );
 }
 
-/** Help in the sidebar footer (⌘?): the tour, its chapters, the guide, shortcuts and logs. */
+/** Help in the sidebar footer (⌘?): the tour, its chapters, the guide, shortcuts, logs and the update check. */
 export function HelpMenu({ onLogs }: { onLogs: () => void }) {
   const [open, setOpen] = useState(false);
   useEffect(() => {
@@ -63,6 +65,8 @@ export function HelpMenu({ onLogs }: { onLogs: () => void }) {
         <Item icon={<BookOpen size={15} />} label={t("Developer guide")} onClick={pick(() => openGuide())} />
         <Item icon={<Keyboard size={15} />} label={t("Keyboard shortcuts")} onClick={pick(() => openGuide("keyboard-shortcuts"))} />
         <Item icon={<ScrollText size={15} />} label={t("Open logs")} onClick={pick(onLogs)} />
+        <div className="my-1 h-px bg-line" />
+        <Item icon={<RefreshCw size={15} />} label={t("Check for updates…")} hint={t("Version {0}", APP_VERSION)} onClick={pick(requestUpdateCheck)} />
       </PopoverContent>
     </Popover>
   );

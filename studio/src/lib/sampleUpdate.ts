@@ -16,13 +16,17 @@ export const SAMPLE_READ_BACK: ReadBack[] = [
 ];
 
 /** `available` offers a release as soon as the screens listen; `updatedFrom` plays the first launch after an update. */
-export function sampleUpdate({ available = false, updatedFrom = null as string | null, readBack = SAMPLE_READ_BACK } = {}): UpdateApi & { calls: string[] } {
+export function sampleUpdate({ available = false, updatedFrom = null as string | null, readBack = SAMPLE_READ_BACK, enabled = true, checkError = null as string | null } = {}): UpdateApi & { calls: string[] } {
   const calls: string[] = [];
-  const status: UpdateStatus = { current: "0.1.4", enabled: true, launch: updatedFrom ? { updated_from: updatedFrom, backup: "~/Library/Application Support/uy.com.giolabs.conclave-studio/backups/20261212T182640Z-from-0.1.4", migrated: [] } : null, launch_error: null };
+  const status: UpdateStatus = { current: "0.1.4", enabled, launch: updatedFrom ? { updated_from: updatedFrom, backup: "~/Library/Application Support/uy.com.giolabs.conclave-studio/backups/20261212T182640Z-from-0.1.4", migrated: [] } : null, launch_error: null };
   return {
     calls,
     status: async () => status,
-    check: async () => (available ? SAMPLE_UPDATE : null),
+    check: async () => {
+      calls.push("check");
+      if (checkError) throw new Error(checkError);
+      return available ? SAMPLE_UPDATE : null;
+    },
     install: async (stopBots) => void calls.push(`install:${stopBots}`),
     whenIdle: async (enabled) => void calls.push(`whenIdle:${enabled}`),
     onQuit: async (enabled) => void calls.push(`onQuit:${enabled}`),

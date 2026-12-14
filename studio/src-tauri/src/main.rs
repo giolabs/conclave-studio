@@ -1088,6 +1088,7 @@ fn main() {
                 *app.state::<Live>().0.lock().map_err(|e| e.to_string())? = kept_turns(root);
             }
             *app.state::<Repo>().0.lock().map_err(|e| e.to_string())? = opened;
+            app_update::add_menu_item(&handle)?;
             app_update::watch(handle.clone());
             app_update::install_when_idle(handle.clone());
             std::thread::spawn(move || watch(handle));

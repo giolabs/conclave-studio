@@ -99,6 +99,30 @@ async fn check(app: &AppHandle) -> Result<Option<UpdateInfo>, String> {
     Ok(info)
 }
 
+/// The id of "Check for Updates…" in the app menu.
+const CHECK_ITEM: &str = "check-updates";
+
+/// Add "Check for Updates…" to the app menu, after "About". Choosing it asks the webview to
+/// check (`check-updates`), which answers with a toast as the Help menu's item does.
+pub fn add_menu_item(app: &AppHandle) -> tauri::Result<()> {
+    use tauri::menu::{Menu, MenuItem};
+    let menu = Menu::default(app)?;
+    let item = MenuItem::with_id(app, CHECK_ITEM, "Check for Updates…", true, None::<&str>)?;
+    let items = menu.items()?;
+    if let Some(app_menu) = items.first().and_then(|i| i.as_submenu()) {
+        app_menu.insert(&item, 1)?;
+    }
+    app.set_menu(menu)?;
+    app.on_menu_event(|app, event| {
+        if event.id() == CHECK_ITEM
+            && let Err(e) = app.emit("check-updates", ())
+        {
+            logs::warn("update", &format!("could not ask the window to check for updates: {e}"));
+        }
+    });
+    Ok(())
+}
+
 /// Check at launch and then once a day; tell the webview when there is a release.
 pub fn watch(app: AppHandle) {
     std::thread::spawn(move || loop {

@@ -1,8 +1,9 @@
 // In-app updates (ADR-0004), as designed in conclave-studio.pen ("Update · …" frames): a toast
 // when a release is out, the What's new sheet, the install's progress, and the toast after the
-// restart with the read-back of the open repository.
-import { ArrowDownToLine, ArrowRight, Check, CirclePause, Loader, ShieldCheck, Sparkles, Undo2, X, TriangleAlert } from "lucide-react";
-import { useEffect, useState, type ReactNode } from "react";
+// restart with the read-back of the open repository. "Check updates · …" frames: the check the
+// PO starts from the Help menu or the macOS app menu, and its answer.
+import { ArrowDownToLine, ArrowRight, Check, CirclePause, Loader, ShieldCheck, Sparkles, Undo2, WifiOff, X, TriangleAlert } from "lucide-react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Avatar } from "../Avatar";
@@ -10,7 +11,7 @@ import { ROLES } from "../../lib/format";
 import { APP_VERSION } from "../../lib/version";
 import { plural, t } from "../../lib/i18n";
 import type { Role } from "../../lib/types";
-import { megabytes, noteLines, snooze, snoozed, type Launch, type ReadBack, type UpdateApi, type UpdateInfo, type UpdateProgress, type UpdateStep } from "../../lib/update";
+import { CHECK_REQUEST, megabytes, noteLines, snooze, snoozed, type Launch, type ReadBack, type UpdateApi, type UpdateInfo, type UpdateProgress, type UpdateStep } from "../../lib/update";
 
 interface LayerProps {
   api: UpdateApi;
@@ -29,13 +30,24 @@ type State =
   | { kind: "sheet"; info: UpdateInfo }
   | { kind: "waiting"; info: UpdateInfo }
   | { kind: "installing"; info: UpdateInfo; progress: UpdateProgress | null }
-  | { kind: "failed"; info: UpdateInfo; message: string };
+  | { kind: "failed"; info: UpdateInfo; message: string }
+  | { kind: "checking" }
+  | { kind: "current"; version: string }
+  | { kind: "unchecked"; message: string }
+  | { kind: "off" };
+
+/** Toasts that answer a check the PO asked for; a new check replaces them. */
+const ANSWERS: State["kind"][] = ["none", "current", "unchecked", "off"];
+/** How long "You have the latest version" stays, like Finished notices. */
+const CURRENT_MS = 8000;
 
 export function UpdateLayer({ api, running, interrupted, onOpenBot, onNotes, now }: LayerProps) {
   const [state, setState] = useState<State>({ kind: "none" });
   const [launch, setLaunch] = useState<Launch | null>(null);
   const [checks, setChecks] = useState<ReadBack[] | null>(null);
-  useUpdateEvents(api, setState, now);
+  const check = useManualCheck(api, setState);
+  const dismiss = useCallback(() => setState({ kind: "none" }), []);
+  useUpdateEvents(api, setState, now, check);
   useEffect(() => {
     api.status().then(
       (status) => {
@@ -73,6 +85,7 @@ export function UpdateLayer({ api, running, interrupted, onOpenBot, onNotes, now
       {(state.kind === "waiting" || state.kind === "installing" || state.kind === "failed") && (
         <Installing state={state} running={running} onCancel={() => cancelWaiting(state.info)} onClose={() => setState({ kind: "none" })} />
       )}
+      <CheckAnswer state={state} onRetry={check} onClose={dismiss} />
       {launch?.updated_from && (
         <DoneToast launch={launch} checks={checks} interrupted={interrupted} onContinue={() => interrupted[0] && onOpenBot(interrupted[0])} onNotes={onNotes} onClose={() => setLaunch(null)} />
       )}
@@ -80,7 +93,36 @@ export function UpdateLayer({ api, running, interrupted, onOpenBot, onNotes, now
   );
 }
 
-function useUpdateEvents(api: UpdateApi, setState: (update: (s: State) => State) => void, now: () => number) {
+type SetState = (update: State | ((s: State) => State)) => void;
+
+/** "Check for updates…": ask now, ignoring an earlier "Later", and answer even when nothing is new. */
+function useManualCheck(api: UpdateApi, setState: SetState) {
+  const busy = useRef(false);
+  const check = useCallback(() => {
+    if (busy.current) return;
+    busy.current = true;
+    setState((s) => (ANSWERS.includes(s.kind) ? { kind: "checking" } : s));
+    const answer = async (): Promise<State> => {
+      const status = await api.status();
+      if (!status.enabled) return { kind: "off" };
+      const info = await api.check();
+      return info ? { kind: "toast", info } : { kind: "current", version: status.current };
+    };
+    answer()
+      .then(
+        (next) => setState((s) => (s.kind === "checking" ? next : s)),
+        (e: unknown) => setState((s) => (s.kind === "checking" ? { kind: "unchecked", message: String(e) } : s)),
+      )
+      .finally(() => (busy.current = false));
+  }, [api, setState]);
+  useEffect(() => {
+    window.addEventListener(CHECK_REQUEST, check);
+    return () => window.removeEventListener(CHECK_REQUEST, check);
+  }, [check]);
+  return check;
+}
+
+function useUpdateEvents(api: UpdateApi, setState: SetState, now: () => number, check: () => void) {
   useEffect(() => {
     let stop: (() => void) | undefined;
     let closed = false;
@@ -90,17 +132,20 @@ function useUpdateEvents(api: UpdateApi, setState: (update: (s: State) => State)
         available: offer,
         progress: (progress) => setState((s) => ("info" in s ? { kind: "installing", info: s.info, progress } : s)),
         failed: (message) => setState((s) => ("info" in s ? { kind: "failed", info: s.info, message } : s)),
+        check,
       })
       .then((listening) => (closed ? listening() : (stop = listening)), (e: unknown) => console.error(e));
     return () => {
       closed = true;
       stop?.();
     };
-  }, [api, setState, now]);
+  }, [api, setState, now, check]);
 }
 
-function Toast({ icon, tone, kind, title, children, onClose }: { icon: ReactNode; tone: "accent" | "ok"; kind: string; title: string; children: ReactNode; onClose: () => void }) {
-  const soft = tone === "ok" ? "bg-ok-soft text-ok" : "bg-primary-soft text-primary-text";
+const TONES = { accent: "bg-primary-soft text-primary-text", ok: "bg-ok-soft text-ok", warn: "bg-needs-po-soft text-needs-po" };
+
+function Toast({ icon, tone, kind, title, children, onClose }: { icon: ReactNode; tone: keyof typeof TONES; kind: string; title: string; children: ReactNode; onClose: () => void }) {
+  const soft = TONES[tone];
   return (
     <aside role="status" className="fixed right-6 bottom-6 z-40 flex w-[372px] gap-2.5 rounded-xl border border-line bg-popover p-3 shadow-lg">
       <span className={`flex h-[26px] w-[26px] shrink-0 items-center justify-center rounded-full ${soft}`}>{icon}</span>
@@ -118,6 +163,50 @@ function Toast({ icon, tone, kind, title, children, onClose }: { icon: ReactNode
       </div>
     </aside>
   );
+}
+
+/** The answer to a check the PO asked for: checking, up to date, could not check, or off in this build. */
+function CheckAnswer({ state, onRetry, onClose }: { state: State; onRetry: () => void; onClose: () => void }) {
+  const current = state.kind === "current";
+  useEffect(() => {
+    if (!current) return;
+    const timer = setTimeout(onClose, CURRENT_MS);
+    return () => clearTimeout(timer);
+  }, [current, onClose]);
+  const text = (line: string) => <p className="text-[11.5px] leading-[1.35] text-ink-2">{line}</p>;
+  switch (state.kind) {
+    case "checking":
+      return (
+        <Toast icon={<Loader size={14} className="animate-spin" />} tone="accent" kind={t("Update")} title={t("Checking for updates…")} onClose={onClose}>
+          {text(t("Looking for a version newer than {0}.", APP_VERSION))}
+        </Toast>
+      );
+    case "current":
+      return (
+        <Toast icon={<Check size={14} />} tone="ok" kind={t("Up to date")} title={t("You have the latest version")} onClose={onClose}>
+          {text(t("Conclave Studio {0} is the newest release. Checked just now.", state.version))}
+        </Toast>
+      );
+    case "unchecked":
+      return (
+        <Toast icon={<WifiOff size={14} />} tone="warn" kind={t("Update")} title={t("Couldn't check for updates")} onClose={onClose}>
+          {text(t("GitHub did not answer. Studio checks again at launch and once a day."))}
+          <p className="font-mono text-[10.5px] break-words text-ink-3">{state.message}</p>
+          <div className="flex items-center gap-2 pt-1">
+            <Button size="sm" onClick={onRetry}>{t("Try again")}</Button>
+            <Button size="sm" variant="outline" onClick={onClose}>{t("Close")}</Button>
+          </div>
+        </Toast>
+      );
+    case "off":
+      return (
+        <Toast icon={<ArrowDownToLine size={14} />} tone="accent" kind={t("Update")} title={t("Updates are off in this build")} onClose={onClose}>
+          {text(t("This build has no update key. Install new versions from the releases page."))}
+        </Toast>
+      );
+    default:
+      return null;
+  }
 }
 
 function AvailableToast({ info, onOpen, onLater }: { info: UpdateInfo; onOpen: () => void; onLater: () => void }) {

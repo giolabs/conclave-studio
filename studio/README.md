@@ -29,7 +29,7 @@ A `v*` tag builds one universal `Conclave-Studio-<version>-universal.dmg` on mac
 
 ### In-app updates
 
-Installed Studios check `latest.json` on the latest release at launch and once a day, and install a new version only when the PO clicks "Update and restart" (ADR-0004). The archive they download is signed with an update key, separate from the Apple certificate. Set it up once:
+Installed Studios check `latest.json` on the latest release at launch and once a day, and install a new version only when the PO clicks "Update and restart" (ADR-0004). The PO can also check right away with Help › "Check for updates…" or Conclave Studio › "Check for Updates…" in the app menu; that check ignores an earlier "Later" and says when Studio is up to date. The archive they download is signed with an update key, separate from the Apple certificate. Set it up once:
 
 1. `cd studio && npx tauri signer generate -w ~/.tauri/conclave-studio.key` and choose a password. Keep the private key file out of the repo and back it up: without it, installed Studios can't be updated.
 2. Put the public key it prints (the contents of `~/.tauri/conclave-studio.key.pub`) in `plugins.updater.pubkey` in `src-tauri/tauri.conf.json`.

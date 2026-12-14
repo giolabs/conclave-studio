@@ -2,7 +2,8 @@ import { act, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { UpdateLayer } from "./components/update/UpdateLayer";
 import { SAMPLE_UPDATE, sampleUpdate } from "./lib/sampleUpdate";
-import { noteLines, snoozed } from "./lib/update";
+import { CHECK_REQUEST, noteLines, requestUpdateCheck, snooze, snoozed } from "./lib/update";
+import { HelpMenu } from "./components/tour/HelpMenu";
 import type { Role } from "./lib/types";
 
 const NOW = 1_797_100_000_000;
@@ -90,5 +91,52 @@ describe("in-app updates", () => {
 
   it("reads note bullets without markdown", () => {
     expect(noteLines("## New\n- **Bold** and `code`\n  - nested\n## Install\n- skip")).toEqual(["Bold and code", "nested"]);
+  });
+
+  describe("check for updates", () => {
+    it("says so when this is the newest version", async () => {
+      const api = sampleUpdate();
+      layer(api);
+      act(() => requestUpdateCheck());
+      expect(await screen.findByText("You have the latest version")).toBeInTheDocument();
+      expect(screen.getByText("Conclave Studio 0.1.4 is the newest release. Checked just now.")).toBeInTheDocument();
+      expect(api.calls).toEqual(["check"]);
+    });
+
+    it("offers a newer release even after Later", async () => {
+      snooze("0.1.5", NOW);
+      layer(sampleUpdate({ available: true }));
+      await waitFor(() => expect(screen.queryByText("Conclave Studio 0.1.5 is ready")).not.toBeInTheDocument());
+      act(() => requestUpdateCheck());
+      expect(await screen.findByText("Conclave Studio 0.1.5 is ready")).toBeInTheDocument();
+    });
+
+    it("can try again when GitHub does not answer", async () => {
+      const api = sampleUpdate({ checkError: "network unreachable" });
+      layer(api);
+      act(() => requestUpdateCheck());
+      expect(await screen.findByText("Couldn't check for updates")).toBeInTheDocument();
+      expect(screen.getByText("Error: network unreachable")).toBeInTheDocument();
+      fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+      await waitFor(() => expect(api.calls).toEqual(["check", "check"]));
+    });
+
+    it("does not check in a build without an update key", async () => {
+      const api = sampleUpdate({ enabled: false });
+      layer(api);
+      act(() => requestUpdateCheck());
+      expect(await screen.findByText("Updates are off in this build")).toBeInTheDocument();
+      expect(api.calls).toEqual([]);
+    });
+
+    it("is in the Help menu with the installed version", async () => {
+      const asked = vi.fn();
+      window.addEventListener(CHECK_REQUEST, asked);
+      render(<HelpMenu onLogs={() => {}} />);
+      fireEvent.click(screen.getByText("Help"));
+      fireEvent.click(await screen.findByText("Check for updates…"));
+      expect(asked).toHaveBeenCalledTimes(1);
+      window.removeEventListener(CHECK_REQUEST, asked);
+    });
   });
 });

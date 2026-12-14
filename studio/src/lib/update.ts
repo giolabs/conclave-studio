@@ -53,7 +53,7 @@ export interface UpdateApi {
   onQuit(enabled: boolean): Promise<void>;
   selfCheck(): Promise<ReadBack[]>;
   /** Listen for a newer release, the install's progress and a failed install. Returns the stop. */
-  listen(handlers: { available: (info: UpdateInfo) => void; progress: (p: UpdateProgress) => void; failed: (message: string) => void }): Promise<() => void>;
+  listen(handlers: { available: (info: UpdateInfo) => void; progress: (p: UpdateProgress) => void; failed: (message: string) => void; check: () => void }): Promise<() => void>;
 }
 
 async function invoke<T>(command: string, args?: Record<string, unknown>): Promise<T> {
@@ -68,16 +68,25 @@ export const tauriUpdate: UpdateApi = {
   whenIdle: (enabled) => invoke("update_when_idle", { enabled }),
   onQuit: (enabled) => invoke("update_on_quit", { enabled }),
   selfCheck: () => invoke("update_self_check"),
-  listen: async ({ available, progress, failed }) => {
+  listen: async ({ available, progress, failed, check }) => {
     const { listen } = await import("@tauri-apps/api/event");
     const stops = await Promise.all([
       listen<UpdateInfo>("update-available", (e) => available(e.payload)),
       listen<UpdateProgress>("update-progress", (e) => progress(e.payload)),
       listen<string>("update-failed", (e) => failed(e.payload)),
+      // "Check for Updates…" in the macOS app menu.
+      listen("check-updates", () => check()),
     ]);
     return () => stops.forEach((stop) => stop());
   },
 };
+
+/** "Check for updates…" in the Help menu asks the update layer through this window event. */
+export const CHECK_REQUEST = "conclave-check-updates";
+
+export function requestUpdateCheck(): void {
+  window.dispatchEvent(new Event(CHECK_REQUEST));
+}
 
 /** "Later" hides a release until the next day; a newer release shows at once. */
 const LATER_KEY = "conclave-studio-update-later";
