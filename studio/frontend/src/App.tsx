@@ -471,7 +471,7 @@ export default function App() {
   const splash = useSplash(splashOnStart, status.ready);
   return (
     <>
-      <Studio onStatus={setStatus} />
+      <Studio onStatus={setStatus} introReady={splash === "off"} />
       {splash !== "off" && <Splash opening={status.opening} leaving={splash === "leaving"} />}
     </>
   );
@@ -485,7 +485,7 @@ function useUiLanguage() {
   }, []);
 }
 
-function Studio({ onStatus }: { onStatus: (status: { ready: boolean; opening: string | null }) => void }) {
+function Studio({ onStatus, introReady }: { introReady: boolean; onStatus: (status: { ready: boolean; opening: string | null }) => void }) {
   useUiLanguage();
   const { opened, projects, error, opening, pick, openNew, switchTo, close, forget, ready, adopt, reopen, clearError } = useRepo();
   const path = opened?.path;
@@ -562,7 +562,7 @@ function Studio({ onStatus }: { onStatus: (status: { ready: boolean; opening: st
       leaveSetup();
       if (repo && next) setStage({ path: repo.path, kind: next, inputs: [] });
     };
-    return <Onboarding api={onboardingApi} account={backend.inDesktop() ? studioAccount : undefined} requirements={requirementsApi} discovery={discoveryApi} state={onboarding} intro={backend.inDesktop() || new URLSearchParams(window.location.search).has("intro")} onDone={done} />;
+    return <Onboarding api={onboardingApi} account={backend.inDesktop() ? studioAccount : undefined} requirements={requirementsApi} discovery={discoveryApi} state={onboarding} introReady={introReady} intro={backend.inDesktop() || new URLSearchParams(window.location.search).has("intro")} onDone={done} />;
   }
   if (setup) {
     return (

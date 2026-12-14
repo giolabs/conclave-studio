@@ -5,6 +5,7 @@ import { ROLES, STAGE_LABELS, statusName } from "../lib/format";
 import type { BoardCard, Stage } from "../lib/types";
 import { STAGES } from "../lib/types";
 import { Avatar } from "./Avatar";
+import { graphiteEnabled } from "./graphite/TitleBar";
 import type { Bots } from "../lib/bots";
 import type { BotStatus, DocRow } from "../lib/types";
 import { Pill } from "./shared";
@@ -59,7 +60,7 @@ export function Card({ card, onOpen, reduced = false, live = "idle" }: CardProps
       </div>
       <h3 className="text-xs leading-[1.3] font-medium [overflow-wrap:anywhere] text-ink">{card.title}</h3>
       <div className="flex items-center gap-1.5">
-        <Avatar role={owner(card)} size={16} />
+        <Avatar role={owner(card)} size={graphiteEnabled() ? 21 : 16} />
         {card.needs_you ? <Pill tone="needs-po">{t("Needs you")}</Pill> : <span className="text-2xs text-ink-2 first-letter:uppercase">{cardStatus(card)}</span>}
       </div>
     </article>

@@ -3,6 +3,9 @@ import { ROLES, TEAM } from "../../lib/format";
 import { t } from "../../lib/i18n";
 import { useReducedMotion } from "../../lib/motion";
 import { APP_VERSION } from "../../lib/version";
+import { Avatar } from "../Avatar";
+import { graphiteEnabled } from "../graphite/TitleBar";
+import { Logo } from "../home/Logo";
 
 /** When the intro starts to leave, and when it hands over to Welcome. Reduce Motion holds a still frame instead. */
 export const INTRO_LEAVE_MS = 3000;
@@ -19,6 +22,7 @@ const STEPS = [
 
 /** The mark, drawn like Logo, with each step and the pulse animated on its own. */
 function Mark() {
+  if (graphiteEnabled()) return <Logo size={96} className="intro-logo" animated decorative />;
   return (
     <svg width={96} height={96} viewBox="0 0 96 96" aria-hidden className="intro-logo">
       <rect width="96" height="96" rx="24" fill="var(--accent)" />
@@ -30,7 +34,7 @@ function Mark() {
   );
 }
 
-/** The Product Owner on top, then the six bots around the ring, all in the accent color. */
+/** The Product Owner on top, then the six bots around the ring. */
 function Team() {
   return TEAM.map((role, i) => {
     const angle = -Math.PI / 2 + (i * 2 * Math.PI) / TEAM.length;
@@ -43,7 +47,7 @@ function Team() {
         className="intro-avatar absolute flex items-center justify-center rounded-full bg-primary font-mono font-semibold text-primary-foreground shadow-lg ring-[3px] ring-window"
         style={{ left, top, width: size, height: size, fontSize: size * 0.3, animationDelay: `${1300 + i * 110}ms` }}
       >
-        {ROLES[role].initials}
+        {graphiteEnabled() ? <Avatar role={role} size={size} /> : ROLES[role].initials}
       </span>
     );
   });

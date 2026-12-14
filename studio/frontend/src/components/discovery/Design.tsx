@@ -1,3 +1,4 @@
+import { Avatar } from "../Avatar";
 import { CircleCheck, Copy, FilePen, FileText, Hourglass, Info, LayoutDashboard, Link2, ListChecks, LoaderCircle, Palette, PenTool, Star } from "lucide-react";
 import { type ReactNode, useEffect, useState } from "react";
 import Markdown from "react-markdown";
@@ -156,7 +157,7 @@ function DesignerNow({ designer, onContinue }: { designer: BotLive | undefined; 
   const idle = !designer || designer.status === "idle";
   return (
     <div className="flex items-center gap-2.5 rounded-xl border border-line bg-surface px-3 py-2.5">
-      <span className="flex h-[26px] w-[26px] items-center justify-center rounded-full bg-[var(--role-ds)] text-2xs font-bold text-white">DS</span>
+      <Avatar role="designer" size={26} />
       <span className="flex min-w-0 flex-1 flex-col">
         <span className="truncate text-sm font-medium">{idle ? t("The Designer stopped before the design was done") : designer.action ?? t("Thinking…")}</span>
         <span className="truncate text-xs text-ink-3">{idle ? t("Continue picks up where it left off.") : t("Runs in your own Claude Code")}</span>

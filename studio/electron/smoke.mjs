@@ -155,6 +155,12 @@ async function verifyGraphiteMenu(window) {
   assert.equal(style[0], "rgb(239, 237, 231)");
   assert.match(style[1], /Poppins/);
   assert.equal(style[2], "rgb(248, 231, 219)");
+  const avatars = await window.webContents.executeJavaScript(`[...document.querySelectorAll(".studio-sidebar-team .studio-avatar-disc")]
+    .map((disc) => getComputedStyle(disc).backgroundImage)`);
+  assert.equal(avatars.length, 7);
+  assert.match(avatars[0], /246, 160, 102/);
+  assert.ok(avatars.slice(1).every((gradient) => gradient === avatars[1]));
+  assert.notEqual(avatars[0], avatars[1]);
 }
 
 async function verifyScreens(window) {
@@ -462,7 +468,9 @@ async function verifyStudioSignIn() {
       CONCLAVE_GOOGLE_CLIENT_ID: "google-desktop",
     } });
     const { window } = desktop;
-    await visible(window, '!document.querySelector(".intro") && !!document.querySelector(".graphite-welcome")', "the first-launch welcome");
+    await visible(window, 'document.querySelectorAll(".graphite-splash .studio-logo-seat").length === 7', "the seven Pencil logo paths in the splash");
+    await visible(window, '!document.querySelector(".graphite-splash") && document.querySelectorAll(".intro .studio-avatar").length === 7', "the first-launch team after the splash");
+    await visible(window, '!document.querySelector(".intro") && !!document.querySelector(".graphite-welcome .studio-logo")', "the first-launch welcome");
     await selectTheme(window, "light");
     assert.equal(await window.webContents.executeJavaScript(
       'getComputedStyle(document.querySelector(".graphite-titlebar")).backgroundColor',

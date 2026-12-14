@@ -12,7 +12,7 @@ export function GraphiteWelcome({ onNext, onSkip, busy, error, nextLabel }: {
   return (
     <section className="graphite-welcome">
       <div className="graphite-welcome-copy">
-        <div className="flex items-center gap-3 font-semibold"><Logo size={32} /> Conclave Studio</div>
+        <div className="flex items-center gap-3 font-semibold"><Logo size={32} decorative /> Conclave Studio</div>
         <h1><span>{t("Bring your repo.")}</span><span>{t("Keep the final say.")}</span></h1>
         <p className="max-w-[430px] text-ink-2">{t("Work from a shared spec, review decisions, and send work to the agents you already use.")}</p>
         <div className="flex flex-wrap items-center gap-3">

@@ -1,6 +1,6 @@
 import { Rail, Resizer, usePanel, useWindowWidth } from "../lib/resize";
 import { Activity, ChevronDown, ChevronRight, ChevronsUpDown, FileText, FolderGit2, GitBranch, Inbox, Kanban, PanelLeft, Pause, Play, Plus, Route, Settings2, ShieldCheck, Timer, Users, Workflow, Wrench, X } from "lucide-react";
-import { type CSSProperties, type ReactNode, useState } from "react";
+import { type ReactNode, useState } from "react";
 import { ROLES, TEAM } from "../lib/format";
 import { type Bots, type ContextUse, type Plan, fullness, statusLabel } from "../lib/bots";
 import { ThemeToggle } from "./ThemeToggle";
@@ -278,9 +278,7 @@ export function Sidebar({ repo, path, projects = [], onSwitch, onAdd, onForget, 
                   aria-current={bot === role ? "page" : undefined}
                   className={`flex h-8 w-full items-center gap-[9px] rounded-lg px-2 text-left ${bot === role ? "bg-primary-soft" : role === "po" ? "cursor-default" : "hover:bg-hover"}`}
                 >
-                  {graphite
-                    ? <span className="studio-sidebar-avatar" style={{ "--sidebar-role": ROLES[role].color } as CSSProperties} aria-hidden>{ROLES[role].initials}</span>
-                    : <Avatar role={role} status={role === "po" ? undefined : status} />}
+                  <Avatar role={role} size={graphite ? 27 : 20} status={graphite || role === "po" ? undefined : status} />
                   <span className={`min-w-0 flex-1 truncate text-sm ${bot === role ? "font-semibold" : ""}`}>{name}</span>
                   <span data-testid={`status-${role}`} className={`max-w-[110px] truncate text-2xs ${role === "po" ? "text-ink-3" : statusColor(status)}`} title={label}>
                     {label}

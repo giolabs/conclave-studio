@@ -7,6 +7,7 @@ import { CODERS, ROLES, activityVerb, ago } from "../lib/format";
 import { type HistoryEntry, asksYou, summary } from "../lib/history";
 import type { Activity, BotDef, BoardCard, Role, Runtime, Worktree } from "../lib/types";
 import { Avatar } from "./Avatar";
+import { graphiteEnabled } from "./graphite/TitleBar";
 import { EDGES } from "./FlowScreen";
 import { Toolbar } from "./Toolbar";
 import { BotText, ContextMeter, Pill, SectionHead, type Tone } from "./shared";
@@ -303,7 +304,7 @@ function Header({ role, live, def, activity }: { role: Role; live: BotLive | und
   const sent = activity.filter((a) => a.handoff.from === role);
   return (
     <header className="flex items-center gap-4 border-b border-line px-6 py-5">
-      <Avatar role={role} size={52} status={status} />
+      <Avatar role={role} size={graphiteEnabled() ? 44 : 52} status={status} />
       <div className="flex min-w-0 flex-1 flex-col gap-[5px]">
         <div className="flex items-center gap-2.5">
           <h2 className="text-xl font-semibold text-ink">{ROLES[role].name}</h2>
