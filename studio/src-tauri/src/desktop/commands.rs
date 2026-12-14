@@ -77,10 +77,8 @@ macro_rules! commands {
         }
     };
 }
-pub(super) use commands;
 
 macro_rules! desktop_arg {
     ($desktop:ident, app) => { $desktop.clone() };
     ($desktop:ident, $state:ident) => { &$desktop.0.$state };
 }
-pub(super) use desktop_arg;

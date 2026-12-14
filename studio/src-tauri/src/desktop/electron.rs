@@ -1,6 +1,5 @@
 //! JSON Lines transport for the Electron process. The renderer never sees this pipe.
 
-use super::commands::{commands, desktop_arg};
 use super::*;
 use serde::Deserialize;
 use serde_json::json;

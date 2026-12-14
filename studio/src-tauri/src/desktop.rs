@@ -1,5 +1,6 @@
 //! Shared desktop commands, state and background jobs for Tauri and Electron.
 
+#[macro_use]
 mod commands;
 #[cfg(feature = "electron")]
 mod electron;
