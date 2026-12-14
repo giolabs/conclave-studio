@@ -1,4 +1,4 @@
-import { mkdir, writeFile } from "node:fs/promises";
+import { appendFile, mkdir, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 
 const specPath = "docs/specs/SPEC-0002-refund-approval.md";
@@ -92,7 +92,13 @@ tasks:
     await mkdir(dirname(path), { recursive: true });
     await writeFile(path, text);
   }));
+  const log = join(repo, ".conclave/studio/events.jsonl");
+  await mkdir(dirname(log), { recursive: true });
+  await appendFile(log, JSON.stringify({ type: "handoff", from: "tech_lead", to: "po", artifact: "SPEC-0002",
+    stage: "spec", note: null, at_ms: 1 }) + "\n");
   return {
+    log,
+    adr: join(repo, "docs/adr/ADR-0003-layers.md"),
     spec: join(repo, specPath),
     source: join(repo, controller),
     sourceText: files[controller],

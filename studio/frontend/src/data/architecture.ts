@@ -44,7 +44,17 @@ export interface ArchitecturePreview {
   scenarios: ArchitectureScenario[];
 }
 
+export interface ArchitectureReviewTarget {
+  spec: string;
+  from: string;
+  to: string;
+  adr: string;
+  rule: string;
+}
+
 export const architectureData = {
   preview: (id: string) => invoke<ArchitecturePreview>("architecture_preview", { id }),
+  requestChanges: (target: ArchitectureReviewTarget, note: string) => invoke<void>("architecture_request_changes", { target, note }),
+  proposeRevision: (target: ArchitectureReviewTarget) => invoke<string>("architecture_propose_revision", { target }),
   attach: (id: string) => invoke<void>("architecture_attach", { id }),
 };

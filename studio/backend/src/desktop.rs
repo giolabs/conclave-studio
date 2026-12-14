@@ -281,6 +281,31 @@ fn architecture_attach(repo: &Repo, id: String) -> Result<(), String> {
     architecture::attach(&root(repo)?, &id).map_err(|error| format!("{error:#}"))
 }
 
+fn architecture_request_changes(repo: &Repo, target: architecture::review::ReviewTarget, note: String) -> Result<(), String> {
+    let root = root(repo)?;
+    let _lock = architecture_review_lock(&root)?;
+    let note = note.trim();
+    if note.is_empty() {
+        return Err("Write a note for the Tech Lead.".into());
+    }
+    let edge = target.proposed_edge(&root).map_err(text)?;
+    let note = format!("{note}\n\n{}", target.references(&edge.tasks));
+    inbox::request_changes(&root, &target.spec, &note, now_ms()).map(|_| ()).map_err(text)
+}
+
+fn architecture_propose_revision(repo: &Repo, target: architecture::review::ReviewTarget) -> Result<String, String> {
+    let root = root(repo)?;
+    let _lock = architecture_review_lock(&root)?;
+    architecture::review::propose_revision(&root, &target).map_err(|error| format!("{error:#}"))
+}
+
+fn architecture_review_lock(root: &Path) -> Result<std::fs::File, String> {
+    let lock = std::fs::OpenOptions::new().read(true).write(true).create(true).truncate(false)
+        .open(studio_dir(root).map_err(text)?.join("architecture-review.lock")).map_err(|error| error.to_string())?;
+    lock.lock().map_err(|error| error.to_string())?;
+    Ok(lock)
+}
+
 fn roadmap_plan(repo: &Repo) -> Result<Option<roadmap::ProductPlan>, String> {
     roadmap::read(&root(repo)?).map_err(text)
 }

@@ -2,6 +2,7 @@
 mod markdown;
 mod mermaid;
 mod model;
+pub mod review;
 mod rules;
 mod spec;
 

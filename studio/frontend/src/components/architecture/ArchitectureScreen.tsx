@@ -6,6 +6,7 @@ import { architectureData, type ArchitectureEdge, type ArchitecturePreview, type
 import { t } from "../../lib/i18n";
 import type { DocumentView } from "../../lib/types";
 import { Segmented } from "../shared";
+import { ArchitectureReview } from "./ArchitectureReview";
 import { ArchitectureDiagram } from "./Diagram";
 import { FileGraph, fileName, layerLabel } from "./FileGraph";
 
@@ -67,10 +68,11 @@ function AnalysisNotes({ preview }: { preview: ArchitecturePreview }) {
   );
 }
 
-export function ArchitectureScreen({ doc, repo, initialScenario, onClose, onAdr, onAttach }: {
+export function ArchitectureScreen({ doc, repo, initialScenario, canRequestChanges, onClose, onAdr, onAttach }: {
   doc: DocumentView;
   repo?: string;
   initialScenario?: string;
+  canRequestChanges: boolean;
   onClose: () => void;
   onAdr: (id: string, scenario?: string) => void;
   onAttach: () => void;
@@ -119,6 +121,7 @@ export function ArchitectureScreen({ doc, repo, initialScenario, onClose, onAdr,
   const files = graph?.files.filter((file) => file.change !== "current" && matches(file.tasks)) ?? [];
   const dependencies = graph?.edges.filter((edge) => matches(edge.tasks) && (edge.conflicts.length || edge.tasks.length)) ?? [];
   const conflicts = dependencies.filter((edge) => edge.conflicts.length > 0);
+  const hasProposedConflicts = preview?.proposed?.edges.some((edge) => edge.tasks.length > 0 && edge.conflicts.length > 0);
   const conflictCount = conflicts.reduce((count, edge) => count + edge.conflicts.length, 0);
   const conflict = selectedEdge && conflicts.find((edge) => edge.from === selectedEdge.from && edge.to === selectedEdge.to);
   const conflictLabel = conflictCount === 1 ? t("1 rule conflict") : t("{0} rule conflicts", conflictCount);
@@ -178,6 +181,7 @@ export function ArchitectureScreen({ doc, repo, initialScenario, onClose, onAdr,
             </label>}
             {conflictCount > 0 && <button type="button" className="studio-architecture-tag studio-architecture-conflict-button" data-tone="conflict"
               onClick={() => setSelectedEdge(conflicts[0])}><TriangleAlert size={12} />{conflictLabel}</button>}
+            {graphMode === "proposed" && !hasProposedConflicts && <span className="studio-architecture-tag studio-architecture-conflict-button" data-tone="ok">{t("No proposed rule conflicts")}</span>}
           </div>
           <div className="studio-architecture-layout">
             <div className="studio-architecture-primary">
@@ -192,7 +196,7 @@ export function ArchitectureScreen({ doc, repo, initialScenario, onClose, onAdr,
                 </header>
                 <FileGraph graph={graph} layout={preview.proposed ?? graph} tasks={graphMode === "proposed" ? tasks : []} selectedEdge={conflict} onConflict={setSelectedEdge} />
               </section>
-              {scenario ? <section className="studio-architecture-detail">
+              {!conflict && (scenario ? <section className="studio-architecture-detail">
                 <header><h2><ListChecks size={15} />{scenario.title}</h2><span>{t("Acceptance criterion")}</span></header>
                 <ScenarioDetails body={scenario.body} />
                 <footer>{scenario.tasks.length ? t("Linked tasks: {0}", scenario.tasks.join(", ")) : t("No task linked")}</footer>
@@ -211,7 +215,12 @@ export function ArchitectureScreen({ doc, repo, initialScenario, onClose, onAdr,
                     <code>{edge.tasks.join(", ")}</code>
                   </li>)}
                 </ul>
-              </section>}
+              </section>)}
+              {graphMode === "proposed" && (conflict
+                ? <ArchitectureReview key={JSON.stringify([conflict.from, conflict.to])} doc={doc} edge={conflict}
+                    canRequestChanges={canRequestChanges} onOpenRevision={(adr) => onAdr(adr, scenario?.title)} />
+                : !hasProposedConflicts && doc.status === "draft" &&
+                  <ArchitectureReview doc={doc} canRequestChanges={canRequestChanges} onOpenRevision={(adr) => onAdr(adr, scenario?.title)} />)}
             </div>
             <aside className="studio-architecture-inspector" aria-label={t("Architecture inspector")}>
               {conflict ? <ConflictInspector edge={conflict} onClose={() => setSelectedEdge(undefined)} onAdr={(adr) => onAdr(adr, scenario?.title)} /> : scenario ?

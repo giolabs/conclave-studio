@@ -210,7 +210,44 @@ async function verifyArchitecture(window, repo) {
   await visible(window, 'document.querySelector("[data-tour=document]")?.innerText.includes("conclave check ADR-0003")', "native Verify for the architecture rule");
   await clickText(window, "Back to architecture");
   await visible(window, 'document.querySelector(".studio-architecture-inspector")?.innerText.includes("Linked tasks: T2")', "the restored acceptance criterion");
-  console.log("Electron: SPEC scenario → T2 → Mermaid diagram → ADR-0003, with diagrams attached to the SPEC.");
+  await verifyArchitectureReview(window, seed, spec);
+  console.log("Electron: SPEC scenario → T2 → Mermaid diagram → ADR-0003, with SPEC changes requested and a separate ADR proposal.");
+}
+
+async function verifyArchitectureReview(window, seed, spec) {
+  const originalAdr = await readFile(seed.adr, "utf8");
+  const target = { spec: "SPEC-0002", from: "src/refunds/application/approve-refund.ts",
+    to: "src/refunds/infrastructure/refund-store.ts", adr: "ADR-0003", rule: "R-0003-1" };
+  await clickText(window, "Review conflict");
+  await visible(window, 'document.querySelector("[data-testid=architecture-review] button[type=submit]").disabled', "an empty note blocking the request");
+  await clickText(window, "Start a revision proposal");
+  await visible(window, 'document.querySelector("[data-tour=document]")?.innerText.includes("Review ADR-0003 (R-0003-1)")', "the new ADR proposal");
+  const proposal = await invoke(window, "document_view", { id: "ADR-0004" });
+  assert.equal(proposal.status, "proposed");
+  assert.match(proposal.source, /supersedes: \["ADR-0003"\]/);
+  assert.match(proposal.source, /specs: \["SPEC-0002"\]/);
+  assert.match(proposal.source, /SPEC-0002 · T2 · ADR-0003 \/ R-0003-1/);
+  assert.equal(await invoke(window, "architecture_propose_revision", { target }), "ADR-0004");
+  await assert.rejects(invoke(window, "architecture_propose_revision", { target: { ...target, rule: "R-0003-9" } }), /proposed conflict changed/);
+  const preview = await invoke(window, "architecture_preview", { id: "SPEC-0002" });
+  assert.equal(preview.proposed.edges.find(({ from, to }) => from === target.from && to === target.to).conflicts[0].adr, "ADR-0003");
+
+  await clickText(window, "Back to architecture");
+  await clickText(window, "Review conflict");
+  await enter(window, "[data-testid=architecture-review] textarea", "Define an Application port for the refund store.");
+  await clickText(window, "Send request");
+  await visible(window, 'document.querySelector("[data-testid=architecture-review] [role=status]")?.innerText.includes("Change request sent")', "the request confirmation");
+  const handoffs = (await readFile(seed.log, "utf8")).trim().split("\n").map((line) => JSON.parse(line));
+  const request = handoffs.findLast(({ type, artifact }) => type === "handoff" && artifact === "SPEC-0002");
+  assert.equal(request.from, "po");
+  assert.equal(request.to, "tech_lead");
+  assert.match(request.note, /Define an Application port/);
+  assert.match(request.note, /T2 · ADR-0003 \/ R-0003-1/);
+  assert.ok(request.note.includes(target.from) && request.note.includes(target.to));
+  assert.equal(await readFile(seed.spec, "utf8"), spec);
+  assert.equal(await readFile(seed.adr, "utf8"), originalAdr);
+  assert.equal(await readFile(seed.source, "utf8"), seed.sourceText);
+  await assert.rejects(readFile(seed.proposed), { code: "ENOENT" });
 }
 
 async function verifyDesktop() {

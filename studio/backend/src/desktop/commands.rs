@@ -23,6 +23,8 @@ macro_rules! commands {
             () document_diff[repo](path: String, commit: String) -> Result<String, String>;
             (async) architecture_preview[repo](id: String) -> Result<architecture::Preview, String>;
             (async) architecture_attach[repo](id: String) -> Result<(), String>;
+            (async) architecture_request_changes[repo](target: architecture::review::ReviewTarget, note: String) -> Result<(), String>;
+            (async) architecture_propose_revision[repo](target: architecture::review::ReviewTarget) -> Result<String, String>;
             (async) roadmap_plan[repo]() -> Result<Option<roadmap::ProductPlan>, String>;
             (async) documents[repo]() -> Result<Vec<library::DocRow>, String>;
             (async) search[repo](query: String) -> Result<Vec<library::SearchHit>, String>;

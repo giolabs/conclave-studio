@@ -723,6 +723,7 @@ function Studio({ onStatus }: { onStatus: (status: { ready: boolean; opening: st
             history={history}
             onSprints={() => setView({ screen: "sprints" })}
             architecture={view.architecture}
+            canRequestArchitectureChanges={opened.board.cards.some((card) => card.id === view.document && card.holder === "po" && card.stage === "spec")}
             onArchitecture={backend.inDesktop() ? (scenario) => setView({ document: view.document, architecture: { scenario } }) : undefined}
             onCloseArchitecture={() => setView({ document: view.document })}
             onArchitectureAdr={(adr, scenario) => setView({ document: adr, architectureReturn: { spec: view.document, route: { scenario } } })}

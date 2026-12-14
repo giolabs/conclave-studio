@@ -20,6 +20,7 @@ Studio v0.1 can identify a repository's stack during setup and show which docume
 - Build the model locally from repository files. A TypeScript source file is a node, its relative path is its ID, and a resolvable static relative import or re-export creates a directed edge. Report files outside recognized layers as unclassified and unresolved internal references as incomplete analysis.
 - Document allowed layer dependencies in an ADR with commands that `conclave check` can run. Studio and the verification command use the same rule evaluation for observed and proposed edges.
 - Compare the current and proposed models in Studio. Show the components added or changed by each task and flag proposed dependencies that conflict with accepted ADR rules.
+- Let the PO return a spec to the Tech Lead with a note and the selected conflict, or open a separate proposed ADR to reconsider the accepted rule.
 - Use a Mermaid flowchart grouped by layer for the diagrams. Save the current and proposed views in fenced `mermaid` blocks in the spec when the reviewer chooses to attach them. `conclave arch` writes the current model to `.conclave/architecture.json` and prints its Mermaid source using the same model as Studio.
 
 ### Declaring proposed changes
@@ -90,6 +91,23 @@ The system SHALL show the changes declared by a spec, identify the tasks that pr
 - **WHEN** the reviewer opens the preview
 - **THEN** Studio shows the current view and reports that `T2` needs to be corrected before it can render the proposed view
 
+### Requirement: Decide how to handle a conflict
+
+The system SHALL let a reviewer choose whether to revise the spec or open a separate ADR proposal for a proposed dependency that conflicts with an accepted rule.
+
+#### Scenario: Return the spec to the Tech Lead
+
+- **GIVEN** a draft spec held by the PO and a selected proposed dependency that conflicts with an accepted ADR rule
+- **WHEN** the reviewer sends a change request with a note
+- **THEN** Studio hands the spec back to the Tech Lead and records the note, task, dependency and rule in the handoff log
+
+#### Scenario: Propose revising an accepted rule
+
+- **GIVEN** a selected proposed dependency that conflicts with an accepted ADR rule
+- **WHEN** the reviewer starts a revision proposal
+- **THEN** Studio opens a separate proposed ADR linked to the spec and the accepted ADR, with the conflict recorded as context
+- **AND** the accepted ADR continues to govern the preview during review
+
 ### Requirement: Share the model and diagram
 
 The system SHALL expose the current model through the CLI and let reviewers save a spec diagram for review in Git.
@@ -113,6 +131,7 @@ The system SHALL expose the current model through the CLI and let reviewers save
 3. Parse and validate the versioned YAML declarations and apply them to the current model → verify with a spec fixture that introduces a forbidden dependency and a fixture that references a missing task.
 4. Add the current and proposed views in Studio and save the Mermaid blocks to the spec → verify that the reviewer can trace a proposed change to its task and rule both in Studio and in the saved diagram.
 5. Add `conclave arch` → verify that its JSON and Mermaid output describe the same current model as Studio for a shared fixture.
+6. Add conflict review actions in Studio → verify that Electron records the handoff and opens a separate ADR proposal while the accepted rule still applies.
 
 ## Open questions
 
