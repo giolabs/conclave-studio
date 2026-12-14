@@ -3,6 +3,7 @@ import { ChevronDown, CornerDownLeft, PanelRight } from "lucide-react";
 import { useState } from "react";
 import { type Bots, statusLabel } from "../lib/bots";
 import { ROLES, activityVerb, ago } from "../lib/format";
+import type { HistoryEntry } from "../lib/history";
 import { useReducedMotion } from "../lib/motion";
 import type { Activity, Role } from "../lib/types";
 import { Avatar } from "./Avatar";
@@ -115,13 +116,45 @@ function Composer({ onSend }: { onSend?: (text: string) => Promise<void> }) {
 /** How many handoffs the feed shows before "Show earlier events". */
 const RECENT = 8;
 
-export function ActivityFeed({ activity, now, bots = {}, onSend }: { activity: Activity[]; now: number; bots?: Bots; onSend?: (text: string) => Promise<void> }) {
+type FeedProps = { activity: Activity[]; now: number; bots?: Bots; onSend?: (text: string) => Promise<void>; conversation?: HistoryEntry[] };
+
+export function ActivityFeed({ activity, now, bots = {}, onSend, conversation }: FeedProps) {
   const reduced = useReducedMotion();
   const live = liveItems(bots, reduced);
   const [all, setAll] = useState(false);
   const shown = all ? activity : activity.slice(0, RECENT);
   const working = Object.values(bots).filter((b) => b && (b.status === "thinking" || b.status === "working")).length;
   const panel = usePanel("activity", 292, 240, 560);
+  if (conversation) {
+    const messages = conversation.flatMap((entry) => {
+      const text = entry.asked?.text ?? (entry.event?.type === "text" ? entry.event.text : null);
+      if (!text) return [];
+      return [{ role: entry.asked ? "po" as const : entry.bot, at: entry.at_ms, text }];
+    }).slice(-3).reverse();
+    return (
+      <section className="graphite-board-panel graphite-conversation" aria-label={t("Bot conversations")}>
+        <h2 className="graphite-panel-heading">{t("Bot conversations")}</h2>
+        <div className="min-h-0 flex-1 overflow-y-auto">
+          {live.length > 0 ? (
+            <ul>{live.map((item) => <LiveItem key={item.role} {...item} />)}</ul>
+          ) : messages.length > 0 ? (
+            <ul>{messages.map(({ role, at, text }, index) => (
+              <li key={`${role}:${at}:${index}`} className="border-b border-line px-4 py-2">
+                <div className="flex items-center gap-2 text-xs text-ink-2">
+                  <Avatar role={role} size={20} /> {ROLES[role].name}
+                  <span className="ml-auto font-mono text-2xs">{ago(at, now)}</span>
+                </div>
+                <p className="mt-1 line-clamp-2 text-xs">{text}</p>
+              </li>
+            ))}</ul>
+          ) : (
+            <p className="px-4 py-3 text-xs text-ink-2">{t("Send a message to start a conversation.")}</p>
+          )}
+        </div>
+        <Composer onSend={onSend} />
+      </section>
+    );
+  }
   if (panel.collapsed) {
     return (
       <Rail panel={panel} side="right" label={t("Show activity")}>

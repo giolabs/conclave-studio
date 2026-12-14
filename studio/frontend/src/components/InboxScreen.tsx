@@ -123,7 +123,7 @@ function Detail({ item, now, onOpen, onDone }: { item: InboxItem; now: number; o
     }
   };
   return (
-    <div className="flex min-w-0 flex-1 flex-col">
+    <div className="studio-inbox-detail flex min-w-0 flex-1 flex-col">
       <div className="flex min-h-0 flex-1 overflow-y-auto">
         <div className="flex max-w-[682px] flex-1 flex-col gap-6 px-6 py-5">
           <header className="flex flex-col gap-2">
@@ -210,14 +210,14 @@ export function InboxScreen({ now, onOpen, bots = {}, activity = [] }: { now: nu
   const current = items?.find((i) => i.card.id === selected) ?? items?.[0];
   return (
     <main className="flex min-w-0 flex-1 flex-col">
-      <Toolbar title={t("Decision inbox")} breadcrumb={t("{0} pending · only you can accept", items?.length ?? 0)}>
+      <Toolbar title={t("Decision inbox")} description={t("Review the decisions and questions that need your input.")} breadcrumb={t("{0} pending · only you can accept", items?.length ?? 0)}>
         <Segmented label={t("Decisions")} value={tab} onChange={setTab} options={[["pending", t("Pending")], ["decided", t("Decided")]]} />
         <SearchField />
       </Toolbar>
       {error && <p role="alert" className="bg-bad-soft px-6 py-1.5 text-xs text-bad">{error}</p>}
       <BotQuestions bots={bots} onError={setError} />
       <Approvals bots={bots} onError={setError} />
-      <div className="flex min-h-0 flex-1">
+      <div className="studio-inbox-layout flex min-h-0 flex-1">
         <section data-tour="inbox-list" aria-label={tab === "pending" ? t("Needs your decision") : t("Decided")} style={{ width: panel.width }} className="relative shrink-0 border-r border-line">
           <Resizer panel={panel} edge="right" label={t("Resize list")} />
           <div className="h-full overflow-y-auto">
