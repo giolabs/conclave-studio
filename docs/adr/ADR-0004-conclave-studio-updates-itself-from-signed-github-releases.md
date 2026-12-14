@@ -5,7 +5,7 @@ status: accepted  # proposed | accepted | superseded | rejected — only a perso
 version: 1.0.0  # semver while proposed; accepting sets 1.0.0 and freezes it
 date: 2026-12-12
 deciders: [lucasgio]
-applies_to: ["studio/src-tauri/**", ".github/workflows/release.yml"]
+applies_to: ["studio/backend/**", ".github/workflows/release.yml"]
 supersedes: []
 specs: []
 accepted: 2026-12-13
@@ -13,7 +13,7 @@ accepted: 2026-12-13
 # ADR-0004: Conclave Studio updates itself from signed GitHub releases
 
 ## Context
-- Today a new version means downloading the dmg by hand. Studio's own data lives in the app data folder (`repos.txt`, `onboarding-done`, `closed`), the webview's localStorage and each repo's `.conclave/`; none of it has a version number or a backup (`studio/src-tauri/src/{projects,onboarding}.rs`).
+- Today a new version means downloading the dmg by hand. Studio's own data lives in the app data folder (`repos.txt`, `onboarding-done`, `closed`), the webview's localStorage and each repo's `.conclave/`; none of it has a version number or a backup (`studio/backend/src/{projects,onboarding}.rs`).
 - Users of builds before the onboarding (0.1.1) who finish it without ticking "import" lose their recent projects list (`onboarding::finish`).
 - `tauri-plugin-updater` 2.14.1 checks a static `latest.json`, downloads `<app>.app.tar.gz`, checks its minisign signature against the `pubkey` built into the app, and replaces the bundle. `createUpdaterArtifacts` makes `tauri build` write the archive and its `.sig` when `TAURI_SIGNING_PRIVATE_KEY` is set (v2.tauri.app/plugin/updater, read 2026-12-12).
 - R-0003-8 forbids TCP sockets from Studio. The updater needs one HTTPS client. The repo is public since 2026-12-12, so release assets download without a token.
@@ -27,15 +27,15 @@ Studio checks `latest.json` on the latest GitHub release at launch and once a da
 - R-0004-3 MUST back up the app data folder to `backups/` before installing and before a data migration, and keep the last 3 backups.
 - R-0004-4 MUST number the data folder's layout in `data-version` and change it only through numbered migrations in `upgrade.rs`, each tested from data the previous release wrote. A build MUST NOT touch a layout newer than its own.
 - R-0004-5 MUST NOT cut off a bot's turn unless the PO chooses to. With bots running, the PO picks "Update when they finish" (Studio waits until no bot runs) or "Stop them and update now" (turns are kept and each bot can be continued).
-- R-0004-7 MUST keep a snapshot of what each release leaves on disk in `studio/src-tauri/fixtures/upgrade/<tag>/` (app data plus a repository in the middle of the flow), and `tests/upgrade.rs` MUST pass for every earlier snapshot: same board columns and holders, same team definitions and models, same remembered projects, cut-off turns still continuable. A release is not tagged without its own snapshot.
+- R-0004-7 MUST keep a snapshot of what each release leaves on disk in `studio/backend/fixtures/upgrade/<tag>/` (app data plus a repository in the middle of the flow), and `tests/upgrade.rs` MUST pass for every earlier snapshot: same board columns and holders, same team definitions and models, same remembered projects, cut-off turns still continuable. A release is not tagged without its own snapshot.
 - R-0004-8 MUST read the open repository back (board, team, models, bot turns) on the first launch after an update, and show the PO the result before a bot is started.
 - R-0004-6 MUST keep the private update key only in the `TAURI_SIGNING_PRIVATE_KEY` repository secret. The public key goes in `tauri.conf.json`.
 
 ## Verify
 ```bash
-! grep -rnE "reqwest|ureq|hyper|TcpStream|TcpListener" studio/src-tauri/src
-[ "$(grep -o 'https://[^"]*' studio/src-tauri/tauri.conf.json | grep -vc '^https://schema.tauri.app/')" = "1" ]
-grep -q 'releases/latest/download/latest.json' studio/src-tauri/tauri.conf.json
+! grep -rnE "reqwest|ureq|hyper|TcpStream|TcpListener" studio/backend/src
+[ "$(grep -o 'https://[^"]*' studio/backend/tauri.conf.json | grep -vc '^https://schema.tauri.app/')" = "1" ]
+grep -q 'releases/latest/download/latest.json' studio/backend/tauri.conf.json
 grep -q 'secrets.TAURI_SIGNING_PRIVATE_KEY }}' .github/workflows/release.yml
 cargo test -q -p conclave-studio --lib upgrade
 cargo test -q -p conclave-studio --test upgrade

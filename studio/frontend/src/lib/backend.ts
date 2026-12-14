@@ -3,14 +3,6 @@ import { desktopBridge, inDesktop, invoke, listen, pickDirectory } from "./deskt
 import type { Envelope } from "./bots";
 import type { Board, InitOptions, InitPreview, InstallPlan, OnboardingState, Project, RepairChange, RepoInfo, Requirement, ToolCheck } from "./types";
 
-export async function repoPath(): Promise<string | null> {
-  return invoke<string | null>("repo_path");
-}
-
-export async function boardSnapshot(): Promise<Board | null> {
-  return invoke<Board | null>("board_snapshot");
-}
-
 /** Open a repository, or switch to it. Fails while bots run in the one that is open. */
 export async function openRepo(path: string): Promise<{ path: string; board: Board }> {
   const board = await invoke<Board>("open_repo", { path });
@@ -64,16 +56,6 @@ export async function closeRepo(): Promise<Project[]> {
 /** Take a repository off the list. Its files stay as they are. */
 export async function forgetRepo(path: string): Promise<Project[]> {
   return invoke<Project[]>("repo_forget", { path });
-}
-
-/** Live updates: `board` when it changes, `board-error` when the repo can't be read. */
-export async function onBoard(update: (b: Board) => void, fail: (message: string) => void): Promise<() => void> {
-  const stopBoard = await listen<Board>("board", (e) => update(e.payload));
-  const stopError = await listen<string>("board-error", (e) => fail(e.payload));
-  return () => {
-    stopBoard();
-    stopError();
-  };
 }
 
 /** Live `BotEvent`s from bot runs, already mapped from either runtime (R-0003-4). */

@@ -27,7 +27,7 @@ In a browser, `cd studio && npm run dev` shows the app on sample data, with no T
 - **No network in the binary** (ADR-0001): the `conclave` CLI never calls out.
 - Before touching `src/`, `bin/`, `skills/` or `hooks/`, run `conclave context <files>` and follow the rules it lists.
 - Don't swallow errors: propagate them with context or handle them explicitly. Keep functions under 60 lines. CI runs sloplens on every pull request.
-- Studio UI text goes through `t()`, with a Spanish entry in `studio/src/lib/i18n.es.ts`. UI changes follow the designs in `conclave-studio.pen`, in light and dark.
+- Studio UI text goes through `t()`, with a Spanish entry in `studio/frontend/src/lib/i18n.es.ts`. UI changes follow the designs in `conclave-studio.pen`, in light and dark.
 
 ## Check your change
 

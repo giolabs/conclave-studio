@@ -37,8 +37,8 @@ Studio is a Tauri 2 app in `studio/`. Its Rust backend links the conclave core a
 
 ## Verify
 ```bash
-! grep -rnE "reqwest|ureq|hyper|TcpStream|TcpListener" studio/src-tauri/src src 2>/dev/null
-! grep -rnE "ws://|--listen" studio/src-tauri/src 2>/dev/null
+! grep -rnE "reqwest|ureq|hyper|TcpStream|TcpListener" studio/backend/src src 2>/dev/null
+! grep -rnE "ws://|--listen" studio/backend/src 2>/dev/null
 ! grep -rnE "@anthropic-ai/claude-agent-sdk|@openai/codex-sdk" studio/package.json 2>/dev/null
 ```
 

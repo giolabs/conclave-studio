@@ -2,8 +2,8 @@
 
 The macOS desktop app for conclave (ADR-0003, SPEC-0004) uses a shared React, TypeScript and Tailwind UI. The Tauri release app and the Electron development app both use the Rust desktop commands.
 
-- `src-tauri/` is the `conclave-studio` crate. The library holds the shared desktop commands, runtimes and board. The Tauri binary needs `--features app`. Electron launches the `conclave-studio-electron` Rust binary and exchanges JSON Lines over its standard streams.
-- `src/` is the shared renderer. `npm run dev` in a plain browser shows sample data.
+- `backend/` is the `conclave-studio` crate. The library holds the shared desktop commands, runtimes and board. The Tauri binary needs `--features app`. Electron launches the `conclave-studio-electron` Rust binary and exchanges JSON Lines over its standard streams.
+- `frontend/src/` is the shared renderer. The Team Board reads `data/board.ts`; its desktop adapter uses the same Rust commands and events in both hosts. `npm run dev` in a plain browser shows sample data.
 - `design/tokens.json` holds the variables of `conclave-studio.pen`. `npm run tokens` writes `src/tokens.css` from it; CI checks they match.
 
 ```bash
@@ -60,16 +60,16 @@ A `v*` tag builds one universal `Conclave-Studio-<version>-universal.dmg` on mac
 Installed Studios check `latest.json` on the latest release at launch and once a day, and install a new version only when the PO clicks "Update and restart" (ADR-0004). The PO can also check right away with Help › "Check for updates…" or Conclave Studio › "Check for Updates…" in the app menu; that check ignores an earlier "Later" and says when Studio is up to date. The archive they download is signed with an update key, separate from the Apple certificate. Set it up once:
 
 1. `cd studio && npx tauri signer generate -w ~/.tauri/conclave-studio.key` and choose a password. Keep the private key file out of the repo and back it up: without it, installed Studios can't be updated.
-2. Put the public key it prints (the contents of `~/.tauri/conclave-studio.key.pub`) in `plugins.updater.pubkey` in `src-tauri/tauri.conf.json`.
+2. Put the public key it prints (the contents of `~/.tauri/conclave-studio.key.pub`) in `plugins.updater.pubkey` in `backend/tauri.conf.json`.
 3. `gh secret set TAURI_SIGNING_PRIVATE_KEY < ~/.tauri/conclave-studio.key` and `gh secret set TAURI_SIGNING_PRIVATE_KEY_PASSWORD` (it asks for the password).
 
 Never generate the key again once a release is out: installed Studios trust only the public key they were built with, and refuse updates signed with any other. The release workflow fails when the two do not match.
 
 Without `TAURI_SIGNING_PRIVATE_KEY` the release has no `latest.json` and installed Studios are not offered it. A pre-release is never offered.
 
-With bots running, the PO picks "Update when they finish" (Studio waits until no bot runs) or "Stop them and update now" (their turns are kept and each can be continued). Before installing, Studio backs up its data folder (`~/Library/Application Support/uy.com.giolabs.conclave-studio`) to `backups/`, and keeps the last 3 backups. The layout of that folder is numbered in `data-version`; a change to it is a new migration in `src-tauri/src/upgrade.rs`, with a test that starts from the data the previous release wrote.
+With bots running, the PO picks "Update when they finish" (Studio waits until no bot runs) or "Stop them and update now" (their turns are kept and each can be continued). Before installing, Studio backs up its data folder (`~/Library/Application Support/uy.com.giolabs.conclave-studio`) to `backups/`, and keeps the last 3 backups. The layout of that folder is numbered in `data-version`; a change to it is a new migration in `backend/src/upgrade.rs`, with a test that starts from the data the previous release wrote.
 
-Every release keeps a snapshot of what it leaves on disk in `src-tauri/fixtures/upgrade/<tag>/`: the app data and a repository in the middle of the flow (an ADR waiting for the PO, tasks in code and review, a bot turn cut off by the app closing). `tests/upgrade.rs` checks that every earlier snapshot reads the same in the new build, so a release that changes how the bots work can't break a repository halfway through. Write the snapshot before tagging (the release fails without it):
+Every release keeps a snapshot of what it leaves on disk in `backend/fixtures/upgrade/<tag>/`: the app data and a repository in the middle of the flow (an ADR waiting for the PO, tasks in code and review, a bot turn cut off by the app closing). `tests/upgrade.rs` checks that every earlier snapshot reads the same in the new build, so a release that changes how the bots work can't break a repository halfway through. Write the snapshot before tagging (the release fails without it):
 
 ```bash
 UPDATE_UPGRADE_FIXTURE=v0.1.5 cargo test -p conclave-studio --test upgrade

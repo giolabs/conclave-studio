@@ -1,4 +1,4 @@
-// Writes src/tokens.css from design/tokens.json, the variables of conclave-studio.pen.
+// Writes frontend/src/tokens.css from design/tokens.json, the variables of conclave-studio.pen.
 // Light values go on :root, dark values on :root[data-theme="dark"] and on
 // prefers-color-scheme: dark when no theme is forced.
 import { readFileSync, writeFileSync } from "node:fs";
@@ -33,5 +33,5 @@ const css = [
   `@media (prefers-color-scheme: dark) {\n${block(':root:not([data-theme="light"])', "dark", true).replace(/^/gm, "  ").trimEnd()}\n}\n`,
 ].join("\n");
 
-writeFileSync(new URL("src/tokens.css", here), css);
+writeFileSync(new URL("frontend/src/tokens.css", here), css);
 console.log(`tokens.css: ${Object.keys(variables).length} variables`);

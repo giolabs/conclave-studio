@@ -4,7 +4,7 @@
 Usage: scripts/gen-codex-protocol.py [path/to/codex]
 
 Runs `codex app-server generate-json-schema`, keeps the server-to-client schemas in
-studio/src-tauri/schema/codex-<version>/, and writes studio/src-tauri/src/codex_protocol.rs
+studio/backend/schema/codex-<version>/, and writes studio/backend/src/codex_protocol.rs
 with the protocol version and the method, item and status names the adapter matches on.
 """
 import json
@@ -15,7 +15,7 @@ import sys
 import tempfile
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-STUDIO = ROOT / "studio" / "src-tauri"
+STUDIO = ROOT / "studio" / "backend"
 KEPT = ["ServerNotification.json", "ServerRequest.json"]
 
 

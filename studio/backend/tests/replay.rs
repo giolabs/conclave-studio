@@ -1,7 +1,7 @@
 //! Golden replay of recorded runtime output for the webview tests (SPEC-0004 task 9).
 //!
 //! The adapters turn the fixtures into `BotEvent` envelopes; the webview's animation tests
-//! replay the same envelopes from `studio/src/test/replay.json`. Regenerate the file with
+//! replay the same envelopes from `studio/frontend/src/test/replay.json`. Regenerate the file with
 //! `UPDATE_REPLAY=1 cargo test -p conclave-studio replay`.
 
 use std::path::{Path, PathBuf};
@@ -35,7 +35,7 @@ fn replay() -> Vec<Envelope> {
 
 #[test]
 fn replay_matches_the_webview_fixture() {
-    let golden = crate_dir().join("../src/test/replay.json");
+    let golden = crate_dir().join("../frontend/src/test/replay.json");
     let actual = serde_json::to_string_pretty(&replay()).expect("serialize replay") + "\n";
     if std::env::var_os("UPDATE_REPLAY").is_some() {
         std::fs::write(&golden, &actual).expect("write replay.json");

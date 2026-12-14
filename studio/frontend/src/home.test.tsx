@@ -1,6 +1,6 @@
 import { act, fireEvent, render, renderHook, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import cargo from "../src-tauri/Cargo.toml?raw";
+import cargo from "../../backend/Cargo.toml?raw";
 import App from "./App";
 import { Home } from "./components/home/Home";
 import { SPLASH_MIN_MS, Splash, useSplash } from "./components/home/Splash";

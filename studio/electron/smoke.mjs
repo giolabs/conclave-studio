@@ -9,7 +9,7 @@ import { createDesktopWindow } from "./window.mjs";
 
 const card = '[data-testid="card-SPEC-0001"]';
 const tour = "conclave-studio-tour";
-const runFixture = new URL("../src-tauri/fixtures/claude/edit-file.jsonl", import.meta.url);
+const runFixture = new URL("../backend/fixtures/claude/edit-file.jsonl", import.meta.url);
 
 function spec(title) {
   return `---
