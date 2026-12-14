@@ -42,6 +42,17 @@ npm run electron -- --repo /path/to/repo
 
 The Electron build shows the update UI in development mode. Signed in-app updates and DMG distribution continue through the Tauri release workflow.
 
+## Studio sign-in
+
+Onboarding can link an optional Studio identity using an existing OpenID provider that supports the OAuth device authorization grant for a **public/native** client. Configure a broker client for each button you enable. Configure that client to federate to the corresponding provider, GitHub or Google. The issuer’s discovery document and verification, device, token and UserInfo endpoints must share an HTTPS origin. The client needs the `openid profile` scopes.
+
+| Provider button | Public build or process settings |
+| --- | --- |
+| GitHub | `CONCLAVE_GITHUB_ISSUER` and `CONCLAVE_GITHUB_CLIENT_ID` |
+| Google | `CONCLAVE_GOOGLE_ISSUER` and `CONCLAVE_GOOGLE_CLIENT_ID` |
+
+The browser handles consent. Rust keeps the device code in memory and uses the access token only to read UserInfo. Studio saves the linked profile in the local app-data directory. Repo access and bot runtime sign-in use the existing Git, GitHub CLI, Claude Code and Codex flows. Users can continue locally. The Electron smoke verifies the protocol against a deterministic provider fixture.
+
 ## Release
 
 A `v*` tag builds one universal `Conclave-Studio-<version>-universal.dmg` on macOS. It is signed with a Developer ID Application certificate, notarized and stapled, and must pass `spctl` before it is attached to the GitHub release. For that the job needs these repository secrets. With none of them set, it builds `Conclave-Studio-<version>-universal-unsigned.dmg` with an ad-hoc signature and publishes the release as a pre-release: macOS then asks the user to allow the app under Privacy & Security on first launch. With only some of them set, the job fails.

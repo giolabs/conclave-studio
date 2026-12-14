@@ -397,6 +397,59 @@ async function verifySecurity(window, repo) {
   console.log("Electron: imported Cloudflare full and branch reports, preserved verdicts, loaded the threat model and prepared a remediation draft.");
 }
 
+async function verifyStudioSignIn() {
+  const dir = await mkdtemp(join(process.platform === "darwin" ? "/tmp" : tmpdir(), "cs-auth-"));
+  let desktop;
+  try {
+    const { dataDir, backendEnv } = await fixture(dir);
+    await rm(join(dataDir, "onboarding-done"));
+    const path = join(dir, "bin");
+    const fixturePath = decodeURIComponent(new URL("./fixtures/studio-account.mjs", import.meta.url).pathname);
+    await Promise.all(["curl", "open"].map((name) => writeFile(join(path, name),
+      `#!/bin/sh\nexec "$ELECTRON_SMOKE_NODE" "$CONCLAVE_ACCOUNT_FIXTURE" ${name} "$@"\n`, { mode: 0o755 })));
+    desktop = await createDesktopWindow({ dataDir, show: false, backendEnv: {
+      ...backendEnv,
+      CONCLAVE_ACCOUNT_FIXTURE: fixturePath,
+      CONCLAVE_ACCOUNT_FIXTURE_STATE: dir,
+      CONCLAVE_GITHUB_ISSUER: "https://github.studio-auth.example",
+      CONCLAVE_GITHUB_CLIENT_ID: "github-desktop",
+      CONCLAVE_GOOGLE_ISSUER: "https://google.studio-auth.example",
+      CONCLAVE_GOOGLE_CLIENT_ID: "google-desktop",
+    } });
+    const { window } = desktop;
+    await visible(window, '!document.querySelector(".intro") && !!document.querySelector(".graphite-welcome")', "the first-launch welcome");
+    await clickText(window, "Sign in to Studio");
+    await clickText(window, "Continue with Google");
+    await visible(window, 'document.querySelector("[data-testid=studio-account-challenge]")?.innerText.includes("ABCD-EFGH")', "the Google device code");
+    await writeFile(join(dir, "attempt.txt"), "denied");
+    await visible(window, 'document.querySelector("[data-testid=studio-sign-in] [role=alert]")?.innerText.includes("declined")', "the denied sign-in state");
+    await clickText(window, "Continue with Google");
+    await visible(window, '!!document.querySelector("[data-testid=studio-account-challenge]")', "the retried Google challenge");
+    await writeFile(join(dir, "attempt.txt"), "approved");
+    await visible(window, 'document.querySelector("[data-testid=studio-sign-in]")?.innerText.includes("Linked as Fixture Product Owner")', "the linked Google identity");
+    assert.equal((await invoke(window, "studio_account_status")).identity.provider, "google");
+    await clickText(window, "Continue with GitHub");
+    await visible(window, 'document.querySelector("[data-testid=studio-account-challenge]")?.innerText.includes("ABCD-EFGH")', "the GitHub device code");
+    await until(async () => {
+      try { return (await readFile(join(dir, "polled.txt"), "utf8")) === "pending"; }
+      catch (error) { if (error.code === "ENOENT") return false; throw error; }
+    }, "a pending token poll");
+    assert.match(await readFile(join(dir, "browser.txt"), "utf8"), /^https:\/\/github\.studio-auth\.example\/activate/);
+    await writeFile(join(dir, "attempt.txt"), "approved");
+    await until(async () => (await invoke(window, "studio_account_status")).identity?.provider === "github", "the linked GitHub identity");
+    const identity = await readFile(join(dataDir, "studio-identity.json"), "utf8");
+    assert.equal(JSON.parse(identity).provider, "github");
+    assert.doesNotMatch(identity, /private-fixture/);
+    await clickText(window, "Continue to runtimes");
+    await visible(window, '!!document.querySelector("[data-testid=runtime-claude]")', "runtime setup after Studio sign-in");
+    console.log("Electron: Studio sign-in opened the browser, handled denial and approval, saved the profile and continued to runtimes.");
+  } finally {
+    desktop?.window.destroy();
+    await desktop?.backend.close();
+    await rm(dir, { recursive: true, force: true });
+  }
+}
+
 async function verifyDesktop() {
   // macOS limits Unix-domain socket paths, including the repository path in the Claude bridge.
   const dir = await mkdtemp(join(process.platform === "darwin" ? "/tmp" : tmpdir(), "cs-e-"));
@@ -574,7 +627,7 @@ setTimeout(() => {
   console.error("Timed out waiting for the Electron desktop smoke test.");
   app.exit(1);
 }, 60_000).unref();
-app.whenReady().then(verifyDesktop).then(verifyDiscovery).then(
+app.whenReady().then(verifyStudioSignIn).then(verifyDesktop).then(verifyDiscovery).then(
   () => app.exit(0),
   (error) => {
     console.error(error);

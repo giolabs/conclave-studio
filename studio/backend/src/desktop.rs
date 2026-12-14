@@ -12,6 +12,7 @@ pub use electron::run as run_electron;
 #[cfg(feature = "app")]
 pub use tauri_host::run as run_tauri;
 
+use crate::account;
 use crate::actions::{self, Planned, Proposal};
 use crate::board::{self, Board};
 use crate::document::{self, DocumentView};
@@ -62,6 +63,7 @@ struct DesktopState {
     live: Live,
     plans: PlanState,
     job: Job,
+    account: Mutex<account::SignIn>,
     data_dir: PathBuf,
     home: PathBuf,
     emit: Box<Emit>,
@@ -75,7 +77,7 @@ impl Desktop {
         Ok(Self(Arc::new(DesktopState {
             repo: Repo(Mutex::new(repo)), live: Live(Mutex::new(live)),
             runs: Runs::default(), plans: PlanState::default(), job: Job::default(),
-            data_dir, home, emit, confirm,
+            account: Mutex::default(), data_dir, home, emit, confirm,
         })))
     }
 
@@ -183,6 +185,27 @@ fn repo_inspect(path: String) -> Result<RepoInfo, String> {
 
 /// End the first-launch screens. Unless `import_previous`, only the open repository stays
 /// in the list. Returns the list as it is now.
+fn studio_account_status(app: Desktop) -> Result<account::Status, String> {
+    account::SignIn::status(&app.0.data_dir).map_err(text)
+}
+
+fn studio_account_start(app: Desktop, provider: account::Provider) -> Result<account::Device, String> {
+    app.0.account.lock().map_err(|error| error.to_string())?.start(provider, &app.0.data_dir).map_err(text)
+}
+
+fn studio_account_open(app: Desktop) -> Result<(), String> {
+    app.0.account.lock().map_err(|error| error.to_string())?.open(&app.0.data_dir).map_err(text)
+}
+
+fn studio_account_poll(app: Desktop) -> Result<account::Poll, String> {
+    app.0.account.lock().map_err(|error| error.to_string())?.poll(&app.0.data_dir).map_err(text)
+}
+
+fn studio_account_cancel(app: Desktop) -> Result<(), String> {
+    app.0.account.lock().map_err(|error| error.to_string())?.cancel();
+    Ok(())
+}
+
 fn onboarding_finish(app: Desktop, repo: &Repo, import_previous: bool) -> Result<Vec<Project>, String> {
     let dir = data_dir(&app)?;
     onboarding::finish(&dir, current(repo)?.as_deref(), import_previous).map_err(|e| format!("{e:#}"))?;

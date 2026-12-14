@@ -14,6 +14,7 @@ import { Home } from "./components/home/Home";
 import { Splash, useSplash } from "./components/home/Splash";
 import { LatestHandoffs } from "./components/graphite/LatestHandoffs";
 import { graphiteEnabled, GraphiteTitleBar } from "./components/graphite/TitleBar";
+import { studioAccount } from "./data/account";
 import { Onboarding } from "./components/onboarding/Onboarding";
 import { Opening } from "./components/RepoStates";
 import { SetupWizard } from "./components/setup/SetupWizard";
@@ -561,7 +562,7 @@ function Studio({ onStatus }: { onStatus: (status: { ready: boolean; opening: st
       leaveSetup();
       if (repo && next) setStage({ path: repo.path, kind: next, inputs: [] });
     };
-    return <Onboarding api={onboardingApi} requirements={requirementsApi} discovery={discoveryApi} state={onboarding} intro={backend.inDesktop() || new URLSearchParams(window.location.search).has("intro")} onDone={done} />;
+    return <Onboarding api={onboardingApi} account={backend.inDesktop() ? studioAccount : undefined} requirements={requirementsApi} discovery={discoveryApi} state={onboarding} intro={backend.inDesktop() || new URLSearchParams(window.location.search).has("intro")} onDone={done} />;
   }
   if (setup) {
     return (

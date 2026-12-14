@@ -2,8 +2,9 @@ import { ArrowRight, FileText, GitBranch, LayoutDashboard, ShieldCheck } from "l
 import { t } from "../../lib/i18n";
 import { Logo } from "../home/Logo";
 
-export function GraphiteWelcome({ onNext, onSkip, busy, error }: {
+export function GraphiteWelcome({ onNext, onSkip, busy, error, nextLabel }: {
   onNext: () => void;
+  nextLabel?: string;
   onSkip: () => void;
   busy: boolean;
   error: string | null;
@@ -16,7 +17,7 @@ export function GraphiteWelcome({ onNext, onSkip, busy, error }: {
         <p className="max-w-[430px] text-ink-2">{t("Work from a shared spec, review decisions, and send work to the agents you already use.")}</p>
         <div className="flex flex-wrap items-center gap-3">
           <button className="graphite-primary graphite-launch-button" onClick={onNext} disabled={busy}>
-            {t("Connect runtimes")} <ArrowRight size={16} />
+            {nextLabel ?? t("Connect runtimes")} <ArrowRight size={16} />
           </button>
           <button className="graphite-launch-button border border-line bg-surface" onClick={onSkip} disabled={busy}>{t("Skip to Home")}</button>
         </div>

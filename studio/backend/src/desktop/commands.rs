@@ -10,6 +10,11 @@ macro_rules! commands {
             () onboarding_state[app]() -> Result<OnboardingState, String>;
             (async) onboarding_tools[]() -> Result<Vec<ToolCheck>, String>;
             (async) repo_inspect[](path: String) -> Result<RepoInfo, String>;
+            (async) studio_account_status[app]() -> Result<account::Status, String>;
+            (async) studio_account_start[app](provider: account::Provider) -> Result<account::Device, String>;
+            (async) studio_account_open[app]() -> Result<(), String>;
+            (async) studio_account_poll[app]() -> Result<account::Poll, String>;
+            (async) studio_account_cancel[app]() -> Result<(), String>;
             () onboarding_finish[app, repo](import_previous: bool) -> Result<Vec<Project>, String>;
             () repo_list[app]() -> Result<Vec<Project>, String>;
             () repo_close[app, repo, runs, live]() -> Result<Vec<Project>, String>;

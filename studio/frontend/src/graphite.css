@@ -2371,3 +2371,219 @@ button.studio-roadmap-epic:hover,
   .studio-analysis-summary,
   .studio-invalid-evidence { grid-template-columns: minmax(0, 1fr); }
 }
+
+.studio-sign-in {
+  display: flex;
+  height: 100%;
+  flex-direction: column;
+  background: var(--bg-window);
+}
+
+.studio-sign-in-layout {
+  display: grid;
+  min-height: 0;
+  flex: 1;
+  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+  align-content: start;
+  gap: clamp(32px, 6vw, 100px);
+  overflow: auto;
+  padding: clamp(32px, 5vw, 74px) clamp(24px, 6vw, 98px);
+}
+
+.studio-sign-in-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  padding-block: 8px;
+}
+
+.studio-sign-in-eyebrow {
+  color: var(--accent-text);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+
+.studio-sign-in h1 {
+  color: var(--text-primary);
+  font-size: clamp(33px, 4.15vw, 65px);
+  font-weight: 400;
+  letter-spacing: -0.055em;
+  line-height: 1.1;
+}
+
+.studio-sign-in-copy > p:not(.studio-sign-in-eyebrow) {
+  max-width: 430px;
+  color: var(--text-secondary);
+  font-size: 15px;
+  line-height: 1.6;
+}
+
+.studio-sign-in-copy footer {
+  display: grid;
+  gap: 8px;
+  margin-top: auto;
+  padding-top: 24px;
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+
+.studio-sign-in-copy footer button:hover {
+  color: var(--text-primary);
+}
+
+.studio-sign-in-card {
+  display: flex;
+  min-width: 0;
+  min-height: clamp(450px, 67vh, 680px);
+  flex-direction: column;
+  gap: 13px;
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  background: radial-gradient(ellipse at 95% 0%, var(--accent-soft), transparent 64%), var(--bg-subtle);
+  padding: clamp(21px, 2.5vw, 38px);
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+
+.studio-sign-in-card h2,
+.studio-sign-in-card h3 {
+  color: var(--text-primary);
+  font-weight: 500;
+}
+
+.studio-sign-in-card h2 {
+  margin-bottom: 6px;
+  font-size: 22px;
+}
+
+.studio-sign-in-card h3 {
+  font-size: 17px;
+}
+
+.studio-sign-in-providers {
+  display: grid;
+  gap: 11px;
+  margin-top: 12px;
+}
+
+.studio-sign-in-providers button {
+  width: 100%;
+  min-height: 45px;
+  justify-content: center;
+}
+
+.studio-sign-in .graphite-launch-button:not(.graphite-primary) {
+  border: 1px solid var(--border);
+  background: var(--bg-hover);
+  color: var(--text-primary);
+}
+
+.studio-sign-in .graphite-launch-button:disabled {
+  cursor: default;
+  opacity: 0.48;
+}
+
+.studio-sign-in-google {
+  width: 16px;
+  text-align: center;
+  font-weight: 600;
+}
+
+.studio-sign-in-google::before {
+  content: "G";
+}
+
+.studio-sign-in-grants {
+  display: grid;
+  gap: 10px;
+  margin-top: 17px;
+  border-top: 1px solid var(--border);
+  padding-top: 20px;
+}
+
+.studio-sign-in-grants > div {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg-surface);
+  padding: 10px 12px;
+}
+
+.studio-sign-in-grants > div > span {
+  display: grid;
+  width: 27px;
+  height: 27px;
+  flex: none;
+  place-items: center;
+  border-radius: 6px;
+  background: var(--bg-hover);
+  color: var(--text-primary);
+}
+
+.studio-sign-in-grants strong {
+  margin-inline-end: 5px;
+  color: var(--text-primary);
+  font-weight: 600;
+}
+
+.studio-sign-in-grants code {
+  font-size: 10px;
+}
+
+.studio-sign-in-grants p {
+  margin-top: 3px;
+  line-height: 1.5;
+}
+
+.studio-sign-in-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: auto;
+  padding-top: 10px;
+}
+
+.studio-sign-in-device,
+.studio-sign-in-result {
+  display: grid;
+  gap: 8px;
+  overflow-wrap: anywhere;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg-surface);
+  padding: 12px;
+}
+
+.studio-sign-in-device code {
+  width: fit-content;
+  border-radius: 5px;
+  background: var(--bg-hover);
+  padding: 3px 8px;
+  color: var(--text-primary);
+  font-size: 17px;
+  letter-spacing: 0.07em;
+  user-select: all;
+}
+
+.studio-sign-in-result {
+  display: flex;
+  align-items: center;
+  color: var(--st-green);
+}
+
+@media (max-width: 910px) {
+  .studio-sign-in-layout {
+    gap: 28px;
+    padding-inline: 28px;
+  }
+}
+
+@media (max-width: 690px) {
+  .studio-sign-in-layout { grid-template-columns: minmax(0, 1fr); }
+  .studio-sign-in-card { min-height: auto; }
+}
