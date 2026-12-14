@@ -55,13 +55,19 @@ pub fn view(root: &Path, id: &str) -> Result<DocumentView> {
         return read_only(root, d, source);
     };
     let report = lint::check(d);
+    let mut verify = d.verify.clone();
+    if let Some(command) = conclave::architecture::verify_command(d)
+        && !verify.contains(&command)
+    {
+        verify.push(command);
+    }
     Ok(DocumentView {
         kind: Some(kind),
         owner: None,
         steps: valid_statuses(kind).iter().map(|s| s.to_string()).collect(),
         version: d.fm("version").map(str::to_string),
         questions: grey::questions(&source),
-        verify: d.verify.clone(),
+        verify,
         grey_zones: report.blockers.len(),
         errors: report.errors,
         impact: impact::of(&idx, d),

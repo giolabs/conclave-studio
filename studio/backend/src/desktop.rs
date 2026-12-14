@@ -29,6 +29,7 @@ use crate::pipeline::log::studio_dir;
 use crate::replay::{self, Replay};
 use crate::route::Action;
 use crate::onboarding::{self, InitOptions, InitPreview, RepoInfo, ToolCheck};
+use conclave::architecture;
 use conclave::verify::{self, Outcome};
 use crate::bridge;
 use crate::design::{self, DesignBrief, DesignState};
@@ -270,6 +271,14 @@ fn document_view(repo: &Repo, id: String) -> Result<DocumentView, String> {
 
 fn document_diff(repo: &Repo, path: String, commit: String) -> Result<String, String> {
     document::diff(&root(repo)?, &path, &commit).map_err(text)
+}
+
+fn architecture_preview(repo: &Repo, id: String) -> Result<architecture::Preview, String> {
+    architecture::preview(&root(repo)?, &id).map_err(|error| format!("{error:#}"))
+}
+
+fn architecture_attach(repo: &Repo, id: String) -> Result<(), String> {
+    architecture::attach(&root(repo)?, &id).map_err(|error| format!("{error:#}"))
 }
 
 fn roadmap_plan(repo: &Repo) -> Result<Option<roadmap::ProductPlan>, String> {

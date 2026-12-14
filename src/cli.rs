@@ -6,7 +6,7 @@ mod tui;
 
 use anyhow::{Context, Result, bail};
 use clap::{Parser, Subcommand};
-use conclave::{config, detect, doc, export, import, index, lint, templates, verify, workflow};
+use conclave::{architecture, config, detect, doc, export, import, index, lint, templates, verify, workflow};
 use config::{Config, INDEX_FILE};
 use console::style;
 use doc::Kind;
@@ -53,6 +53,12 @@ enum Cmd {
     Scan {
         #[arg(long)]
         quiet: bool,
+    },
+    /// Model a local layered NestJS application and write .conclave/architecture.json.
+    Arch {
+        /// Verify one ADR's architecture rules against the current imports.
+        #[arg(long)]
+        check: Option<String>,
     },
     /// Search the local memory.
     #[command(after_help = "Example:\n  conclave search \"authentication tokens\" --limit 5")]
@@ -173,6 +179,25 @@ fn run(cli: &Cli) -> Result<bool> {
                 }
             });
             Ok(true)
+        }
+        Cmd::Arch { check } => {
+            if let Some(id) = check {
+                let index = Index::build(&root)?;
+                let adr = index.by_id(id).with_context(|| format!("Cannot find {id}"))?;
+                anyhow::ensure!(adr.kind == Some(Kind::Adr), "{id} is not an ADR");
+                let violations = architecture::check_adr(&root, adr)?.with_context(|| format!("{id} has no architecture rules"))?;
+                out(j, json!({"violations": violations}), || {
+                    for item in &violations {
+                        println!("{} {}: {} → {}", item.conflict.adr, item.conflict.rule, item.edge.from, item.edge.to);
+                    }
+                });
+                Ok(violations.is_empty())
+            } else {
+                let model = architecture::analyze(&root)?.context("Expected a layered NestJS application under src/<feature>/<layer>/")?;
+                let mermaid = architecture::export_model(&root, &model)?;
+                out(j, json!({"model": model, "mermaid": mermaid}), || print!("{mermaid}"));
+                Ok(true)
+            }
         }
         Cmd::Search { query, limit } => {
             let q = query.join(" ");

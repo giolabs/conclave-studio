@@ -1,0 +1,50 @@
+import { invoke } from "../lib/desktop";
+
+export type Layer = "presentation" | "application" | "domain" | "infrastructure";
+
+export interface ArchitectureFile {
+  path: string;
+  layer: Layer | null;
+  change: "current" | "added" | "modified";
+  tasks: string[];
+}
+
+export interface ArchitectureConflict {
+  adr: string;
+  rule: string;
+  description: string;
+}
+
+export interface ArchitectureEdge {
+  from: string;
+  to: string;
+  tasks: string[];
+  conflicts: ArchitectureConflict[];
+}
+
+export interface Diagram {
+  files: ArchitectureFile[];
+  edges: ArchitectureEdge[];
+  mermaid: string;
+}
+
+export interface ArchitectureScenario {
+  title: string;
+  body: string;
+  tasks: string[];
+}
+
+export interface ArchitecturePreview {
+  current: Diagram | null;
+  proposed: Diagram | null;
+  declaration_error: string | null;
+  diagnostics: string[];
+  unresolved: { file: string; import: string }[];
+  tasks: { id: string; title: string }[];
+  scenarios: ArchitectureScenario[];
+}
+
+export const architectureData = {
+  preview: (id: string) => invoke<ArchitecturePreview>("architecture_preview", { id }),
+  attach: (id: string) => invoke<void>("architecture_attach", { id }),
+};
