@@ -37,6 +37,8 @@ import { RoadmapScreen } from "./components/RoadmapScreen";
 import { desktopRoadmap, sampleRoadmap } from "./data/roadmap";
 import { TeamScreen } from "./components/TeamScreen";
 import { ModelsScreen } from "./components/models/ModelsScreen";
+import { AppearanceScreen } from "./components/AppearanceScreen";
+import { ShortcutsScreen } from "./components/ShortcutsScreen";
 import { GuideScreen } from "./components/GuideScreen";
 import { TourLayer } from "./components/tour/TourLayer";
 import { type TourPlace, onOpenGuide, startTour } from "./lib/tour";
@@ -689,6 +691,10 @@ function Studio({ onStatus, introReady }: { introReady: boolean; onStatus: (stat
         />}
         {"screen" in view && view.screen === "guide" ? (
           <GuideScreen section={section} onTour={() => startTour(0)} />
+        ) : "screen" in view && view.screen === "shortcuts" ? (
+          <ShortcutsScreen repo={repo} onBack={() => setView({ screen: "board" })} />
+        ) : "screen" in view && view.screen === "appearance" ? (
+          <AppearanceScreen key={opened.path} repo={repo} />
         ) : onRequirements ? (
           <RequirementsScreen api={requirementsApi} repo={repo} onSetup={() => setView({ screen: "board" })} />
         ) : onMap ? (

@@ -107,6 +107,9 @@ export async function botReplay(): Promise<Envelope[]> {
   return invoke<Envelope[]>("bot_replay");
 }
 
+export const repoDocumentLanguage = () => invoke<string | null>("repo_document_language");
+export const revealRepoConfig = () => invoke<void>("reveal_repo_config");
+
 /** Tell the app the window's language, so the bots write to the PO in it. */
 export async function setUiLanguage(lang: string): Promise<void> {
   return invoke<void>("set_ui_language", { lang });

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { t } from "../../lib/i18n";
+import { clearLanguageReload, reloadedForLanguage, t } from "../../lib/i18n";
 import type { OnboardingApi } from "../../lib/onboarding";
 import type { RequirementsApi } from "../../lib/requirements";
 import { InstallFlow } from "../requirements/InstallFlow";
@@ -96,7 +96,9 @@ function useFinish(api: OnboardingApi, discovery: DiscoveryApi, importPrevious: 
 /** The intro, then four first-launch steps. Nothing is written to a repository here: setup happens when a project is added. */
 export function Onboarding({ api, account, requirements, discovery = sampleDiscovery(), state, intro = false, introReady = true, onDone }: OnboardingProps) {
   const [signIn, setSignIn] = useState(false);
-  const [playing, setPlaying] = useState(intro);
+  const [languageChanged] = useState(reloadedForLanguage);
+  const [playing, setPlaying] = useState(intro && !languageChanged);
+  useEffect(() => { if (languageChanged) clearLanguageReload(); }, [languageChanged]);
   const [error, setError] = useState<string | null>(null);
   const [importPrevious, setImportPrevious] = useState(false);
   const [installing, setInstalling] = useState<Runtime | null>(null);
@@ -111,7 +113,7 @@ export function Onboarding({ api, account, requirements, discovery = sampleDisco
   return (
     <Frame step={step} version={state.version}>
       {playing && introReady && <Intro onDone={endIntro} />}
-      {step === 0 && (graphiteEnabled() ? <GraphiteWelcome onNext={welcomeNext} nextLabel={account ? t("Sign in to Studio") : undefined} onSkip={skip} busy={busy} error={error} /> : <Welcome onNext={welcomeNext} />)}
+      {step === 0 && (graphiteEnabled() ? <GraphiteWelcome languageChanged={languageChanged} onNext={welcomeNext} nextLabel={account ? t("Sign in to Studio") : undefined} onSkip={skip} busy={busy} error={error} /> : <Welcome onNext={welcomeNext} />)}
       {step === 1 && <Runtimes api={api} checks={checks} tools={tools} error={error} onRetry={reload} onError={setError} onInstall={requirements ? setInstalling : undefined} onBack={account ? () => setSignIn(true) : back} onNext={next} />}
       {requirements && installing && (
         <InstallFlow

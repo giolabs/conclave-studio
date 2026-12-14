@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
+import { mkdtempSync, rmSync } from "node:fs";
 import { copyFile, mkdir, mkdtemp, readFile, rename, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -161,6 +162,83 @@ async function verifyGraphiteMenu(window) {
   assert.match(avatars[0], /246, 160, 102/);
   assert.ok(avatars.slice(1).every((gradient) => gradient === avatars[1]));
   assert.notEqual(avatars[0], avatars[1]);
+}
+
+async function openLanguage(window, scope, language) {
+  const selector = `${scope} .studio-language-trigger`;
+  await visible(window, `(() => {
+    const trigger = document.querySelector(${JSON.stringify(selector)});
+    if (!trigger) return false;
+    trigger.click();
+    return true;
+  })()`, "the language selector");
+  await visible(window, `!!document.querySelector('.studio-language-popover button[lang="${language}"]')`, "the available language");
+}
+
+async function changeLanguage(window, label, code, marker) {
+  const reloaded = new Promise((resolve) => window.webContents.once("did-finish-load", resolve));
+  await clickText(window, label);
+  await reloaded;
+  await visible(window, `document.documentElement.lang === "${code}" && !document.querySelector(".graphite-splash") && (${marker})`, `the ${code} renderer after reload`);
+}
+
+async function verifyWelcomeLanguages(window) {
+  await openLanguage(window, ".graphite-welcome", "es");
+  assert.equal(await window.webContents.executeJavaScript(
+    'document.querySelector(".studio-language-popover button[aria-pressed=true]").textContent.trim()',
+  ), "English");
+  await changeLanguage(window, "Español", "es", 'document.querySelector(".graphite-welcome h1")?.innerText.includes("Bienvenido") && !document.querySelector(".intro")');
+  await visible(window, 'document.querySelector(".graphite-language-notice")?.innerText.includes("español")', "the Spanish language confirmation");
+  await openLanguage(window, ".graphite-welcome", "en");
+  await changeLanguage(window, "English", "en", 'document.querySelector(".graphite-welcome h1")?.innerText.includes("Welcome")');
+}
+
+async function verifyHelpAndSettings(window, repo) {
+  const press = (keyCode) => {
+    window.webContents.sendInputEvent({ type: "keyDown", keyCode });
+    window.webContents.sendInputEvent({ type: "keyUp", keyCode });
+  };
+  await clickText(window, "Help");
+  await visible(window, '!!document.querySelector(".studio-help-popover")', "the Graphite Help popover");
+  press("Down");
+  press("Escape");
+  await visible(window, 'document.activeElement.matches(".studio-help-trigger") && !document.querySelector(".studio-help-popover[data-open]")', "focus returning to Help");
+  await clickText(window, "Help");
+  await clickText(window, "Keyboard shortcuts");
+  const table = 'document.querySelector("[data-testid=keyboard-shortcuts]")';
+  await visible(window, `${table}?.querySelectorAll("tbody tr").length === 6`, "the standalone shortcut table");
+  async function filter(value) {
+    await window.webContents.executeJavaScript(`(() => {
+      const input = ${table}.querySelector("input");
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(input, ${JSON.stringify(value)});
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    })()`);
+  }
+  await filter("Esc");
+  await visible(window, `${table}.querySelectorAll("tbody tr").length === 2`, "the Esc shortcut matches");
+  await filter("print");
+  await visible(window, `${table}.querySelector(".studio-shortcuts-empty")?.innerText.includes("print")`, "the no-matches state");
+  await clickText(window, "Clear search");
+  await visible(window, `${table}.querySelectorAll("tbody tr").length === 6`, "the restored shortcut table");
+
+  await window.webContents.executeJavaScript(`document.querySelector('[aria-label="Sidebar settings"]').click()`);
+  await clickText(window, "Appearance and language");
+  const appearance = 'document.querySelector("[data-testid=appearance-language]")';
+  await visible(window, `${appearance}?.querySelector(".studio-appearance-config code")?.textContent.includes('lang = "en"')`, "the current repository document language");
+  await openLanguage(window, "[data-testid=appearance-language]", "es");
+  await changeLanguage(window, "Español", "es", `${appearance}?.innerText.includes("Apariencia e idioma")`);
+  assert.equal(await invoke(window, "repo_path"), repo);
+  assert.equal(await invoke(window, "repo_document_language"), "en");
+  await clickText(window, "Ayuda");
+  await clickText(window, "Atajos de teclado");
+  await visible(window, `${table}?.querySelector("h1")?.textContent === "Atajos de teclado"`, "the localized shortcut table");
+  await window.webContents.executeJavaScript(`document.querySelector('[aria-label="Ajustes del menú lateral"]').click()`);
+  await clickText(window, "Apariencia e idioma");
+  await changeLanguage(window, "Use English", "en", `${appearance}?.innerText.includes("Appearance and language")`);
+  assert.equal(await invoke(window, "repo_path"), repo);
+  await clickText(window, "Team board");
+  await visible(window, '!!document.querySelector(".graphite-board-workspace")', "the same board after both changes");
+  console.log("Electron: the Help menu restored keyboard focus, shortcut filtering worked, and both language changes kept the repository and its document language.");
 }
 
 async function verifyScreens(window) {
@@ -475,6 +553,8 @@ async function verifyStudioSignIn() {
     assert.equal(await window.webContents.executeJavaScript(
       'getComputedStyle(document.querySelector(".graphite-titlebar")).backgroundColor',
     ), "rgb(251, 250, 247)");
+    await verifyWelcomeLanguages(window);
+    console.log("Electron: Welcome switched English → Español → English and showed the new language after each reload.");
     await clickText(window, "Sign in to Studio");
     assert.equal(await window.webContents.executeJavaScript("document.documentElement.dataset.theme"), "light");
     await clickText(window, "Continue with Google");
@@ -521,6 +601,7 @@ async function verifyDesktop() {
     assert.equal(await window.webContents.executeJavaScript("document.documentElement.dataset.theme"), "light");
     await verifyBoard(window, file);
     await verifyGraphiteMenu(window);
+    await verifyHelpAndSettings(window, options.repo);
     await verifyScreens(window);
     console.log("Electron: document detail, library, inbox, handoffs, team and requirements opened.");
     await verifyApproval(window, file);
@@ -681,6 +762,9 @@ async function verifyDiscovery() {
 }
 
 app.setName("Conclave Studio Electron Smoke Test");
+const profile = mkdtempSync(join(tmpdir(), "conclave-electron-profile-"));
+app.setPath("userData", profile);
+process.on("exit", () => rmSync(profile, { recursive: true, force: true }));
 // Let the test report an assertion even if cleanup closes the only window.
 app.on("window-all-closed", () => {});
 setTimeout(() => {

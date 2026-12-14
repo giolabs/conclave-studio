@@ -4,6 +4,8 @@ macro_rules! commands {
     ($adapter:ident) => {
         $adapter! {
             () repo_path[repo]() -> Result<Option<String>, String>;
+            (async) repo_document_language[repo]() -> Result<Option<String>, String>;
+            (async) reveal_repo_config[repo]() -> Result<(), String>;
             (async) open_repo[app, repo, runs, live](path: String) -> Result<Board, String>;
             (async) init_repo[repo](options: Option<InitOptions>) -> Result<Board, String>;
             (async) init_preview[repo](options: InitOptions) -> Result<InitPreview, String>;

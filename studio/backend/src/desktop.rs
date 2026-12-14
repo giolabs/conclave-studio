@@ -126,6 +126,34 @@ fn repo_path(repo: &Repo) -> Result<Option<String>, String> {
     Ok(current(repo)?.map(|p| p.display().to_string()))
 }
 
+/// The document language configured by the open repository.
+fn repo_document_language(repo: &Repo) -> Result<Option<String>, String> {
+    use conclave::config::{CONFIG_FILE, Config};
+    let root = root(repo)?;
+    if !root.join(CONFIG_FILE).try_exists().map_err(|error| error.to_string())? {
+        return Ok(None);
+    }
+    Config::load(&root).map(|cfg| Some(cfg.lang)).map_err(text)
+}
+
+/// Show the current repository's fixed config path in Finder.
+fn reveal_repo_config(repo: &Repo) -> Result<(), String> {
+    let config = root(repo)?.join(conclave::config::CONFIG_FILE);
+    if !config.is_file() {
+        return Err("No .conclave/config.toml yet".into());
+    }
+    let status = runner::command(Path::new("open"))
+        .arg("-R")
+        .arg(&config)
+        .status()
+        .map_err(|error| error.to_string())?;
+    if status.success() {
+        Ok(())
+    } else {
+        Err(format!("could not reveal {}", config.display()))
+    }
+}
+
 /// Open a repository, or switch to another one. Bots run on the repository they were started
 /// in, so switching waits until none is running.
 fn open_repo(app: Desktop, repo: &Repo, runs: &Runs, live: &Live, path: String) -> Result<Board, String> {

@@ -14,7 +14,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { graphiteEnabled } from "./graphite/TitleBar";
 import { HelpMenu } from "./tour/HelpMenu";
 
-export type Screen = "board" | "inbox" | "flow" | "documents" | "roadmap" | "sprints" | "team" | "models" | "requirements" | "guide" | "slop" | "security";
+export type Screen = "board" | "inbox" | "flow" | "documents" | "roadmap" | "sprints" | "team" | "models" | "requirements" | "guide" | "shortcuts" | "appearance" | "slop" | "security";
 
 function NavItem({ icon, label, active, badge, onClick }: { icon: ReactNode; label: string; active?: boolean; badge?: number; onClick?: () => void }) {
   return (
@@ -147,14 +147,16 @@ function ProjectMenu({ repo, path, projects, onSwitch, onAdd, onForget, onClose,
   </Popover>;
 }
 
-function SidebarSettings({ children, onSetup }: { children?: ReactNode; onSetup?: () => void }) {
+function SidebarSettings({ children, onSetup, onAppearance }: { children?: ReactNode; onSetup?: () => void; onAppearance: () => void }) {
   const [open, setOpen] = useState(false);
   return <Popover open={open} onOpenChange={setOpen}>
     <PopoverTrigger aria-label={t("Sidebar settings")} title={t("Sidebar settings")} className="studio-sidebar-settings">
       <Settings2 size={14} />
     </PopoverTrigger>
     <PopoverContent side="top" align="end" aria-label={t("Sidebar settings")} className="w-60 gap-1 border border-line p-2">
-      <div className="studio-sidebar-menu-action"><span className="flex-1">{t("Language")}</span><LangToggle /></div>
+      <button type="button" className="studio-sidebar-menu-action" onClick={() => { setOpen(false); onAppearance(); }}>
+        <Settings2 size={14} />{t("Appearance and language")}
+      </button>
       {onSetup && <button type="button" className="studio-sidebar-menu-action" onClick={() => { setOpen(false); onSetup(); }}>
         <Settings2 size={14} />{t("Runtimes and sign-in")}
       </button>}
@@ -291,9 +293,9 @@ export function Sidebar({ repo, path, projects = [], onSwitch, onAdd, onForget, 
       </div>
       {!graphite && usage}
       {graphite ? <div data-tour="sidebar-footer" className="studio-sidebar-footer">
-        <div className="min-w-0 flex-1">{onLogs && <HelpMenu onLogs={onLogs} />}</div>
+        <div className="min-w-0 flex-1">{onLogs && <HelpMenu onLogs={onLogs} onShortcuts={() => onNavigate("shortcuts")} />}</div>
         <ThemeToggle />
-        <SidebarSettings onSetup={onSetup}>{usage}</SidebarSettings>
+        <SidebarSettings onSetup={onSetup} onAppearance={() => onNavigate("appearance")}>{usage}</SidebarSettings>
       </div> : <div data-tour="sidebar-footer" className="border-t border-line">
         {onLogs && (
           <div className="px-2 pt-2">
