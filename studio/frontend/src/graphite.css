@@ -293,6 +293,10 @@
   min-height: 0;
 }
 
+.graphite-board-workspace > :first-child {
+  min-height: 0;
+}
+
 .graphite-board-dock {
   display: grid;
   flex: 0 0 clamp(180px, 27vh, 260px);
