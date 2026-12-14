@@ -26,6 +26,10 @@ macro_rules! commands {
             (async) architecture_request_changes[repo](target: architecture::review::ReviewTarget, note: String) -> Result<(), String>;
             (async) architecture_propose_revision[repo](target: architecture::review::ReviewTarget) -> Result<String, String>;
             (async) roadmap_plan[repo]() -> Result<Option<roadmap::ProductPlan>, String>;
+            (async) slop_status[app, repo]() -> Result<slop::Status, String>;
+            (async) slop_scan[app, repo](scope: slop::Scope) -> Result<slop::Report, String>;
+            (async) slop_detail[app, repo](file: String, line: usize, rule: String) -> Result<slop::Detail, String>;
+            (async) slop_add_guidance[app, repo](rule: String) -> Result<Option<String>, String>;
             (async) documents[repo]() -> Result<Vec<library::DocRow>, String>;
             (async) search[repo](query: String) -> Result<Vec<library::SearchHit>, String>;
             () answer_question[repo](id: String, line: usize, key: char, note: Option<String>) -> Result<(), String>;

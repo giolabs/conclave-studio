@@ -35,6 +35,7 @@ pub mod route;
 pub mod runner;
 pub mod scrum;
 pub mod setup;
+pub mod slop;
 pub mod team;
 pub mod upgrade;
 pub mod worktree;

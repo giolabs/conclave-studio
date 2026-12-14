@@ -20,6 +20,7 @@ use crate::install::{self, Plan, Tool};
 use crate::repair::{self, Change};
 use crate::requirements::{self, Requirement};
 use crate::roadmap;
+use crate::slop;
 use crate::library;
 use crate::convert;
 use crate::history;
@@ -308,6 +309,28 @@ fn architecture_review_lock(root: &Path) -> Result<std::fs::File, String> {
 
 fn roadmap_plan(repo: &Repo) -> Result<Option<roadmap::ProductPlan>, String> {
     roadmap::read(&root(repo)?).map_err(text)
+}
+
+fn slop_status(app: Desktop, repo: &Repo) -> Result<slop::Status, String> {
+    slop::status(&root(repo)?, &app.0.home).map_err(text)
+}
+
+fn slop_scan(app: Desktop, repo: &Repo, scope: slop::Scope) -> Result<slop::Report, String> {
+    slop::scan(&root(repo)?, &app.0.home, scope).map_err(|error| format!("{error:#}"))
+}
+
+fn slop_detail(app: Desktop, repo: &Repo, file: String, line: usize, rule: String) -> Result<slop::Detail, String> {
+    slop::detail(&root(repo)?, &app.0.home, &file, line, &rule).map_err(text)
+}
+
+fn slop_add_guidance(app: Desktop, repo: &Repo, rule: String) -> Result<Option<String>, String> {
+    let checkout = root(repo)?;
+    let title = "Add SlopLens guidance?";
+    let message = format!("Append the official guidance for {rule} to CLAUDE.md in this repository?");
+    if !(app.0.confirm)(title, &message, "Add guidance")? || current(repo)?.as_ref() != Some(&checkout) {
+        return Ok(None);
+    }
+    slop::add_guidance(&checkout, &app.0.home, &rule).map(Some).map_err(text)
 }
 
 fn documents(repo: &Repo) -> Result<Vec<library::DocRow>, String> {
@@ -932,14 +955,15 @@ fn logs_open(app: Desktop) -> Result<String, String> {
     Ok(log.display().to_string())
 }
 
-/// Where Studio may send the browser: the project's own pages on GitHub, nothing else.
+/// GitHub pages Studio can open for the user.
 const LINK_PREFIX: &str = "https://github.com/giolabs/conclave-studio";
 
 /// Open one of the project's pages, such as the notes of this release, in the browser.
 fn open_link(url: String) -> Result<(), String> {
-    let allowed = url == LINK_PREFIX || url.strip_prefix(LINK_PREFIX).is_some_and(|rest| rest.starts_with('/'));
+    let allowed = url == "https://github.com/giolabs/sloplens#install"
+        || url == LINK_PREFIX || url.strip_prefix(LINK_PREFIX).is_some_and(|rest| rest.starts_with('/'));
     if !allowed {
-        return Err(format!("Studio only opens pages under {LINK_PREFIX}, not {url}"));
+        return Err(format!("Studio cannot open this URL: {url}"));
     }
     let status = runner::command(Path::new("open")).arg(&url).status().map_err(|e| format!("could not run `open`: {e}"))?;
     if !status.success() {

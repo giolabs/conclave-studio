@@ -29,6 +29,7 @@ import { SetupScreen } from "./components/SetupScreen";
 import { type Screen, Sidebar } from "./components/Sidebar";
 import { DocumentsScreen } from "./components/DocumentsScreen";
 import { OPEN_SEARCH, SearchPalette } from "./components/SearchPalette";
+import { SlopScreen } from "./components/SlopScreen";
 import { SprintsScreen } from "./components/SprintsScreen";
 import { RoadmapScreen } from "./components/RoadmapScreen";
 import { desktopRoadmap, sampleRoadmap } from "./data/roadmap";
@@ -740,6 +741,8 @@ function Studio({ onStatus }: { onStatus: (status: { ready: boolean; opening: st
           <RoadmapScreen key={opened.path} data={roadmapData} repo={repo} onSprints={() => setView({ screen: "sprints" })} onDocuments={() => setView({ screen: "documents" })} />
         ) : view.screen === "sprints" ? (
           <SprintsScreen key={opened.path} cards={opened.board.cards} onOpen={open} now={now} onRoadmap={() => setView({ screen: "roadmap" })} />
+        ) : view.screen === "slop" ? (
+          <SlopScreen key={opened.path} repo={repo} />
         ) : view.screen === "team" ? (
           <TeamScreen onOpenBot={(bot) => setView({ bot })} onSetup={() => setSetup(true)} onModels={() => setView({ screen: "models" })} />
         ) : view.screen === "models" ? (
