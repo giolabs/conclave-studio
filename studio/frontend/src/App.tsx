@@ -672,7 +672,7 @@ function Studio({ onStatus }: { onStatus: (status: { ready: boolean; opening: st
           onClose={close}
           inbox={inbox}
           bots={bots}
-          screen={"screen" in view ? view.screen : null}
+          screen={"screen" in view ? view.screen : "document" in view && (view.architecture || view.architectureReturn) ? "documents" : null}
           onNavigate={(screen) => setView({ screen })}
           bot={"bot" in view ? view.bot : null}
           onOpenBot={(bot) => setView({ bot })}
