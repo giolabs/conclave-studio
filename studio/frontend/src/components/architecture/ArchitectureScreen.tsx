@@ -174,7 +174,7 @@ export function ArchitectureScreen({ id, initialScenario, onClose, onAdr, onAtta
                   <label className="studio-architecture-field">
                     <span>{t("Highlight task")}</span>
                     <select value={task} onChange={(event) => setTask(event.target.value)}>
-                      <option value="">{t("All tasks")}</option>
+                      <option value="">{scenario?.tasks.length ? t("Linked tasks: {0}", scenario.tasks.join(", ")) : t("All tasks")}</option>
                       {preview.tasks.map((entry) => <option key={entry.id} value={entry.id}>{entry.id} · {entry.title}</option>)}
                     </select>
                   </label>

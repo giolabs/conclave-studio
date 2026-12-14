@@ -31,13 +31,35 @@ pub fn render(diagram: &Diagram) -> String {
         if nodes.is_empty() {
             continue;
         }
-        source.push_str(&format!(
-            "  subgraph L{group}[\"{}\"]\n",
-            layer.map_or("Unclassified", Layer::name)
-        ));
+        let layer_name = layer.map_or("Unclassified", Layer::name);
+        let first_path = nodes[0]
+            .file
+            .path
+            .split('/')
+            .take(3)
+            .collect::<Vec<_>>()
+            .join("/");
+        let prefix = format!("{first_path}/");
+        let single_feature =
+            layer.is_some() && nodes.iter().all(|node| node.file.path.starts_with(&prefix));
+        let heading = if single_feature {
+            format!("{layer_name} · {prefix}")
+        } else {
+            layer_name.to_owned()
+        };
+        source.push_str(&format!("  subgraph L{group}[\"{}\"]\n", label(&heading)));
         for node in nodes {
-            let name = label(&node.file.path);
             let index = ids[node.file.path.as_str()];
+            let path = &node.file.path;
+            source.push_str(&format!(
+                "    %% F{index}: {}\n",
+                path.replace(['\r', '\n'], " ")
+            ));
+            let name = label(if single_feature {
+                path.strip_prefix(&prefix).unwrap_or(path)
+            } else {
+                path
+            });
             let change = match node.change {
                 Change::Added => ":::added",
                 Change::Modified => ":::modified",

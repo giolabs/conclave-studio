@@ -24,7 +24,7 @@ export function ArchitectureDiagram({ diagram, tasks }: { diagram: Diagram; task
         startOnLoad: false,
         securityLevel: "strict",
         theme: "base",
-        flowchart: { htmlLabels: false, useMaxWidth: false, nodeSpacing: 34, rankSpacing: 65 },
+        flowchart: { htmlLabels: false, useMaxWidth: true, nodeSpacing: 34, rankSpacing: 65 },
         themeVariables: {
           darkMode: dark,
           fontFamily: palette.getPropertyValue("--font-sans"),

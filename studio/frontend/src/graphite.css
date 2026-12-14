@@ -954,7 +954,9 @@ button.studio-roadmap-epic:hover,
 }
 
 .studio-architecture-svg {
-  display: grid;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   min-height: 320px;
   overflow: auto;
   padding: 12px 16px 20px;
@@ -963,9 +965,9 @@ button.studio-roadmap-epic:hover,
 }
 
 .studio-architecture-svg svg {
-  align-self: center;
-  justify-self: safe center;
-  width: max-content;
+  display: block;
+  max-width: 100%;
+  height: auto;
 }
 
 .studio-architecture-inspector-section,
