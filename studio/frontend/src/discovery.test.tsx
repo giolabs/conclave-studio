@@ -86,6 +86,15 @@ describe("Discovery", () => {
     expect(start).toHaveBeenCalledWith(expect.objectContaining({ idea: "Online booking for small vet clinics", profile: "not technical", inputs: ["wiki/booking-flow.md"] }));
   });
 
+  it("keeps a partially written discovery in the research phase", async () => {
+    const api = sampleDiscovery();
+    const partial = sampleState(1);
+    partial.tracks[1].done = false;
+    api.state = async () => partial;
+    renderDiscovery({ api, started: true });
+    expect(await screen.findByRole("heading", { name: "Looking at the market" })).toBeInTheDocument();
+  });
+
   it("ends with what the PM left and a way to the board", async () => {
     const api = sampleDiscovery();
     api.state = async () => sampleState(6);

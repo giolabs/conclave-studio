@@ -10,6 +10,7 @@ import { createDesktopWindow } from "./window.mjs";
 const card = '[data-testid="card-SPEC-0001"]';
 const tour = "conclave-studio-tour";
 const runFixture = new URL("../backend/fixtures/claude/edit-file.jsonl", import.meta.url);
+const discoveryFixture = new URL("./fixtures/discovery-pm.mjs", import.meta.url);
 
 function spec(title) {
   return `---
@@ -79,7 +80,10 @@ async function fixture(dir) {
 case "$1" in
   --version) echo "2.0.0 (Claude Code)" ;;
   auth) echo '{"loggedIn":true}' ;;
-  *) IFS= read -r prompt; cat "$ELECTRON_SMOKE_RUN" ;;
+  *) if [ -n "$ELECTRON_DISCOVERY_PM" ]; then
+       exec "$ELECTRON_SMOKE_NODE" "$ELECTRON_DISCOVERY_PM" "$@"
+     fi
+     IFS= read -r prompt; cat "$ELECTRON_SMOKE_RUN" ;;
 esac
 `, { mode: 0o755 }),
   ]);
@@ -89,6 +93,8 @@ esac
     SHELL: join(bin, "login-shell"),
     PATH: `${bin}:/usr/bin:/bin`,
     ELECTRON_SMOKE_RUN: decodeURIComponent(runFixture.pathname),
+    ELECTRON_SMOKE_NODE: process.env.npm_node_execpath ?? execFileSync("/usr/bin/which", ["node"], { encoding: "utf8" }).trim(),
+    ELECTRON_DISCOVERY_PM: "",
   } };
 }
 
@@ -187,6 +193,91 @@ async function verifyDesktop() {
   }
 }
 
+function clickText(window, label) {
+  return visible(window, `(() => {
+    const button = Array.from(document.querySelectorAll("button"))
+      .find((item) => !item.disabled && item.textContent.trim() === ${JSON.stringify(label)});
+    if (!button) return false;
+    button.click();
+    return true;
+  })()`, `the ${label} action`);
+}
+
+function enter(window, selector, value) {
+  return visible(window, `(() => {
+    const field = document.querySelector(${JSON.stringify(selector)});
+    if (!field) return false;
+    Object.getOwnPropertyDescriptor(Object.getPrototypeOf(field), "value").set.call(field, ${JSON.stringify(value)});
+    field.dispatchEvent(new Event("input", { bubbles: true }));
+    return true;
+  })()`, selector);
+}
+
+async function answer(window, question, label) {
+  await visible(window, `(() => {
+    const group = Array.from(document.querySelectorAll('[role="radiogroup"]'))
+      .find((item) => item.getAttribute("aria-label") === ${JSON.stringify(question)});
+    const option = Array.from(group?.querySelectorAll("label") ?? [])
+      .find((item) => item.querySelector("span").textContent.trim().startsWith(${JSON.stringify(label)}));
+    if (!option) return false;
+    option.querySelector("input").click();
+    return true;
+  })()`, question);
+  await clickText(window, "Send answer");
+}
+
+async function verifyDiscovery() {
+  const dir = await mkdtemp(join(process.platform === "darwin" ? "/tmp" : tmpdir(), "cs-d-"));
+  let desktop;
+  try {
+    const { dataDir, backendEnv } = await fixture(dir);
+    await mkdir(join(dir, "Projects"));
+    const repo = join(dir, "Projects", "refund-approvals");
+    desktop = await createDesktopWindow({
+      dataDir, backendEnv: { ...backendEnv, ELECTRON_DISCOVERY_PM: decodeURIComponent(discoveryFixture.pathname) }, show: false,
+    });
+    const { window } = desktop;
+    await clickText(window, "New project");
+    await visible(window, '!!document.querySelector(".studio-project-layout")', "the Graphite start page");
+    await enter(window, '.studio-project-choice input[placeholder="vetbook"]', "refund-approvals");
+    await clickText(window, "Create and start discovery");
+    await enter(window, 'textarea.studio-discovery-idea', "Refund approvals for support teams");
+    assert.equal(await invoke(window, "repo_path"), repo);
+    assert.equal(execFileSync("git", ["-C", repo, "rev-parse", "--is-inside-work-tree"], { encoding: "utf8" }).trim(), "true");
+    assert.match(await window.webContents.executeJavaScript("getComputedStyle(document.body).fontFamily"), /Poppins/);
+    await clickText(window, "Internal tool");
+    await clickText(window, "Start discovery");
+    await visible(window, 'document.querySelector(".studio-discovery-work h1")?.textContent === "Looking at the market"', "research");
+    await answer(window, "Who approves refunds above the limit?", "Team lead");
+    await answer(window, "Approve discovery.md?", "Approve and continue");
+    await visible(window, 'document.querySelector(".studio-discovery-work h1")?.textContent === "Review MVP manifesto"', "the MVP review step");
+    assert.match(await window.webContents.executeJavaScript('document.querySelector(".studio-discovery-rail [aria-current=step]")?.textContent'), /MVP/);
+    await answer(window, "Approve mvp-manifesto.md?", "Ask for changes");
+    await visible(window, 'document.querySelector(".studio-discovery-preview")?.textContent.includes("Keep declined requests")', "the revised Markdown preview");
+    for (const name of ["mvp-manifesto.md", "tech-stack.md", "model.md", "business-logic.md", "scrum.md"]) {
+      await answer(window, `Approve ${name}?`, "Approve and continue");
+    }
+    await visible(window, 'document.querySelector(".studio-discovery-work h1")?.textContent === "Ready to plan"', "Ready to plan");
+    const summary = await window.webContents.executeJavaScript('document.querySelector(".studio-discovery-summary")?.innerText');
+    assert.match(summary, /6 of 6/);
+    assert.match(summary, /IDEA-0001/);
+    assert.match(await readFile(join(repo, "docs/product/discovery.md"), "utf8"), /Above the limit: Team lead/);
+    assert.match(await readFile(join(repo, "docs/product/mvp-manifesto.md"), "utf8"), /Keep declined requests/);
+    const progress = await invoke(window, "discovery_state");
+    assert.equal(progress.phases.filter(({ written }) => written).length, 6);
+    assert.equal(progress.epics, 2);
+    assert.equal(progress.sprints, 1);
+    assert.deepEqual(progress.proposed_adrs, ["ADR-0001"]);
+    assert.equal(execFileSync("git", ["-C", repo, "remote"], { encoding: "utf8" }).trim(), "");
+    assert.throws(() => execFileSync("git", ["-C", repo, "rev-parse", "--verify", "HEAD"], { stdio: "pipe" }));
+    console.log("Electron: Graphite Discovery created a local repo, reviewed the six documents and reached Ready to plan.");
+  } finally {
+    desktop?.window.destroy();
+    await desktop?.backend.close();
+    await rm(dir, { recursive: true, force: true });
+  }
+}
+
 app.setName("Conclave Studio Electron Smoke Test");
 // Let the test report an assertion even if cleanup closes the only window.
 app.on("window-all-closed", () => {});
@@ -194,7 +285,7 @@ setTimeout(() => {
   console.error("Timed out waiting for the Electron desktop smoke test.");
   app.exit(1);
 }, 60_000).unref();
-app.whenReady().then(verifyDesktop).then(
+app.whenReady().then(verifyDesktop).then(verifyDiscovery).then(
   () => app.exit(0),
   (error) => {
     console.error(error);

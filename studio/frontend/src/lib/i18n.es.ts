@@ -2,6 +2,9 @@
 // The register is Rioplatense voseo ("Elegí", "Podés"): keep new entries in it.
 // A test checks that every text the app shows has an entry here.
 export const ES: Record<string, string> = {
+  "Ready for review": "Listo para revisar",
+  "Discovery · {0}": "Descubrimiento · {0}",
+  "{0} of {1} documents written": "{0} de {1} documentos escritos",
   "Follow work from idea to review and see what needs your decision.": "Seguí el trabajo desde la idea hasta la revisión y mirá qué necesita tu decisión.",
   "Review the decisions and questions that need your input.": "Revisá las decisiones y preguntas que necesitan tu respuesta.",
   "See how work moves between agents and when it returns to you.": "Mirá cómo pasa el trabajo de un agente a otro y cuándo vuelve a vos.",

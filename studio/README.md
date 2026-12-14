@@ -38,7 +38,7 @@ npm run electron
 npm run electron -- --repo /path/to/repo
 ```
 
-`npm run electron:test` uses a temporary Git repository and a recorded Claude fixture. It checks the live board, document navigation, the native confirmation boundary and bot events without signing in to a provider.
+`npm run electron:test` uses a temporary Git repository and a recorded Claude fixture. It checks the live board, document navigation, the native confirmation boundary and bot events without signing in to a provider. It also creates a new local project and walks Graphite Discovery through six document reviews using the real Rust permission bridge and a deterministic PM fixture.
 
 The Electron build shows the update UI in development mode. Signed in-app updates and DMG distribution continue through the Tauri release workflow.
 
