@@ -55,7 +55,7 @@ interface RailProps {
 /** What is left of a collapsed panel: a thin strip with the button that brings it back. */
 export function Rail({ panel, side, label, children }: RailProps) {
   return (
-    <aside className={`flex shrink-0 flex-col items-center border-line ${side === "left" ? "w-[76px] border-r bg-sidebar pt-[52px]" : "w-10 border-l pt-2"}`} data-tauri-drag-region>
+    <aside className={`flex shrink-0 flex-col items-center border-line ${side === "left" ? "studio-sidebar-rail w-[76px] border-r bg-sidebar pt-[52px]" : "w-10 border-l pt-2"}`} data-tauri-drag-region>
       <button onClick={panel.toggle} aria-label={label} title={label} className="rounded-md p-1.5 text-ink-3 hover:bg-hover hover:text-ink">
         {children}
       </button>

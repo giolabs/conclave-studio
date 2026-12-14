@@ -37,10 +37,10 @@ export function HelpMenu({ onLogs }: { onLogs: () => void }) {
   };
   return (
     <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger className="flex h-[30px] w-full items-center gap-2 rounded-lg px-2.5 text-left text-sm text-ink hover:bg-hover aria-expanded:bg-hover">
-        <LifeBuoy size={15} className="text-ink-2" />
+      <PopoverTrigger className="studio-help-trigger flex h-[30px] w-full items-center gap-2 rounded-lg px-2.5 text-left text-sm text-ink hover:bg-hover aria-expanded:bg-hover">
+        <LifeBuoy size={15} className="studio-help-classic-icon text-ink-2" /><BookOpen size={15} className="studio-help-graphite-icon text-ink-2" />
         <span className="flex-1">{t("Help")}</span>
-        <span className="font-mono text-2xs text-ink-3">⌘?</span>
+        <span className="studio-help-shortcut font-mono text-2xs text-ink-3">⌘?</span>
       </PopoverTrigger>
       <PopoverContent side="top" align="start" className="w-[320px] gap-0.5 rounded-xl border border-line-strong p-1.5 shadow-lg ring-0">
         <Item icon={<Compass size={15} />} label={t("Take the tour")} hint={t("{0} stops", STOPS.length)} strong onClick={pick(() => startTour(0))} />

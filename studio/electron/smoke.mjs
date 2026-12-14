@@ -117,6 +117,25 @@ async function verifyBoard(window, file) {
   console.log(`Electron: the real board rendered a Markdown edit in ${Date.now() - editedAt} ms without reloading.`);
 }
 
+async function verifyGraphiteMenu(window) {
+  const project = 'button[aria-label="Switch repository"]';
+  await visible(window, `document.querySelector(${JSON.stringify(project)})?.innerText.includes("Local repository")`, "the Graphite repository switcher");
+  const order = await window.webContents.executeJavaScript(
+    '[...document.querySelectorAll(".studio-sidebar nav button")].map((button) => button.querySelector("span:nth-child(2)").textContent)',
+  );
+  assert.deepEqual(order, ["Team board", "Decision inbox", "Handoff flow", "Documents", "Roadmap", "Sprints", "Team settings", "Requirements", "AI Slop", "AI Security"]);
+  await window.webContents.executeJavaScript(`document.querySelector(${JSON.stringify(project)}).click()`);
+  await visible(window, 'document.querySelector("[aria-label=Repositories][data-slot=popover-content]")?.innerText.includes("Add repository")', "project actions in the switcher");
+  await clickText(window, "Hide sidebar");
+  await visible(window, `(() => {
+    const button = document.querySelector('button[aria-label="Show sidebar"]');
+    if (!button) return false;
+    button.click();
+    return true;
+  })()`, "the collapsed sidebar and its restore action");
+  await visible(window, `!!document.querySelector(${JSON.stringify(project)})`, "the restored Graphite sidebar");
+}
+
 async function verifyScreens(window) {
   await window.webContents.executeJavaScript(`document.querySelector(${JSON.stringify(card)}).click()`);
   await visible(window, 'document.querySelector(\'[data-tour="document"]\')?.innerText.includes("Checkout after edit")', "Document detail");
@@ -461,6 +480,7 @@ async function verifyDesktop() {
     assert.equal(await window.webContents.executeJavaScript("typeof window.require"), "undefined");
     await assert.rejects(invoke(window, "host_quit_message"), /Invalid desktop command/);
     await verifyBoard(window, file);
+    await verifyGraphiteMenu(window);
     await verifyScreens(window);
     console.log("Electron: document detail, library, inbox, handoffs, team and requirements opened.");
     await verifyApproval(window, file);
