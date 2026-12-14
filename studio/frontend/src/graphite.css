@@ -249,7 +249,6 @@
   --owner-avatar-from: #ffb07a;
   --owner-avatar-to: #f08a45;
   --logo-ink: #ff9a57;
-  --splash-light: #9d5d32;
 }
 
 :root[data-ui="graphite"][data-theme="light"] {
@@ -259,7 +258,6 @@
   --bot-avatar-ink: #8f3f0a;
   --owner-avatar-from: #f6a066;
   --owner-avatar-to: #e87a2e;
-  --splash-light: #e8a572;
 }
 
 [data-ui="graphite"] .studio-avatar-disc {
@@ -303,128 +301,74 @@
 .graphite-splash {
   --splash-enter: cubic-bezier(0.22, 1, 0.36, 1);
   --splash-exit: cubic-bezier(0.4, 0, 1, 1);
-  --splash-center: 42%;
   text-align: center;
 }
 
-.graphite-splash-atmosphere {
+.graphite-splash-stage {
   position: absolute;
-  inset: 0;
-  animation: graphite-splash-fade-in 400ms var(--splash-enter) both;
-  pointer-events: none;
-}
-
-.graphite-splash-glow {
-  position: absolute;
-  inset: 0;
-  background: radial-gradient(ellipse at 50% var(--splash-center),
-    color-mix(in srgb, var(--splash-light) 70%, transparent),
-    color-mix(in srgb, var(--splash-light) 21%, transparent) 27%, transparent 62%);
-  animation: graphite-splash-breathe 7s ease-in-out 1100ms infinite;
-}
-
-.graphite-splash-glow i {
-  position: absolute;
-  top: var(--splash-center);
-  left: 50%;
-  width: min(80vw, 850px);
-  aspect-ratio: 1;
-  translate: -50% -50%;
-  border-radius: 50%;
-  background: conic-gradient(from -36deg, transparent, color-mix(in srgb, var(--splash-light) 13%, transparent) 35deg, transparent 85deg);
-  mask-image: radial-gradient(circle, transparent 10%, #000 30%, transparent 69%);
-  animation: graphite-splash-sweep 18s linear 1100ms infinite;
-}
-
-.graphite-splash-rings {
-  position: absolute;
-  top: var(--splash-center);
-  left: 50%;
-}
-
-.graphite-splash-rings > * {
-  position: absolute;
-  inset: 0 auto auto 0;
-  translate: -50% -50%;
-  width: var(--splash-ring-size, 200px);
-  aspect-ratio: 1;
-  border-radius: 50%;
-  border: 1px solid color-mix(in srgb, var(--logo-ink) var(--splash-ring-strength, 26%), transparent);
-}
-
-.graphite-splash-rings i:nth-child(2) {
-  --splash-ring-size: 336px;
-  --splash-ring-strength: 12%;
-}
-
-.graphite-splash-rings i:nth-child(3) {
-  --splash-ring-size: min(76vw, 580px);
-  --splash-ring-strength: 15%;
-}
-
-.graphite-splash-rings b {
-  --splash-ring-strength: 35%;
-  animation: graphite-splash-ripple 9s var(--splash-ripple-delay, 1100ms) linear infinite both;
-}
-
-.graphite-splash-rings b:nth-child(5) { --splash-ripple-delay: 4100ms; }
-.graphite-splash-rings b:nth-child(6) { --splash-ripple-delay: 7100ms; }
-
-.graphite-splash-brand {
-  position: absolute;
-  inset: calc(var(--splash-center) - 56px) 16px auto;
+  top: 46%;
+  inset-inline: 0;
   display: grid;
   justify-items: center;
+  translate: 0 -50%;
 }
 
-.graphite-splash-tile {
-  filter: drop-shadow(0 10px 18px color-mix(in srgb, var(--logo-ink) 20%, transparent));
-  animation: graphite-splash-tile-in 420ms var(--splash-enter) 200ms both;
+.graphite-splash-emblem {
+  position: relative;
+  display: grid;
+  width: clamp(156px, 33vh, 310px);
+  aspect-ratio: 1;
+  place-items: center;
+}
+
+.graphite-splash-emblem .studio-logo {
+  width: 76%;
+  height: auto;
+  --logo-ink: var(--accent);
+  animation:
+    graphite-splash-land 680ms var(--splash-enter) both,
+    graphite-splash-hover 1.65s ease-in-out 740ms infinite;
+}
+
+.graphite-splash-emblem .studio-logo-seat {
+  transform-origin: center;
+  animation: graphite-splash-seat-in 170ms var(--splash-enter) both;
+}
+
+.graphite-splash-trail {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 3.5;
+  stroke-linecap: round;
+  opacity: 0;
+  transform-origin: center;
+  animation: graphite-splash-trail 1.65s linear 80ms infinite;
 }
 
 .graphite-splash-name {
-  margin-top: clamp(12px, 3.25vh, 32px);
-  font-size: clamp(34px, 5.7vh, 56px);
+  position: absolute;
+  top: calc(100% + clamp(5px, 1.2vh, 12px));
+  font-size: clamp(20px, 3.1vh, 31px);
   font-weight: 500;
-  letter-spacing: -0.055em;
-  line-height: 1.12;
-  animation: graphite-splash-name-in 360ms var(--splash-enter) 640ms both;
-}
-
-.graphite-splash-tagline {
-  margin-top: 10px;
-  font-size: clamp(12px, 2vh, 17px);
-  animation: graphite-splash-fade-in 380ms var(--splash-enter) 720ms both;
+  letter-spacing: -0.045em;
+  line-height: 1.2;
+  animation: graphite-splash-name-in 360ms var(--splash-enter) 620ms both;
 }
 
 .graphite-splash-progress {
   position: absolute;
-  inset: 73% 16px auto;
-  display: grid;
-  justify-items: center;
-  gap: 12px;
-  animation: graphite-splash-fade-in 300ms var(--splash-enter) 800ms both;
-}
-
-.graphite-splash-track {
-  width: min(240px, 65vw);
-  height: 2px;
-  overflow: hidden;
-  border-radius: 2px;
-  background: color-mix(in srgb, var(--accent) 17%, transparent);
-}
-
-.graphite-splash-track i {
-  display: block;
-  width: 60%;
-  height: 100%;
-  background: linear-gradient(90deg, transparent, var(--accent));
-  animation: splash-bar 1.8s linear infinite;
+  inset: auto 18px 11%;
+  font-variant-numeric: tabular-nums;
+  animation: graphite-splash-fade-in 260ms var(--splash-enter) 820ms both;
 }
 
 .graphite-splash-version {
   position: absolute;
-  inset: auto 0 4% 0;
+  inset: auto 0 4%;
 }
 
 .graphite-splash-leave {
@@ -432,49 +376,56 @@
   transition: opacity 240ms var(--splash-exit);
 }
 
-.graphite-splash-leave .graphite-splash-tile {
-  animation: graphite-splash-tile-out 240ms var(--splash-exit) both;
-}
-
-.graphite-splash-leave .graphite-splash-track i {
-  width: 100%;
-  animation: none;
-  background: var(--accent);
+.graphite-splash-leave .graphite-splash-stage {
+  transform: translateY(-5px);
+  transition: transform 240ms var(--splash-exit);
 }
 
 @keyframes graphite-splash-fade-in { from { opacity: 0; } }
-@keyframes graphite-splash-tile-in { from { opacity: 0; transform: scale(0.94); } }
-@keyframes graphite-splash-tile-out { to { transform: scale(1.04); } }
-@keyframes graphite-splash-name-in { from { opacity: 0; transform: translateY(10px); } }
-@keyframes graphite-splash-breathe {
-  0%, 100% { opacity: 1; }
-  50% { opacity: 0.76; }
+@keyframes graphite-splash-name-in { from { opacity: 0; transform: translateY(6px); } }
+
+@keyframes graphite-splash-seat-in {
+  from { opacity: 0; transform: scale(1.16); }
 }
-@keyframes graphite-splash-sweep { to { transform: rotate(1turn); } }
-@keyframes graphite-splash-ripple {
-  from { opacity: 0.55; transform: scale(1); }
-  to { opacity: 0; transform: scale(4.1); }
+
+@keyframes graphite-splash-land {
+  0% { opacity: 0; transform: translateY(14px) scale(0.9, 0.95); }
+  44% { opacity: 1; transform: translateY(-10px) scale(0.99, 1.04); }
+  74% { transform: translateY(3px) scale(1.025, 0.96); }
+  100% { transform: none; }
+}
+
+@keyframes graphite-splash-hover {
+  0%, 100% { transform: none; }
+  38% { transform: translateY(-10px) scale(0.988, 1.025); }
+  73% { transform: translateY(3px) scale(1.023, 0.972); }
+}
+
+@keyframes graphite-splash-trail {
+  0% { transform: rotate(-100deg); stroke-dasharray: 1 99; opacity: 0; }
+  18% { stroke-dasharray: 16 84; opacity: 0.22; }
+  48% { stroke-dasharray: 24 76; opacity: 0.18; }
+  75% { stroke-dasharray: 6 94; opacity: 0.12; }
+  100% { transform: rotate(260deg); stroke-dasharray: 1 99; opacity: 0; }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .studio-logo-assemble .studio-logo-seat,
-  .graphite-splash :is(.graphite-splash-atmosphere, .graphite-splash-glow, .graphite-splash-tile, .graphite-splash-name, .graphite-splash-tagline, .graphite-splash-progress),
-  .graphite-splash-track i {
+  .graphite-splash :is(.studio-logo, .studio-logo-seat, .graphite-splash-name, .graphite-splash-progress) {
     animation: none;
   }
 
-  .graphite-splash-glow i,
-  .graphite-splash-rings b {
-    display: none;
-  }
-
-  .graphite-splash {
-    animation: graphite-splash-fade-in 200ms ease-out both;
-  }
+  .graphite-splash-trail { display: none; }
+  .graphite-splash { animation: graphite-splash-fade-in 200ms ease-out both; }
 
   .graphite-splash-leave {
     animation: none;
     transition: opacity 200ms ease-out;
+  }
+
+  .graphite-splash-leave .graphite-splash-stage {
+    transform: none;
+    transition: none;
   }
 }
 

@@ -50,20 +50,17 @@ export function Splash({ opening, leaving }: { opening: string | null; leaving: 
       <div role="status" aria-live="polite" aria-label={t("Starting Conclave Studio")}
         className={`graphite-splash fixed inset-0 z-[100] overflow-hidden bg-window ${leaving ? "graphite-splash-leave" : ""}`}
         data-tauri-drag-region>
-        <div className="absolute inset-x-0 top-0 z-10"><GraphiteTitleBar title="Conclave Studio" /></div>
-        <div className="graphite-splash-atmosphere" aria-hidden>
-          <div className="graphite-splash-glow"><i /></div>
-          <div className="graphite-splash-rings"><i /><i /><i /><b /><b /><b /></div>
-        </div>
-        <div className="graphite-splash-brand">
-          <div className="graphite-splash-tile"><Logo size={112} animated decorative /></div>
+        <div className="absolute inset-x-0 top-0"><GraphiteTitleBar title="Conclave Studio" /></div>
+        <div className="graphite-splash-stage" aria-hidden>
+          <div className="graphite-splash-emblem">
+            <svg className="graphite-splash-trail" viewBox="0 0 160 160">
+              <circle cx="80" cy="80" r="72" pathLength="100" />
+            </svg>
+            <Logo size={160} animated decorative markOnly />
+          </div>
           <p className="graphite-splash-name">Conclave Studio</p>
-          <p className="graphite-splash-tagline text-ink-2">{t("From idea to code, with your team in the loop.")}</p>
         </div>
-        <div className="graphite-splash-progress">
-          <div className="graphite-splash-track" aria-hidden><i /></div>
-          <p className="text-xs text-ink-3">{status}</p>
-        </div>
+        <p className="graphite-splash-progress text-xs text-ink-3">{status}</p>
         <p className="graphite-splash-version font-mono text-2xs text-ink-3">v{APP_VERSION}</p>
       </div>
     );

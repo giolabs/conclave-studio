@@ -19,25 +19,28 @@ const SEATS = [
     d: "M6.134 .018c3.66-.271 6.842 2.486 7.096 6.147 .255 3.661-2.516 6.831-6.178 7.069-3.639 .236-6.783-2.513-7.036-6.151-.253-3.637 2.481-6.795 6.118-7.065z" },
 ];
 
-export function Logo({ size = 88, className, animated = false, decorative = false }: {
+export function Logo({ size = 88, className, animated = false, decorative = false, markOnly = false }: {
   size?: number;
   className?: string;
   animated?: boolean;
   decorative?: boolean;
+  markOnly?: boolean;
 }) {
   const tile = useId();
   if (!graphiteEnabled()) return <ClassicLogo size={size} className={className} decorative={decorative} />;
   return (
-    <svg width={size} height={size} viewBox="0 0 112 112" role={decorative ? undefined : "img"}
+    <svg width={size} height={size} viewBox={markOnly ? "22 22 68 68" : "0 0 112 112"} role={decorative ? undefined : "img"}
       aria-label={decorative ? undefined : "Conclave Studio"} aria-hidden={decorative || undefined}
       className={`studio-logo ${animated ? "studio-logo-assemble" : ""} ${className ?? ""}`}>
-      <defs>
-        <linearGradient id={tile} x2="0" y2="100%">
-          <stop stopColor="#2e2823" />
-          <stop offset="1" stopColor="#181715" />
-        </linearGradient>
-      </defs>
-      <rect x="0.5" y="0.5" width="111" height="111" rx="27.5" fill={`url(#${tile})`} stroke="#5a4332" />
+      {!markOnly && <>
+        <defs>
+          <linearGradient id={tile} x2="0" y2="100%">
+            <stop stopColor="#2e2823" />
+            <stop offset="1" stopColor="#181715" />
+          </linearGradient>
+        </defs>
+        <rect x="0.5" y="0.5" width="111" height="111" rx="27.5" fill={`url(#${tile})`} stroke="#5a4332" />
+      </>}
       <g transform="translate(22 22)" fill="var(--logo-ink)">
         {SEATS.map(({ transform, d }, index) => (
           <g className="studio-logo-seat" key={transform} style={animated ? { animationDelay: `${300 + index * 60}ms` } : undefined}>
