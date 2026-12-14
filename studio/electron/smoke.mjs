@@ -226,6 +226,63 @@ async function answer(window, question, label) {
   await clickText(window, "Send answer");
 }
 
+async function verifyRoadmap(window, repo) {
+  await clickText(window, "Open roadmap");
+  await visible(window, 'document.querySelector("[data-tour=roadmap]")?.innerText.includes("Launch workflow")', "the sprint theme from scrum.md");
+  await visible(window, 'document.querySelector(".studio-plan-followup")?.innerText.includes("Execute approved refunds automatically")', "the after-launch scope from the manifesto");
+  await visible(window, `(() => {
+    const epic = Array.from(document.querySelectorAll("button.studio-roadmap-epic"))
+      .find((item) => item.textContent.includes("EP-1"));
+    if (!epic) return false;
+    epic.click();
+    return true;
+  })()`, "the first epic");
+  await visible(window, 'document.querySelector(".studio-roadmap-inspector")?.innerText.includes("Give support agents a clear way")', "the epic goal from scrum.md");
+  await clickText(window, "Open sprints");
+  await visible(window, 'document.querySelector("[data-tour=sprints]")?.innerText.includes("No sprints yet")', "the empty delivery view after Discovery");
+
+  const specPath = join(repo, "docs", "specs", "SPEC-0001-refunds.md");
+  const sprintPath = join(repo, "docs", "sprints", "SPRINT-0001-intake.md");
+  await Promise.all([mkdir(join(repo, "docs", "specs"), { recursive: true }), mkdir(join(repo, "docs", "sprints"), { recursive: true })]);
+  const sprintDoc = `---
+kind: sprint
+id: SPRINT-0001
+status: active
+start: 2026-12-07
+end: 2026-12-18
+capacity: 2
+---
+# SPRINT-0001: Refund intake
+
+## Goal
+Keep requests reviewable.
+
+## Specs
+| Spec | Est. | Owner |
+| --- | --- | --- |
+| SPEC-0001 | 2 | backend |
+
+## Risks
+None.
+`;
+  await Promise.all([
+    writeFile(specPath, spec("Capture refund requests").replace("status: draft", "status: ready")),
+    writeFile(sprintPath, sprintDoc),
+  ]);
+  await clickText(window, "Open roadmap");
+  await clickText(window, "Open sprints");
+  await visible(window, 'document.querySelector(".studio-sprint-overview")?.innerText.includes("Keep requests reviewable")', "the active sprint goal");
+  await visible(window, 'document.querySelector(".studio-sprint-tasks")?.innerText.includes("SPEC-0001 · T1")', "the sprint task from the live board");
+  const delivery = await window.webContents.executeJavaScript('document.querySelector(".studio-sprint-overview").innerText');
+  assert.match(delivery, /2026-12-07 → 2026-12-18/);
+  assert.match(delivery, /0\/1 tasks/);
+  await clickText(window, "Open sprint");
+  await visible(window, 'document.querySelector("[data-tour=document] table")?.innerText.includes("SPEC-0001")', "the sprint detail with its Markdown specs table");
+  await clickText(window, "Back to sprints");
+  await visible(window, 'document.querySelector("[data-tour=sprints]")?.innerText.includes("Refund intake")', "the selected sprint after returning to delivery");
+  console.log("Electron: Discovery opened the Roadmap; a real sprint document and board task appeared in delivery.");
+}
+
 async function verifyDiscovery() {
   const dir = await mkdtemp(join(process.platform === "darwin" ? "/tmp" : tmpdir(), "cs-d-"));
   let desktop;
@@ -271,6 +328,7 @@ async function verifyDiscovery() {
     assert.equal(execFileSync("git", ["-C", repo, "remote"], { encoding: "utf8" }).trim(), "");
     assert.throws(() => execFileSync("git", ["-C", repo, "rev-parse", "--verify", "HEAD"], { stdio: "pipe" }));
     console.log("Electron: Graphite Discovery created a local repo, reviewed the six documents and reached Ready to plan.");
+    await verifyRoadmap(window, repo);
   } finally {
     desktop?.window.destroy();
     await desktop?.backend.close();

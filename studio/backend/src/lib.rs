@@ -30,6 +30,7 @@ pub mod projects;
 pub mod repair;
 pub mod replay;
 pub mod requirements;
+pub mod roadmap;
 pub mod route;
 pub mod runner;
 pub mod scrum;

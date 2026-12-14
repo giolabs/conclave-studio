@@ -1,5 +1,5 @@
 import { Rail, Resizer, usePanel, useWindowWidth } from "../lib/resize";
-import { ChevronDown, ChevronRight, FileText, FolderGit2, GitBranch, Inbox, Kanban, Moon, PanelLeft, Pause, Play, Plus, Settings2, Sun, Timer, Users, Workflow, Wrench, X } from "lucide-react";
+import { ChevronDown, ChevronRight, FileText, FolderGit2, GitBranch, Inbox, Kanban, Moon, PanelLeft, Pause, Play, Plus, Route, Settings2, Sun, Timer, Users, Workflow, Wrench, X } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { ROLES, TEAM } from "../lib/format";
 import { type Bots, type ContextUse, type Plan, fullness, statusLabel } from "../lib/bots";
@@ -11,7 +11,7 @@ import { t } from "../lib/i18n";
 import { LangToggle } from "./LangToggle";
 import { HelpMenu } from "./tour/HelpMenu";
 
-export type Screen = "board" | "inbox" | "flow" | "documents" | "sprints" | "team" | "models" | "requirements" | "guide";
+export type Screen = "board" | "inbox" | "flow" | "documents" | "roadmap" | "sprints" | "team" | "models" | "requirements" | "guide";
 
 function NavItem({ icon, label, active, badge, onClick }: { icon: ReactNode; label: string; active?: boolean; badge?: number; onClick?: () => void }) {
   return (
@@ -202,6 +202,7 @@ export function Sidebar({ repo, path, projects = [], onSwitch, onAdd, onForget, 
         <NavItem icon={<Workflow size={14} />} label={t("Handoff flow")} active={screen === "flow"} onClick={() => onNavigate("flow")} />
         <NavItem icon={<Inbox size={14} />} label={t("Decision inbox")} badge={inbox} active={screen === "inbox"} onClick={() => onNavigate("inbox")} />
         <NavItem icon={<FileText size={14} />} label={t("Documents")} active={screen === "documents"} onClick={() => onNavigate("documents")} />
+        <NavItem icon={<Route size={14} />} label={t("Roadmap")} active={screen === "roadmap"} onClick={() => onNavigate("roadmap")} />
         <NavItem icon={<Timer size={14} />} label={t("Sprints")} active={screen === "sprints"} onClick={() => onNavigate("sprints")} />
         <NavItem icon={<Users size={14} />} label={t("Team settings")} active={screen === "team" || screen === "models"} onClick={() => onNavigate("team")} />
         <NavItem icon={<Wrench size={14} />} label={t("Requirements")} badge={attention} active={screen === "requirements"} onClick={() => onNavigate("requirements")} />

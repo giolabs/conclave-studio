@@ -21,6 +21,7 @@ macro_rules! commands {
             (async) convert_run[app, repo, runs, live](path: String) -> Result<convert::Progress, String>;
             (async) document_view[repo](id: String) -> Result<DocumentView, String>;
             () document_diff[repo](path: String, commit: String) -> Result<String, String>;
+            (async) roadmap_plan[repo]() -> Result<Option<roadmap::ProductPlan>, String>;
             (async) documents[repo]() -> Result<Vec<library::DocRow>, String>;
             (async) search[repo](query: String) -> Result<Vec<library::SearchHit>, String>;
             () answer_question[repo](id: String, line: usize, key: char, note: Option<String>) -> Result<(), String>;
