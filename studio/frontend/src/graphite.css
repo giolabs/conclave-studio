@@ -1993,3 +1993,123 @@ button.studio-roadmap-epic:hover,
   .studio-slop-rankings { grid-template-columns: minmax(0, 1fr); }
   .studio-slop-scroll { padding-inline: 15px; }
 }
+
+.studio-security-context,
+.studio-security-evidence {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+}
+
+.studio-security-context {
+  padding-block: 9px;
+}
+
+.studio-security-metric[data-severity="critical"] {
+  border-color: color-mix(in srgb, var(--st-red) 35%, var(--border));
+  background: color-mix(in srgb, var(--st-red) 6%, var(--bg-subtle));
+}
+
+.studio-security-metric[data-severity="critical"] :is(strong, h2) {
+  color: var(--st-red);
+}
+
+.studio-security-metric[data-severity="high"] strong {
+  color: var(--st-needs-po);
+}
+
+.studio-security-tag {
+  width: fit-content;
+  border-radius: 5px;
+  background: var(--bg-hover);
+  padding: 3px 7px;
+  color: var(--text-secondary);
+  font-size: 10px;
+}
+
+.studio-security-tag[data-severity="critical"] {
+  background: var(--st-red-soft);
+  color: var(--st-red);
+}
+
+.studio-security-tag[data-severity="high"] {
+  background: var(--st-needs-po-soft);
+  color: var(--st-needs-po);
+}
+
+.studio-security-findings header {
+  min-height: 36px;
+}
+
+.studio-security-findings header > span {
+  margin-inline-start: auto;
+}
+
+.studio-security-findings ul {
+  max-height: 410px;
+}
+
+.studio-security-findings li button {
+  min-height: 51px;
+  grid-template-columns: minmax(57px, auto) minmax(0, 1fr) minmax(75px, auto);
+  padding-block: 8px;
+}
+
+.studio-security-finding-label {
+  display: grid;
+  min-width: 0;
+  gap: 1px;
+}
+
+.studio-security-finding-label :is(code, strong) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.studio-security-finding-label code {
+  color: var(--text-tertiary);
+  font-size: 10px;
+}
+
+.studio-security-finding-label strong {
+  color: var(--text-primary);
+  font-weight: 500;
+}
+
+.studio-security-inspector {
+  grid-template-rows: auto;
+  min-height: 440px;
+}
+
+.studio-security-inspector h2 {
+  text-transform: none;
+}
+
+.studio-security-inspector h3 {
+  margin-top: 7px;
+}
+
+.studio-security-evidence {
+  font-size: 10px;
+}
+
+.studio-security-prepare {
+  margin-top: 16px;
+  background: var(--accent-soft);
+  color: var(--accent-text);
+}
+
+.studio-security-threat {
+  max-width: 880px;
+}
+
+.studio-security-threat > code {
+  display: block;
+  margin-bottom: 14px;
+}
+
+@container (max-width: 880px) {
+  .studio-security-inspector { min-height: auto; }
+}

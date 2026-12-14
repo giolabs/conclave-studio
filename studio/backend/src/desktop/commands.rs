@@ -30,6 +30,8 @@ macro_rules! commands {
             (async) slop_scan[app, repo](scope: slop::Scope) -> Result<slop::Report, String>;
             (async) slop_detail[app, repo](file: String, line: usize, rule: String) -> Result<slop::Detail, String>;
             (async) slop_add_guidance[app, repo](rule: String) -> Result<Option<String>, String>;
+            (async) security_workspace[repo]() -> Result<security::Workspace, String>;
+            (async) security_import[repo](scope: security::Scope, raw: String, checkout: String) -> Result<security::Report, String>;
             (async) documents[repo]() -> Result<Vec<library::DocRow>, String>;
             (async) search[repo](query: String) -> Result<Vec<library::SearchHit>, String>;
             () answer_question[repo](id: String, line: usize, key: char, note: Option<String>) -> Result<(), String>;
