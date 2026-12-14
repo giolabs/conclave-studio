@@ -276,7 +276,10 @@ fn document_diff(repo: &Repo, path: String, commit: String) -> Result<String, St
 }
 
 fn architecture_preview(repo: &Repo, id: String) -> Result<architecture::Preview, String> {
-    architecture::preview(&root(repo)?, &id).map_err(|error| format!("{error:#}"))
+    let root = root(repo)?;
+    let mut preview = architecture::preview(&root, &id).map_err(|error| format!("{error:#}"))?;
+    preview.branch = document::branch(&root);
+    Ok(preview)
 }
 
 fn architecture_attach(repo: &Repo, id: String) -> Result<(), String> {

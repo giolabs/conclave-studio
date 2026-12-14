@@ -21,12 +21,13 @@ export function layerLabel(layer: Lane | null) {
 
 export const fileName = (path: string) => path.slice(path.lastIndexOf("/") + 1);
 
-export function FileGraph({ graph, layout, tasks, selectedEdge, onConflict }: {
+export function FileGraph({ graph, layout, tasks, selectedEdge, onConflict, compact = false }: {
   graph: Diagram;
   layout: Diagram;
   tasks: string[];
   selectedEdge?: ArchitectureEdge;
-  onConflict: (edge: ArchitectureEdge) => void;
+  onConflict?: (edge: ArchitectureEdge) => void;
+  compact?: boolean;
 }) {
   const marker = useId();
   const visible = new Map(graph.files.map((file) => [file.path, file]));
@@ -42,7 +43,7 @@ export function FileGraph({ graph, layout, tasks, selectedEdge, onConflict }: {
       return { file, row };
     });
   });
-  const rowCount = Math.max(selectedEdge ? 2 : 3, ...Array.from(positions.values(), ({ row }) => row + 1));
+  const rowCount = Math.max(selectedEdge || compact ? 2 : 3, ...Array.from(positions.values(), ({ row }) => row + 1));
   const height = top + rowCount * rowHeight + 38;
   const width = 1000;
   const laneWidth = width / lanes.length;
@@ -90,6 +91,7 @@ export function FileGraph({ graph, layout, tasks, selectedEdge, onConflict }: {
           return <section className="studio-architecture-lane" key={lane} aria-label={layerLabel(lane)}>
             <h3>{layerLabel(lane)}</h3>
             <code title={directory}>{directory}</code>
+            {compact && !files.length && <p className="studio-architecture-empty-layer">{t("No files observed")}</p>}
             {files.map(({ file, row }) => {
               const node = visible.get(file.path);
               if (!node) return null;
@@ -118,7 +120,7 @@ export function FileGraph({ graph, layout, tasks, selectedEdge, onConflict }: {
         <ul className="sr-only" aria-label={t("Dependencies")}>
           {graph.edges.map(({ from, to }) => <li key={`${from}:${to}`}>{from} → {to}</li>)}
         </ul>
-        {connections.map(({ edge, endY, midX }) => edge.conflicts.length > 0 && matches(edge.tasks) && (
+        {onConflict && connections.map(({ edge, endY, midX }) => edge.conflicts.length > 0 && matches(edge.tasks) && (
           <button type="button" className="studio-architecture-edge-label" key={`${edge.from}:${edge.to}`}
             style={{ left: `${midX / width * 100}%`, top: endY }}
             title={`${edge.from} → ${edge.to}`} onClick={() => onConflict(edge)}>

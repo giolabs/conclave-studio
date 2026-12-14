@@ -173,6 +173,17 @@ fn record_file(
     Ok(())
 }
 
+#[derive(Debug)]
+pub(super) struct UnknownTask(pub String);
+
+impl std::fmt::Display for UnknownTask {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(formatter, "Unknown task {} in Architecture changes", self.0)
+    }
+}
+
+impl std::error::Error for UnknownTask {}
+
 fn collect(
     root: &Path,
     model: &Model,
@@ -189,7 +200,7 @@ fn collect(
     for (task, change) in entries {
         ensure!(
             tasks.iter().any(|known| known.id == task),
-            "Unknown task {task} in Architecture changes"
+            UnknownTask(task.clone())
         );
         for path in change.add {
             record_file(

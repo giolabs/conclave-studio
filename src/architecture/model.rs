@@ -72,24 +72,37 @@ pub struct UnresolvedImport {
     pub import: String,
 }
 
+#[derive(Debug, Clone, Serialize)]
+pub struct ImportExample {
+    pub layer: Layer,
+    pub file: String,
+    pub target: String,
+    pub reference: String,
+}
+
 #[derive(Debug, Clone, Default, Serialize)]
 pub struct Model {
     pub files: Vec<FileNode>,
     pub edges: Vec<Edge>,
     pub unresolved: Vec<UnresolvedImport>,
     pub parse_errors: Vec<String>,
+    #[serde(skip)]
+    pub(super) import_examples: Vec<ImportExample>,
+}
+
+pub(super) fn nest_dependency(root: &Path) -> Result<Option<&'static str>> {
+    let Some(package) = super::read_optional(&root.join("package.json"))? else {
+        return Ok(None);
+    };
+    let Ok(package) = serde_json::from_str::<serde_json::Value>(&package) else {
+        return Ok(None);
+    };
+    Ok(["dependencies", "devDependencies"]
+        .into_iter()
+        .find(|field| package[*field]["@nestjs/core"].is_string()))
 }
 
 fn supported(root: &Path) -> Result<bool> {
-    let Some(package) = super::read_optional(&root.join("package.json"))? else {
-        return Ok(false);
-    };
-    let Ok(package) = serde_json::from_str::<serde_json::Value>(&package) else {
-        return Ok(false);
-    };
-    let nest = ["dependencies", "devDependencies"]
-        .into_iter()
-        .any(|field| package[field]["@nestjs/core"].is_string());
     let nest_config = super::read_optional(&root.join("nest-cli.json"))?;
     let monorepo = nest_config
         .as_deref()
@@ -100,7 +113,7 @@ fn supported(root: &Path) -> Result<bool> {
                     .as_object()
                     .is_some_and(|projects| !projects.is_empty())
         });
-    Ok(nest && !monorepo && root.join("src").is_dir())
+    Ok(nest_dependency(root)?.is_some() && !monorepo && root.join("src").is_dir())
 }
 
 pub fn analyze(root: &Path) -> Result<Option<Model>> {
@@ -149,6 +162,7 @@ pub fn analyze(root: &Path) -> Result<Option<Model>> {
         if tree.root_node().has_error() {
             model.parse_errors.push(file.clone());
         }
+        let layer = Layer::from_path(file);
         let mut cursor = tree.root_node().walk();
         for statement in tree.root_node().named_children(&mut cursor) {
             let Some(import) = static_source(statement, &text) else {
@@ -158,6 +172,20 @@ pub fn analyze(root: &Path) -> Result<Option<Model>> {
                 continue;
             }
             if let Some(target) = resolve(file, import, &paths) {
+                if let Some(layer) = layer
+                    && Layer::from_path(&target) != Some(layer)
+                    && !model
+                        .import_examples
+                        .iter()
+                        .any(|example| example.layer == layer)
+                {
+                    model.import_examples.push(ImportExample {
+                        layer,
+                        file: file.clone(),
+                        target: target.clone(),
+                        reference: import.into(),
+                    });
+                }
                 edges.insert(Edge {
                     from: file.clone(),
                     to: target,

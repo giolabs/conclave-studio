@@ -34,10 +34,23 @@ export interface ArchitectureScenario {
   tasks: string[];
 }
 
+export interface RepositoryEvidence {
+  nest_dependency: string | null;
+  typescript_config: boolean;
+  typescript_strict: boolean;
+  nest_config: boolean;
+  imports: { layer: Layer; file: string; target: string; reference: string }[];
+  rules: ArchitectureConflict[];
+}
+
 export interface ArchitecturePreview {
+  branch: string | null;
+  analysis: RepositoryEvidence | null;
   current: Diagram | null;
   proposed: Diagram | null;
   declaration_error: string | null;
+  declaration_task: string | null;
+  declaration_source: string | null;
   diagnostics: string[];
   unresolved: { file: string; import: string }[];
   tasks: { id: string; title: string }[];

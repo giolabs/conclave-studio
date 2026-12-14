@@ -18,10 +18,24 @@ use spec::{Diagram, Scenario, Task};
 use std::path::Path;
 
 #[derive(Serialize)]
+pub struct RepositoryAnalysis {
+    nest_dependency: Option<&'static str>,
+    typescript_config: bool,
+    typescript_strict: bool,
+    nest_config: bool,
+    imports: Vec<model::ImportExample>,
+    rules: Vec<rules::Conflict>,
+}
+
+#[derive(Serialize)]
 pub struct Preview {
     pub current: Option<Diagram>,
+    pub branch: Option<String>,
+    pub analysis: Option<RepositoryAnalysis>,
     pub proposed: Option<Diagram>,
     pub declaration_error: Option<String>,
+    pub declaration_task: Option<String>,
+    pub declaration_source: Option<String>,
     pub diagnostics: Vec<String>,
     pub unresolved: Vec<model::UnresolvedImport>,
     pub tasks: Vec<Task>,
@@ -36,8 +50,12 @@ pub fn preview(root: &Path, id: &str) -> Result<Preview> {
     ensure!(doc.kind == Some(Kind::Spec), "{id} is not a SPEC");
     let mut result = Preview {
         current: None,
+        branch: None,
+        analysis: None,
         proposed: None,
         declaration_error: None,
+        declaration_task: None,
+        declaration_source: None,
         diagnostics: vec![],
         unresolved: vec![],
         tasks: tasks(&doc.text)
@@ -68,6 +86,22 @@ pub fn preview(root: &Path, id: &str) -> Result<Preview> {
         }
     }
     result.current = Some(spec::diagram(&model, &policies));
+    let tsconfig = read_optional(&root.join("tsconfig.json"))?;
+    let typescript_strict = tsconfig
+        .as_deref()
+        .and_then(|text| serde_json::from_str::<serde_json::Value>(text).ok())
+        .is_some_and(|config| config["compilerOptions"]["strict"].as_bool() == Some(true));
+    let nest_config = read_optional(&root.join("nest-cli.json"))?
+        .as_deref()
+        .is_some_and(|text| serde_json::from_str::<serde_json::Value>(text).is_ok());
+    result.analysis = Some(RepositoryAnalysis {
+        nest_dependency: model::nest_dependency(root)?,
+        typescript_config: tsconfig.is_some(),
+        typescript_strict,
+        nest_config,
+        imports: model.import_examples.clone(),
+        rules: policies.iter().map(rules::Rule::summary).collect(),
+    });
     match spec::proposed(
         root,
         &doc.text,
@@ -77,7 +111,16 @@ pub fn preview(root: &Path, id: &str) -> Result<Preview> {
         &mut result.scenarios,
     ) {
         Ok(proposed) => result.proposed = proposed,
-        Err(error) => result.declaration_error = Some(format!("{error:#}")),
+        Err(error) => {
+            result.declaration_error = Some(format!("{error:#}"));
+            result.declaration_task = error
+                .downcast_ref::<spec::UnknownTask>()
+                .map(|task| task.0.clone());
+            result.declaration_source = markdown::sections(&doc.text, "## ")
+                .into_iter()
+                .find(|(heading, _)| heading.eq_ignore_ascii_case("Architecture changes"))
+                .map(|(_, body)| body);
+        }
     }
     result.diagnostics.extend(
         model
@@ -280,6 +323,10 @@ mod tests {
         let root = dir.path();
         let result = preview(root, "SPEC-0001").unwrap();
         assert_eq!(result.scenarios[0].tasks, ["T2"]);
+        let analysis = result.analysis.as_ref().unwrap();
+        assert_eq!(analysis.nest_dependency, Some("dependencies"));
+        assert_eq!(analysis.rules[0].rule, "R-0001-1");
+        assert!(!analysis.imports.is_empty());
         assert_eq!(result.current.unwrap().edges.len(), 2);
         let graph = result.proposed.unwrap();
         let edge = graph
@@ -338,6 +385,8 @@ mod tests {
         assert!(result.current.is_some());
         assert!(result.proposed.is_none());
         assert!(result.declaration_error.unwrap().contains("T9"));
+        assert_eq!(result.declaration_task.as_deref(), Some("T9"));
+        assert!(result.declaration_source.unwrap().contains("T9:"));
         write(root, "docs/specs/SPEC-0001-order.md", SPEC);
         write(
             root,

@@ -1,4 +1,4 @@
-import { ArrowRight, ArrowUpRight, FileText, GitCompare, Layers3, ListChecks, ListFilter, Paperclip, RefreshCw, TriangleAlert, X } from "lucide-react";
+import { ArrowRight, ArrowUpRight, FileText, GitCompare, Layers3, ListChecks, ListFilter, Paperclip, TriangleAlert, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import Markdown from "react-markdown";
 import { Button } from "@/components/ui/button";
@@ -8,6 +8,8 @@ import type { DocumentView } from "../../lib/types";
 import { Segmented } from "../shared";
 import { ArchitectureReview } from "./ArchitectureReview";
 import { ArchitectureDiagram } from "./Diagram";
+import { InvalidDeclaration } from "./InvalidDeclaration";
+import { RepositoryAnalysis } from "./RepositoryAnalysis";
 import { FileGraph, fileName, layerLabel } from "./FileGraph";
 
 type GraphView = "current" | "proposed";
@@ -57,25 +59,25 @@ function ScenarioDetails({ body }: { body: string }) {
 }
 
 function AnalysisNotes({ preview }: { preview: ArchitecturePreview }) {
-  if (!preview.unresolved.length && !preview.diagnostics.length && !preview.declaration_error) return null;
+  if (!preview.unresolved.length && !preview.diagnostics.length) return null;
   return (
-    <details className="studio-architecture-note" open={!!preview.declaration_error}>
-      <summary>{preview.declaration_error ? t("Proposed diagram unavailable") : t("Analysis incomplete")}</summary>
-      {preview.declaration_error && <p role="alert">{preview.declaration_error}</p>}
+    <details className="studio-architecture-note">
+      <summary>{t("Analysis incomplete")}</summary>
       {preview.diagnostics.map((note) => <p key={note}>{note}</p>)}
       <ul>{preview.unresolved.map((item, index) => <li key={index}><code>{item.file} → {item.import}</code></li>)}</ul>
     </details>
   );
 }
 
-export function ArchitectureScreen({ doc, repo, initialScenario, canRequestChanges, onClose, onAdr, onAttach }: {
+export function ArchitectureScreen({ doc, repo, initialScenario, canRequestChanges, onClose, onAdr, onDocumentRefresh, onDeclaration }: {
   doc: DocumentView;
   repo?: string;
   initialScenario?: string;
   canRequestChanges: boolean;
   onClose: () => void;
   onAdr: (id: string, scenario?: string) => void;
-  onAttach: () => void;
+  onDocumentRefresh: () => void;
+  onDeclaration: () => void;
 }) {
   const { id } = doc;
   const [preview, setPreview] = useState<ArchitecturePreview>();
@@ -89,12 +91,21 @@ export function ArchitectureScreen({ doc, repo, initialScenario, canRequestChang
   const [attached, setAttached] = useState(false);
   const [saving, setSaving] = useState(false);
   const [revision, setRevision] = useState(0);
+  const [analyzing, setAnalyzing] = useState(false);
   useEffect(() => {
     let current = true;
     setError("");
     architectureData.preview(id).then(
-      (result) => { if (current) setPreview(result); },
-      (failure: unknown) => { if (current) setError(String(failure)); },
+      (result) => {
+        if (!current) return;
+        setPreview(result);
+        setAnalyzing(false);
+      },
+      (failure: unknown) => {
+        if (!current) return;
+        setError(String(failure));
+        setAnalyzing(false);
+      },
     );
     return () => { current = false; };
   }, [id, revision]);
@@ -105,13 +116,25 @@ export function ArchitectureScreen({ doc, repo, initialScenario, canRequestChang
     try {
       await architectureData.attach(id);
       setAttached(true);
-      onAttach();
+      onDocumentRefresh();
     } catch (failure) {
       setError(String(failure));
     } finally {
       setSaving(false);
     }
   };
+
+  function analyzeAgain() {
+    setAttached(false);
+    setAnalyzing(true);
+    setRevision((previous) => previous + 1);
+    onDocumentRefresh();
+  }
+
+  if (preview && (repository || !preview.current)) {
+    return <RepositoryAnalysis repo={repo} preview={preview} analyzing={analyzing} error={error}
+      onAnalyze={analyzeAgain} onPreview={() => setRepository(false)} onSpec={onClose} />;
+  }
 
   const graphMode = preview?.proposed ? mode : "current";
   const graph = graphMode === "proposed" ? preview?.proposed : preview?.current;
@@ -138,31 +161,22 @@ export function ArchitectureScreen({ doc, repo, initialScenario, canRequestChang
             <div className="studio-architecture-meta">
               <code className="studio-architecture-tag" data-tone="proposed">{id}</code>
               <span>{doc.title || id}</span>
-              {graph && <span className="studio-architecture-tag" data-tone="rule">{graphMode === "proposed" ? t("Proposed") : t("Current")}</span>}
+              {graph && <span className="studio-architecture-tag" data-tone="rule">{preview?.declaration_error || graphMode === "proposed" ? t("Proposed") : t("Current")}</span>}
               {doc.version && <code>v{doc.version}</code>}
             </div>
           </div>
           <div className="studio-architecture-actions">
-            {preview && <Button size="sm" variant="outline" aria-expanded={repository} onClick={() => setRepository(!repository)}><Layers3 size={14} />{t("Repository architecture")}</Button>}
+            {preview && <Button size="sm" variant="outline" onClick={() => setRepository(true)}><Layers3 size={14} />{t("Repository architecture")}</Button>}
             <Button size="sm" variant="outline" onClick={onClose}><FileText size={14} />{t("Open {0}", id)}</Button>
           </div>
         </header>
         {error && <p role="alert" className="text-sm text-bad">{error}</p>}
         {attached && <p role="status" className="text-sm text-ok">{t("Current and proposed diagrams saved to the SPEC.")}</p>}
         {!preview && !error && <p role="status" className="text-sm text-ink-2">{t("Analyzing the repository…")}</p>}
-        {preview && <>
-          {repository && <section className="studio-architecture-note">
-            <h2>{t("Repository architecture")}</h2>
-            {preview.current ? <p>NestJS · TypeScript · {t("Layered modular monolith")}</p> : <p>{t("Open a single NestJS TypeScript application with layers under src/<feature>/<layer>/.")}</p>}
-            <Button size="sm" variant="outline" onClick={() => { setAttached(false); setRevision(revision + 1); }}><RefreshCw size={14} />{t("Refresh analysis")}</Button>
-          </section>}
+        {preview?.declaration_error && preview.current && <InvalidDeclaration id={id} preview={preview} graph={preview.current}
+          analyzing={analyzing} onAnalyze={analyzeAgain} onJump={onDeclaration} />}
+        {preview && graph && !preview.declaration_error && <>
           <AnalysisNotes preview={preview} />
-          {!graph && <section className="studio-architecture-note">
-            <h2>{t("Architecture analysis unavailable")}</h2>
-            <p>{t("Open a single NestJS TypeScript application with layers under src/<feature>/<layer>/.")}</p>
-          </section>}
-        </>}
-        {preview && graph && <>
           <div className="studio-architecture-controls">
             {preview.proposed && <Segmented label={t("Architecture view")} value={graphMode} onChange={(value) => { setMode(value); setSelectedEdge(undefined); }} options={[["current", t("Current")], ["proposed", t("Proposed")]]} />}
             {preview.scenarios.length > 0 && <label className="studio-architecture-filter" data-selected={!!scenario}>

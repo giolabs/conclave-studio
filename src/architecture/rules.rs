@@ -36,6 +36,12 @@ pub struct Conflict {
     pub description: String,
 }
 
+impl Rule {
+    pub(super) fn summary(&self) -> Conflict {
+        self.conflict.clone()
+    }
+}
+
 pub fn read(adr: &Doc) -> Result<Vec<Rule>> {
     let Some(policy) = yaml_section::<Policy>(&adr.text, "Architecture rules")? else {
         return Ok(vec![]);
