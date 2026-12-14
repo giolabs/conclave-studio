@@ -5,6 +5,7 @@ edition = "2024"
 description = "Conclave Studio backend: bot runtimes, events and the pipeline (ADR-0003)."
 license = "MIT"
 publish = false
+default-run = "conclave-studio"
 
 [lib]
 name = "conclave_studio"
@@ -16,8 +17,14 @@ name = "conclave-studio"
 path = "src/main.rs"
 required-features = ["app"]
 
+[[bin]]
+name = "conclave-studio-electron"
+path = "src/bin/conclave-studio-electron.rs"
+required-features = ["electron"]
+
 [features]
 app = ["dep:tauri", "dep:tauri-build", "dep:tauri-plugin-dialog", "dep:tauri-plugin-notification", "dep:tauri-plugin-updater"]
+electron = []
 
 [dependencies]
 anyhow = "1.0.105"

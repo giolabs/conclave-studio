@@ -12,6 +12,8 @@ pub mod document;
 pub mod codex_adapter;
 pub mod codex_protocol;
 pub mod design;
+#[cfg(any(feature = "app", feature = "electron"))]
+pub mod desktop;
 pub mod discovery;
 pub mod dispatch;
 pub mod event;

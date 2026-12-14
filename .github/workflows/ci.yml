@@ -38,6 +38,10 @@ jobs:
         working-directory: studio
       - run: npm test
         working-directory: studio
-      - run: npm run build
+      - name: Build and smoke-test Electron
+        run: npm run electron:test
+        working-directory: studio
+      - name: Build Tauri independently
+        run: npm run tauri build -- --debug --no-bundle
         working-directory: studio
       - run: cargo clippy -p conclave-studio --features app --all-targets -- -D warnings

@@ -1,9 +1,9 @@
 # Conclave Studio
 
-The macOS desktop app for conclave (ADR-0003, SPEC-0004): a Tauri 2 shell around the conclave core, with a React + TypeScript + Tailwind webview.
+The macOS desktop app for conclave (ADR-0003, SPEC-0004) uses a shared React, TypeScript and Tailwind UI. The Tauri release app and the Electron development app both use the Rust desktop commands.
 
-- `src-tauri/` is the `conclave-studio` crate. The library (runtimes, `BotEvent`, pipeline, board) builds and tests on any platform; the app binary needs `--features app`.
-- `src/` is the webview. Outside Tauri (`npm run dev` in a browser) it shows a sample board.
+- `src-tauri/` is the `conclave-studio` crate. The library holds the shared desktop commands, runtimes and board. The Tauri binary needs `--features app`. Electron launches the `conclave-studio-electron` Rust binary and exchanges JSON Lines over its standard streams.
+- `src/` is the shared renderer. `npm run dev` in a plain browser shows sample data.
 - `design/tokens.json` holds the variables of `conclave-studio.pen`. `npm run tokens` writes `src/tokens.css` from it; CI checks they match.
 
 ```bash
@@ -13,6 +13,34 @@ npm test && npm run build          # webview
 npm run tauri dev                  # the app, against the repo given with --repo or picked on start
 cargo test -p conclave-studio      # backend library
 ```
+
+## Independent macOS builds
+
+With dependencies installed, build each host from the `studio/` directory:
+
+```bash
+npm run tauri build -- --debug --bundles app
+npm run electron:build
+```
+
+The Tauri command bundles a local debug app. Electron builds the renderer and its Rust executable; launch them with `npm run electron`.
+
+## Electron development app
+
+Electron runs the same Studio screens, including setup, live handoffs, the decision inbox, team and model settings, discovery and design. It opens its own data directory for recent projects and onboarding. Both apps read project data and bot turns from the repository. Use one app at a time when running bots or writing decisions in the same repository.
+
+```bash
+cd studio
+npm ci
+npm run electron:build
+npm run electron
+# Or open a repository directly:
+npm run electron -- --repo /path/to/repo
+```
+
+`npm run electron:test` uses a temporary Git repository and a recorded Claude fixture. It checks the live board, document navigation, the native confirmation boundary and bot events without signing in to a provider.
+
+The Electron build shows the update UI in development mode. Signed in-app updates and DMG distribution continue through the Tauri release workflow.
 
 ## Release
 

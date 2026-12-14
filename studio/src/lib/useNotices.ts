@@ -89,7 +89,7 @@ function useNative(go: (target: Target) => void): [boolean, (on: boolean) => voi
     setNativeState(on);
   };
   const send = (n: Notice) => {
-    if (!native || !backend.inTauri() || document.hasFocus()) return;
+    if (!native || !backend.inDesktop() || document.hasFocus()) return;
     last.current = n.target;
     backend.notifyNative(n.title, n.body).catch((e: unknown) => report(`could not show a macOS notification: ${String(e)}`));
   };

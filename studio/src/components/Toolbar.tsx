@@ -28,7 +28,7 @@ export function NewIdea({ onClick }: { onClick: () => void }) {
 /** The 52px bar on top of every screen: title, mono breadcrumb and the screen's actions. */
 export function Toolbar({ title, breadcrumb, children }: { title: string; breadcrumb: string; children?: ReactNode }) {
   return (
-    <header className="flex h-[52px] shrink-0 items-center gap-2.5 border-b border-line bg-toolbar px-6" data-tauri-drag-region>
+    <header className="flex h-[52px] shrink-0 items-center gap-2.5 border-b border-line bg-toolbar px-6" data-tauri-drag-region data-window-titlebar>
       <h1 className="shrink-0 text-sm font-semibold text-ink">{title}</h1>
       <span className="truncate font-mono text-2xs text-ink-3">{breadcrumb}</span>
       <span className="flex-1" data-tauri-drag-region />

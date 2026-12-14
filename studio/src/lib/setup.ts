@@ -1,7 +1,7 @@
 // What the setup wizard needs from the backend. Tests and a plain browser pass a sample.
 import * as backend from "./backend";
 import { t } from "./i18n";
-import { localized, tauriRequirements } from "./requirements";
+import { localized, desktopRequirements } from "./requirements";
 import type { Board, ConclaveConfig, InitOptions, InitPreview, InstallPlan, RepoInfo, ToolCheck } from "./types";
 import { SAMPLE_BOARD } from "./sample";
 
@@ -20,8 +20,8 @@ export interface SetupApi {
   init(options: InitOptions): Promise<Board>;
 }
 
-export function tauriSetup(path: string): SetupApi {
-  const install = localized(tauriRequirements);
+export function desktopSetup(path: string): SetupApi {
+  const install = localized(desktopRequirements);
   return {
     inspect: () => backend.inspectRepo(path),
     preview: (options) => backend.initPreview(options),

@@ -1,3 +1,4 @@
+import { invoke as call, pickDirectory } from "./desktop";
 // The document map and the discovery: what they need from the backend, and sample data for
 // the browser preview and the tests.
 import { t } from "./i18n";
@@ -62,19 +63,10 @@ export interface DiscoveryApi {
   state(): Promise<DiscoveryState>;
 }
 
-async function call<T>(cmd: string, args?: Record<string, unknown>): Promise<T> {
-  const { invoke } = await import("@tauri-apps/api/core");
-  return invoke<T>(cmd, args);
-}
-
-export const tauriDiscovery: DiscoveryApi = {
+export const desktopDiscovery: DiscoveryApi = {
   map: () => call("doc_map"),
   projectsDir: () => call("projects_dir"),
-  pickFolder: async () => {
-    const { open } = await import("@tauri-apps/plugin-dialog");
-    const path = await open({ directory: true, title: t("Where should the project go?") });
-    return typeof path === "string" ? path : null;
-  },
+  pickFolder: () => pickDirectory(t("Where should the project go?")),
   createProject: (parent, name, gitInit) => call("project_create", { parent, name, gitInit }),
   start: (brief) => call("discovery_start", { brief }),
   state: () => call("discovery_state"),

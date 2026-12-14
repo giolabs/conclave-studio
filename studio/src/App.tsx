@@ -1,7 +1,7 @@
 import { ArrowLeft } from "lucide-react";
 import { UpdateLayer } from "./components/update/UpdateLayer";
 import { sampleUpdate } from "./lib/sampleUpdate";
-import { tauriUpdate } from "./lib/update";
+import { desktopUpdate } from "./lib/update";
 import { LINKS } from "./lib/version";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ActivityFeed } from "./components/ActivityFeed";
@@ -19,9 +19,9 @@ import { DocMapScreen } from "./components/discovery/DocMapScreen";
 import { Design } from "./components/discovery/Design";
 import { Discovery } from "./components/discovery/Discovery";
 import { StartProject } from "./components/start/StartProject";
-import { designMark, sampleDesignApi, tauriDesign } from "./lib/design";
-import { discoveryMark, sampleDiscovery, tauriDiscovery } from "./lib/discovery";
-import { type SetupApi, sampleSetup, tauriSetup } from "./lib/setup";
+import { designMark, sampleDesignApi, desktopDesign } from "./lib/design";
+import { discoveryMark, sampleDiscovery, desktopDiscovery } from "./lib/discovery";
+import { type SetupApi, sampleSetup, desktopSetup } from "./lib/setup";
 import { RequirementsScreen } from "./components/requirements/RequirementsScreen";
 import { SetupScreen } from "./components/SetupScreen";
 import { type Screen, Sidebar } from "./components/Sidebar";
@@ -34,15 +34,15 @@ import { GuideScreen } from "./components/GuideScreen";
 import { TourLayer } from "./components/tour/TourLayer";
 import { type TourPlace, onOpenGuide, startTour } from "./lib/tour";
 import { NewIdea, SearchField, Toolbar } from "./components/Toolbar";
-import { ApiContext, tauriApi } from "./lib/api";
+import { ApiContext, desktopApi } from "./lib/api";
 import * as backend from "./lib/backend";
 import { Segmented } from "./components/shared";
 import { type BotLive, type Bots, type Envelope, reduce } from "./lib/bots";
 import { report } from "./lib/errors";
 import { sampleApi } from "./lib/sampleApi";
 import { SAMPLE_BOARD, SAMPLE_HISTORY, SAMPLE_NOW } from "./lib/sample";
-import { tauriOnboarding } from "./lib/onboarding";
-import { localized, needsAttention, sampleRequirements, tauriRequirements } from "./lib/requirements";
+import { desktopOnboarding } from "./lib/onboarding";
+import { localized, needsAttention, sampleRequirements, desktopRequirements } from "./lib/requirements";
 import { SAMPLE_ONBOARDING, SAMPLE_REPO, sampleOnboarding } from "./lib/sampleOnboarding";
 import type { Activity, Board, BoardCard, BotStatus, DocRow, OnboardingState, Opened, Project, Role, Runtime, RuntimeCheck } from "./lib/types";
 import { lang, t } from "./lib/i18n";
@@ -51,7 +51,7 @@ import { NoticesContext, useNotices } from "./lib/useNotices";
 import { NextStepCard } from "./components/NextStep";
 import { NoticeToasts } from "./components/notify/Notifications";
 import { ConvertLayer, ConvertScreen } from "./components/convert/Convert";
-import { tauriConvert, useConvert } from "./lib/convert";
+import { desktopConvert, useConvert } from "./lib/convert";
 import { useHistory } from "./lib/history";
 import { sampleConvert } from "./lib/sampleConvert";
 
@@ -63,7 +63,7 @@ const SAMPLE_PROJECTS: Project[] = [
 
 /** The open repo, its board and the repos opened before, or sample data in a plain browser. */
 function useRepo() {
-  const live = backend.inTauri();
+  const live = backend.inDesktop();
   // A plain browser shows the setup wizard on sample data with `?setup` in the address.
   const sample = new URLSearchParams(window.location.search).has("setup") ? { ...SAMPLE_BOARD, initialized: false } : SAMPLE_BOARD;
   const [opened, setOpened] = useState<Opened | null | undefined>(live ? undefined : { path: SAMPLE_PROJECTS[0].path, board: sample });
@@ -75,18 +75,31 @@ function useRepo() {
 
   useEffect(() => {
     if (!live) return;
+    let closed = false;
     let stop: (() => void) | undefined;
     (async () => {
-      const path = await backend.repoPath();
-      const board = path ? await backend.boardSnapshot() : null;
-      setOpened(path && board ? { path, board } : null);
-      setProjects(await backend.repoList());
-      stop = await backend.onBoard(
+      const unsubscribe = await backend.onBoard(
         (b) => setOpened((o) => (o ? { ...o, board: b } : o)),
         (message) => setError(message),
       );
-    })().catch(fail);
-    return () => stop?.();
+      if (closed) return unsubscribe();
+      stop = unsubscribe;
+      const path = await backend.repoPath();
+      const board = path ? await backend.boardSnapshot() : null;
+      const recent = await backend.repoList();
+      if (closed) return;
+      setOpened(path && board ? { path, board } : null);
+      setProjects(recent);
+    })().catch((error: unknown) => {
+      if (!closed) {
+        fail(error);
+        setOpened(null);
+      }
+    });
+    return () => {
+      closed = true;
+      stop?.();
+    };
   }, [live]);
 
   // Opening a repo also puts it first in the list, so the list is read again.
@@ -139,9 +152,9 @@ function useRepo() {
 function useOnboarding(onError: (e: string) => void): [OnboardingState | null | undefined, () => void] {
   // A plain browser shows them on sample data with `?onboarding` in the address.
   const preview = new URLSearchParams(window.location.search).has("onboarding") ? SAMPLE_ONBOARDING : null;
-  const [state, setState] = useState<OnboardingState | null | undefined>(backend.inTauri() ? undefined : preview);
+  const [state, setState] = useState<OnboardingState | null | undefined>(backend.inDesktop() ? undefined : preview);
   useEffect(() => {
-    if (!backend.inTauri()) return;
+    if (!backend.inDesktop()) return;
     // An install that cannot tell still opens: the PO gets the app and the reason, not a blank window.
     backend.onboardingState().then(
       (s) => setState(s.done ? null : s),
@@ -251,7 +264,7 @@ type Stage = { path: string; kind: "map" | "discovery" | "design"; inputs: strin
 /** The stage a browser preview opens on: `?map` or `?discovery` in the address. */
 function previewStage(path: string | undefined): Stage | null {
   const q = new URLSearchParams(window.location.search);
-  if (backend.inTauri() || !path) return null;
+  if (backend.inDesktop() || !path) return null;
   if (q.has("map")) return { path, kind: "map", inputs: [] };
   if (q.has("discovery")) return { path, kind: "discovery", inputs: [] };
   if (q.has("design")) return { path, kind: "design", inputs: [] };
@@ -280,7 +293,7 @@ function useCreate(openNew: (path: string) => Promise<unknown>, onCreated: (path
 /** The map and discovery stages of a repository just added, and the start page that leads to them. */
 function useStage(path: string | undefined, pick: (then: (path: string) => void) => void, openNew: (path: string) => Promise<unknown>, setView: (view: View) => void) {
   const [stage, setStage] = useState<Stage | null>(() => previewStage(path));
-  const [starting, setStarting] = useState(() => !backend.inTauri() && new URLSearchParams(window.location.search).has("start"));
+  const [starting, setStarting] = useState(() => !backend.inDesktop() && new URLSearchParams(window.location.search).has("start"));
   const addRepo = () => pick((added) => setStage({ path: added, kind: "map", inputs: [] }));
   const toDiscovery = (at: string, inputs: string[] = []) => {
     setStage({ path: at, kind: "discovery", inputs });
@@ -356,7 +369,7 @@ function useBots(path: string | undefined, onLive: { current: ((before: Bots, en
   latest.current = bots;
   useEffect(() => {
     setBots({});
-    if (!backend.inTauri()) return;
+    if (!backend.inDesktop()) return;
     let stop: (() => void) | undefined;
     let closed = false;
     // Events that arrive while the kept ones are read are applied after them.
@@ -383,7 +396,7 @@ function useBots(path: string | undefined, onLive: { current: ((before: Bots, en
   return bots;
 }
 
-const api = backend.inTauri() ? tauriApi : sampleApi();
+const api = backend.inDesktop() ? desktopApi : sampleApi();
 const NO_CARDS: BoardCard[] = [];
 const NO_ACTIVITY: Activity[] = [];
 const setupApis = new Map<string, SetupApi>();
@@ -392,22 +405,22 @@ const setupApis = new Map<string, SetupApi>();
 function setupFor(path: string): SetupApi {
   let found = setupApis.get(path);
   if (!found) {
-    found = backend.inTauri() ? tauriSetup(path) : sampleSetup({ ...SAMPLE_REPO, path, name: name(path) });
+    found = backend.inDesktop() ? desktopSetup(path) : sampleSetup({ ...SAMPLE_REPO, path, name: name(path) });
     setupApis.set(path, found);
   }
   return found;
 }
 
-const onboardingApi = backend.inTauri() ? tauriOnboarding : sampleOnboarding();
-const discoveryApi = backend.inTauri() ? tauriDiscovery : sampleDiscovery();
-const designApi = backend.inTauri() ? tauriDesign : sampleDesignApi();
-const requirementsApi = localized(backend.inTauri() ? tauriRequirements : sampleRequirements());
+const onboardingApi = backend.inDesktop() ? desktopOnboarding : sampleOnboarding();
+const discoveryApi = backend.inDesktop() ? desktopDiscovery : sampleDiscovery();
+const designApi = backend.inDesktop() ? desktopDesign : sampleDesignApi();
+const requirementsApi = localized(backend.inDesktop() ? desktopRequirements : sampleRequirements());
 
 // In the browser preview, `?update` offers a release and `?updated=0.1.4` plays the first launch after one.
 const previewQuery = new URLSearchParams(window.location.search);
-const updateApi = backend.inTauri() ? tauriUpdate : sampleUpdate({ available: previewQuery.has("update"), updatedFrom: previewQuery.get("updated") });
+const updateApi = backend.inDesktop() ? desktopUpdate : sampleUpdate({ available: previewQuery.has("update"), updatedFrom: previewQuery.get("updated") });
 // `?convert` offers the conversion on sample data in the browser preview.
-const convertApi = backend.inTauri() ? tauriConvert : sampleConvert({ offer: previewQuery.has("convert") });
+const convertApi = backend.inDesktop() ? desktopConvert : sampleConvert({ offer: previewQuery.has("convert") });
 const RUNNING: BotStatus[] = ["thinking", "working", "paused", "waiting_for_po"];
 const CUT_OFF = "Conclave Studio closed while this run was working. Its conversation is kept: continue it from Bot detail.";
 
@@ -421,7 +434,7 @@ function turns(bots: Bots): { running: Role[]; interrupted: Role[] } {
 }
 
 // The splash shows when Studio starts as an app; `?splash` shows it in the browser preview.
-const splashOnStart = backend.inTauri() || new URLSearchParams(window.location.search).has("splash");
+const splashOnStart = backend.inDesktop() || new URLSearchParams(window.location.search).has("splash");
 
 /** Studio, under the splash it starts with. */
 export default function App() {
@@ -438,7 +451,7 @@ export default function App() {
 /** The window's language goes to the app once: switching it reloads the window. */
 function useUiLanguage() {
   useEffect(() => {
-    if (!backend.inTauri()) return;
+    if (!backend.inDesktop()) return;
     backend.setUiLanguage(lang()).catch((e: unknown) => report(`the bots will not know the window's language: ${String(e)}`));
   }, []);
 }
@@ -467,7 +480,7 @@ function Studio({ onStatus }: { onStatus: (status: { ready: boolean; opening: st
   }, [error]);
   const [accounts, setAccounts] = useState<RuntimeCheck[]>([]);
   useEffect(() => {
-    if (!backend.inTauri()) return;
+    if (!backend.inDesktop()) return;
     api.setupCheck().then(
       (checks) => {
         setAccounts(checks);
@@ -487,7 +500,7 @@ function Studio({ onStatus }: { onStatus: (status: { ready: boolean; opening: st
   const [searching, setSearching] = useSearch();
   const [layout, setLayout] = useState<"board" | "list">("board");
   const sprint = useActiveSprint(opened?.board.cards.length ?? 0);
-  const [now, setNow] = useState(() => (backend.inTauri() ? Date.now() : SAMPLE_NOW));
+  const [now, setNow] = useState(() => (backend.inDesktop() ? Date.now() : SAMPLE_NOW));
   const showGuide = useCallback(() => setView({ screen: "guide" }), [setView]);
   const cards = opened?.board.cards ?? NO_CARDS;
   const activity = opened?.board.activity ?? NO_ACTIVITY;
@@ -498,7 +511,7 @@ function Studio({ onStatus }: { onStatus: (status: { ready: boolean; opening: st
   const convert = useConvert(path, opened?.board.initialized ?? false, convertApi, reopen);
 
   useEffect(() => {
-    if (!backend.inTauri()) return;
+    if (!backend.inDesktop()) return;
     const t = setInterval(() => setNow(Date.now()), 30_000);
     return () => clearInterval(t);
   }, []);
@@ -519,7 +532,7 @@ function Studio({ onStatus }: { onStatus: (status: { ready: boolean; opening: st
       leaveSetup();
       if (repo && next) setStage({ path: repo.path, kind: next, inputs: [] });
     };
-    return <Onboarding api={onboardingApi} requirements={requirementsApi} discovery={discoveryApi} state={onboarding} intro={backend.inTauri() || new URLSearchParams(window.location.search).has("intro")} onDone={done} />;
+    return <Onboarding api={onboardingApi} requirements={requirementsApi} discovery={discoveryApi} state={onboarding} intro={backend.inDesktop() || new URLSearchParams(window.location.search).has("intro")} onDone={done} />;
   }
   if (setup) {
     return (
