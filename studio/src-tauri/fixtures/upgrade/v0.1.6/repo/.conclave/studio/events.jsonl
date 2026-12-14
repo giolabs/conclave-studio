@@ -1,0 +1,5 @@
+{"type":"handoff","from":"po","to":"backend","artifact":"SPEC-0001 · T1","stage":"tasks","note":null,"at_ms":1000}
+{"type":"handoff","from":"backend","to":"backend","artifact":"SPEC-0001 · T1","stage":"code","note":null,"at_ms":2000}
+{"type":"handoff","from":"po","to":"frontend","artifact":"SPEC-0001 · T2","stage":"tasks","note":null,"at_ms":3000}
+{"type":"handoff","from":"frontend","to":"frontend","artifact":"SPEC-0001 · T2","stage":"code","note":null,"at_ms":4000}
+{"type":"handoff","from":"frontend","to":"qa","artifact":"SPEC-0001 · T2","stage":"review","note":null,"at_ms":5000}
