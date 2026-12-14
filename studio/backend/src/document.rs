@@ -142,6 +142,7 @@ pub fn diff(root: &Path, path: &str, commit: &str) -> Result<String> {
     git(root, &["diff", "--no-color", commit, "--", path])
 }
 
+#[cfg(any(feature = "app", feature = "electron"))]
 pub(crate) fn branch(root: &Path) -> Option<String> {
     git(root, &["symbolic-ref", "--quiet", "--short", "HEAD"])
         .or_else(|_| git(root, &["rev-parse", "--short", "HEAD"]))

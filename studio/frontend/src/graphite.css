@@ -2298,6 +2298,8 @@ button.studio-roadmap-epic:hover,
   min-width: 0;
   max-height: 214px;
   overflow: auto;
+  scrollbar-color: var(--border-strong) var(--bg-window);
+  scrollbar-width: thin;
   border: 1px solid var(--border);
   border-radius: 7px;
   background: var(--bg-window);

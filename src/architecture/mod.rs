@@ -86,7 +86,13 @@ pub fn preview(root: &Path, id: &str) -> Result<Preview> {
         }
     }
     result.current = Some(spec::diagram(&model, &policies));
-    let tsconfig = read_optional(&root.join("tsconfig.json"))?;
+    let tsconfig = match read_optional(&root.join("tsconfig.json")) {
+        Ok(config) => config,
+        Err(error) => {
+            result.diagnostics.push(format!("tsconfig.json: {error:#}"));
+            None
+        }
+    };
     let typescript_strict = tsconfig
         .as_deref()
         .and_then(|text| serde_json::from_str::<serde_json::Value>(text).ok())
