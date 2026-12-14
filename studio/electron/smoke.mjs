@@ -117,6 +117,19 @@ async function verifyBoard(window, file) {
   console.log(`Electron: the real board rendered a Markdown edit in ${Date.now() - editedAt} ms without reloading.`);
 }
 
+async function selectTheme(window, theme) {
+  const current = await window.webContents.executeJavaScript("document.documentElement.dataset.theme");
+  if (current !== theme) {
+    await visible(window, `(() => {
+      const button = document.querySelector('button[aria-label="Switch to ${theme} theme"]');
+      if (!button) return false;
+      button.click();
+      return true;
+    })()`, `the ${theme} theme control`);
+  }
+  await visible(window, `document.documentElement.dataset.theme === "${theme}"`, `the ${theme} theme`);
+}
+
 async function verifyGraphiteMenu(window) {
   const project = 'button[aria-label="Switch repository"]';
   await visible(window, `document.querySelector(${JSON.stringify(project)})?.innerText.includes("Local repository")`, "the Graphite repository switcher");
@@ -134,6 +147,14 @@ async function verifyGraphiteMenu(window) {
     return true;
   })()`, "the collapsed sidebar and its restore action");
   await visible(window, `!!document.querySelector(${JSON.stringify(project)})`, "the restored Graphite sidebar");
+  const style = await window.webContents.executeJavaScript(`(() => {
+    const sidebar = getComputedStyle(document.querySelector(".studio-sidebar"));
+    const active = getComputedStyle(document.querySelector(".studio-sidebar nav [aria-current=page]"));
+    return [sidebar.backgroundColor, sidebar.fontFamily, active.backgroundColor];
+  })()`);
+  assert.equal(style[0], "rgb(239, 237, 231)");
+  assert.match(style[1], /Poppins/);
+  assert.equal(style[2], "rgb(248, 231, 219)");
 }
 
 async function verifyScreens(window) {
@@ -214,7 +235,12 @@ async function verifyArchitecture(window, repo) {
   await clickText(window, "Proposed");
   await visible(window, '!!document.querySelector(".studio-architecture-mermaid summary")', "the Mermaid panel");
   await window.webContents.executeJavaScript('document.querySelector(".studio-architecture-mermaid summary").click()');
-  await visible(window, '!!document.querySelector("[data-testid=architecture-mermaid] svg")', "the Mermaid dependency diagram");
+  const mermaid = 'document.querySelector("[data-testid=architecture-mermaid] svg")';
+  await visible(window, `${mermaid}?.innerHTML.includes("#fffefa")`, "the light Mermaid diagram");
+  await selectTheme(window, "dark");
+  await visible(window, `${mermaid}?.innerHTML.includes("#1d1d1a")`, "the redrawn dark Mermaid diagram");
+  await selectTheme(window, "light");
+  await visible(window, `${mermaid}?.innerHTML.includes("#fffefa")`, "the restored light Mermaid diagram");
   await window.webContents.executeJavaScript('document.querySelector(".studio-architecture-mermaid summary").click()');
   await clickText(window, "Attach diagrams to spec");
   await visible(window, 'document.body.innerText.includes("Current and proposed diagrams saved to the SPEC.")', "the attached diagrams confirmation");
@@ -437,7 +463,12 @@ async function verifyStudioSignIn() {
     } });
     const { window } = desktop;
     await visible(window, '!document.querySelector(".intro") && !!document.querySelector(".graphite-welcome")', "the first-launch welcome");
+    await selectTheme(window, "light");
+    assert.equal(await window.webContents.executeJavaScript(
+      'getComputedStyle(document.querySelector(".graphite-titlebar")).backgroundColor',
+    ), "rgb(251, 250, 247)");
     await clickText(window, "Sign in to Studio");
+    assert.equal(await window.webContents.executeJavaScript("document.documentElement.dataset.theme"), "light");
     await clickText(window, "Continue with Google");
     await visible(window, 'document.querySelector("[data-testid=studio-account-challenge]")?.innerText.includes("ABCD-EFGH")', "the Google device code");
     await writeFile(join(dir, "attempt.txt"), "denied");
@@ -479,6 +510,7 @@ async function verifyDesktop() {
     const { window } = desktop;
     assert.equal(await window.webContents.executeJavaScript("typeof window.require"), "undefined");
     await assert.rejects(invoke(window, "host_quit_message"), /Invalid desktop command/);
+    assert.equal(await window.webContents.executeJavaScript("document.documentElement.dataset.theme"), "light");
     await verifyBoard(window, file);
     await verifyGraphiteMenu(window);
     await verifyScreens(window);

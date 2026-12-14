@@ -31,7 +31,7 @@ function Stepper({ step }: { step: number }) {
 export function Frame({ step, version, children }: { step: number; version: string; children: ReactNode }) {
   return (
     <main className="studio-onboarding flex h-full flex-col" data-tauri-drag-region>
-      {graphiteEnabled() ? <GraphiteTitleBar title={t("Set up Conclave Studio")} section={t("Step {0} of {1}", step + 1, STEPS.length)} /> : <div className="h-[52px] shrink-0" data-tauri-drag-region />}
+      {graphiteEnabled() ? <GraphiteTitleBar title={t("Set up Conclave Studio")} section={t("Step {0} of {1}", step + 1, STEPS.length)} themeControl /> : <div className="h-[52px] shrink-0" data-tauri-drag-region />}
       <div className="studio-onboarding-content flex min-h-0 flex-1 flex-col items-center gap-9 overflow-y-auto px-6 pt-2 pb-6" data-tauri-drag-region>
         {step < STEPS.length - 1 && <Stepper step={step} />}
         {children}

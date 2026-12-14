@@ -37,6 +37,47 @@
   --graphite-cta-ink: #23211c;
 }
 
+/* The light Pencil screens establish the surface hierarchy; Graphite keeps its warm accent. */
+:root[data-ui="graphite"][data-theme="light"] {
+  --bg-window: #f6f4ef;
+  --bg-sidebar: #efede7;
+  --bg-toolbar: #fbfaf7;
+  --bg-subtle: #f0eee8;
+  --bg-surface: #fffefa;
+  --bg-hover: #e9e5dc;
+  --border: #ddd8ce;
+  --border-strong: #c8c0b2;
+  --text-primary: #28251f;
+  --text-secondary: #58534a;
+  --text-tertiary: #696256;
+  --accent: #9d431a;
+  --accent-text: #8a3714;
+  --accent-soft: #f8e7db;
+  --on-accent: #fffaf3;
+  --pulse: #c75624;
+  --st-green: #3b6540;
+  --st-green-soft: #e3eddf;
+  --st-red: #9d3931;
+  --st-red-soft: #f8e5e1;
+  --st-blue: #3d5d7a;
+  --st-blue-soft: #e5ecf2;
+  --st-idle: #696256;
+  --st-idle-soft: #ebe7de;
+  --st-needs-po: #8a3714;
+  --st-needs-po-soft: #f8e7db;
+  --ring: var(--bg-sidebar);
+  --chip: var(--bg-surface);
+  --glow-0: var(--bg-window);
+  --glow-1: transparent;
+  --glow-2: transparent;
+  --glow-3: transparent;
+  --graphite-cta: #28251f;
+  --graphite-cta-ink: #fffaf3;
+}
+
+:root[data-ui="graphite"][data-theme="light"] { color-scheme: light; }
+:root[data-ui="graphite"][data-theme="dark"] { color-scheme: dark; }
+
 [data-ui="graphite"] .graphite-titlebar {
   position: relative;
   display: grid;
@@ -56,6 +97,12 @@
   font: 11px var(--font-mono);
   color: var(--text-secondary);
   text-transform: uppercase;
+}
+
+.graphite-titlebar-controls {
+  display: flex;
+  align-items: center;
+  gap: 12px;
 }
 
 [data-ui="graphite"] .graphite-primary {

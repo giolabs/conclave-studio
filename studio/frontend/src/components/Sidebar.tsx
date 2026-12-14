@@ -1,9 +1,9 @@
 import { Rail, Resizer, usePanel, useWindowWidth } from "../lib/resize";
-import { Activity, ChevronDown, ChevronRight, ChevronsUpDown, FileText, FolderGit2, GitBranch, Inbox, Kanban, Moon, PanelLeft, Pause, Play, Plus, Route, Settings2, ShieldCheck, Sun, Timer, Users, Workflow, Wrench, X } from "lucide-react";
+import { Activity, ChevronDown, ChevronRight, ChevronsUpDown, FileText, FolderGit2, GitBranch, Inbox, Kanban, PanelLeft, Pause, Play, Plus, Route, Settings2, ShieldCheck, Timer, Users, Workflow, Wrench, X } from "lucide-react";
 import { type CSSProperties, type ReactNode, useState } from "react";
 import { ROLES, TEAM } from "../lib/format";
 import { type Bots, type ContextUse, type Plan, fullness, statusLabel } from "../lib/bots";
-import { useTheme } from "../lib/theme";
+import { ThemeToggle } from "./ThemeToggle";
 import type { BotStatus, Project, Role, Runtime, RuntimeCheck } from "../lib/types";
 import { Avatar } from "./Avatar";
 import { ContextMeter, PlanMeter } from "./shared";
@@ -37,17 +37,6 @@ function statusColor(status: BotStatus): string {
   if (status === "thinking" || status === "working") return "text-busy";
   if (status === "waiting_for_po") return "text-needs-po";
   return "text-ink-3";
-}
-
-/** Switches between light and dark. The icon shows the theme you would switch to. */
-function ThemeToggle() {
-  const [theme, toggle] = useTheme();
-  const label = theme === "dark" ? t("Switch to light theme") : t("Switch to dark theme");
-  return (
-    <button onClick={toggle} aria-label={label} title={label} className="rounded p-0.5 text-ink-3 hover:bg-hover hover:text-ink">
-      {theme === "dark" ? <Sun size={13} /> : <Moon size={13} />}
-    </button>
-  );
 }
 
 const RUNTIME_NAMES: [Runtime, string][] = [["claude", t("Claude Code")], ["codex", t("Codex")]];

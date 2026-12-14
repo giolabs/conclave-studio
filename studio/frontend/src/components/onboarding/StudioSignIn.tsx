@@ -108,7 +108,7 @@ export function StudioSignIn({ api, onBack, onNext }: { api: StudioAccountApi; o
   }
 
   return <main className="studio-sign-in" data-testid="studio-sign-in">
-    <GraphiteTitleBar title="Conclave Studio" section={t("Sign in")} />
+    <GraphiteTitleBar title="Conclave Studio" section={t("Sign in")} themeControl />
     <div className="studio-sign-in-layout">
       <section className="studio-sign-in-copy">
         <p className="studio-sign-in-eyebrow">{t("Account")}</p>
