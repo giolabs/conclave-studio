@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
+import { createHash, generateKeyPairSync, sign, verify as verifySignature } from "node:crypto";
+import { createServer } from "node:http";
 import { execFileSync } from "node:child_process";
 import { mkdtempSync, rmSync } from "node:fs";
-import { copyFile, mkdir, mkdtemp, readFile, rename, rm, symlink, writeFile } from "node:fs/promises";
+import { copyFile, mkdir, mkdtemp, readFile, readdir, rename, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
@@ -806,6 +808,106 @@ async function verifyDiscovery() {
   }
 }
 
+async function verifySignedElectronUpdates() {
+  const dir = await mkdtemp(join("/tmp", "cs-u-"));
+  const { privateKey, publicKey } = generateKeyPairSync("ed25519");
+  const bytes = Buffer.from("signed test update payload");
+  const digest = createHash("sha256").update(bytes).digest("hex");
+  let manifest;
+  let signature;
+  let corrupt = true;
+  let offline = false;
+  let staged = 0;
+  let restarted = 0;
+  let desktop;
+
+  const server = createServer((request, response) => {
+    if (offline) return response.writeHead(503).end();
+    if (request.url === "/releases/latest/download/electron-stable.json") return response.end(manifest);
+    if (request.url === "/releases/latest/download/electron-stable.json.sig") return response.end(signature);
+    if (request.url === "/releases/download/v9.0.0/Conclave-Studio-Electron-9.0.0-universal.zip") {
+      return response.end(corrupt ? Buffer.alloc(bytes.length, 120) : bytes);
+    }
+    response.writeHead(404).end();
+  });
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const releases = `http://127.0.0.1:${server.address().port}/releases/`;
+  const options = {
+    enabled: true,
+    releases,
+    channel: releases + "latest/download/electron-stable.json",
+    verify: async (body, signed) => {
+      if (!verifySignature(null, Buffer.from(body), publicKey, Buffer.from(signed, "base64"))) throw new Error("Bad test signature");
+    },
+    stage: async (path, release) => {
+      assert.equal(release.version, "9.0.0");
+      assert.deepEqual(await readFile(path), bytes);
+      staged += 1;
+    },
+    restart: () => { restarted += 1; },
+  };
+  function offer(minimum, valid = true) {
+    manifest = JSON.stringify({
+      schema: 1, channel: "electron-stable", version: "9.0.0", minimum,
+      published: "2026-12-15T00:00:00Z", notes: "Signed channel smoke test.",
+      archive: { url: releases + "download/v9.0.0/Conclave-Studio-Electron-9.0.0-universal.zip", size: bytes.length, sha256: digest },
+    });
+    signature = valid ? sign(null, Buffer.from(manifest), privateKey).toString("base64") : "invalid";
+  }
+  const marker = 'document.querySelector("[data-testid=required-update]")';
+  async function dispose() {
+    if (!desktop) return;
+    desktop.window.destroy();
+    await desktop.backend.close();
+    desktop = undefined;
+  }
+  try {
+    const fixtureOptions = await fixture(dir);
+    const open = () => createDesktopWindow({ ...fixtureOptions, show: false, updateOptions: options });
+    offer("9.0.0", false);
+    desktop = await open();
+    await visible(desktop.window, `document.querySelector(".graphite-board-workspace") && !document.querySelector(".graphite-splash") && !${marker}`, "the board after a rejected manifest signature");
+    assert.equal(await invoke(desktop.window, "update_check").then(() => false, () => true), true);
+    offer("0.0.0");
+    await invoke(desktop.window, "update_check");
+    await visible(desktop.window, 'document.body.innerText.includes("Conclave Studio 9.0.0 is ready")', "an optional signed update");
+
+    offer("9.0.0");
+    await invoke(desktop.window, "update_check");
+    await visible(desktop.window, `${marker}?.innerText.includes("Update required to continue") && !document.querySelector(".graphite-board-workspace")`, "the mandatory update screen");
+    await assert.rejects(invoke(desktop.window, "repo_path"), /required Studio update/);
+    offer("0.0.0");
+    await assert.rejects(invoke(desktop.window, "update_check"), /moved backwards/);
+    assert.equal((await invoke(desktop.window, "update_status")).available.minimum, "9.0.0");
+    offer("9.0.0");
+
+    // Relaunch while offline. The same verified minimum is still enforced.
+    await dispose();
+    offline = true;
+    desktop = await open();
+    const { window } = desktop;
+    await visible(window, `${marker}?.innerText.includes("9.0.0")`, "the saved mandatory policy while offline");
+    await window.webContents.executeJavaScript('window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }))');
+    assert.equal(await window.webContents.executeJavaScript(`Boolean(${marker})`), true);
+    offline = false;
+    await clickText(window, "Update and restart");
+    await visible(window, `${marker}?.querySelector("[role=alert]")?.innerText.includes("signed manifest")`, "a corrupt ZIP rejected under the mandatory policy");
+    assert.equal(staged, 0);
+    corrupt = false;
+    await clickText(window, "Retry update");
+    await until(() => restarted === 1, "the staged update requesting a restart");
+    assert.equal(staged, 1);
+    const backups = await readdir(join(fixtureOptions.dataDir, "backups"));
+    assert.ok(backups.length > 0);
+    console.log("Electron: signature, optional update, minimum gate, offline cache, corrupted archive, backup and staged restart verified.");
+  } finally {
+    await dispose();
+    server.closeAllConnections();
+    await new Promise((resolve) => server.close(resolve));
+    await rm(dir, { recursive: true, force: true });
+  }
+}
+
 app.setName("Conclave Studio Electron Smoke Test");
 const profile = mkdtempSync(join(tmpdir(), "conclave-electron-profile-"));
 app.setPath("userData", profile);
@@ -816,7 +918,7 @@ setTimeout(() => {
   console.error("Timed out waiting for the Electron desktop smoke test.");
   app.exit(1);
 }, 60_000).unref();
-app.whenReady().then(verifyStudioSignIn).then(verifyDesktop).then(verifyDiscovery).then(
+app.whenReady().then(verifyStudioSignIn).then(verifyDesktop).then(verifyDiscovery).then(verifySignedElectronUpdates).then(
   () => app.exit(0),
   (error) => {
     console.error(error);

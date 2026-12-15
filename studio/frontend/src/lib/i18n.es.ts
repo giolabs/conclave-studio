@@ -2,6 +2,22 @@
 // The register is Rioplatense voseo ("Elegí", "Podés"): keep new entries in it.
 // A test checks that every text the app shows has an entry here.
 export const ES: Record<string, string> = {
+  "Saving bot sessions…": "Guardando las sesiones de los bots…",
+  "Backing up Studio data…": "Creando una copia de los datos de Studio…",
+  "Downloading the signed update…": "Descargando la actualización firmada…",
+  "Verifying and staging the update…": "Verificando y preparando la actualización…",
+  "Restarting Studio…": "Reiniciando Studio…",
+  "Update required to continue": "Actualizá Studio para continuar",
+  "This version of Studio is below the minimum supported version. Install the signed update to open your workspace.": "Esta versión de Studio quedó por debajo de la mínima compatible. Instalá la actualización firmada para abrir tu espacio de trabajo.",
+  "Installed version": "Versión instalada",
+  "Minimum version": "Versión mínima",
+  "Available version": "Versión disponible",
+  "Studio keeps your local projects and backs up its settings. Running bots stop before restart and can be continued afterward.": "Studio conserva tus proyectos locales y guarda una copia de sus ajustes. Los bots activos se detienen antes de reiniciar y podés continuar sus sesiones después.",
+  "Checking the update channel…": "Comprobando el canal de actualización…",
+  "Update download progress": "Progreso de descarga",
+  "The update could not finish. Check your connection and try again.": "La actualización no se pudo completar. Revisá la conexión y volvé a intentar.",
+  "Updating Studio…": "Actualizando Studio…",
+  "Retry update": "Reintentar actualización",
   "Instruction manual": "Manual de instrucciones",
   "Read the prologue": "Leer el prólogo",
   "Illustration": "Ilustración",

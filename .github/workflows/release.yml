@@ -16,6 +16,8 @@ jobs:
           plugin_v="$(sed -n 's/.*"version": *"\([^"]*\)".*/\1/p' .claude-plugin/plugin.json | head -1)"
           studio_v="$(sed -n 's/^version = "\(.*\)"/\1/p' studio/backend/Cargo.toml | head -1)"
           tauri_v="$(sed -n 's/.*"version": *"\([^"]*\)".*/\1/p' studio/backend/tauri.conf.json | head -1)"
+          electron_v="$(jq -r .version studio/package.json)"
+          [ "$tag" = "$electron_v" ]
           echo "tag=$tag Cargo.toml=$cargo_v plugin.json=$plugin_v studio=$studio_v tauri.conf=$tauri_v"
           [ "$tag" = "$cargo_v" ] && [ "$tag" = "$plugin_v" ] && [ "$tag" = "$studio_v" ] && [ "$tag" = "$tauri_v" ]
       # ADR-0004, R-0004-7: later releases are tested against what this one leaves on disk.
@@ -170,8 +172,81 @@ jobs:
             dist/*.app.tar.gz
             dist/*.app.tar.gz.sig
 
+  studio-electron:
+    needs: [check-version, studio]
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check whether signing is configured
+        id: channel
+        env:
+          APP_SIGNED: ${{ needs.studio.outputs.signed }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+        run: |
+          if [ "$APP_SIGNED" = true ] && [ -n "$TAURI_SIGNING_PRIVATE_KEY" ]; then
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning::Electron update assets require Apple signing and the Studio update key."
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: dtolnay/rust-toolchain@stable
+        if: steps.channel.outputs.enabled == 'true'
+        with:
+          targets: aarch64-apple-darwin,x86_64-apple-darwin
+      - uses: actions/setup-node@v4
+        if: steps.channel.outputs.enabled == 'true'
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: studio/package-lock.json
+      - run: npm ci
+        if: steps.channel.outputs.enabled == 'true'
+        working-directory: studio
+      - name: Package the signed Electron app and sign its channel
+        if: steps.channel.outputs.enabled == 'true'
+        env:
+          APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+          ELECTRON_MINIMUM_VERSION: ${{ vars.ELECTRON_MINIMUM_VERSION }}
+        run: |
+          keychain="$RUNNER_TEMP/electron-signing.keychain-db"
+          password="$(openssl rand -hex 24)"
+          cert="$RUNNER_TEMP/electron-cert.p12"
+          trap 'security delete-keychain "$keychain" || true; rm -f "$cert"' EXIT
+          install -m 600 /dev/null "$cert"
+          printf '%s' "$APPLE_CERTIFICATE" | base64 -D > "$cert"
+          security create-keychain -p "$password" "$keychain"
+          security unlock-keychain -p "$password" "$keychain"
+          security set-keychain-settings -lut 21600 "$keychain"
+          security import "$cert" -P "$APPLE_CERTIFICATE_PASSWORD" -T /usr/bin/codesign -t cert -f pkcs12 -k "$keychain"
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$password" "$keychain"
+          export ELECTRON_SIGNING_KEYCHAIN="$keychain"
+          env -u APPLE_CERTIFICATE -u APPLE_CERTIFICATE_PASSWORD -u TAURI_SIGNING_PRIVATE_KEY -u TAURI_SIGNING_PRIVATE_KEY_PASSWORD \
+            bash studio/electron/package-macos.sh "$PWD/electron-dist"
+          version="${GITHUB_REF_NAME#v}"
+          written="docs/releases/$GITHUB_REF_NAME.md"
+          [ -f "$written" ] || written=/dev/null
+          node studio/electron/release-manifest.mjs "$version" "${ELECTRON_MINIMUM_VERSION:-0.0.0}" electron-dist "$written" "$GITHUB_REPOSITORY"
+          studio/node_modules/.bin/tauri signer sign --app-version "$version" electron-dist/electron-stable.json
+          key_id() { base64 -D | sed -n 2p | base64 -D | head -c 10 | tail -c 8 | od -An -tx1 | tr -d ' \n'; }
+          signed="$(key_id < electron-dist/electron-stable.json.sig)"
+          trusted="$(jq -r '.plugins.updater.pubkey' studio/backend/tauri.conf.json | key_id)"
+          [ -n "$signed" ] && [ "$signed" = "$trusted" ]
+      - uses: actions/upload-artifact@v4
+        if: steps.channel.outputs.enabled == 'true'
+        with:
+          name: conclave-studio-electron
+          path: electron-dist/*
+          if-no-files-found: error
+
   publish:
-    needs: [build, studio]
+    needs: [build, studio, studio-electron]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -180,7 +255,11 @@ jobs:
           path: dist
           merge-multiple: true
       - name: Checksums
-        run: cd dist && sha256sum conclave-*.tar.gz Conclave-Studio-*.dmg $(ls Conclave-Studio-*.app.tar.gz 2>/dev/null) > SHA256SUMS && cat SHA256SUMS
+        run: |
+          cd dist
+          shopt -s nullglob
+          sha256sum conclave-*.tar.gz Conclave-Studio-*.dmg Conclave-Studio-*.app.tar.gz Conclave-Studio-Electron-*.zip > SHA256SUMS
+          cat SHA256SUMS
       # The body is the hand-written notes in docs/releases/<tag>.md, when there are any, under
       # a warning when Conclave Studio is not signed. GitHub appends the list of pull requests.
       - name: Release notes
@@ -222,5 +301,8 @@ jobs:
             dist/Conclave-Studio-*.app.tar.gz
             dist/Conclave-Studio-*.app.tar.gz.sig
             dist/latest.json
+            dist/Conclave-Studio-Electron-*.zip
+            dist/electron-stable.json
+            dist/electron-stable.json.sig
             dist/SHA256SUMS
             scripts/install.sh

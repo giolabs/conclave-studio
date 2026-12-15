@@ -26,10 +26,15 @@ macro_rules! electron_commands {
                 "update_self_check" => result(current(&desktop.0.repo).map(|open| {
                     open.map(|root| crate::upgrade::self_check(&root)).unwrap_or_default()
                 })),
-                "update_check" => Ok(Value::Null),
-                "update_install" | "update_on_quit" | "update_when_idle" => {
-                    Err("No signed Electron update channel is configured in this build.".into())
+                "host_verify_update" => {
+                    let request: UpdateSignature = serde_json::from_value(args).map_err(text_json)?;
+                    result(verify_update(&request))
                 }
+                "host_update_backup" => result(
+                    crate::upgrade::backup(&desktop.0.data_dir, env!("CARGO_PKG_VERSION"), now_ms() / 1000)
+                        .map(|_| ())
+                        .map_err(text),
+                ),
                 "host_quit_message" => {
                     let bots = running_bots(desktop);
                     result(Ok((!bots.is_empty()).then(|| quit_message(&bots))))
@@ -40,6 +45,35 @@ macro_rules! electron_commands {
     };
 }
 commands!(electron_commands);
+
+#[derive(Deserialize)]
+struct UpdateSignature {
+    manifest: String,
+    signature: String,
+}
+
+fn text_json(error: serde_json::Error) -> String {
+    error.to_string()
+}
+
+fn verify_update(request: &UpdateSignature) -> Result<(), String> {
+    let config: Value = serde_json::from_str(include_str!("../../tauri.conf.json")).map_err(text_json)?;
+    let key = config["plugins"]["updater"]["pubkey"].as_str().ok_or("Missing update public key.")?;
+    verify_update_with_key(request, key)
+}
+
+fn verify_update_with_key(request: &UpdateSignature, key: &str) -> Result<(), String> {
+    use base64::{Engine, engine::general_purpose::STANDARD};
+    use minisign_verify::{PublicKey, Signature};
+
+    let decode = |value: &str| -> Result<String, String> {
+        let bytes = STANDARD.decode(value.trim()).map_err(|error| error.to_string())?;
+        String::from_utf8(bytes).map_err(|error| error.to_string())
+    };
+    let key = PublicKey::decode(&decode(key)?).map_err(|error| error.to_string())?;
+    let signature = Signature::decode(&decode(&request.signature)?).map_err(|error| error.to_string())?;
+    key.verify(request.manifest.as_bytes(), &signature, true).map_err(|error| error.to_string())
+}
 
 fn result(value: Result<impl serde::Serialize, String>) -> Reply {
     serde_json::to_value(value?).map_err(|e| e.to_string())
@@ -138,4 +172,24 @@ pub fn run() -> anyhow::Result<()> {
     }
     dialogs.replies.lock().map_err(|e| anyhow::anyhow!("{e}"))?.clear();
     desktop.shutdown().map_err(anyhow::Error::msg)
+}
+
+#[cfg(test)]
+mod update_tests {
+    use super::{UpdateSignature, verify_update, verify_update_with_key};
+
+    #[test]
+    fn authenticated_manifest_rejects_changed_payload_and_untrusted_key() {
+        let manifest = include_str!("../../fixtures/electron-updates/manifest.json");
+        let signature = include_str!("../../fixtures/electron-updates/manifest.json.sig");
+        let public_key = include_str!("../../fixtures/electron-updates/manifest.pub");
+        let mut request = UpdateSignature {
+            manifest: manifest.into(),
+            signature: signature.into(),
+        };
+        assert!(verify_update_with_key(&request, public_key).is_ok());
+        assert!(verify_update(&request).is_err());
+        request.manifest = manifest.replace("0.2.0", "9.0.0");
+        assert!(verify_update_with_key(&request, public_key).is_err());
+    }
 }

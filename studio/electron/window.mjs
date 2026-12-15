@@ -1,10 +1,13 @@
+import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { app, BrowserWindow, dialog, ipcMain, Menu, Notification } from "electron";
 import { startBackend } from "./backend.mjs";
+import { electronUpdates } from "./updater.mjs";
 
 const preload = fileURLToPath(new URL("./preload.cjs", import.meta.url));
 const page = fileURLToPath(new URL("../dist/index.html", import.meta.url));
+const signedChannel = fileURLToPath(new URL("./signed-update-channel", import.meta.url));
 
 function makeWindow(show) {
   const window = new BrowserWindow({
@@ -39,7 +42,14 @@ async function confirm(window, { title, message, button, cancel = "Cancel" }) {
   return response === 0;
 }
 
-function registerIpc(window, backend) {
+function registerIpc(window, backend, updates) {
+  const updateCommands = new Map([
+    ["update_status", () => updates.status()],
+    ["update_check", () => updates.check()],
+    ["update_install", (args) => updates.install(args?.stopBots === true)],
+    ["update_on_quit", (args) => updates.onQuit(args?.enabled === true)],
+    ["update_when_idle", (args) => updates.whenIdle(args?.enabled === true)],
+  ]);
   const channels = {
     // Reload the current renderer without relaxing the navigation guard.
     reload: () => window.webContents.reload(),
@@ -47,6 +57,9 @@ function registerIpc(window, backend) {
       if (typeof command !== "string" || command.startsWith("host_")) {
         throw new Error("Invalid desktop command.");
       }
+      const update = updateCommands.get(command);
+      if (update) return update(args);
+      if (updates.required) throw new Error("Install the required Studio update to continue.");
       return backend.request(command, args);
     },
     pickDirectory: async (title) => {
@@ -83,9 +96,10 @@ function installMenu(publish) {
   ]));
 }
 
-function keepRunsOnClose(window, backend) {
+function keepRunsOnClose(window, backend, updates) {
   let closing = false;
   window.on("close", (event) => {
+    if (updates.restarting) return;
     event.preventDefault();
     if (closing) return;
     closing = true;
@@ -97,6 +111,10 @@ function keepRunsOnClose(window, backend) {
         button: "Quit",
         cancel: "Keep working",
       })) return;
+      if (updates.wantsUpdateOnQuit) {
+        await updates.install(Boolean(message)).catch(() => {});
+        return;
+      }
       await backend.close();
       window.destroy();
     })().catch((error) => {
@@ -106,26 +124,36 @@ function keepRunsOnClose(window, backend) {
   });
 }
 
-export async function createDesktopWindow({ repo, show = true, dataDir = join(app.getPath("userData"), "studio"), backendEnv } = {}) {
+export async function createDesktopWindow({ repo, show = true, dataDir = join(app.getPath("userData"), "studio"), backendEnv, updateOptions } = {}) {
   const window = makeWindow(show);
   const publish = (event, payload) => {
     if (!window.isDestroyed()) window.webContents.send("studio:event", event, payload);
   };
   const backend = startBackend({
     repo, dataDir, env: backendEnv, onEvent: publish,
+    binary: app.isPackaged ? join(process.resourcesPath, "conclave-studio-electron") : undefined,
     onConfirm: (request) => confirm(window, request),
     onFailure: (error) => publish("board-error", error.message),
   });
-  const unregister = registerIpc(window, backend);
+  const updates = electronUpdates({
+    enabled: app.isPackaged && process.platform === "darwin" && existsSync(signedChannel),
+    backend, dataDir, publish,
+    ...updateOptions,
+  });
+  const unregister = registerIpc(window, backend, updates);
+  let stopUpdates;
   window.once("closed", () => {
     unregister();
+    stopUpdates?.();
     void backend.close();
   });
   installMenu(publish);
-  keepRunsOnClose(window, backend);
+  keepRunsOnClose(window, backend, updates);
   try {
+    await updates.load();
     await backend.request("repo_path");
     await window.loadFile(page);
+    stopUpdates = updates.start();
     return { window, backend };
   } catch (error) {
     window.destroy();

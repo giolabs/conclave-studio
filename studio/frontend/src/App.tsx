@@ -1,5 +1,6 @@
 import { ArrowLeft } from "lucide-react";
 import { UpdateLayer } from "./components/update/UpdateLayer";
+import { useRequiredUpdate, RequiredUpdate } from "./components/update/RequiredUpdate";
 import { sampleUpdate } from "./lib/sampleUpdate";
 import { desktopUpdate } from "./lib/update";
 import { LINKS } from "./lib/version";
@@ -472,6 +473,9 @@ const splashOnStart = backend.inDesktop() || new URLSearchParams(window.location
 export default function App() {
   const [status, setStatus] = useState<{ ready: boolean; opening: string | null }>({ ready: false, opening: null });
   const splash = useSplash(splashOnStart, status.ready);
+  const required = useRequiredUpdate(updateApi);
+  if (required.info) return <RequiredUpdate info={required.info} progress={required.progress} working={required.working} error={required.error} onInstall={required.install} />;
+  if (required.checking) return <Splash opening={null} leaving={false} />;
   return (
     <>
       <Studio onStatus={setStatus} introReady={splash === "off"} />

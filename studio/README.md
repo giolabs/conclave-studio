@@ -89,3 +89,11 @@ UPDATE_UPGRADE_FIXTURE=v0.1.5 cargo test -p conclave-studio --test upgrade
 On the first launch after an update, Studio reads the open repository back (board, team, models, bot turns) and shows the result before a bot starts.
 
 Bots run the `claude` and `codex` CLIs the user already installed and signed in to. An app opened from Finder gets a minimal `PATH`, so Studio takes the `PATH` from the user's login shell at startup.
+
+### Electron release channel on macOS
+
+Electron has its own universal ZIP and channel assets on GitHub Releases. The release job uses the existing Apple Developer ID and Studio update-signing credentials. It publishes `electron-stable.json` and its detached Minisign signature with the ZIP. The manifest binds the release version, minimum supported version, ZIP URL, byte count and SHA-256. Rust validates the manifest against the public key bundled with Studio. Electron checks the ZIP against the signed manifest and hands it to the macOS updater for code-signature verification and restart.
+
+Set the GitHub Actions variable `ELECTRON_MINIMUM_VERSION` to the oldest stable Electron version the release should allow. Leaving it empty uses `0.0.0`. The minimum must be at most the release version. Keep the minimum monotonic across signed releases. A previously verified minimum stays active offline; the mandatory screen offers retry and requires the user to start installation. Tauri keeps its own `latest.json` and its current update policy.
+
+The first updater-capable Electron build has to be installed from the signed release ZIP. Local development builds and unsigned packages keep the updater disabled. Install both Rust macOS targets and use `bash studio/electron/package-macos.sh path/to/output` to exercise packaging locally. A notarized release requires the configured Apple credentials.
