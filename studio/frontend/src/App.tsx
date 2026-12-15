@@ -1,4 +1,5 @@
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, FolderClosed } from "lucide-react";
+import { ExplorerDrawer } from "./components/explorer/ExplorerDrawer";
 import { UpdateLayer } from "./components/update/UpdateLayer";
 import { useRequiredUpdate, RequiredUpdate } from "./components/update/RequiredUpdate";
 import { sampleUpdate } from "./lib/sampleUpdate";
@@ -536,6 +537,8 @@ function Studio({ onStatus, introReady }: { introReady: boolean; onStatus: (stat
   const attention = useAttention(path, onRequirements);
   const [searching, setSearching] = useSearch();
   const [layout, setLayout] = useState<"board" | "list">("board");
+  const [explorer, setExplorer] = useState<{ checkout: string; document?: string; trigger: HTMLElement; request: number } | null>(null);
+  const explorerButton = useRef<HTMLButtonElement>(null);
   const sprint = useActiveSprint(path, opened?.board.cards.length ?? 0);
   const [now, setNow] = useState(() => (backend.inDesktop() ? Date.now() : SAMPLE_NOW));
   const showGuide = useCallback(() => setView({ screen: "guide" }), [setView]);
@@ -606,6 +609,19 @@ function Studio({ onStatus, introReady }: { introReady: boolean; onStatus: (stat
   const repo = name(opened.path);
   const inbox = opened.board.cards.filter((c) => c.needs_you).length + Object.values(bots).filter((b) => b?.approval || b?.question).length;
   const open = (id: string) => setView({ document: id });
+  const boardExplorer = graphiteEnabled() && backend.inDesktop();
+  const activeExplorer = explorer?.checkout === opened.path ? explorer : null;
+  const closeExplorer = (returnFocus = true) => {
+    const trigger = activeExplorer?.trigger;
+    setExplorer(null);
+    if (returnFocus) requestAnimationFrame(() => {
+      if (trigger?.isConnected) trigger.focus();
+      else explorerButton.current?.focus();
+    });
+  };
+  const showExplorer = (trigger: HTMLElement, document?: string) => setExplorer((previous) => ({
+    checkout: opened.path, document, trigger, request: (previous?.request ?? 0) + 1,
+  }));
   const tourPlace = (place: TourPlace) => {
     if ("document" in place) setView(opened.board.cards[0] ? { document: opened.board.cards[0].id } : { screen: "documents" });
     else setView(place);
@@ -765,37 +781,50 @@ function Studio({ onStatus, introReady }: { introReady: boolean; onStatus: (stat
         ) : view.screen === "flow" ? (
           <FlowScreen activity={opened.board.activity} history={history} bots={bots} now={now} repo={repo} pending={inbox} onOpen={open} onInbox={() => setView({ screen: "inbox" })} onPauseAll={pauseAll} steps={next.steps} onStep={next.act} onDismissStep={next.dismiss} />
         ) : (
-          <main className="flex min-w-0 flex-1 flex-col">
-            <Toolbar title={t("Team board")} description={t("Follow work from idea to review and see what needs your decision.")} breadcrumb={sprint ? `${repo} / ${sprint.id}` : repo}>
-              <Segmented label={t("Layout")} value={layout} onChange={setLayout} options={[["board", t("Board")], ["list", t("List")]]} />
-              <SearchField />
-              <NewIdea onClick={() => document.getElementById("composer")?.focus()} />
-            </Toolbar>
-            {error && (
-              <p role="alert" className="border-b border-line bg-bad-soft px-6 py-1.5 text-xs text-bad">
-                {error}
-              </p>
-            )}
-            <div className={graphiteEnabled() ? "graphite-board-workspace" : "flex min-h-0 flex-1"}>
-              <BoardView
-                cards={opened.board.cards}
-                onOpen={open}
-                bots={bots}
-                layout={layout}
-                sprint={sprint}
-                now={now}
-                banner={<NextStepCard steps={next.steps} now={now} onDo={next.act} onAsk={(bot) => setView({ bot })} onDismiss={next.dismiss} onCopy={next.copy} />}
-              />
-              {graphiteEnabled() ? (
-                <div className="graphite-board-dock">
-                  <ActivityFeed activity={opened.board.activity} conversation={history} now={now} bots={bots} onSend={(text) => api.runBot("pm", text)} />
-                  <LatestHandoffs activity={opened.board.activity} now={now} onFlow={() => setView({ screen: "flow" })} />
-                </div>
-              ) : (
-                <ActivityFeed activity={opened.board.activity} now={now} bots={bots} onSend={(text) => api.runBot("pm", text)} />
+          <>
+            <main className="flex min-w-0 flex-1 flex-col" data-files-open={activeExplorer ? true : undefined}>
+              <Toolbar title={t("Team board")} description={t("Follow work from idea to review and see what needs your decision.")} breadcrumb={sprint ? `${repo} / ${sprint.id}` : repo}>
+                <Segmented label={t("Layout")} value={layout} onChange={setLayout} options={[["board", t("Board")], ["list", t("List")]]} />
+                <SearchField />
+                {boardExplorer && <button ref={explorerButton} type="button" className="studio-support-button studio-explorer-trigger"
+                  aria-expanded={Boolean(activeExplorer)} onClick={(event) => {
+                    if (activeExplorer) closeExplorer();
+                    else showExplorer(event.currentTarget);
+                  }}><FolderClosed size={15} />{t("Files")}</button>}
+                <NewIdea onClick={() => document.getElementById("composer")?.focus()} />
+              </Toolbar>
+              {error && (
+                <p role="alert" className="border-b border-line bg-bad-soft px-6 py-1.5 text-xs text-bad">
+                  {error}
+                </p>
               )}
-            </div>
-          </main>
+              <div className={graphiteEnabled() ? "graphite-board-workspace" : "flex min-h-0 flex-1"}>
+                <BoardView
+                  cards={opened.board.cards}
+                  onOpen={open}
+                  onReveal={boardExplorer ? (id, trigger) => showExplorer(trigger, id) : undefined}
+                  bots={bots}
+                  layout={layout}
+                  sprint={sprint}
+                  now={now}
+                  banner={<NextStepCard steps={next.steps} now={now} onDo={next.act} onAsk={(bot) => setView({ bot })} onDismiss={next.dismiss} onCopy={next.copy} />}
+                />
+                {graphiteEnabled() ? (
+                  <div className="graphite-board-dock">
+                    <ActivityFeed activity={opened.board.activity} conversation={history} now={now} bots={bots} onSend={(text) => api.runBot("pm", text)} />
+                    <LatestHandoffs activity={opened.board.activity} now={now} onFlow={() => setView({ screen: "flow" })} />
+                  </div>
+                ) : (
+                  <ActivityFeed activity={opened.board.activity} now={now} bots={bots} onSend={(text) => api.runBot("pm", text)} />
+                )}
+              </div>
+            </main>
+            {activeExplorer && boardExplorer && <ExplorerDrawer
+              key={`${activeExplorer.checkout}:${activeExplorer.request}`} repo={repo} checkout={opened.path}
+              startDocument={activeExplorer.document} onClose={() => closeExplorer()}
+              onOpen={(id) => { closeExplorer(false); open(id); }}
+            />}
+          </>
         )}
       </div>
       </NoticesContext.Provider>

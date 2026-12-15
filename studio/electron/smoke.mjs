@@ -120,6 +120,93 @@ async function verifyBoard(window, file) {
   console.log(`Electron: the real board rendered a Markdown edit in ${Date.now() - editedAt} ms without reloading.`);
 }
 
+async function verifyFileExplorer(window, repo, file) {
+  const panel = ".studio-explorer-panel";
+  const field = ".studio-explorer-filter input";
+  const select = (path) => visible(window, `(() => {
+    const row = document.querySelector(${JSON.stringify(`[role="treeitem"][title="${path}"]`)});
+    if (!row) return false;
+    row.click();
+    return true;
+  })()`, path);
+
+  await clickText(window, "Files");
+  await visible(window, `document.querySelector("${panel}")?.tagName === "ASIDE"`, "the docked file explorer");
+  await enter(window, field, "does-not-exist");
+  await visible(window, `document.querySelector("${panel}")?.innerText.includes("No files match")`, "the empty filter result");
+  await clickText(window, "Clear filter");
+  await enter(window, field, "example.rs");
+  await select("src/example.rs");
+  await visible(window, `document.querySelector(".studio-explorer-preview pre")?.innerText.includes("fn main() {}")`, "the read-only Rust preview");
+  assert.match(await window.webContents.executeJavaScript('document.querySelector(".studio-explorer-item[aria-selected=true]").innerText'), /Untracked/);
+  // A hidden smoke-test window cannot access the system clipboard.
+  await window.webContents.executeJavaScript(`
+    Object.defineProperty(navigator.clipboard, "writeText", {
+      configurable: true,
+      value: async (value) => { globalThis.studioCopiedPath = value; },
+    })
+  `);
+  try {
+    await clickText(window, "Copy relative path");
+    await visible(window, 'globalThis.studioCopiedPath === "src/example.rs"', "the copied relative path");
+  } finally {
+    await window.webContents.executeJavaScript('delete navigator.clipboard.writeText; delete globalThis.studioCopiedPath');
+  }
+  await clickText(window, "Show in Finder");
+  await until(async () => (await readFile(join(repo, "..", "reveal.log"), "utf8").catch(() => "")).trim().endsWith("/repo/src/example.rs"), "the file passed to Finder");
+
+  await enter(window, field, "logo.bin");
+  await select("logo.bin");
+  await visible(window, `document.querySelector("${panel}")?.innerText.includes("Binary file")`, "the binary state");
+  await enter(window, field, "vanishing.txt");
+  await visible(window, `!!document.querySelector('[role="treeitem"][title="vanishing.txt"]')`, "the file before deletion");
+  await rm(join(repo, "vanishing.txt"));
+  await select("vanishing.txt");
+  await visible(window, `document.querySelector("${panel}")?.innerText.includes("no longer available")`, "the missing file state");
+
+  await window.webContents.executeJavaScript(`document.querySelector("${panel} [aria-label='Close file explorer']").click()`);
+  await visible(window, `!document.querySelector("${panel}") && document.activeElement?.classList.contains("studio-explorer-trigger")`, "focus restored to Files");
+  await window.webContents.executeJavaScript(
+    `document.querySelector(${JSON.stringify(card)}).dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true }))`,
+  );
+  await clickText(window, "Show in file explorer");
+  await visible(window, 'document.querySelector(".studio-explorer-recognized")?.textContent === "Recognized SPEC"', "the card’s resolved SPEC");
+  assert.equal(await window.webContents.executeJavaScript('document.querySelector(".studio-explorer-path").textContent'), "docs/specs/SPEC-0001-checkout.md");
+  await clickText(window, "Open document");
+  await visible(window, `document.querySelector('[data-tour="document"]')?.innerText.includes("Checkout after edit")`, "the SPEC document detail");
+  await clickText(window, "Team board");
+
+  window.setSize(900, 600);
+  await clickText(window, "Files");
+  await visible(window, 'document.querySelector(".studio-explorer-overlay")?.getAttribute("role") === "dialog"', "the compact modal drawer");
+  await visible(window, `(() => {
+    const bounds = document.querySelector(".studio-explorer-overlay")?.getBoundingClientRect();
+    return bounds?.top === 48 && bounds.right === innerWidth && bounds.bottom === innerHeight;
+  })()`, "the compact drawer aligned to the right edge below the title bar");
+  await enter(window, field, "checkout");
+  await visible(window, `!!document.querySelector('[role="treeitem"][title="docs/specs/SPEC-0001-checkout.md"]')`, "the filtered SPEC in the compact tree");
+  await window.webContents.executeJavaScript(`document.querySelector("${field}").focus()`);
+  const press = (keyCode) => {
+    window.webContents.sendInputEvent({ type: "keyDown", keyCode });
+    window.webContents.sendInputEvent({ type: "keyUp", keyCode });
+  };
+  press("Down");
+  await visible(window, `document.activeElement.matches('[role="treeitem"]')`, "Arrow Down moving focus into the tree");
+  press("End");
+  await visible(window, 'document.activeElement.title === "docs/specs/SPEC-0001-checkout.md"', "End focusing the last matching file");
+  press("Enter");
+  await visible(window, 'document.querySelector(".studio-explorer-recognized")?.textContent === "Recognized SPEC"', "keyboard selection of the SPEC");
+  press("Escape");
+  await visible(window, `!document.querySelector("${panel}") && document.activeElement?.classList.contains("studio-explorer-trigger")`, "Escape closing the drawer and restoring focus");
+  window.setSize(1512, 950);
+
+  const relative = "docs/specs/SPEC-0001-checkout.md";
+  await assert.rejects(invoke(window, "repo_files", { checkout: join(repo, "..") }), /open repository changed/);
+  await assert.rejects(invoke(window, "repo_file_preview", { checkout: repo, path: "../reveal.log" }), /inside the open repository/);
+  assert.equal((await readFile(file, "utf8")).includes("Checkout after edit"), true);
+  console.log("Electron: the Team Board explorer filtered real Git files, previewed code and binary files, resolved a SPEC, and restored focus in both layouts.");
+}
+
 async function selectTheme(window, theme) {
   const current = await window.webContents.executeJavaScript("document.documentElement.dataset.theme");
   if (current !== theme) {
@@ -231,6 +318,10 @@ async function verifyHelpAndSettings(window, repo) {
   await changeLanguage(window, "Español", "es", `${appearance}?.innerText.includes("Apariencia e idioma")`);
   assert.equal(await invoke(window, "repo_path"), repo);
   assert.equal(await invoke(window, "repo_document_language"), "en");
+  await clickText(window, "Tablero del equipo");
+  await clickText(window, "Archivos");
+  await visible(window, 'document.querySelector(".studio-explorer-scroll")?.innerText.includes("Sin seguimiento")', "the Spanish Git file states");
+  await window.webContents.executeJavaScript(`document.querySelector('[aria-label="Cerrar explorador de archivos"]').click()`);
   await clickText(window, "Ayuda");
   await clickText(window, "Atajos de teclado");
   await visible(window, `${table}?.querySelector("h1")?.textContent === "Atajos de teclado"`, "the localized shortcut table");
@@ -645,9 +736,15 @@ async function verifyDesktop() {
     const { window } = desktop;
     assert.equal(await window.webContents.executeJavaScript("typeof window.require"), "undefined");
     await assert.rejects(invoke(window, "host_quit_message"), /Invalid desktop command/);
-    assert.equal(await window.webContents.executeJavaScript("document.documentElement.dataset.theme"), "light");
+    await selectTheme(window, "light");
     await verifyBoard(window, file);
     await verifyGraphiteMenu(window);
+    await mkdir(join(options.repo, "src"));
+    await writeFile(join(options.repo, "src", "example.rs"), "fn main() {}\n");
+    await writeFile(join(options.repo, "logo.bin"), Buffer.from([0, 7]));
+    await writeFile(join(options.repo, "vanishing.txt"), "deleted while the explorer is open");
+    await writeFile(join(dir, "bin", "open"), '#!/bin/sh\ntest "$1" = -R || exit 1\nprintf "%s" "$2" > "$HOME/reveal.log"\n', { mode: 0o755 });
+    await verifyFileExplorer(window, options.repo, file);
     await verifyHelpAndSettings(window, options.repo);
     await verifyScreens(window);
     console.log("Electron: document detail, library, inbox, handoffs, team and requirements opened.");

@@ -4,6 +4,10 @@ macro_rules! commands {
     ($adapter:ident) => {
         $adapter! {
             () repo_path[repo]() -> Result<Option<String>, String>;
+            (async) repo_files[repo](checkout: String) -> Result<Vec<explorer::Entry>, String>;
+            (async) repo_file_preview[repo](checkout: String, path: String) -> Result<explorer::Preview, String>;
+            (async) repo_document_path[repo](checkout: String, id: String) -> Result<Option<String>, String>;
+            (async) repo_reveal_file[repo](checkout: String, path: String) -> Result<(), String>;
             (async) repo_document_language[repo]() -> Result<Option<String>, String>;
             (async) reveal_repo_config[repo]() -> Result<(), String>;
             (async) open_repo[app, repo, runs, live](path: String) -> Result<Board, String>;

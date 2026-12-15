@@ -1,5 +1,5 @@
-import { ChevronRight } from "lucide-react";
-import { type ReactNode, useRef } from "react";
+import { ArrowUpRight, ChevronRight, Copy, Ellipsis, FolderOpen } from "lucide-react";
+import { type ReactNode, useRef, useState } from "react";
 import { useFlip, useReducedMotion } from "../lib/motion";
 import { ROLES, STAGE_LABELS, statusName } from "../lib/format";
 import type { BoardCard, Stage } from "../lib/types";
@@ -10,7 +10,7 @@ import type { Bots } from "../lib/bots";
 import type { BotStatus, DocRow } from "../lib/types";
 import { Pill } from "./shared";
 import { plural, t } from "../lib/i18n";
-
+import { Popover, PopoverContent, PopoverTrigger } from "./ui/popover";
 
 /** Who works on the card now: the holder, or the implementer once a task is assigned. */
 function owner(card: BoardCard) {
@@ -30,15 +30,54 @@ const DOT: Partial<Record<BotStatus, string>> = {
   paused: "bg-idle",
 };
 
+type Reveal = (id: string, trigger: HTMLElement) => void;
+
+function CardFilesMenu({ id, open, onOpenChange, onDocument, onReveal }: {
+  id: string;
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
+  onDocument: () => void;
+  onReveal: Reveal;
+}) {
+  const menu = useRef<HTMLButtonElement>(null);
+  const transferFocus = useRef(false);
+  const [localOpen, setLocalOpen] = useState(false);
+  const setOpen = onOpenChange ?? setLocalOpen;
+  return (
+    <Popover open={open ?? localOpen} onOpenChange={setOpen}>
+      <PopoverTrigger ref={menu} type="button" className="studio-card-file-menu"
+        aria-label={t("Actions for {0}", id)} onClick={(event) => event.stopPropagation()}>
+        <Ellipsis size={15} />
+      </PopoverTrigger>
+      <PopoverContent align="end" finalFocus={() => {
+        const target = transferFocus.current ? false : menu.current;
+        transferFocus.current = false;
+        return target;
+      }} className="studio-card-file-popover" onClick={(event) => event.stopPropagation()}>
+        <button type="button" onClick={() => { setOpen(false); onDocument(); }}><ArrowUpRight size={14} />{t("Open document")}</button>
+        <button type="button" onClick={() => { if (!menu.current) return;
+          transferFocus.current = true;
+          setOpen(false);
+          onReveal(id, menu.current); }}><FolderOpen size={14} />{t("Show in file explorer")}</button>
+        <button type="button" onClick={() => {
+          void navigator.clipboard.writeText(id).then(() => setOpen(false), () => {});
+        }}><Copy size={14} />{t("Copy ID")}</button>
+      </PopoverContent>
+    </Popover>
+  );
+}
+
 interface CardProps {
   card: BoardCard;
   onOpen?: (id: string) => void;
   reduced?: boolean;
+  onReveal?: Reveal;
   /** What the card's owner is doing right now. */
   live?: BotStatus;
 }
 
-export function Card({ card, onOpen, reduced = false, live = "idle" }: CardProps) {
+export function Card({ card, onOpen, onReveal, reduced = false, live = "idle" }: CardProps) {
+  const [menuOpen, setMenuOpen] = useState(false);
   const dot = card.needs_you ? "bg-needs-po" : DOT[live];
   const border = card.needs_you ? "border-needs-po" : "border-line";
   // Tasks have no document of their own (status is null).
@@ -50,13 +89,18 @@ export function Card({ card, onOpen, reduced = false, live = "idle" }: CardProps
       data-needs-you={card.needs_you}
       data-pulse={card.needs_you && !reduced}
       onClick={open}
-      onKeyDown={(e) => e.key === "Enter" && open?.()}
+      onKeyDown={(e) => { if (e.target === e.currentTarget && e.key === "Enter") open?.(); }}
+      onContextMenu={onReveal && open ? (event) => { event.preventDefault(); setMenuOpen(true); } : undefined}
       tabIndex={open ? 0 : undefined}
       className={`flex shrink-0 flex-col gap-1.5 rounded-lg border bg-surface p-2 ${border} ${card.needs_you ? "needs-po" : ""} ${open ? "cursor-pointer hover:border-line-strong" : ""}`}
     >
       <div className="flex items-center justify-between">
         <span className="min-w-0 truncate font-mono text-2xs text-ink-2">{card.id}</span>
-        {dot && <span data-testid={`card-dot-${card.id}`} className={`h-[7px] w-[7px] rounded-full ${dot}`} />}
+        <span className="flex shrink-0 items-center gap-1">
+          {dot && <span data-testid={`card-dot-${card.id}`} className={`h-[7px] w-[7px] rounded-full ${dot}`} />}
+          {onReveal && open && <CardFilesMenu id={card.id} open={menuOpen} onOpenChange={setMenuOpen} onDocument={open}
+            onReveal={onReveal} />}
+        </span>
       </div>
       <h3 className="text-xs leading-[1.3] font-medium [overflow-wrap:anywhere] text-ink">{card.title}</h3>
       <div className="flex items-center gap-1.5">
@@ -67,7 +111,7 @@ export function Card({ card, onOpen, reduced = false, live = "idle" }: CardProps
   );
 }
 
-function Column({ stage, cards, onOpen, reduced, bots }: { stage: Stage; cards: BoardCard[]; onOpen?: (id: string) => void; reduced: boolean; bots: Bots }) {
+function Column({ stage, cards, onOpen, onReveal, reduced, bots }: { stage: Stage; cards: BoardCard[]; onOpen?: (id: string) => void; onReveal?: Reveal; reduced: boolean; bots: Bots }) {
   return (
     <section aria-label={STAGE_LABELS[stage]} className="scroll-quiet flex w-0 min-w-[104px] flex-1 flex-col gap-2 overflow-x-hidden overflow-y-auto rounded-xl bg-subtle p-1.5">
       <header className="flex items-center gap-1.5 px-2 pt-1 pb-0.5">
@@ -77,7 +121,7 @@ function Column({ stage, cards, onOpen, reduced, bots }: { stage: Stage; cards: 
         <ChevronRight size={12} className="text-ink-3" />
       </header>
       {cards.map((c) => (
-        <Card key={c.id} card={c} onOpen={onOpen} reduced={reduced} live={bots[owner(c)]?.status} />
+        <Card key={c.id} card={c} onOpen={onOpen} onReveal={onReveal} reduced={reduced} live={bots[owner(c)]?.status} />
       ))}
     </section>
   );
@@ -128,7 +172,7 @@ export function Summary({ cards, bots = {}, sprint, now = Date.now() }: SummaryP
 }
 
 /** The same cards as one table, for when the PO wants to scan instead of see the flow. */
-function ListView({ cards, onOpen }: { cards: BoardCard[]; onOpen?: (id: string) => void }) {
+function ListView({ cards, onOpen, onReveal }: { cards: BoardCard[]; onOpen?: (id: string) => void; onReveal?: Reveal }) {
   const th = "h-[34px] font-semibold";
   return (
     <div className="min-h-0 flex-1 overflow-y-auto border-t border-line">
@@ -148,7 +192,12 @@ function ListView({ cards, onOpen }: { cards: BoardCard[]; onOpen?: (id: string)
             return (
               <tr key={c.id} onClick={open} className={`h-9 border-b border-line ${open ? "cursor-pointer hover:bg-hover" : ""}`}>
                 <td className="pl-6 font-mono text-2xs font-semibold text-ink">{c.id}</td>
-                <td className="truncate pr-3 text-sm font-medium text-ink">{c.title}</td>
+                <td className="pr-3 text-sm font-medium text-ink">
+                  <div className="flex min-w-0 items-center gap-2">
+                    <span className="min-w-0 flex-1 truncate">{c.title}</span>
+                    {onReveal && open && <CardFilesMenu id={c.id} onDocument={open} onReveal={onReveal} />}
+                  </div>
+                </td>
                 <td className="text-ink-2">{STAGE_LABELS[c.stage]}</td>
                 <td>
                   <span className="flex items-center gap-1.5 text-ink-2">
@@ -168,6 +217,7 @@ function ListView({ cards, onOpen }: { cards: BoardCard[]; onOpen?: (id: string)
 interface BoardProps {
   cards: BoardCard[];
   onOpen?: (id: string) => void;
+  onReveal?: Reveal;
   bots?: Bots;
   layout?: "board" | "list";
   sprint?: DocRow;
@@ -176,7 +226,7 @@ interface BoardProps {
   banner?: ReactNode;
 }
 
-export function BoardView({ cards, onOpen, bots = {}, layout = "board", sprint, now, banner }: BoardProps) {
+export function BoardView({ cards, onOpen, onReveal, bots = {}, layout = "board", sprint, now, banner }: BoardProps) {
   const reduced = useReducedMotion();
   const columns = useRef<HTMLDivElement>(null);
   // Slide a card to its new column when its stage changes.
@@ -185,10 +235,10 @@ export function BoardView({ cards, onOpen, bots = {}, layout = "board", sprint, 
     <div className="flex min-w-0 flex-1 flex-col">
       <Summary cards={cards} bots={bots} sprint={sprint} now={now} />
       {banner}
-      {layout === "list" && <ListView cards={cards} onOpen={onOpen} />}
+      {layout === "list" && <ListView cards={cards} onOpen={onOpen} onReveal={onReveal} />}
       <div ref={columns} data-tour="board" className={`studio-board-columns scroll-quiet min-h-0 flex-1 gap-2 overflow-x-auto px-6 pb-6 ${layout === "list" ? "hidden" : "flex"}`}>
         {STAGES.map((s) => (
-          <Column key={s} stage={s} cards={cards.filter((c) => c.stage === s)} onOpen={onOpen} reduced={reduced} bots={bots} />
+          <Column key={s} stage={s} cards={cards.filter((c) => c.stage === s)} onOpen={onOpen} onReveal={onReveal} reduced={reduced} bots={bots} />
         ))}
       </div>
     </div>

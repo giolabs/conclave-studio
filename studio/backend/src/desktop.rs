@@ -39,6 +39,7 @@ use crate::design::{self, DesignBrief, DesignState};
 use crate::discovery::{self, Brief, DiscoveryState};
 use crate::dispatch;
 use crate::event::{BotEvent, Envelope};
+use crate::explorer;
 use crate::pipeline::Role;
 use crate::projects::{self, Project};
 use crate::runner::{self, RunHandle};
@@ -124,6 +125,28 @@ fn current(repo: &Repo) -> Result<Option<PathBuf>, String> {
 
 fn repo_path(repo: &Repo) -> Result<Option<String>, String> {
     Ok(current(repo)?.map(|p| p.display().to_string()))
+}
+
+fn checkout_root(repo: &Repo, checkout: String) -> Result<PathBuf, String> {
+    let path = root(repo)?;
+    if path != Path::new(&checkout) { return Err("The open repository changed.".into()); }
+    Ok(path)
+}
+
+fn repo_files(repo: &Repo, checkout: String) -> Result<Vec<explorer::Entry>, String> {
+    explorer::list(&checkout_root(repo, checkout)?).map_err(text)
+}
+
+fn repo_file_preview(repo: &Repo, checkout: String, path: String) -> Result<explorer::Preview, String> {
+    explorer::preview(&checkout_root(repo, checkout)?, &path).map_err(text)
+}
+
+fn repo_document_path(repo: &Repo, checkout: String, id: String) -> Result<Option<String>, String> {
+    explorer::document_path(&checkout_root(repo, checkout)?, &id).map_err(text)
+}
+
+fn repo_reveal_file(repo: &Repo, checkout: String, path: String) -> Result<(), String> {
+    explorer::reveal(&checkout_root(repo, checkout)?, &path).map_err(text)
 }
 
 /// The document language configured by the open repository.
