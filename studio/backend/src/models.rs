@@ -307,7 +307,25 @@ pub fn parse_model_list(result: &serde_json::Value) -> Vec<CodexModel> {
 /// Ask `codex app-server` (started from `program`) which models the signed-in account can use.
 /// It is found on the login shell's PATH, like bot runs: an app started from Finder has a minimal one.
 pub fn codex_models(program: &Path) -> Result<Vec<CodexModel>> {
-    use std::io::{BufRead, BufReader};
+    with_codex(program, list_all)
+}
+
+/// Use the same bounded app-server exchange as the model picker.
+pub fn codex_limits(program: &Path) -> Result<Vec<BotEvent>> {
+    with_codex(program, |stdin, rx| {
+        use std::io::Write;
+        writeln!(stdin, "{}", serde_json::json!({"id": 2, "method": "account/rateLimits/read"}))?;
+        let result = answer(rx, 2)?;
+        let limits = result["rateLimitsByLimitId"].get("codex").unwrap_or(&result["rateLimits"]);
+        Ok(crate::codex_adapter::plan_usage(limits))
+    })
+}
+
+fn with_codex<T>(
+    program: &Path,
+    request: impl FnOnce(&mut std::process::ChildStdin, &std::sync::mpsc::Receiver<String>) -> Result<T>,
+) -> Result<T> {
+    use std::io::{BufRead, BufReader, Write};
     use std::process::Stdio;
     let mut child = crate::runner::command(program)
         .args(crate::codex_adapter::ARGS)
@@ -326,10 +344,16 @@ pub fn codex_models(program: &Path) -> Result<Vec<CodexModel>> {
             }
         }
     });
-    let listed = list_all(&mut stdin, &rx);
-    child.kill().context("stop codex app-server")?;
+    let result = (|| {
+        writeln!(stdin, "{}", crate::codex_adapter::initialize(1, env!("CARGO_PKG_VERSION")))?;
+        answer(&rx, 1)?;
+        writeln!(stdin, "{}", crate::codex_adapter::initialized())?;
+        request(&mut stdin, &rx)
+    })();
+    drop(stdin);
+    let _ = child.kill();
     child.wait().context("wait for codex app-server")?;
-    listed
+    result
 }
 
 /// Pages a `model/list` answer may take before Studio stops asking.
@@ -339,9 +363,6 @@ const MAX_PAGES: u64 = 20;
 fn list_all(stdin: &mut std::process::ChildStdin, rx: &std::sync::mpsc::Receiver<String>) -> Result<Vec<CodexModel>> {
     use std::io::Write;
     let mut talk = |line: String| writeln!(stdin, "{line}").context("write to codex app-server");
-    talk(crate::codex_adapter::initialize(1, env!("CARGO_PKG_VERSION")))?;
-    answer(rx, 1)?;
-    talk(crate::codex_adapter::initialized())?;
     let mut models = Vec::new();
     let mut cursor: Option<String> = None;
     for id in 2..2 + MAX_PAGES {

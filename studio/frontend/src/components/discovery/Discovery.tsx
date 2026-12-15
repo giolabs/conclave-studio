@@ -1,12 +1,13 @@
 import { Avatar } from "../Avatar";
-import { CircleCheck, Palette, FilePen, FileText, Inbox, Kanban, LayoutDashboard, Lightbulb, ListChecks, LoaderCircle, ShieldCheck } from "lucide-react";
+import { CircleCheck, Pause, Palette, FilePen, FileText, Inbox, Kanban, LayoutDashboard, Lightbulb, ListChecks, LoaderCircle, ShieldCheck } from "lucide-react";
 import { useEffect, useState } from "react";
 import Markdown from "react-markdown";
 import { useApi } from "../../lib/api";
 import type { BotLive, Bots } from "../../lib/bots";
-import { type Brief, DESIGN_STEP, type DiscoveryApi, type DiscoveryState, PHASES, type Profile, currentStep } from "../../lib/discovery";
+import { type Brief, DESIGN_STEP, type DiscoveryApi, type DiscoveryRecovery, type DiscoveryState, PHASES, type Profile, currentStep } from "../../lib/discovery";
 import { plural, t } from "../../lib/i18n";
 import { BotQuestions } from "../BotQuestions";
+import { Recovery, agentName } from "./Recovery";
 import { Chip, Header, Page, Panel, Pill, Primary, ScoreBar, Secondary } from "./parts";
 
 const KINDS = [t("SaaS B2B"), t("Marketplace"), t("Consumer app"), t("Internal tool"), t("Other")];
@@ -36,7 +37,7 @@ function PhaseList() {
           </li>
         ))}
       </ol>
-      <p className="border-t border-line px-4 py-3 text-xs text-ink-3">{t("The PM runs on Claude Code for the discovery: questions from Codex don't reach Studio yet.")}</p>
+      <p className="border-t border-line px-4 py-3 text-xs text-ink-3">{t("The PM asks questions in Studio using the agent selected for Discovery.")}</p>
     </Panel>
   );
 }
@@ -90,37 +91,37 @@ function IdeaStep({ inputs, busy, error, onStart, session }: { inputs: string[];
   );
 }
 
-function Tracks({ state }: { state: DiscoveryState }) {
+function Tracks({ state, paused = false }: { state: DiscoveryState; paused?: boolean }) {
   return (
     <ul aria-label={t("Research")} className="studio-discovery-tracks overflow-hidden rounded-[14px] border border-line bg-surface">
       {state.tracks.map((track, i) => (
         <li key={track.heading} className={`flex items-center gap-3 px-4 py-2.5 ${i ? "border-t border-line" : ""}`}>
-          {track.done ? <CircleCheck size={15} className="text-ok" /> : <LoaderCircle size={15} className="text-primary-text motion-safe:animate-spin" />}
+          {track.done ? <CircleCheck size={15} className="text-ok" /> : paused ? <Pause size={15} className="text-ink-3" /> : <LoaderCircle size={15} className="text-primary-text motion-safe:animate-spin" />}
           <span className="flex-1 text-sm font-medium">{t(track.heading)}</span>
-          <Pill tone={track.done ? "ok" : "primary"}>{track.done ? t("Written") : t("Researching")}</Pill>
+          <Pill tone={track.done ? "ok" : paused ? "idle" : "primary"}>{track.done ? t("Written") : paused ? t("Paused") : t("Researching")}</Pill>
         </li>
       ))}
     </ul>
   );
 }
 
-function PmNow({ pm, onContinue }: { pm: BotLive | undefined; onContinue: () => void }) {
+function PmNow({ pm, onContinue, runtime }: { pm: BotLive | undefined; onContinue: () => void; runtime?: string }) {
   const idle = !pm || pm.status === "idle" || pm.status === "blocked";
   return (
     <div className="flex items-center gap-2.5 rounded-xl border border-line bg-surface px-3 py-2.5">
       <Avatar role="pm" size={26} />
       <span className="flex min-w-0 flex-1 flex-col">
         <span className="truncate text-sm font-medium">{idle ? t("The PM stopped before the plan was done") : pm.action ?? t("Thinking…")}</span>
-        <span className="truncate text-xs text-ink-3">{idle ? t("Continue picks up where it left off.") : t("Runs in your own Claude Code")}</span>
+        <span className="truncate text-xs text-ink-3">{idle ? t("Continue picks up where it left off.") : runtime ?? t("Runs in your own Claude Code")}</span>
       </span>
       {idle ? <Secondary onClick={onContinue} label={t("Continue")} /> : <Pill tone="primary">{t("Live")}</Pill>}
     </div>
   );
 }
 
-function DocPreview({ state, reviewing = false }: { state: DiscoveryState; reviewing?: boolean }) {
+function DocPreview({ state, reviewing = false, paused = false }: { state: DiscoveryState; reviewing?: boolean; paused?: boolean }) {
   return (
-    <Panel icon={FilePen} title={state.preview?.path ?? t("Nothing written yet")} tag={reviewing ? t("Ready for review") : state.finished ? t("Done") : t("Writing…")}>
+    <Panel icon={FilePen} title={state.preview?.path ?? t("Nothing written yet")} tag={paused ? t("Paused") : reviewing ? t("Ready for review") : state.finished ? t("Done") : t("Writing…")}>
       <div className="studio-discovery-preview prose-doc max-h-[560px] overflow-y-auto px-4 py-3 text-sm">
         {state.preview ? <Markdown>{state.preview.text}</Markdown> : <p className="text-xs text-ink-3">{t("The first document appears here as the PM writes it.")}</p>}
       </div>
@@ -130,7 +131,7 @@ function DocPreview({ state, reviewing = false }: { state: DiscoveryState; revie
 
 const EYEBROWS = [t("The PM is researching"), t("MVP manifesto"), t("Tech stack"), t("Data model"), t("Business rules"), t("Plan")];
 
-type Session = { path: string; written: number; total: number };
+type Session = { path: string; written: number; total: number; runtime?: string };
 
 function phaseUnderReview(state: DiscoveryState, pm?: BotLive): number {
   const questions = pm?.question?.questions ?? [];
@@ -161,7 +162,7 @@ function LiveStep({ state, bots, error, onContinue, onError, session }: { state:
       <div className="studio-discovery-questions -mx-6">
         <BotQuestions bots={pm ? { pm } : {}} onError={onError} />
       </div>
-      {!pm?.question && <PmNow pm={pm} onContinue={onContinue} />}
+      {!pm?.question && <PmNow pm={pm} onContinue={onContinue} runtime={session?.runtime} />}
       {state.proposed_adrs.length > 0 && (
         <p className="flex items-center gap-2 text-xs text-ink-2">
           <FileText size={13} /> {t("Proposed ADRs: {0}", state.proposed_adrs.join(", "))}
@@ -230,9 +231,10 @@ function DoneStep({ state, onBoard, onInbox, onDesign, onRoadmap, session }: { s
 }
 
 /** The discovery's progress, read again every few seconds while it runs. */
-function useProgress(api: DiscoveryApi, running: boolean, question?: BotLive["question"]) {
+function useProgress(api: DiscoveryApi, running: boolean, projectPath?: string, pm?: BotLive) {
   const [state, setState] = useState<DiscoveryState | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [recovery, setRecovery] = useState<DiscoveryRecovery>();
   useEffect(() => {
     if (!running) return;
     let closed = false;
@@ -241,9 +243,10 @@ function useProgress(api: DiscoveryApi, running: boolean, question?: BotLive["qu
       if (pending) return;
       pending = true;
       try {
-        const current = await api.state();
+        const [current, availability] = await Promise.all([api.state(), api.availability?.()]);
         if (!closed) {
           setState(current);
+          setRecovery(availability);
           setError(null);
         }
       } catch (error) {
@@ -258,8 +261,8 @@ function useProgress(api: DiscoveryApi, running: boolean, question?: BotLive["qu
       closed = true;
       clearInterval(timer);
     };
-  }, [api, running, question]);
-  return { state, error };
+  }, [api, running, projectPath, pm?.question, pm?.status]);
+  return { state, error, recovery, setRecovery };
 }
 
 interface DiscoveryProps {
@@ -284,12 +287,13 @@ export function Discovery({ api, projectPath, bots, started, inputs, onStarted, 
   const [running, setRunning] = useState(started);
   const [busy, setBusy] = useState(false);
   const [actionError, setError] = useState<string | null>(null);
-  const { state, error: pollError } = useProgress(api, running, bots.pm?.question);
+  const { state, error: pollError, recovery, setRecovery } = useProgress(api, running, projectPath, bots.pm);
   const error = actionError ?? pollError;
   const session = projectPath ? {
     path: projectPath,
     written: state?.phases.filter(({ written }) => written).length ?? 0,
     total: PHASES.length,
+    runtime: recovery ? t("Runs in your own {0}", agentName(recovery.runtime)) : undefined,
   } : undefined;
   const start = (brief: Brief) => {
     setBusy(true);
@@ -301,10 +305,29 @@ export function Discovery({ api, projectPath, bots, started, inputs, onStarted, 
   };
   const resume = () => {
     setError(null);
-    return studio.continueBot("pm", "Continue the discovery where you left off.").catch((e: unknown) => setError(String(e)));
+    const task = recovery?.has_brief && api.recover
+      ? api.recover(recovery.runtime)
+      : studio.continueBot("pm", "Continue the discovery where you left off.");
+    return task.catch((e: unknown) => setError(t(String(e))));
   };
   if (!running) return <IdeaStep session={session} inputs={inputs} busy={busy} error={error} onStart={start} />;
   if (!state) return <Page step={2} session={session}>{error ? <p role="alert" className="text-xs text-bad">{error}</p> : <Kanban size={16} className="text-ink-3" />}</Page>;
+  if (recovery?.paused && api.checkAgents && api.recover) {
+    const check = api.checkAgents;
+    const recover = api.recover;
+    const next = Math.min(currentStep(state), DESIGN_STEP - 1);
+    const step = next === 3 && state.tracks.some(({ done }) => !done) ? 2 : next;
+    return <Recovery
+      key={`${recovery.runtime}:${recovery.paused}`} recovery={recovery} state={state} step={step}
+      session={session} inputs={inputs} tracks={step === 2 && <Tracks state={state} paused />}
+      preview={<DocPreview state={state} paused />}
+      check={async (runtime) => setRecovery(await check(runtime))}
+      resume={async (runtime, brief) => {
+        await recover(runtime, brief);
+        setRecovery(await api.availability?.());
+      }}
+    />;
+  }
   const pmIdle = !bots.pm || bots.pm.status === "idle";
   if (state.finished && pmIdle) return <DoneStep session={session} state={state} onBoard={onBoard} onInbox={onInbox} onDesign={onDesign} onRoadmap={onRoadmap} />;
   return <LiveStep session={session} state={state} bots={bots} error={error} onContinue={() => void resume()} onError={setError} />;

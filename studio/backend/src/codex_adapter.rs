@@ -22,6 +22,39 @@ pub fn initialize(id: u64, version: &str) -> String {
 }
 
 /// Sent once the `initialize` response arrives.
+pub fn initialize_discovery(id: u64, version: &str) -> String {
+    let mut message: Value = serde_json::from_str(&initialize(id, version)).expect("valid initialize message");
+    message["params"]["capabilities"] = json!({"experimentalApi": true});
+    message.to_string()
+}
+
+pub fn discovery_question_tool() -> Value {
+    json!({
+        "type": "function",
+        "name": "AskUserQuestion",
+        "description": "Ask the Product Owner questions or request a document review in Conclave Studio. Wait for its answers.",
+        "inputSchema": {
+            "type": "object", "required": ["questions"], "additionalProperties": false,
+            "properties": {"questions": {
+                "type": "array", "minItems": 1, "maxItems": 3,
+                "items": {"type": "object", "required": ["question", "header", "options", "multiSelect"], "additionalProperties": false,
+                    "properties": {
+                        "question": {"type": "string"}, "header": {"type": "string"}, "multiSelect": {"type": "boolean"},
+                        "options": {"type": "array", "minItems": 2, "maxItems": 4, "items": {
+                            "type": "object", "required": ["label", "description"], "additionalProperties": false,
+                            "properties": {"label": {"type": "string"}, "description": {"type": "string"}}
+                        }}
+                    }
+                }
+            }}
+        }
+    })
+}
+
+pub fn question_response(id: &Value, success: bool, output: String) -> String {
+    json!({"id": id, "result": {"success": success, "contentItems": [{"type": "inputText", "text": output}]}}).to_string()
+}
+
 pub fn initialized() -> String {
     json!({"method": "initialized"}).to_string()
 }
@@ -169,8 +202,12 @@ fn token_usage(usage: &Value) -> Option<BotEvent> {
 const WARN_PERCENT: f64 = 80.0;
 
 /// The account's primary and secondary limits. Codex names them by length, not by name.
-fn plan_usage(limits: &Value) -> Vec<BotEvent> {
-    let reached = limits["rateLimitReachedType"].is_string();
+pub fn plan_usage(limits: &Value) -> Vec<BotEvent> {
+    let reached = limits["rateLimitReachedType"].as_str().is_some_and(|v| !v.is_empty());
+    if reached && ["primary", "secondary"].iter().all(|k| limits[*k]["usedPercent"].as_f64().is_none_or(|used| used < 100.0)) {
+        return [BotEvent::PlanUsage { window: "plan".into(), used_percent: None, resets_at_ms: None, status: LimitStatus::Rejected }]
+            .into_iter().chain(["primary", "secondary"].iter().filter_map(|k| limit_window(&limits[*k], reached))).collect();
+    }
     ["primary", "secondary"].iter().filter_map(|k| limit_window(&limits[*k], reached)).collect()
 }
 
@@ -194,7 +231,13 @@ fn limit_window(w: &Value, reached: bool) -> Option<BotEvent> {
 
 fn turn_completed(turn: &Value) -> BotEvent {
     let ok = turn["status"] == "completed";
-    let summary = turn["error"]["message"].as_str().or(turn["status"].as_str()).unwrap_or("turn ended").to_string();
+    let error = &turn["error"];
+    let message = error["message"].as_str().or(turn["status"].as_str()).unwrap_or("turn ended");
+    let summary = match error["codexErrorInfo"].as_str() {
+        Some("contextWindowExceeded") => format!("Context window exceeded: {message}"),
+        Some("usageLimitExceeded") => format!("Usage limit exceeded: {message}"),
+        _ => message.to_string(),
+    };
     BotEvent::TurnCompleted { ok, summary, duration_ms: turn["durationMs"].as_u64(), cost_usd: None }
 }
 
