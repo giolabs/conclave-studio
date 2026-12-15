@@ -1,0 +1,2 @@
+{"v":6,"bot":"backend","event":{"type":"session_started","session_id":"sess-backend-0001","model":"sonnet"}}
+{"v":6,"bot":"backend","event":{"type":"text","text":"Adding the totals endpoint."}}

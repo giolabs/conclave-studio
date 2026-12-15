@@ -9,7 +9,7 @@ const preload = fileURLToPath(new URL("./preload.cjs", import.meta.url));
 const page = fileURLToPath(new URL("../dist/index.html", import.meta.url));
 const signedChannel = fileURLToPath(new URL("./signed-update-channel", import.meta.url));
 
-function makeWindow(show) {
+function makeWindow() {
   const window = new BrowserWindow({
     title: "Conclave Studio",
     titleBarStyle: "hiddenInset",
@@ -17,7 +17,8 @@ function makeWindow(show) {
     height: 950,
     minWidth: 900,
     minHeight: 560,
-    show,
+    show: false,
+    backgroundColor: "#151513",
     webPreferences: {
       preload,
       contextIsolation: true,
@@ -125,7 +126,11 @@ function keepRunsOnClose(window, backend, updates) {
 }
 
 export async function createDesktopWindow({ repo, show = true, dataDir = join(app.getPath("userData"), "studio"), backendEnv, updateOptions } = {}) {
-  const window = makeWindow(show);
+  const window = makeWindow();
+  const firstPaint = show ? new Promise((resolve) => {
+    window.once("ready-to-show", resolve);
+    window.once("closed", resolve);
+  }) : null;
   const publish = (event, payload) => {
     if (!window.isDestroyed()) window.webContents.send("studio:event", event, payload);
   };
@@ -153,6 +158,11 @@ export async function createDesktopWindow({ repo, show = true, dataDir = join(ap
     await updates.load();
     await backend.request("repo_path");
     await window.loadFile(page);
+    if (firstPaint) {
+      await firstPaint;
+      if (window.isDestroyed()) return { window, backend };
+      window.show();
+    }
     stopUpdates = updates.start();
     return { window, backend };
   } catch (error) {

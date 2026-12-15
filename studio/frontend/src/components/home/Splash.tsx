@@ -1,4 +1,6 @@
 import { useEffect, useState } from "react";
+import { TEAM } from "../../lib/format";
+import { Avatar } from "../Avatar";
 import { t } from "../../lib/i18n";
 import { APP_VERSION } from "../../lib/version";
 import { useReducedMotion } from "../../lib/motion";
@@ -8,9 +10,9 @@ import { graphiteEnabled, GraphiteTitleBar } from "../graphite/TitleBar";
 /** The splash stays at least this long, so it never flashes. */
 export const SPLASH_MIN_MS = 600;
 const FADE_MS = 200;
-// The full entrance finishes at 1100 ms. Reduced motion keeps Pencil's 900 ms hold.
+// Give the single Graphite entrance time to finish. A still frame is enough with Reduce Motion.
 const GRAPHITE_ENTRANCE_MS = 1100;
-const GRAPHITE_STILL_MS = 900;
+const GRAPHITE_STILL_MS = 200;
 const GRAPHITE_FADE_MS = 240;
 
 /**
@@ -42,7 +44,7 @@ export function useSplash(enabled: boolean, ready: boolean): "on" | "leaving" | 
 }
 
 /** Covers the window while Studio starts: the mark, the name and what it is opening. */
-export function Splash({ opening, leaving }: { opening: string | null; leaving: boolean }) {
+export function Splash({ opening, leaving, firstLaunch = false }: { opening: string | null; leaving: boolean; firstLaunch?: boolean }) {
   const graphite = graphiteEnabled();
   const status = opening ? t("Opening {0}…", opening) : t("Starting…");
   if (graphite) {
@@ -57,6 +59,19 @@ export function Splash({ opening, leaving }: { opening: string | null; leaving: 
               <circle cx="80" cy="80" r="72" pathLength="100" />
             </svg>
             <Logo size={160} animated decorative markOnly />
+            {firstLaunch && (
+              <div className="graphite-splash-team">
+                {TEAM.map((role, index) => {
+                  const angle = -Math.PI / 2 + (index * 2 * Math.PI) / TEAM.length;
+                  const position = {
+                    left: `${50 + 47 * Math.cos(angle)}%`,
+                    top: `${50 + 47 * Math.sin(angle)}%`,
+                    animationDelay: `${index * 40}ms`,
+                  };
+                  return <span key={role} style={position}><Avatar role={role} size={34} /></span>;
+                })}
+              </div>
+            )}
           </div>
           <p className="graphite-splash-name">Conclave Studio</p>
         </div>

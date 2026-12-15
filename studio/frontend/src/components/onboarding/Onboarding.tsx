@@ -96,6 +96,7 @@ function useFinish(api: OnboardingApi, discovery: DiscoveryApi, importPrevious: 
 /** The intro, then four first-launch steps. Nothing is written to a repository here: setup happens when a project is added. */
 export function Onboarding({ api, account, requirements, discovery = sampleDiscovery(), state, intro = false, introReady = true, onDone }: OnboardingProps) {
   const [signIn, setSignIn] = useState(false);
+  const [viaSignIn, setViaSignIn] = useState(false);
   const [languageChanged] = useState(reloadedForLanguage);
   const [playing, setPlaying] = useState(intro && !languageChanged);
   useEffect(() => { if (languageChanged) clearLanguageReload(); }, [languageChanged]);
@@ -108,13 +109,13 @@ export function Onboarding({ api, account, requirements, discovery = sampleDisco
   const endIntro = useCallback(() => setPlaying(false), []);
   const welcomeNext = () => account ? setSignIn(true) : go(1);
   if (signIn && account) {
-    return <StudioSignIn api={account} onBack={() => setSignIn(false)} onNext={() => { setSignIn(false); go(1); }} />;
+    return <StudioSignIn api={account} onBack={() => setSignIn(false)} onNext={() => { setSignIn(false); setViaSignIn(true); go(1); }} />;
   }
   return (
     <Frame step={step} version={state.version}>
       {playing && introReady && <Intro onDone={endIntro} />}
-      {step === 0 && (graphiteEnabled() ? <GraphiteWelcome languageChanged={languageChanged} onNext={welcomeNext} nextLabel={account ? t("Sign in to Studio") : undefined} onSkip={skip} busy={busy} error={error} /> : <Welcome onNext={welcomeNext} />)}
-      {step === 1 && <Runtimes api={api} checks={checks} tools={tools} error={error} onRetry={reload} onError={setError} onInstall={requirements ? setInstalling : undefined} onBack={account ? () => setSignIn(true) : back} onNext={next} />}
+      {step === 0 && (graphiteEnabled() ? <GraphiteWelcome languageChanged={languageChanged} onContinueLocally={() => { setViaSignIn(false); go(1); }} onSignIn={account ? () => setSignIn(true) : undefined} busy={busy} error={error} /> : <Welcome onNext={welcomeNext} />)}
+      {step === 1 && <Runtimes api={api} checks={checks} tools={tools} error={error} onRetry={reload} onError={setError} onInstall={requirements ? setInstalling : undefined} onBack={viaSignIn ? () => setSignIn(true) : back} onNext={next} />}
       {requirements && installing && (
         <InstallFlow
           api={requirements}

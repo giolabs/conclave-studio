@@ -305,12 +305,24 @@
 }
 
 .graphite-splash-emblem .studio-logo {
-  width: 76%;
+  width: 52%;
   height: auto;
   --logo-ink: var(--accent);
   animation:
     graphite-splash-land 680ms var(--splash-enter) both,
     graphite-splash-hover 1.65s ease-in-out 740ms infinite;
+}
+
+.graphite-splash-team {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.graphite-splash-team > span {
+  position: absolute;
+  translate: -50% -50%;
+  animation: graphite-splash-fade-in 240ms var(--splash-enter) both;
 }
 
 .graphite-splash-emblem .studio-logo-seat {
@@ -394,7 +406,8 @@
 
 @media (prefers-reduced-motion: reduce) {
   .studio-logo-assemble .studio-logo-seat,
-  .graphite-splash :is(.studio-logo, .studio-logo-seat, .graphite-splash-name, .graphite-splash-progress) {
+  .graphite-splash :is(.studio-logo, .studio-logo-seat, .graphite-splash-name, .graphite-splash-progress),
+  .graphite-splash-team > span {
     animation: none;
   }
 

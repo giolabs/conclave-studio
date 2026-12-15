@@ -664,6 +664,49 @@ async function verifySecurity(window, repo) {
   console.log("Electron: imported Cloudflare full and branch reports, preserved verdicts, loaded the threat model and prepared a remediation draft.");
 }
 
+async function verifyLocalStartup() {
+  const dir = await mkdtemp(join("/tmp", "cs-start-"));
+  const original = dialog.showOpenDialog;
+  let desktop;
+  let inspectShow;
+  try {
+    const { repo, dataDir, backendEnv } = await fixture(dir);
+    await rm(join(dataDir, "onboarding-done"));
+    dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [repo] });
+    const shown = new Promise((resolve, reject) => {
+      inspectShow = (_event, window) => {
+        assert.equal(window.isVisible(), false);
+        window.once("show", () => {
+          window.webContents.executeJavaScript(
+            '({ theme: document.documentElement.dataset.theme, background: getComputedStyle(document.querySelector(".graphite-splash")).backgroundColor })',
+          ).then(resolve, reject);
+        });
+      };
+      app.once("browser-window-created", inspectShow);
+    });
+    desktop = await createDesktopWindow({ dataDir, backendEnv });
+    const { window } = desktop;
+    const firstPaint = await shown;
+    assert.ok(["dark", "light"].includes(firstPaint.theme));
+    assert.equal(firstPaint.background, firstPaint.theme === "dark" ? "rgb(21, 21, 19)" : "rgb(246, 244, 239)");
+    await visible(window, 'document.querySelector(".graphite-welcome .graphite-primary")?.textContent.includes("Continue locally") && !document.querySelector(".graphite-splash, .intro")', "the unobstructed local action");
+    await clickText(window, "Continue locally");
+    await clickText(window, "Continue");
+    for (let page = 0; page < 3; page++) await clickText(window, "Next");
+    await clickText(window, "Choose folder…");
+    await until(async () => await invoke(window, "repo_path") === repo, "a real Git checkout from local onboarding");
+    await until(async () => (await invoke(window, "onboarding_state")).done, "completed local onboarding");
+    await assert.rejects(readFile(join(dataDir, "studio-identity.json")), { code: "ENOENT" });
+    console.log("Electron: the native window first appeared with Graphite, and local onboarding opened a real Git repository without creating a Studio identity.");
+  } finally {
+    if (inspectShow) app.removeListener("browser-window-created", inspectShow);
+    dialog.showOpenDialog = original;
+    desktop?.window.destroy();
+    await desktop?.backend.close();
+    await rm(dir, { recursive: true, force: true });
+  }
+}
+
 async function verifyStudioSignIn() {
   const dir = await mkdtemp(join(process.platform === "darwin" ? "/tmp" : tmpdir(), "cs-auth-"));
   let desktop;
@@ -685,14 +728,18 @@ async function verifyStudioSignIn() {
     } });
     const { window } = desktop;
     await visible(window, 'document.querySelectorAll(".graphite-splash .studio-logo-seat").length === 7', "the seven Pencil logo paths in the splash");
-    await visible(window, '!document.querySelector(".graphite-splash") && document.querySelectorAll(".intro .studio-avatar").length === 7', "the first-launch team after the splash");
-    await visible(window, '!document.querySelector(".intro") && !!document.querySelector(".graphite-welcome .studio-logo")', "the first-launch welcome");
+    await visible(window, 'document.querySelectorAll(".graphite-splash-team .studio-avatar").length === 7 && !document.querySelector(".intro")', "the team joining the single Graphite entrance");
+    await visible(window, '!document.querySelector(".graphite-splash, .intro") && !!document.querySelector(".graphite-welcome .studio-logo")', "the first-launch welcome");
     await selectTheme(window, "light");
     assert.equal(await window.webContents.executeJavaScript(
       'getComputedStyle(document.querySelector(".graphite-titlebar")).backgroundColor',
     ), "rgb(251, 250, 247)");
     await verifyWelcomeLanguages(window);
     console.log("Electron: Welcome switched English → Español → English and showed the new language after each reload.");
+    await clickText(window, "Continue locally");
+    await visible(window, '!!document.querySelector("[data-testid=runtime-claude]")', "runtime setup directly from local mode");
+    await clickText(window, "Back");
+    await visible(window, '!!document.querySelector(".graphite-welcome")', "local mode returning to Welcome");
     await clickText(window, "Sign in to Studio");
     assert.equal(await window.webContents.executeJavaScript("document.documentElement.dataset.theme"), "light");
     await clickText(window, "Continue with Google");
@@ -1015,7 +1062,7 @@ setTimeout(() => {
   console.error("Timed out waiting for the Electron desktop smoke test.");
   app.exit(1);
 }, 60_000).unref();
-app.whenReady().then(verifyStudioSignIn).then(verifyDesktop).then(verifyDiscovery).then(verifySignedElectronUpdates).then(
+app.whenReady().then(verifyLocalStartup).then(verifyStudioSignIn).then(verifyDesktop).then(verifyDiscovery).then(verifySignedElectronUpdates).then(
   () => app.exit(0),
   (error) => {
     console.error(error);

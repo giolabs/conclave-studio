@@ -86,3 +86,5 @@ Podés seguir el trabajo en [GitHub Issues](https://github.com/giolabs/conclave-
 Revisá la [guía de contribución](CONTRIBUTING.md), el [Código de Conducta](CODE_OF_CONDUCT.md) y el [canal para reportar vulnerabilidades](SECURITY.md).
 
 [MIT](LICENSE) © Giolabs
+
+[Borrador de privacidad](PRIVACY.md#aviso-de-privacidad-de-conclave-studio) · [Borrador de términos](TERMS.md#términos-de-uso-de-conclave-studio)
