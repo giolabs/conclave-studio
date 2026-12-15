@@ -106,7 +106,7 @@ function useManualCheck(api: UpdateApi, setState: SetState) {
       const status = await api.status();
       if (!status.enabled) return { kind: "off" };
       const info = await api.check();
-      return info ? { kind: "toast", info } : { kind: "current", version: status.current };
+      return info ? info.minimum ? { kind: "none" } : { kind: "toast", info } : { kind: "current", version: status.current };
     };
     answer()
       .then(
@@ -126,7 +126,10 @@ function useUpdateEvents(api: UpdateApi, setState: SetState, now: () => number, 
   useEffect(() => {
     let stop: (() => void) | undefined;
     let closed = false;
-    const offer = (info: UpdateInfo) => setState((s) => (s.kind === "none" && !snoozed(info.version, now()) ? { kind: "toast", info } : s));
+    const offer = (info: UpdateInfo) => {
+      if (!info.minimum) setState((s) => (s.kind === "none" && !snoozed(info.version, now()) ? { kind: "toast", info } : s));
+    };
+    void api.status().then((status) => { if (!closed && status.available) offer(status.available); }, () => {});
     api
       .listen({
         available: offer,

@@ -5,8 +5,8 @@ import { fileURLToPath } from "node:url";
 
 const defaultTarget = fileURLToPath(new URL("../../target/", import.meta.url));
 
-export function startBackend({ repo, dataDir, env = process.env, onEvent, onConfirm, onFailure }) {
-  const executable = join(env.CARGO_TARGET_DIR ?? defaultTarget, "debug", "conclave-studio-electron");
+export function startBackend({ repo, dataDir, binary, env = process.env, onEvent, onConfirm, onFailure }) {
+  const executable = binary ?? join(env.CARGO_TARGET_DIR ?? defaultTarget, "debug", "conclave-studio-electron");
   const child = spawn(executable, repo ? ["--repo", resolve(repo)] : [], {
     env: { ...env, CONCLAVE_ELECTRON_DATA_DIR: dataDir },
     stdio: ["pipe", "pipe", "pipe"],

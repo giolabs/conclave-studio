@@ -6,6 +6,8 @@ import { invoke, listen } from "./desktop";
 export interface UpdateInfo {
   version: string;
   current: string;
+  /** A signed minimum version, when this installation falls below it. */
+  minimum?: string;
   /** Markdown from the release's notes. */
   notes: string;
   /** Seconds since 1970. */
@@ -33,6 +35,7 @@ export interface UpdateStatus {
   enabled: boolean;
   launch: Launch | null;
   launch_error: string | null;
+  available?: UpdateInfo | null;
 }
 
 /** One part of the open repository read back by the new version. */
