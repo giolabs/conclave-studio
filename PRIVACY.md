@@ -36,6 +36,7 @@ You choose which repositories to open, whether to run an agent and whether to li
 
 The operator's legal name, address, privacy contact email and effective date must be confirmed before this notice is adopted. The published notice will identify how to send a privacy request. If the way Studio handles data changes, the notice will be updated with a new effective date.
 
+<!-- studio:es -->
 ## Aviso de privacidad de Conclave Studio
 
 **Borrador para revisión · Fecha de vigencia pendiente**

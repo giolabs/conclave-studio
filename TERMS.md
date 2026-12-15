@@ -10,6 +10,7 @@
 
 The contracting party, effective date, contact channel, governing law and any service-specific liability or consumer terms are pending confirmation and legal review.
 
+<!-- studio:es -->
 ## Términos de uso de Conclave Studio
 
 **Borrador para revisión**

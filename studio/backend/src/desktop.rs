@@ -1048,9 +1048,10 @@ fn logs_open(app: Desktop) -> Result<String, String> {
 /// GitHub pages Studio can open for the user.
 const LINK_PREFIX: &str = "https://github.com/giolabs/conclave-studio";
 
-/// Open one of the project's pages, such as the notes of this release, in the browser.
+/// Open a project page or a public reference linked from Studio.
 fn open_link(url: String) -> Result<(), String> {
     let allowed = url == "https://github.com/giolabs/sloplens#install"
+        || url == "https://www.gub.uy/unidad-reguladora-control-datos-personales/politicas-y-gestion/conoce-tus-derechos"
         || url == LINK_PREFIX || url.strip_prefix(LINK_PREFIX).is_some_and(|rest| rest.starts_with('/'));
     if !allowed {
         return Err(format!("Studio cannot open this URL: {url}"));

@@ -3662,3 +3662,57 @@ button.studio-sidebar-menu-action:hover {
   text-align: left;
 }
 .studio-card-file-popover button:hover, .studio-card-file-popover button:focus-visible { background: var(--bg-hover); }
+
+.studio-legal-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+
+.graphite-welcome-copy > .studio-legal-links { margin-top: 16px; }
+
+.studio-legal-links button:hover,
+.studio-legal-links button:focus-visible {
+  color: var(--text-primary);
+  text-decoration: underline;
+}
+
+.studio-legal-dialog[data-slot="dialog-content"] {
+  display: flex;
+  width: min(740px, calc(100vw - 32px));
+  max-width: none;
+  max-height: min(720px, calc(100vh - 48px));
+  flex-direction: column;
+  gap: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--border-strong);
+  border-radius: 14px;
+  background: var(--bg-surface);
+  color: var(--text-primary);
+}
+
+.studio-legal-header {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  border-bottom: 1px solid var(--border);
+  padding: 14px 22px;
+}
+
+.studio-legal-header h2 { font-size: 17px; font-weight: 600; }
+
+.studio-legal-document {
+  min-height: 0;
+  padding: 6px 22px 24px;
+  overflow: auto;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.studio-legal-document table { display: block; max-width: 100%; overflow-x: auto; }
+.studio-legal-document li button { color: var(--accent-text); text-decoration: underline; }

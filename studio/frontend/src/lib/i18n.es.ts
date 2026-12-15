@@ -339,6 +339,7 @@ export const ES: Record<string, string> = {
   "Account": "Cuenta",
   "Link your Product Owner identity. You confirm decisions in Studio with your existing repository access.": "Vinculá tu identidad de Product Owner. Confirmás las decisiones en Studio con el acceso al repositorio que ya tenés.",
   "Privacy": "Privacidad",
+  "Terms of use": "Términos de uso",
   "Provider terms": "Términos del proveedor",
   "Studio keeps your linked profile on this device. Your password stays with your identity provider.": "Studio guarda el perfil vinculado en este dispositivo. Tu contraseña queda con el proveedor de identidad.",
   "Your identity provider shows its terms when you authorize Studio in the browser.": "Tu proveedor de identidad muestra sus términos al autorizar Studio en el navegador.",

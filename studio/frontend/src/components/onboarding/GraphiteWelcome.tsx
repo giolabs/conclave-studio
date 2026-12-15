@@ -1,5 +1,6 @@
 import { ArrowRight, Globe } from "lucide-react";
 import { lang, t } from "../../lib/i18n";
+import { LegalLinks } from "./LegalLinks";
 import { LanguagePicker } from "../LanguagePicker";
 import { Logo } from "../home/Logo";
 
@@ -32,6 +33,7 @@ export function GraphiteWelcome({ onContinueLocally, onSignIn, busy, error, lang
           </button>
           {onSignIn && <button className="graphite-launch-button text-ink-2 hover:bg-hover" onClick={onSignIn} disabled={busy}>{t("Sign in to Studio")}</button>}
         </div>
+        <LegalLinks />
         {error && <p role="alert" className="text-sm text-bad">{error}</p>}
       </div>
       <aside className="graphite-welcome-preview" aria-label={t("What happens next")}>

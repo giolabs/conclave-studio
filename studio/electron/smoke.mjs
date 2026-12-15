@@ -271,13 +271,33 @@ async function changeLanguage(window, label, code, marker) {
   await visible(window, `document.documentElement.lang === "${code}" && !document.querySelector(".graphite-splash") && (${marker})`, `the ${code} renderer after reload`);
 }
 
+async function verifyLegalDocument(window, label, excerpt, closeLabel = "Close") {
+  const dialog = '.studio-legal-dialog[data-open]';
+  await clickText(window, label);
+  await visible(window, `(() => {
+    const open = document.querySelector(${JSON.stringify(dialog)});
+    return open?.querySelector("[data-slot=dialog-title]")?.textContent === ${JSON.stringify(label)}
+      && open.querySelector("article")?.innerText.includes(${JSON.stringify(excerpt)});
+  })()`, `the full ${label} text`);
+  await visible(window, `(() => {
+    const close = document.querySelector(${JSON.stringify(dialog)} + " button[aria-label]");
+    if (close?.getAttribute("aria-label") !== ${JSON.stringify(closeLabel)}) return false;
+    close.click();
+    return true;
+  })()`, `the ${label} dialog close button`);
+  await visible(window, `!document.querySelector(${JSON.stringify(dialog)}) && document.activeElement?.textContent === ${JSON.stringify(label)}`, `focus returning to ${label}`);
+}
+
 async function verifyWelcomeLanguages(window) {
+  await verifyLegalDocument(window, "Privacy", "Retention and deletion");
   await openLanguage(window, ".graphite-welcome", "es");
   assert.equal(await window.webContents.executeJavaScript(
     'document.querySelector(".studio-language-popover button[aria-pressed=true]").textContent.trim()',
   ), "English");
   await changeLanguage(window, "Español", "es", 'document.querySelector(".graphite-welcome h1")?.innerText.includes("Bienvenido") && !document.querySelector(".intro")');
   await visible(window, 'document.querySelector(".graphite-language-notice")?.innerText.includes("español")', "the Spanish language confirmation");
+  await verifyLegalDocument(window, "Privacidad", "Retención y eliminación", "Cerrar");
+  await verifyLegalDocument(window, "Términos de uso", "operador legal", "Cerrar");
   await openLanguage(window, ".graphite-welcome", "en");
   await changeLanguage(window, "English", "en", 'document.querySelector(".graphite-welcome h1")?.innerText.includes("Welcome")');
 }
@@ -741,6 +761,7 @@ async function verifyStudioSignIn() {
     await clickText(window, "Back");
     await visible(window, '!!document.querySelector(".graphite-welcome")', "local mode returning to Welcome");
     await clickText(window, "Sign in to Studio");
+    await verifyLegalDocument(window, "Terms of use", "Software license");
     assert.equal(await window.webContents.executeJavaScript("document.documentElement.dataset.theme"), "light");
     await clickText(window, "Continue with Google");
     await visible(window, 'document.querySelector("[data-testid=studio-account-challenge]")?.innerText.includes("ABCD-EFGH")', "the Google device code");
