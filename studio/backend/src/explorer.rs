@@ -248,6 +248,7 @@ pub fn document_path(root: &Path, id: &str) -> Result<Option<String>> {
         .map(|doc| doc.path.clone()))
 }
 
+#[cfg(any(feature = "app", feature = "electron"))]
 pub fn reveal(root: &Path, path: &str) -> Result<()> {
     let parent = root.canonicalize()?;
     let target = parent.join(relative(path)?);
