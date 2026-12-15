@@ -282,10 +282,13 @@
 }
 
 .graphite-splash {
-  --splash-enter: cubic-bezier(0.22, 1, 0.36, 1);
-  --splash-exit: cubic-bezier(0.4, 0, 1, 1);
+  --splash-ease: cubic-bezier(0.22, 0.61, 0.36, 1);
+  --splash-content-exit: 100ms;
+  --splash-background-exit: 160ms;
   text-align: center;
 }
+
+.graphite-splash-content { position: absolute; inset: 0; }
 
 .graphite-splash-stage {
   position: absolute;
@@ -308,9 +311,7 @@
   width: 52%;
   height: auto;
   --logo-ink: var(--accent);
-  animation:
-    graphite-splash-land 680ms var(--splash-enter) both,
-    graphite-splash-hover 1.65s ease-in-out 740ms infinite;
+  animation: graphite-splash-reveal 480ms var(--splash-ease) both;
 }
 
 .graphite-splash-team {
@@ -322,12 +323,7 @@
 .graphite-splash-team > span {
   position: absolute;
   translate: -50% -50%;
-  animation: graphite-splash-fade-in 240ms var(--splash-enter) both;
-}
-
-.graphite-splash-emblem .studio-logo-seat {
-  transform-origin: center;
-  animation: graphite-splash-seat-in 170ms var(--splash-enter) both;
+  animation: graphite-splash-fade-in 320ms var(--splash-ease) both;
 }
 
 .graphite-splash-trail {
@@ -341,7 +337,7 @@
   stroke-linecap: round;
   opacity: 0;
   transform-origin: center;
-  animation: graphite-splash-trail 1.65s linear 80ms infinite;
+  animation: graphite-splash-trail 2.4s linear 140ms infinite;
 }
 
 .graphite-splash-name {
@@ -351,14 +347,14 @@
   font-weight: 500;
   letter-spacing: -0.045em;
   line-height: 1.2;
-  animation: graphite-splash-name-in 360ms var(--splash-enter) 620ms both;
+  animation: graphite-splash-reveal 380ms var(--splash-ease) 190ms both;
 }
 
 .graphite-splash-progress {
   position: absolute;
   inset: auto 18px 11%;
   font-variant-numeric: tabular-nums;
-  animation: graphite-splash-fade-in 260ms var(--splash-enter) 820ms both;
+  animation: graphite-splash-fade-in 320ms var(--splash-ease) 270ms both;
 }
 
 .graphite-splash-version {
@@ -368,39 +364,26 @@
 
 .graphite-splash-leave {
   opacity: 0;
-  transition: opacity 240ms var(--splash-exit);
+  transition: opacity var(--splash-background-exit) ease-out var(--splash-content-exit);
 }
 
-.graphite-splash-leave .graphite-splash-stage {
-  transform: translateY(-5px);
-  transition: transform 240ms var(--splash-exit);
+.graphite-splash-leave .graphite-splash-content {
+  opacity: 0;
+  transition: opacity var(--splash-content-exit) ease-out;
 }
 
 @keyframes graphite-splash-fade-in { from { opacity: 0; } }
-@keyframes graphite-splash-name-in { from { opacity: 0; transform: translateY(6px); } }
 
-@keyframes graphite-splash-seat-in {
-  from { opacity: 0; transform: scale(1.16); }
-}
-
-@keyframes graphite-splash-land {
-  0% { opacity: 0; transform: translateY(14px) scale(0.9, 0.95); }
-  44% { opacity: 1; transform: translateY(-10px) scale(0.99, 1.04); }
-  74% { transform: translateY(3px) scale(1.025, 0.96); }
-  100% { transform: none; }
-}
-
-@keyframes graphite-splash-hover {
-  0%, 100% { transform: none; }
-  38% { transform: translateY(-10px) scale(0.988, 1.025); }
-  73% { transform: translateY(3px) scale(1.023, 0.972); }
+@keyframes graphite-splash-reveal {
+  from { opacity: 0; transform: translateY(4px) scale(0.985); }
+  to { opacity: 1; transform: none; }
 }
 
 @keyframes graphite-splash-trail {
   0% { transform: rotate(-100deg); stroke-dasharray: 1 99; opacity: 0; }
-  18% { stroke-dasharray: 16 84; opacity: 0.22; }
-  48% { stroke-dasharray: 24 76; opacity: 0.18; }
-  75% { stroke-dasharray: 6 94; opacity: 0.12; }
+  18% { stroke-dasharray: 16 84; opacity: 0.13; }
+  48% { stroke-dasharray: 24 76; opacity: 0.11; }
+  75% { stroke-dasharray: 6 94; opacity: 0.08; }
   100% { transform: rotate(260deg); stroke-dasharray: 1 99; opacity: 0; }
 }
 
@@ -412,16 +395,10 @@
   }
 
   .graphite-splash-trail { display: none; }
-  .graphite-splash { animation: graphite-splash-fade-in 200ms ease-out both; }
 
-  .graphite-splash-leave {
-    animation: none;
-    transition: opacity 200ms ease-out;
-  }
-
-  .graphite-splash-leave .graphite-splash-stage {
-    transform: none;
-    transition: none;
+  .graphite-splash {
+    --splash-content-exit: 0ms;
+    --splash-background-exit: 100ms;
   }
 }
 
