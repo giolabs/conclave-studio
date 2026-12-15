@@ -352,7 +352,11 @@ function name(path: string): string {
   return path.split("/").filter(Boolean).pop() ?? path;
 }
 
-type View = { screen: Screen } | { document: string } | { bot: Role };
+type ArchitectureRoute = { scenario?: string };
+type View =
+  | { screen: Screen }
+  | { document: string; architecture?: ArchitectureRoute; architectureReturn?: { spec: string; route: ArchitectureRoute } }
+  | { bot: Role };
 
 const VIEW_KEY = "conclave-studio-view";
 
@@ -668,7 +672,7 @@ function Studio({ onStatus }: { onStatus: (status: { ready: boolean; opening: st
           onClose={close}
           inbox={inbox}
           bots={bots}
-          screen={"screen" in view ? view.screen : null}
+          screen={"screen" in view ? view.screen : "document" in view && (view.architecture || view.architectureReturn) ? "documents" : null}
           onNavigate={(screen) => setView({ screen })}
           bot={"bot" in view ? view.bot : null}
           onOpenBot={(bot) => setView({ bot })}
@@ -711,7 +715,23 @@ function Studio({ onStatus }: { onStatus: (status: { ready: boolean; opening: st
         ) : "bot" in view ? (
           <BotScreen key={view.bot} role={view.bot} live={bots[view.bot]} cards={opened.board.cards} activity={opened.board.activity} history={history} now={now} onSetup={() => setSetup(true)} />
         ) : "document" in view ? (
-          <DocumentScreen key={view.document} id={view.document} bots={bots} history={history} onSprints={() => setView({ screen: "sprints" })} />
+          <DocumentScreen
+            key={view.document}
+            id={view.document}
+            repo={repo}
+            bots={bots}
+            history={history}
+            onSprints={() => setView({ screen: "sprints" })}
+            architecture={view.architecture}
+            canRequestArchitectureChanges={opened.board.cards.some((card) => card.id === view.document && card.holder === "po" && card.stage === "spec")}
+            onArchitecture={backend.inDesktop() ? (scenario) => setView({ document: view.document, architecture: { scenario } }) : undefined}
+            onCloseArchitecture={() => setView({ document: view.document })}
+            onArchitectureAdr={(adr, scenario) => setView({ document: adr, architectureReturn: { spec: view.document, route: { scenario } } })}
+            onReturnToArchitecture={view.architectureReturn ? () => {
+              const from = view.architectureReturn;
+              if (from) setView({ document: from.spec, architecture: from.route });
+            } : undefined}
+          />
         ) : view.screen === "inbox" ? (
           <InboxScreen now={now} onOpen={open} bots={bots} activity={opened.board.activity} />
         ) : view.screen === "documents" ? (

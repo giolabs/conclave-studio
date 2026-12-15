@@ -133,23 +133,7 @@ fn needs_you(stage: Stage, holder: Role) -> bool {
     holder == Role::Po && stage != Stage::Done
 }
 
-/// The numbered items of a spec's `## Tasks`, without their `→ verify:` part.
-pub fn tasks(body: &str) -> Vec<(usize, String)> {
-    let mut in_tasks = false;
-    let mut out = Vec::new();
-    for line in body.lines() {
-        if let Some(h) = line.strip_prefix("## ") {
-            in_tasks = h.trim().eq_ignore_ascii_case("Tasks");
-            continue;
-        }
-        let Some((num, rest)) = line.trim().split_once(". ") else { continue };
-        if let (true, Ok(n)) = (in_tasks, num.parse::<usize>()) {
-            let title = rest.split(" → verify").next().unwrap_or(rest).trim();
-            out.push((n, title.to_string()));
-        }
-    }
-    out
-}
+pub use conclave::architecture::tasks;
 
 /// `[api] Webhook receiver` → (`api`, `Webhook receiver`). A task with no tag has no area.
 pub fn task_area(title: &str) -> (Option<String>, &str) {

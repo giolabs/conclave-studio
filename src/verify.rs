@@ -33,7 +33,18 @@ pub fn run(root: &Path, d: &Doc) -> Result<Vec<Outcome>> {
     if d.kind != Some(Kind::Adr) {
         bail!("{} is not an ADR: only ADRs have Verify commands", d.id.as_deref().unwrap_or(&d.path));
     }
-    d.verify.iter().map(|cmd| run_one(root, d, cmd)).collect()
+    let policy = crate::architecture::check_adr(root, d)?;
+    let id = d.id.as_deref().unwrap_or(&d.path);
+    let check = format!("conclave arch --check {id}");
+    let mut outcomes = d.verify.iter().filter(|cmd| policy.is_none() || cmd.trim() != check)
+        .map(|cmd| run_one(root, d, cmd)).collect::<Result<Vec<_>>>()?;
+    if let Some(failures) = policy {
+        let ok = failures.is_empty();
+        let stderr = failures.iter().map(|item| format!("{}: {} → {}", item.conflict.rule, item.edge.from, item.edge.to))
+            .collect::<Vec<_>>().join("\n");
+        outcomes.push(Outcome { id: d.id.clone(), path: d.path.clone(), command: check, ok, code: Some(i32::from(!ok)), stdout: String::new(), stderr });
+    }
+    Ok(outcomes)
 }
 
 fn run_one(root: &Path, d: &Doc, cmd: &str) -> Result<Outcome> {

@@ -12,6 +12,7 @@ import type { Bots } from "../lib/bots";
 import { AskBot, authorOf } from "./AskBot";
 import { DecisionBar, ImpactPanel, VerifyPanel } from "./Decide";
 import { Toolbar } from "./Toolbar";
+import { ArchitectureScreen } from "./architecture/ArchitectureScreen";
 import { Pill, Segmented } from "./shared";
 import { plural, t } from "../lib/i18n";
 
@@ -63,18 +64,46 @@ function Diff({ text }: { text: string }) {
   );
 }
 
-function Body({ doc, mode, diff }: { doc: DocumentView; mode: Mode; diff: string | null }) {
+function Body({ doc, mode, diff, onArchitecture }: { doc: DocumentView; mode: Mode; diff: string | null; onArchitecture?: (scenario?: string) => void }) {
   if (mode === "source") return <pre className="font-mono text-xs leading-5 whitespace-pre-wrap text-ink">{doc.source}</pre>;
   if (mode === "diff") return diff === null ? <p className="text-xs text-ink-3">{t("Loading diff…")}</p> : <Diff text={diff} />;
   // react-markdown renders no raw HTML, so a document can't inject script into the webview.
   return (
     <div className="prose-doc">
-      <Markdown remarkPlugins={[remarkGfm]} components={{ h2: ({ children }) => <h2 id={slug(String(children))}>{children}</h2> }}>{doc.body}</Markdown>
+      <Markdown remarkPlugins={[remarkGfm]} components={{
+        h2: ({ children }) => <h2 id={slug(String(children))}>{children}</h2>,
+        h4: ({ node, children }) => {
+          const line = node?.position?.start.line;
+          const scenario = line ? doc.body.split("\n")[line - 1]?.match(/^#### Scenario: (.+)$/)?.[1].trim() : undefined;
+          return (
+            <h4>
+              {children}
+              {scenario && onArchitecture && <button className="studio-architecture-scenario-action" onClick={() => onArchitecture(scenario)}>{t("View architecture")}</button>}
+            </h4>
+          );
+        },
+      }}>{doc.body}</Markdown>
     </div>
   );
 }
 
-export function DocumentScreen({ id, bots = {}, history = [], onSprints }: { id: string; bots?: Bots; history?: HistoryEntry[]; onSprints?: () => void }) {
+interface DocumentProps {
+  id: string;
+  bots?: Bots;
+  history?: HistoryEntry[];
+  onSprints?: () => void;
+  repo?: string;
+  canRequestArchitectureChanges?: boolean;
+  architecture?: { scenario?: string };
+  onArchitecture?: (scenario?: string) => void;
+  onCloseArchitecture?: () => void;
+  onArchitectureAdr?: (adr: string, scenario?: string) => void;
+  onReturnToArchitecture?: () => void;
+}
+
+export function DocumentScreen({
+  id, bots = {}, history = [], onSprints, repo, architecture, canRequestArchitectureChanges, onArchitecture, onCloseArchitecture, onArchitectureAdr, onReturnToArchitecture,
+}: DocumentProps) {
   const api = useApi();
   const [doc, setDoc] = useState<DocumentView | null>(null);
   const [mode, setMode] = useState<Mode>("rendered");
@@ -93,6 +122,19 @@ export function DocumentScreen({ id, bots = {}, history = [], onSprints }: { id:
 
   if (error) return <p role="alert" className="p-6 text-xs text-bad">{error}</p>;
   if (!doc) return null;
+  if (architecture && doc.kind === "spec" && onCloseArchitecture && onArchitectureAdr) {
+    return <ArchitectureScreen
+      key={id}
+      doc={doc}
+      repo={repo}
+      initialScenario={architecture.scenario}
+      canRequestChanges={canRequestArchitectureChanges ?? false}
+      onClose={onCloseArchitecture}
+      onAdr={onArchitectureAdr}
+      onAttach={load}
+    />;
+  }
+  const preview = doc.kind === "spec" ? onArchitecture : undefined;
   const sprintDetail = doc.kind === "sprint" && graphiteEnabled();
   const acceptable = doc.owner === null && ACCEPTABLE_FROM[doc.kind ?? ""] === doc.status;
   const blockedBy = doc.errors[0] ?? (doc.grey_zones > 0 ? t("{0} grey zone(s) left: answer them in the Decision inbox first.", doc.grey_zones) : null);
@@ -102,6 +144,8 @@ export function DocumentScreen({ id, bots = {}, history = [], onSprints }: { id:
     <main data-tour="document" className="flex min-w-0 flex-1 flex-col">
       <Toolbar title={sprintDetail ? doc.title || doc.id : doc.id} breadcrumb={doc.path} description={sprintDetail ? t("Sprint details") : undefined}>
         {sprintDetail && onSprints && <Button variant="outline" size="sm" onClick={onSprints}>{t("Back to sprints")}</Button>}
+        {preview && <Button variant="outline" size="sm" onClick={() => preview()}>{t("Architecture preview")}</Button>}
+        {onReturnToArchitecture && <Button variant="outline" size="sm" onClick={onReturnToArchitecture}>{t("Back to architecture")}</Button>}
         <Segmented label={t("View")} value={mode} onChange={setMode} options={modes} />
       </Toolbar>
       <div className="flex h-11 shrink-0 items-center gap-3.5 border-b border-line px-6 text-xs">
@@ -121,7 +165,7 @@ export function DocumentScreen({ id, bots = {}, history = [], onSprints }: { id:
       <div className="flex min-h-0 flex-1">
         <div className="flex min-w-0 flex-1 gap-8 overflow-y-auto px-6 py-[22px]">
           <article className="max-w-[720px] min-w-0 flex-1">
-            <Body doc={doc} mode={mode} diff={diff} />
+            <Body doc={doc} mode={mode} diff={diff} onArchitecture={preview} />
           </article>
           <aside className="sticky top-0 flex w-[200px] shrink-0 flex-col gap-[18px] self-start">
             {mode === "rendered" && <Outline body={doc.body} />}

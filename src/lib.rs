@@ -5,6 +5,7 @@
 // The command line and the TUI name the crate the way other crates do.
 extern crate self as conclave;
 
+pub mod architecture;
 pub mod cli;
 pub mod config;
 pub mod detect;

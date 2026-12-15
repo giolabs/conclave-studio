@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { app, dialog } from "electron";
 import { createDesktopWindow } from "./window.mjs";
+import { stageArchitectureRepo } from "./fixtures/architecture.mjs";
 
 const card = '[data-testid="card-SPEC-0001"]';
 const tour = "conclave-studio-tour";
@@ -169,6 +170,86 @@ async function verifyBot(window) {
   assert.ok(history.some(({ bot, event }) => bot === "pm" && event?.type === "turn_completed"));
 }
 
+async function verifyArchitecture(window, repo) {
+  const seed = await stageArchitectureRepo(repo);
+  await clickText(window, "Team board");
+  await visible(window, `(() => {
+    const card = document.querySelector('[data-testid="card-SPEC-0002"]');
+    if (!card) return false;
+    card.click();
+    return true;
+  })()`, "the NestJS feature SPEC");
+  await clickText(window, "View architecture");
+  await visible(window, '!!document.querySelector("[data-testid=architecture-diagram] svg")', "the layered dependency diagram");
+  const selected = await window.webContents.executeJavaScript('document.querySelector(".studio-architecture-detail").innerText');
+  assert.match(selected, /a refund above the approval threshold/);
+  assert.match(selected, /Linked tasks: T2/);
+  const inspector = await window.webContents.executeJavaScript('document.querySelector(".studio-architecture-inspector").innerText');
+  assert.match(inspector, /src\/refunds\/infrastructure\/refund-store.ts/);
+  assert.match(inspector, /R-0003-1/);
+  const preview = await invoke(window, "architecture_preview", { id: "SPEC-0002" });
+  assert.equal(preview.current.edges.length, 2);
+  assert.equal(preview.proposed.edges.filter((edge) => edge.conflicts.length).length, 1);
+  await clickText(window, "Current");
+  await visible(window, 'document.querySelectorAll(".studio-architecture-node").length === 3', "the observed dependency graph");
+  await clickText(window, "Proposed");
+  await visible(window, '!!document.querySelector(".studio-architecture-mermaid summary")', "the Mermaid panel");
+  await window.webContents.executeJavaScript('document.querySelector(".studio-architecture-mermaid summary").click()');
+  await visible(window, '!!document.querySelector("[data-testid=architecture-mermaid] svg")', "the Mermaid dependency diagram");
+  await window.webContents.executeJavaScript('document.querySelector(".studio-architecture-mermaid summary").click()');
+  await clickText(window, "Attach diagrams to spec");
+  await visible(window, 'document.body.innerText.includes("Current and proposed diagrams saved to the SPEC.")', "the attached diagrams confirmation");
+  const spec = await readFile(seed.spec, "utf8");
+  assert.equal(spec.split("```mermaid").length - 1, 2);
+  assert.match(spec, /R-0003-1/);
+  assert.equal(await readFile(seed.source, "utf8"), seed.sourceText);
+  await assert.rejects(readFile(seed.proposed), { code: "ENOENT" });
+  await clickText(window, "Review conflict");
+  await clickText(window, "Open ADR-0003");
+  await visible(window, 'document.querySelector("[data-tour=document]")?.innerText.includes("Keep the application boundary")', "the accepted boundary ADR");
+  await visible(window, 'document.querySelector("[data-tour=document]")?.innerText.includes("conclave check ADR-0003")', "native Verify for the architecture rule");
+  await clickText(window, "Back to architecture");
+  await visible(window, 'document.querySelector(".studio-architecture-inspector")?.innerText.includes("Linked tasks: T2")', "the restored acceptance criterion");
+  await verifyArchitectureReview(window, seed, spec);
+  console.log("Electron: SPEC scenario → T2 → Mermaid diagram → ADR-0003, with SPEC changes requested and a separate ADR proposal.");
+}
+
+async function verifyArchitectureReview(window, seed, spec) {
+  const originalAdr = await readFile(seed.adr, "utf8");
+  const target = { spec: "SPEC-0002", from: "src/refunds/application/approve-refund.ts",
+    to: "src/refunds/infrastructure/refund-store.ts", adr: "ADR-0003", rule: "R-0003-1" };
+  await clickText(window, "Review conflict");
+  await visible(window, 'document.querySelector("[data-testid=architecture-review] button[type=submit]").disabled', "an empty note blocking the request");
+  await clickText(window, "Start a revision proposal");
+  await visible(window, 'document.querySelector("[data-tour=document]")?.innerText.includes("Review ADR-0003 (R-0003-1)")', "the new ADR proposal");
+  const proposal = await invoke(window, "document_view", { id: "ADR-0004" });
+  assert.equal(proposal.status, "proposed");
+  assert.match(proposal.source, /supersedes: \["ADR-0003"\]/);
+  assert.match(proposal.source, /specs: \["SPEC-0002"\]/);
+  assert.match(proposal.source, /SPEC-0002 · T2 · ADR-0003 \/ R-0003-1/);
+  assert.equal(await invoke(window, "architecture_propose_revision", { target }), "ADR-0004");
+  await assert.rejects(invoke(window, "architecture_propose_revision", { target: { ...target, rule: "R-0003-9" } }), /proposed conflict changed/);
+  const preview = await invoke(window, "architecture_preview", { id: "SPEC-0002" });
+  assert.equal(preview.proposed.edges.find(({ from, to }) => from === target.from && to === target.to).conflicts[0].adr, "ADR-0003");
+
+  await clickText(window, "Back to architecture");
+  await clickText(window, "Review conflict");
+  await enter(window, "[data-testid=architecture-review] textarea", "Define an Application port for the refund store.");
+  await clickText(window, "Send request");
+  await visible(window, 'document.querySelector("[data-testid=architecture-review] [role=status]")?.innerText.includes("Change request sent")', "the request confirmation");
+  const handoffs = (await readFile(seed.log, "utf8")).trim().split("\n").map((line) => JSON.parse(line));
+  const request = handoffs.findLast(({ type, artifact }) => type === "handoff" && artifact === "SPEC-0002");
+  assert.equal(request.from, "po");
+  assert.equal(request.to, "tech_lead");
+  assert.match(request.note, /Define an Application port/);
+  assert.match(request.note, /T2 · ADR-0003 \/ R-0003-1/);
+  assert.ok(request.note.includes(target.from) && request.note.includes(target.to));
+  assert.equal(await readFile(seed.spec, "utf8"), spec);
+  assert.equal(await readFile(seed.adr, "utf8"), originalAdr);
+  assert.equal(await readFile(seed.source, "utf8"), seed.sourceText);
+  await assert.rejects(readFile(seed.proposed), { code: "ENOENT" });
+}
+
 async function verifyDesktop() {
   // macOS limits Unix-domain socket paths, including the repository path in the Claude bridge.
   const dir = await mkdtemp(join(process.platform === "darwin" ? "/tmp" : tmpdir(), "cs-e-"));
@@ -186,6 +267,7 @@ async function verifyDesktop() {
     console.log("Electron: cancel and accept returned through the native dialog boundary.");
     await verifyBot(window);
     console.log("Electron: the Rust bot event stream reached the UI and was saved to history.");
+    await verifyArchitecture(window, options.repo);
   } finally {
     desktop?.window.destroy();
     await desktop?.backend.close();
