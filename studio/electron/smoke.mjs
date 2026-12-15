@@ -305,6 +305,56 @@ async function verifySlop(window, repo) {
   console.log("Electron: AI Slop ran the real CLI, showed the score, Git author and source, drafted a bot request, and saved guidance after confirmation.");
 }
 
+async function chooseSecurityReport(window, report) {
+  const encoded = JSON.stringify(JSON.stringify(report));
+  await window.webContents.executeJavaScript(`(() => {
+    const field = document.querySelector('[data-testid=security-screen] input[type=file]');
+    const data = new DataTransfer();
+    data.items.add(new File([${encoded}], "report.json", { type: "application/json" }));
+    field.files = data.files;
+    field.dispatchEvent(new Event("change", { bubbles: true }));
+  })()`);
+}
+
+async function verifySecurity(window, repo) {
+  await writeFile(join(repo, "THREAT-MODEL.md"), "# Threat model: Checkout\n\n## Assets\n- Refund ledger\n");
+  await clickText(window, "AI Security");
+  const screen = "[data-testid=security-screen]";
+  const inspector = "[data-testid=security-inspector]";
+  await visible(window, `document.querySelector(${JSON.stringify(screen)})?.innerText.includes("Select final.json")`, "the empty audit state");
+  const primary = { id: "F-1234567890", title: "Refund approval control missing", severity: "high",
+    confidence: "high", file: "src/refunds/application/approve-refund.ts", line: 12,
+    missing_control: "Require a team lead decision before releasing a refund.",
+    impact: "Refunds may be released before review.", fix: "Check for an approved decision before changing the refund state.",
+    check: { verdict: "confirmed" }, path: "Raw report field omitted by the review adapter" };
+  const full = { version: 1, model: "fixture-reviewer", steps: { unit: { total: 2 } },
+    gaps: ["One unit was skipped"], findings: [primary, { ...primary, id: "F-0000000001",
+      title: "Review retention safeguards", severity: "low", check: { verdict: "unclear" } }] };
+  await chooseSecurityReport(window, full);
+  await visible(window, `document.querySelector(${JSON.stringify(inspector)})?.innerText.includes("Refund approval control missing")`, "the imported high finding");
+  const detail = await window.webContents.executeJavaScript(`document.querySelector(${JSON.stringify(inspector)}).innerText`);
+  assert.match(detail, /Confirmed.*Require a team lead decision/s);
+  assert.doesNotMatch(detail, /Raw report field/);
+  await clickText(window, "Prepare remediation");
+  await visible(window, 'document.querySelector(".studio-slop-draft textarea")?.value.includes("Check for an approved decision")', "the defensive handoff draft");
+
+  await chooseSecurityReport(window, { findings: [] });
+  await visible(window, 'document.querySelector("[data-testid=security-screen] [role=alert]")?.innerText.includes("final.json")', "a malformed report rejection");
+  assert.equal((await invoke(window, "security_workspace")).full.findings.length, 2);
+
+  await clickText(window, "This branch");
+  await chooseSecurityReport(window, { summary: { gate: { fail_on: "high" }, coverage: { complete: false } },
+    findings: [{ ...primary, check: null, title: "Check the branch approval control" }] });
+  await visible(window, `document.querySelector(${JSON.stringify(inspector)})?.innerText.includes("Unchecked")`, "a branch finding without a second check");
+  await visible(window, 'document.querySelector(".studio-security-context")?.innerText.includes("Partial coverage")', "the branch coverage status");
+  await clickText(window, "Threat model");
+  await visible(window, 'document.querySelector(".studio-security-threat")?.innerText.includes("Refund ledger")', "the repository threat model");
+  await clickText(window, "Team board");
+  await clickText(window, "AI Security");
+  await visible(window, 'document.querySelector("[data-testid=security-inspector]")?.innerText.includes("Refund approval control missing")', "the persisted full audit");
+  console.log("Electron: imported Cloudflare full and branch reports, preserved verdicts, loaded the threat model and prepared a remediation draft.");
+}
+
 async function verifyDesktop() {
   // macOS limits Unix-domain socket paths, including the repository path in the Claude bridge.
   const dir = await mkdtemp(join(process.platform === "darwin" ? "/tmp" : tmpdir(), "cs-e-"));
@@ -323,6 +373,7 @@ async function verifyDesktop() {
     await verifyBot(window);
     console.log("Electron: the Rust bot event stream reached the UI and was saved to history.");
     await verifySlop(window, options.repo);
+    await verifySecurity(window, options.repo);
     await verifyArchitecture(window, options.repo);
   } finally {
     desktop?.window.destroy();

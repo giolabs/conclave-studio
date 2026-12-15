@@ -34,6 +34,7 @@ pub mod roadmap;
 pub mod route;
 pub mod runner;
 pub mod scrum;
+pub mod security;
 pub mod setup;
 pub mod slop;
 pub mod team;

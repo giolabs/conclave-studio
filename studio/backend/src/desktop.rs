@@ -21,6 +21,7 @@ use crate::repair::{self, Change};
 use crate::requirements::{self, Requirement};
 use crate::roadmap;
 use crate::slop;
+use crate::security;
 use crate::library;
 use crate::convert;
 use crate::history;
@@ -331,6 +332,18 @@ fn slop_add_guidance(app: Desktop, repo: &Repo, rule: String) -> Result<Option<S
         return Ok(None);
     }
     slop::add_guidance(&checkout, &app.0.home, &rule).map(Some).map_err(text)
+}
+
+fn security_workspace(repo: &Repo) -> Result<security::Workspace, String> {
+    security::workspace(&root(repo)?).map_err(|error| format!("{error:#}"))
+}
+
+fn security_import(repo: &Repo, scope: security::Scope, raw: String, checkout: String) -> Result<security::Report, String> {
+    let root = root(repo)?;
+    if root.canonicalize().map_err(|error| error.to_string())? != Path::new(&checkout).canonicalize().map_err(|error| error.to_string())? {
+        return Err("The active repository changed. Reopen the report from the correct workspace.".into());
+    }
+    security::import(&root, scope, &raw).map_err(|error| format!("{error:#}"))
 }
 
 fn documents(repo: &Repo) -> Result<Vec<library::DocRow>, String> {
