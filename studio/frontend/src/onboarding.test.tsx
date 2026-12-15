@@ -36,11 +36,8 @@ describe("Onboarding", () => {
     };
     render(<Onboarding api={sampleOnboarding()} account={account} state={SAMPLE_ONBOARDING} onDone={vi.fn()} />);
     click("Get started");
-    await screen.findByText(/sign-in is unavailable in this installation/i);
-    expect(screen.getByRole("button", { name: "Continue with GitHub" })).toBeDisabled();
-    expect(screen.getByRole("button", { name: "Continue with Google" })).toBeDisabled();
-    click("Continue locally");
     await screen.findByTestId("runtime-claude");
+    expect(screen.queryByTestId("studio-sign-in")).not.toBeInTheDocument();
     expect(account.start).not.toHaveBeenCalled();
   });
 
