@@ -1,7 +1,7 @@
 import { statusName } from "../lib/format";
 import type { HistoryEntry } from "../lib/history";
 import { ChevronRight } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useState } from "react";
 import Markdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { Button } from "@/components/ui/button";
@@ -64,6 +64,10 @@ function Diff({ text }: { text: string }) {
   );
 }
 
+function DocumentHeading({ children }: { children?: ReactNode }) {
+  return <h2 tabIndex={-1} id={slug(String(children))}>{children}</h2>;
+}
+
 function Body({ doc, mode, diff, onArchitecture }: { doc: DocumentView; mode: Mode; diff: string | null; onArchitecture?: (scenario?: string) => void }) {
   if (mode === "source") return <pre className="font-mono text-xs leading-5 whitespace-pre-wrap text-ink">{doc.source}</pre>;
   if (mode === "diff") return diff === null ? <p className="text-xs text-ink-3">{t("Loading diff…")}</p> : <Diff text={diff} />;
@@ -71,7 +75,7 @@ function Body({ doc, mode, diff, onArchitecture }: { doc: DocumentView; mode: Mo
   return (
     <div className="prose-doc">
       <Markdown remarkPlugins={[remarkGfm]} components={{
-        h2: ({ children }) => <h2 id={slug(String(children))}>{children}</h2>,
+        h2: DocumentHeading,
         h4: ({ node, children }) => {
           const line = node?.position?.start.line;
           const scenario = line ? doc.body.split("\n")[line - 1]?.match(/^#### Scenario: (.+)$/)?.[1].trim() : undefined;
@@ -107,6 +111,7 @@ export function DocumentScreen({
   const api = useApi();
   const [doc, setDoc] = useState<DocumentView | null>(null);
   const [mode, setMode] = useState<Mode>("rendered");
+  const [jumpToDeclaration, setJumpToDeclaration] = useState(false);
   const [diff, setDiff] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const load = useCallback(() => {
@@ -120,6 +125,14 @@ export function DocumentScreen({
     api.diff(doc.path, base.commit).then(setDiff, (e: unknown) => setError(String(e)));
   }, [api, mode, doc, base]);
 
+  useEffect(() => {
+    if (!jumpToDeclaration || architecture || !doc) return;
+    const heading = document.getElementById(slug("Architecture changes"));
+    heading?.scrollIntoView({ block: "start" });
+    heading?.focus({ preventScroll: true });
+    setJumpToDeclaration(false);
+  }, [architecture, doc, jumpToDeclaration]);
+
   if (error) return <p role="alert" className="p-6 text-xs text-bad">{error}</p>;
   if (!doc) return null;
   if (architecture && doc.kind === "spec" && onCloseArchitecture && onArchitectureAdr) {
@@ -131,7 +144,13 @@ export function DocumentScreen({
       canRequestChanges={canRequestArchitectureChanges ?? false}
       onClose={onCloseArchitecture}
       onAdr={onArchitectureAdr}
-      onAttach={load}
+      onDocumentRefresh={load}
+      onDeclaration={() => {
+        setMode("rendered");
+        setJumpToDeclaration(true);
+        load();
+        onCloseArchitecture();
+      }}
     />;
   }
   const preview = doc.kind === "spec" ? onArchitecture : undefined;

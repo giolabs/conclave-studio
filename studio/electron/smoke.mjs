@@ -210,8 +210,50 @@ async function verifyArchitecture(window, repo) {
   await visible(window, 'document.querySelector("[data-tour=document]")?.innerText.includes("conclave check ADR-0003")', "native Verify for the architecture rule");
   await clickText(window, "Back to architecture");
   await visible(window, 'document.querySelector(".studio-architecture-inspector")?.innerText.includes("Linked tasks: T2")', "the restored acceptance criterion");
+  await verifyRepositoryAnalysis(window, seed);
   await verifyArchitectureReview(window, seed, spec);
-  console.log("Electron: SPEC scenario → T2 → Mermaid diagram → ADR-0003, with SPEC changes requested and a separate ADR proposal.");
+  await verifyInvalidDeclaration(window, seed, spec);
+  console.log("Electron: SPEC scenario → T2 → Mermaid diagram → ADR-0003, with repository evidence, invalid declaration recovery, SPEC changes requested and a separate ADR proposal.");
+}
+
+async function verifyRepositoryAnalysis(window, seed) {
+  await clickText(window, "Repository architecture");
+  const marker = 'document.querySelector("[data-testid=repository-analysis]")';
+  await visible(window, `${marker}?.innerText.includes("NestJS · TypeScript")`, "repository analysis");
+  const evidence = await window.webContents.executeJavaScript(`${marker}.innerText`);
+  assert.match(evidence, /@nestjs\/core in dependencies/);
+  assert.match(evidence, /tsconfig\.json.*strict mode/s);
+  assert.match(evidence, /\.\.\/application\/approve-refund/);
+  assert.match(evidence, /ADR-0003.*R-0003-1/s);
+  await writeFile(seed.source, seed.sourceText + "import '../domain/not-present';\n");
+  await clickText(window, "Analyze again");
+  await visible(window, `${marker}.innerText.includes("1 reference")`, "a refreshed unresolved import");
+  await writeFile(seed.source, seed.sourceText);
+  await clickText(window, "Analyze again");
+  await visible(window, `${marker}.innerText.includes("0 references")`, "complete analysis after restoring source");
+  await clickText(window, "Open preview");
+  await visible(window, 'document.querySelector(".studio-architecture-inspector")?.innerText.includes("Linked tasks: T2")', "the preserved scenario after analysis");
+}
+
+async function verifyInvalidDeclaration(window, seed, spec) {
+  await clickText(window, "Open SPEC-0002");
+  await writeFile(seed.spec, spec.replace("  T2:", "  T9:"));
+  await clickText(window, "Architecture preview");
+  const marker = 'document.querySelector("[data-testid=invalid-architecture-declaration]")';
+  await visible(window, `${marker}?.innerText.includes("T9 does not exist")`, "the dedicated invalid declaration state");
+  assert.equal(await window.webContents.executeJavaScript(`${marker}.querySelector(".studio-invalid-mode button").disabled`), true);
+  assert.equal(await window.webContents.executeJavaScript(`${marker}.querySelectorAll(".studio-architecture-node").length`), 3);
+  assert.match(await window.webContents.executeJavaScript(`${marker}.querySelector("pre [data-highlight=true]").textContent`), /T9:/);
+  await clickText(window, "Go to Architecture changes");
+  await visible(window, 'document.activeElement?.id === "h-architecture-changes" && document.querySelector("[data-tour=document] pre")?.innerText.includes("T9:")',
+    "focus on the current SPEC declaration");
+  await clickText(window, "Architecture preview");
+  await visible(window, `!!${marker}`, "the invalid preview reopened");
+  await writeFile(seed.spec, spec);
+  await clickText(window, "Check declaration again");
+  await visible(window, '!!document.querySelector("[role=tab][aria-selected=true]") && document.body.innerText.includes("Proposed · declared in SPEC-0002")',
+    "the proposed diagram after correcting the SPEC");
+  assert.equal(await readFile(seed.source, "utf8"), seed.sourceText);
 }
 
 async function verifyArchitectureReview(window, seed, spec) {

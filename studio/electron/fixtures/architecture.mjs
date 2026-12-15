@@ -7,6 +7,8 @@ const controller = "src/refunds/presentation/refunds.controller.ts";
 export async function stageArchitectureRepo(repo) {
   const files = {
     "package.json": '{"dependencies":{"@nestjs/core":"*"}}',
+    "tsconfig.json": '{"compilerOptions":{"strict":true}}',
+    "nest-cli.json": '{"sourceRoot":"src"}',
     [controller]: "import { approveRefund } from '../application/approve-refund';\nexport const controller = approveRefund;\n",
     "src/refunds/application/approve-refund.ts": "import { Refund } from '../domain/refund';\nexport function approveRefund() { return new Refund(); }\n",
     "src/refunds/domain/refund.ts": "export class Refund {}\n",
