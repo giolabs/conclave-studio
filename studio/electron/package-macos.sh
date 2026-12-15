@@ -3,6 +3,8 @@ set -euo pipefail
 
 cd "${STUDIO_SOURCE_DIR:-$(dirname "$0")/..}"
 version="$(node -p 'require("./package.json").version')"
+icon="$PWD/$(node -p 'require("./package.json").config?.macos_icon ?? "backend/icons/icon.icns"')"
+test -f "$icon" || { echo "Missing macOS icon: $icon" >&2; exit 1; }
 app_name="Conclave Studio"
 output="$(mkdir -p "${1:-../dist}" && cd "${1:-../dist}" && pwd)"
 staging="$(mktemp -d)"
@@ -59,7 +61,7 @@ packager_args=(
   "$staging/app" "$app_name" --platform=darwin --arch=universal
   --electron-version="$(node -p 'require("./package.json").devDependencies.electron')"
   --app-bundle-id=uy.com.giolabs.conclave-studio.electron --app-version="$version" --build-version="$version"
-  --extend-info="$staging/network.plist" --icon=backend/icons/icon.icns
+  --extend-info="$staging/network.plist" --icon="$icon"
   --extra-resource="$staging/conclave-studio-electron" --out="$staging/build"
 )
 if [ "${ELECTRON_SIGNED_CHANNEL:-}" = true ]; then
@@ -68,6 +70,11 @@ if [ "${ELECTRON_SIGNED_CHANNEL:-}" = true ]; then
 fi
 node_modules/.bin/electron-packager "${packager_args[@]}"
 bundle="$staging/build/$app_name-darwin-universal/$app_name.app"
+bundle_icon="$(plutil -extract CFBundleIconFile raw "$bundle/Contents/Info.plist")"
+cmp -s "$icon" "$bundle/Contents/Resources/$bundle_icon" || {
+  echo "The app bundle does not contain the configured macOS icon." >&2
+  exit 1
+}
 if [ -n "${APPLE_SIGNING_IDENTITY:-}" ]; then
   node --input-type=module - "$bundle" "$(node -p 'require("./package.json").devDependencies.electron')" <<'JS'
 import { sign } from "@electron/osx-sign";

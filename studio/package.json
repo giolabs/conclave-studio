@@ -1,8 +1,11 @@
 {
   "name": "conclave-studio",
   "private": true,
-  "version": "0.2.0",
+  "version": "0.2.1",
   "type": "module",
+  "config": {
+    "macos_icon": "electron/assets/conclave-graphite.icns"
+  },
   "scripts": {
     "dev": "vite",
     "start": "npm run electron:build && electron electron/main.mjs",
