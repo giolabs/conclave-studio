@@ -709,6 +709,22 @@ async function verifyLocalStartup() {
     const firstPaint = await shown;
     assert.ok(["dark", "light"].includes(firstPaint.theme));
     assert.equal(firstPaint.background, firstPaint.theme === "dark" ? "rgb(21, 21, 19)" : "rgb(246, 244, 239)");
+    const reducedMotion = await window.webContents.executeJavaScript('matchMedia("(prefers-reduced-motion: reduce)").matches');
+    if (!reducedMotion) {
+      await visible(window, `(() => {
+        const splash = document.querySelector(".graphite-splash-leave");
+        const incoming = document.querySelector(".graphite-launch-screen");
+        if (!splash || !incoming?.inert) return false;
+        return getComputedStyle(splash).opacity === "1"
+          && getComputedStyle(incoming).opacity === "0"
+          && getComputedStyle(incoming).visibility === "hidden";
+      })()`, "the central fade on an opaque splash with Welcome still hidden");
+    }
+    await visible(window, `(() => {
+      const incoming = document.querySelector(".graphite-launch-screen");
+      return incoming && !incoming.inert && !document.querySelector(".graphite-splash")
+        && getComputedStyle(incoming).opacity === "1";
+    })()`, "Welcome fully visible after its own fade");
     await visible(window, 'document.querySelector(".graphite-welcome .graphite-primary")?.textContent.includes("Continue locally") && !document.querySelector(".graphite-splash, .intro")', "the unobstructed local action");
     assert.deepEqual((await invoke(window, "studio_account_status")).providers, []);
     assert.equal(await window.webContents.executeJavaScript(`[...document.querySelectorAll(".graphite-welcome-actions button")].some(button => button.textContent.includes("Sign in to Studio"))`), false);

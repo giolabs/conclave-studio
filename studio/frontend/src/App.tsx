@@ -480,12 +480,16 @@ export default function App() {
   const splash = useSplash(splashOnStart, status.ready);
   const required = useRequiredUpdate(updateApi);
   if (required.info) return <RequiredUpdate info={required.info} progress={required.progress} working={required.working} error={required.error} onInstall={required.install} />;
+  const loading = required.checking || splash !== "off";
+  const studio = !required.checking && <Studio onStatus={setStatus} introReady={splash === "off"} />;
   return (
     <>
-      {!required.checking && <Studio onStatus={setStatus} introReady={splash === "off"} />}
-      {(required.checking || splash !== "off") && (
-        <Splash opening={status.opening} leaving={splash === "leaving"} firstLaunch={status.firstLaunch} />
-      )}
+      {graphiteEnabled() ? (
+        <div className="graphite-launch-screen" data-loading={loading} inert={loading}>
+          {studio}
+        </div>
+      ) : studio}
+      {loading && <Splash opening={status.opening} leaving={splash === "leaving"} firstLaunch={status.firstLaunch} />}
     </>
   );
 }
