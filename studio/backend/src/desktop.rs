@@ -656,7 +656,7 @@ fn launch(app: Desktop, runs: &Runs, root: PathBuf, spec: runner::RunSpec, task:
 }
 
 fn launch_with_checkpoint(
-    app: Desktop, runs: &Runs, root: PathBuf, spec: runner::RunSpec, task: Option<String>,
+    app: Desktop, runs: &Runs, root: PathBuf, mut spec: runner::RunSpec, task: Option<String>,
     checkpoint: impl FnOnce(&Path) -> Result<(), String>,
 ) -> Result<(), String> {
     let mut live = runs_lock(runs)?;
@@ -672,6 +672,10 @@ fn launch_with_checkpoint(
         logs::info("app", &format!("dropped {} next step(s) a previous {} run left", stale.len(), team::key(role)));
     }
     checkpoint(&root)?;
+    if let Some(config) = &mut spec.discovery_budget {
+        config.budget = discovery::recovery::load(&root).map_err(text)?.budget;
+        config.budget.can_start().map_err(text)?;
+    }
     let discovery = spec.discovery;
     let run = runner::start(spec, emitter(app, root, runtime, role, task, discovery));
     live.insert(role, run);
@@ -719,7 +723,7 @@ fn project_create(parent: String, name: String, git_init: bool) -> Result<String
 
 /// Start the PM on a discovery with the PO's brief. A repo with no conclave config gets the
 /// defaults first, since the discovery writes an idea and ADRs.
-fn discovery_start(app: Desktop, repo: &Repo, runs: &Runs, brief: Brief) -> Result<(), String> {
+fn discovery_start(app: Desktop, repo: &Repo, runs: &Runs, brief: Brief, template: Option<discovery::Template>) -> Result<(), String> {
     let root = root(repo)?;
     let prompt = discovery::prompt(&root, &brief).map_err(text)?;
     if runs_lock(runs)?.get(&Role::Pm).is_some_and(|r| !r.is_finished()) {
@@ -728,19 +732,26 @@ fn discovery_start(app: Desktop, repo: &Repo, runs: &Runs, brief: Brief) -> Resu
     if discovery::ensure_setup(&root, &brief.lang).map_err(text)? {
         logs::info("app", &format!("discovery: set up conclave with defaults in {}", root.display()));
     }
-    let def = bot_for_run(&app, &root, Role::Pm)?;
-    let spec = discovery_spec(&root, &def, &prompt)?;
+    let mut def = bot_for_run(&app, &root, Role::Pm)?;
+    if let Some(template) = template {
+        models::apply_template(&mut def, template.into());
+    }
+    let saved = discovery::recovery::load(&root).map_err(text)?;
+    let spec = discovery_spec(&root, &def, &prompt, saved.budget)?;
     launch_with_checkpoint(app, runs, root, spec, None, |root| {
         discovery::recovery::update(root, |saved| {
+            saved.budget.can_start()?;
+            saved.template = template;
             saved.begin(def.runtime, Some(brief));
             Ok(())
         }).map_err(text)
     })
 }
 
-fn discovery_spec(root: &Path, def: &BotDef, prompt: &str) -> Result<runner::RunSpec, String> {
+fn discovery_spec(root: &Path, def: &BotDef, prompt: &str, budget: discovery::budget::Budget) -> Result<runner::RunSpec, String> {
     let mut spec = prepare(root, def, root, prompt)?;
     spec.discovery = true;
+    spec.discovery_budget = Some(discovery::budget::Config { root: root.to_path_buf(), budget });
     if def.runtime == team::Runtime::Codex {
         spec.thread["dynamicTools"] = serde_json::json!([crate::codex_adapter::discovery_question_tool()]);
     }
@@ -804,19 +815,32 @@ fn discovery_resume(app: Desktop, repo: &Repo, runs: &Runs, runtime: team::Runti
         return Err("Check the agent’s availability before continuing.".into());
     }
     let mut def = bot_for_run(&app, &root, Role::Pm)?;
+    if runtime == team::Runtime::Claude && let Some(template) = saved.template {
+        models::apply_template(&mut def, template.into());
+    }
     if def.runtime != runtime {
         def.runtime = runtime;
         def.model = None;
         def.effort = None;
     }
     let prompt = saved.continuation(&root).map_err(text)?;
-    let spec = discovery_spec(&root, &def, &prompt)?;
+    let spec = discovery_spec(&root, &def, &prompt, saved.budget)?;
     launch_with_checkpoint(app, runs, root, spec, None, |root| {
         discovery::recovery::update(root, |saved| {
+            saved.budget.can_start()?;
             saved.begin(runtime, brief);
             Ok(())
         }).map_err(text)
     })
+}
+
+fn discovery_extend(runs: &Runs, repo: &Repo) -> Result<(), String> {
+    let runs = runs_lock(runs)?;
+    if runs.get(&Role::Pm).is_some_and(|run| !run.is_finished()) {
+        return Err("Wait for Discovery to finish pausing.".into());
+    }
+    let root = root(repo)?;
+    discovery::recovery::update(&root, |saved| saved.budget.extend_time()).map_err(text)
 }
 
 /// Start the Designer on the design of a repo that has its product documents.
@@ -942,6 +966,12 @@ fn continue_bot(app: Desktop, repo: &Repo, runs: &Runs, live: &Live, role: Role,
     }
     let session = live_lock(live)?.session(&team::key(role)).ok_or_else(|| format!("{} has no conversation to continue", team::key(role)))?;
     let root = root(repo)?;
+    if role == Role::Pm {
+        let saved = discovery::recovery::load(&root).map_err(text)?;
+        if saved.session_id.as_deref() == Some(session.as_str()) && saved.brief.is_some() {
+            return discovery_resume(app, repo, runs, saved.runtime, None);
+        }
+    }
     let def = bot_for_run(&app, &root, role)?;
     let mut spec = prepare(&root, &def, &root, &prompt)?;
     runner::resume(&mut spec, &session).map_err(text)?;

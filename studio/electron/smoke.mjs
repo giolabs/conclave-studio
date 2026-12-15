@@ -961,7 +961,13 @@ async function verifyDiscovery() {
     assert.match(await window.webContents.executeJavaScript("getComputedStyle(document.body).fontFamily"), /Poppins/);
     await clickText(window, "Internal tool");
     await clickText(window, "Start discovery");
+    await clickText(window, "Start with Balanced");
     await visible(window, 'document.querySelector(".studio-discovery-work h1")?.textContent === "Looking at the market"', "research");
+    await visible(window, 'Boolean(document.querySelector(".studio-discovery-questions [role=radiogroup]"))', "the first human question");
+    await delay(350);
+    const waiting = (await invoke(window, "discovery_availability")).budget.active_ms;
+    await delay(1100);
+    assert.equal((await invoke(window, "discovery_availability")).budget.active_ms, waiting);
     await answer(window, "Who approves refunds above the limit?", "Team lead");
     await answer(window, "Approve discovery.md?", "Approve and continue");
     await visible(window, 'document.querySelector(".studio-discovery-work h1")?.textContent === "Review MVP manifesto"', "the MVP review step");
@@ -1032,7 +1038,15 @@ esac
         await invoke(window, "team_save", { def: { ...pm, runtime: "codex", model: null } });
       }
       await clickText(window, "Internal tool");
-      await clickText(window, "Start discovery");
+      if (first === "codex") {
+        // Exercise the pre-template Codex checkpoint from #104.
+        await invoke(window, "discovery_start", { brief: { idea: "Preserve refunds across sessions", kind: "Internal tool", profile: "somewhat", lang: "en", inputs: [] }, template: null });
+        await window.webContents.executeJavaScript(`localStorage.setItem(${JSON.stringify("conclave-studio-discovery:" + repo)}, "on")`);
+        await window.webContents.reload();
+      } else {
+        await clickText(window, "Start discovery");
+        await clickText(window, "Start with Balanced");
+      }
       await answer(window, "Who approves the refund?", "Finance");
       await answer(window, "Approve discovery.md?", "Approve and continue");
       const firstName = first === "claude" ? "Claude Code" : "Codex";
@@ -1072,6 +1086,70 @@ esac
         assert.equal((await invoke(window, "discovery_state")).phases.filter(({ written }) => written).length, 6);
         console.log("Electron: Codex → Claude Code used the saved brief and approvals, kept the original Markdown, and reached Ready to plan.");
       }
+    } finally {
+      desktop?.window.destroy();
+      await desktop?.backend.close();
+      await rm(dir, { recursive: true, force: true });
+    }
+  }
+}
+
+async function verifyDiscoveryBudget() {
+  for (const mode of ["time", "tokens"]) {
+    const dir = await mkdtemp(join("/tmp", "cs-budget-"));
+    let desktop;
+    try {
+      const { dataDir, backendEnv } = await fixture(dir);
+      await mkdir(join(dir, "Projects"));
+      const repo = join(dir, "Projects", "budget-discovery");
+      desktop = await createDesktopWindow({
+        dataDir, show: false, backendEnv: {
+          ...backendEnv, ELECTRON_BUDGET_TEST: mode,
+          ELECTRON_DISCOVERY_PM: decodeURIComponent(new URL("./fixtures/discovery-budget.mjs", import.meta.url).pathname),
+        },
+      });
+      const { window } = desktop;
+      await clickText(window, "New project");
+      await enter(window, '.studio-project-choice input[placeholder="vetbook"]', "budget-discovery");
+      await clickText(window, "Create and start discovery");
+      await enter(window, "textarea.studio-discovery-idea", "Budgeted Discovery");
+      await clickText(window, "Start discovery");
+      await visible(window, 'document.querySelector(".studio-discovery-work h1")?.textContent === "Choose how your team works"', "the model wizard");
+      if (mode === "time") {
+        const stateDir = join(repo, ".conclave/studio");
+        await mkdir(stateDir, { recursive: true });
+        const agent = { windows: {}, observed_at: null, failure: null };
+        await writeFile(join(stateDir, "discovery.json"), JSON.stringify({
+          brief: null, runtime: "claude", paused: null, claude: agent, codex: agent, answers: {},
+          budget: { active_ms: 1_798_800, limit_ms: 1_800_000, tokens: 0, cached: 0, reported: false, hold: null },
+        }));
+        await clickText(window, "Start with Balanced");
+      } else {
+        await visible(window, `(() => {
+          const choice = document.querySelector('input[name="discovery-template"][value="max_quality"]');
+          if (!choice) return false;
+          choice.click();
+          return true;
+        })()`, "Maximum quality");
+        await clickText(window, "Start with Maximum quality");
+        await visible(window, 'document.querySelector(".discovery-budget-metrics")?.innerText.includes("3.2M")', "cached usage reported separately");
+        const before = (await invoke(window, "discovery_availability")).budget;
+        assert.equal(before.tokens, 18);
+        assert.equal(before.cached, 3_200_000);
+        assert.equal(before.hold, null);
+        await writeFile(join(dir, "cross-token-cap"), "go");
+      }
+      await visible(window, 'document.querySelector(".studio-discovery-work h1")?.textContent === "Discovery reached its execution limit"', `the ${mode} budget pause`);
+      const stopped = await invoke(window, "discovery_availability");
+      assert.equal(stopped.budget.hold, mode);
+      assert.equal(stopped.template, mode === "time" ? "balanced" : "max_quality");
+      await assert.rejects(invoke(window, "discovery_resume", { runtime: "claude", brief: null }), /execution budget/);
+      if (mode === "tokens") {
+        assert.equal(stopped.budget.tokens, 3_000_026);
+        assert.equal(stopped.budget.cached, 3_200_000);
+      }
+      assert.ok(!(await readdir(dir)).includes("ran-past-budget"));
+      console.log(`Electron: Discovery paused at its ${mode} limit with ${stopped.template}; progress and counters were saved.`);
     } finally {
       desktop?.window.destroy();
       await desktop?.backend.close();
@@ -1190,7 +1268,7 @@ setTimeout(() => {
   console.error("Timed out waiting for the Electron desktop smoke test.");
   app.exit(1);
 }, 90_000).unref();
-app.whenReady().then(verifyLocalStartup).then(verifyStudioSignIn).then(verifyDesktop).then(verifyDiscovery).then(verifyDiscoveryRecovery).then(verifySignedElectronUpdates).then(
+app.whenReady().then(verifyLocalStartup).then(verifyStudioSignIn).then(verifyDesktop).then(verifyDiscovery).then(verifyDiscoveryRecovery).then(verifyDiscoveryBudget).then(verifySignedElectronUpdates).then(
   () => app.exit(0),
   (error) => {
     console.error(error);

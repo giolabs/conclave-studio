@@ -58,10 +58,23 @@ export interface RuntimeAvailability {
   limits: { window: string; rejected: boolean; resets_at_ms: number | null }[];
 }
 
+export type DiscoveryTemplate = "balanced" | "max_quality";
+export interface DiscoveryBudget {
+  active_ms: number;
+  limit_ms: number;
+  tokens: number;
+  cached: number;
+  reported: boolean;
+  waiting_for_user: boolean;
+  hold: "time" | "tokens" | null;
+}
+
 export interface DiscoveryRecovery {
   runtime: Runtime;
   paused: DiscoveryBlock | null;
   has_brief: boolean;
+  budget: DiscoveryBudget;
+  template: DiscoveryTemplate | null;
   agents: [RuntimeAvailability, RuntimeAvailability];
 }
 
@@ -75,7 +88,8 @@ export interface DiscoveryApi {
   /** Create `parent/name`, with git init when asked. Resolves to its path. */
   createProject(parent: string, name: string, gitInit: boolean): Promise<string>;
   /** Start the PM on the discovery. */
-  start(brief: Brief): Promise<void>;
+  start(brief: Brief, template?: DiscoveryTemplate): Promise<void>;
+  extendTime?(): Promise<void>;
   state(): Promise<DiscoveryState>;
   availability?(): Promise<DiscoveryRecovery>;
   checkAgents?(runtime?: Runtime): Promise<DiscoveryRecovery>;
@@ -87,7 +101,8 @@ export const desktopDiscovery: DiscoveryApi = {
   projectsDir: () => call("projects_dir"),
   pickFolder: () => pickDirectory(t("Where should the project go?")),
   createProject: (parent, name, gitInit) => call("project_create", { parent, name, gitInit }),
-  start: (brief) => call("discovery_start", { brief }),
+  start: (brief, template) => call("discovery_start", { brief, template: template ?? null }),
+  extendTime: () => call("discovery_extend"),
   state: () => call("discovery_state"),
   availability: () => call("discovery_availability"),
   checkAgents: (runtime) => call("discovery_check_agents", { runtime: runtime ?? null }),

@@ -191,12 +191,20 @@ pub struct Status {
     pub paused: Option<Block>,
     pub has_brief: bool,
     pub agents: [AgentStatus; 2],
+    pub budget: super::budget::Budget,
+    pub template: Option<super::Template>,
 }
 
 #[derive(Default, Deserialize, Serialize)]
 pub struct Recovery {
     pub brief: Option<Brief>,
     pub runtime: Runtime,
+    #[serde(default)]
+    pub budget: super::budget::Budget,
+    #[serde(default)]
+    pub template: Option<super::Template>,
+    #[serde(default)]
+    pub session_id: Option<String>,
     paused: Option<Block>,
     claude: Agent,
     codex: Agent,
@@ -218,6 +226,8 @@ impl Recovery {
             runtime: self.runtime,
             paused: self.paused,
             has_brief: self.brief.is_some(),
+            budget: self.budget.clone(),
+            template: self.template,
             agents: [
                 self.claude.availability(Runtime::Claude, now),
                 self.codex.availability(Runtime::Codex, now),
@@ -227,6 +237,7 @@ impl Recovery {
 
     pub fn begin(&mut self, runtime: Runtime, brief: Option<Brief>) {
         self.runtime = runtime;
+        self.session_id = None;
         self.paused = None;
         self.last_answered = None;
         self.agent(runtime).setup = None;
@@ -334,9 +345,12 @@ pub fn update<T>(root: &Path, edit: impl FnOnce(&mut Recovery) -> Result<T>) -> 
 pub fn record(root: &Path, runtime: Runtime, env: &BotEvent, now: u64) -> Result<()> {
     if matches!(
         env,
-        BotEvent::PlanUsage { .. } | BotEvent::TurnCompleted { .. }
+        BotEvent::PlanUsage { .. } | BotEvent::TurnCompleted { .. } | BotEvent::SessionStarted { .. }
     ) {
         update(root, |saved| {
+            if let BotEvent::SessionStarted { session_id, .. } = env {
+                saved.session_id = Some(session_id.clone());
+            }
             saved.record(runtime, env, now, true);
             Ok(())
         })?;

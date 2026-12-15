@@ -738,6 +738,7 @@ function Studio({ onStatus, introReady }: { introReady: boolean; onStatus: (stat
             api={discoveryApi}
             projectPath={opened.path}
             bots={bots}
+            history={history}
             started={discoveryMark.get(opened.path)}
             inputs={stage?.inputs ?? []}
             onStarted={() => discoveryMark.set(opened.path)}

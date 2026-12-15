@@ -3,6 +3,7 @@
 //! writes the product documents under `docs/product/`. Studio follows the run by reading
 //! those files; it never writes them itself.
 
+pub mod budget;
 pub mod recovery;
 
 use crate::onboarding::{self, InitOptions};
@@ -33,6 +34,19 @@ pub struct Brief {
     /// Repo-relative markdown files the PO chose as input.
     #[serde(default)]
     pub inputs: Vec<String>,
+}
+
+#[derive(Debug, Clone, Copy, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Template { Balanced, MaxQuality }
+
+impl From<Template> for crate::models::Template {
+    fn from(value: Template) -> Self {
+        match value {
+            Template::Balanced => Self::Balanced,
+            Template::MaxQuality => Self::MaxQuality,
+        }
+    }
 }
 
 pub const PROFILES: [&str; 3] = ["technical", "somewhat", "not technical"];

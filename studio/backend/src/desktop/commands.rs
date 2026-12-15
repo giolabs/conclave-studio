@@ -62,10 +62,11 @@ macro_rules! commands {
             (async) doc_map[repo]() -> Result<conclave::docmap::DocMap, String>;
             () projects_dir[]() -> Result<String, String>;
             (async) project_create[](parent: String, name: String, git_init: bool) -> Result<String, String>;
-            () discovery_start[app, repo, runs](brief: Brief) -> Result<(), String>;
+            () discovery_start[app, repo, runs](brief: Brief, template: Option<discovery::Template>) -> Result<(), String>;
             (async) discovery_availability[repo]() -> Result<discovery::recovery::Status, String>;
             (async) discovery_check_agents[repo](runtime: Option<team::Runtime>) -> Result<discovery::recovery::Status, String>;
             () discovery_resume[app, repo, runs](runtime: team::Runtime, brief: Option<Brief>) -> Result<(), String>;
+            () discovery_extend[runs, repo]() -> Result<(), String>;
             () design_start[app, repo, runs](brief: DesignBrief) -> Result<(), String>;
             () design_continue[app, repo, runs, live]() -> Result<(), String>;
             (async) design_prompt[repo](path: String) -> Result<String, String>;

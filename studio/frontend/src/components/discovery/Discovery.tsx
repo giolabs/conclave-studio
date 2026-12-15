@@ -4,10 +4,13 @@ import { useEffect, useState } from "react";
 import Markdown from "react-markdown";
 import { useApi } from "../../lib/api";
 import type { BotLive, Bots } from "../../lib/bots";
-import { type Brief, DESIGN_STEP, type DiscoveryApi, type DiscoveryRecovery, type DiscoveryState, PHASES, type Profile, currentStep } from "../../lib/discovery";
+import { type Brief, DESIGN_STEP, type DiscoveryApi, type DiscoveryRecovery, type DiscoveryState, type DiscoveryTemplate, PHASES, type Profile, currentStep } from "../../lib/discovery";
 import { plural, t } from "../../lib/i18n";
 import { BotQuestions } from "../BotQuestions";
+import { Approval } from "../BotScreen";
 import { Recovery, agentName } from "./Recovery";
+import { ChooseDiscoveryModels, DiscoveryActivity, DiscoveryBudgetPause } from "./Wizard";
+import type { HistoryEntry } from "../../lib/history";
 import { Chip, Header, Page, Panel, Pill, Primary, ScoreBar, Secondary } from "./parts";
 
 const KINDS = [t("SaaS B2B"), t("Marketplace"), t("Consumer app"), t("Internal tool"), t("Other")];
@@ -43,11 +46,11 @@ function PhaseList() {
 }
 
 /** The brief: the idea in the PO's words, the documents' language, the kind of product and how technical to be. */
-function IdeaStep({ inputs, busy, error, onStart, session }: { inputs: string[]; busy: boolean; error: string | null; onStart: (brief: Brief) => void; session?: Session }) {
-  const [idea, setIdea] = useState("");
-  const [lang, setLang] = useState<Brief["lang"]>("en");
-  const [kind, setKind] = useState(KINDS[0]);
-  const [profile, setProfile] = useState<Profile>("somewhat");
+function IdeaStep({ initial, inputs, busy, error, onStart, session }: { initial?: Brief; inputs: string[]; busy: boolean; error: string | null; onStart: (brief: Brief) => void; session?: Session }) {
+  const [idea, setIdea] = useState(initial?.idea ?? "");
+  const [lang, setLang] = useState<Brief["lang"]>(initial?.lang ?? "en");
+  const [kind, setKind] = useState(initial?.kind ?? KINDS[0]);
+  const [profile, setProfile] = useState<Profile>(initial?.profile ?? "somewhat");
   return (
     <Page step={1} side={<PhaseList />} session={session}>
       <Header eyebrow={t("Three quick answers before the PM starts")} title={t("Tell the PM about the idea")}>
@@ -119,9 +122,9 @@ function PmNow({ pm, onContinue, runtime }: { pm: BotLive | undefined; onContinu
   );
 }
 
-function DocPreview({ state, reviewing = false, paused = false }: { state: DiscoveryState; reviewing?: boolean; paused?: boolean }) {
+function DocPreview({ state, reviewing = false, paused = false, currentFile }: { state: DiscoveryState; reviewing?: boolean; paused?: boolean; currentFile?: string }) {
   return (
-    <Panel icon={FilePen} title={state.preview?.path ?? t("Nothing written yet")} tag={paused ? t("Paused") : reviewing ? t("Ready for review") : state.finished ? t("Done") : t("Writing…")}>
+    <Panel icon={FilePen} title={state.preview?.path ?? t("Nothing written yet")} tag={paused ? t("Paused") : reviewing ? t("Ready for review") : state.finished ? t("Done") : state.preview && currentFile !== state.preview.path ? t("Last saved draft") : t("Writing…")}>
       <div className="studio-discovery-preview prose-doc max-h-[560px] overflow-y-auto px-4 py-3 text-sm">
         {state.preview ? <Markdown>{state.preview.text}</Markdown> : <p className="text-xs text-ink-3">{t("The first document appears here as the PM writes it.")}</p>}
       </div>
@@ -144,25 +147,31 @@ function phaseUnderReview(state: DiscoveryState, pm?: BotLive): number {
 }
 
 /** The discovery while the PM works: research, its questions, and the document it writes. */
-function LiveStep({ state, bots, error, onContinue, onError, session }: { state: DiscoveryState; bots: Bots; error: string | null; onContinue: () => void; onError: (e: string) => void; session?: Session }) {
+function LiveStep({ state, bots, error, onContinue, onError, session, recovery, history, onPause }: {
+  state: DiscoveryState; bots: Bots; error: string | null; onContinue: () => void; onError: (e: string) => void; session?: Session;
+  recovery?: DiscoveryRecovery; history: HistoryEntry[]; onPause: () => void;
+}) {
   const pm = bots.pm;
   const review = phaseUnderReview(state, pm);
   const next = Math.min(currentStep(state) - 2, PHASES.length - 1);
   // A research draft can exist while the PM is still collecting the remaining sections.
   const researching = next === 1 && state.tracks.some(({ done }) => done) && state.tracks.some(({ done }) => !done);
   const phase = review >= 0 ? review : researching ? 0 : next;
-  const title = review >= 0 ? t("Review {0}", WRITES[phase][0]) : phase === 0 ? t("Looking at the market") : t("Writing {0}", state.phases[phase].file);
+  const title = review >= 0 ? t("Review {0}", WRITES[phase][0]) : phase === 0 ? t("Looking at the market") : t("Preparing {0}", WRITES[phase][0]);
   return (
-    <Page step={phase + 2} side={<DocPreview state={state} reviewing={review >= 0} />} session={session}>
+    <Page step={phase + 2} side={<DocPreview state={state} reviewing={review >= 0} currentFile={state.phases[phase].file} />} session={session}>
       <Header eyebrow={EYEBROWS[phase]} title={title}>
         {t("Questions from the PM show up here. Every document waits for your approval before the next one starts.")}
       </Header>
       {error && <p role="alert" className="text-xs text-bad">{error}</p>}
       {phase === 0 && <Tracks state={state} />}
+      {recovery?.budget.waiting_for_user && <p role="status" className="discovery-wizard-notice">{t("The clock is paused while Discovery waits for your response.")}</p>}
+      {pm?.approval && <Approval role="pm" live={pm} onError={onError} />}
       <div className="studio-discovery-questions -mx-6">
         <BotQuestions bots={pm ? { pm } : {}} onError={onError} />
       </div>
-      {!pm?.question && <PmNow pm={pm} onContinue={onContinue} runtime={session?.runtime} />}
+      {!pm?.question && (!recovery || !pm || pm.status === "blocked" || pm.status === "idle") && <PmNow pm={pm} onContinue={onContinue} runtime={session?.runtime} />}
+      {recovery && <DiscoveryActivity history={history} bots={bots} recovery={recovery} onPause={onPause} />}
       {state.proposed_adrs.length > 0 && (
         <p className="flex items-center gap-2 text-xs text-ink-2">
           <FileText size={13} /> {t("Proposed ADRs: {0}", state.proposed_adrs.join(", "))}
@@ -256,7 +265,7 @@ function useProgress(api: DiscoveryApi, running: boolean, projectPath?: string, 
       }
     };
     void read();
-    const timer = setInterval(read, 2000);
+    const timer = setInterval(read, 1000);
     return () => {
       closed = true;
       clearInterval(timer);
@@ -269,6 +278,7 @@ interface DiscoveryProps {
   api: DiscoveryApi;
   projectPath?: string;
   bots: Bots;
+  history?: HistoryEntry[];
   /** A discovery already started in this repo: skip the brief. */
   started: boolean;
   /** Files the PO chose on the map to give the PM. */
@@ -282,9 +292,11 @@ interface DiscoveryProps {
 }
 
 /** Idea, then the PM's discovery live, then what it left. */
-export function Discovery({ api, projectPath, bots, started, inputs, onStarted, onBoard, onInbox, onDesign, onRoadmap }: DiscoveryProps) {
+export function Discovery({ api, projectPath, bots, history = [], started, inputs, onStarted, onBoard, onInbox, onDesign, onRoadmap }: DiscoveryProps) {
   const studio = useApi();
   const [running, setRunning] = useState(started);
+  const [draft, setDraft] = useState<Brief>();
+  const [editingIdea, setEditingIdea] = useState(true);
   const [busy, setBusy] = useState(false);
   const [actionError, setError] = useState<string | null>(null);
   const { state, error: pollError, recovery, setRecovery } = useProgress(api, running, projectPath, bots.pm);
@@ -295,10 +307,10 @@ export function Discovery({ api, projectPath, bots, started, inputs, onStarted, 
     total: PHASES.length,
     runtime: recovery ? t("Runs in your own {0}", agentName(recovery.runtime)) : undefined,
   } : undefined;
-  const start = (brief: Brief) => {
+  const start = (brief: Brief, template?: DiscoveryTemplate) => {
     setBusy(true);
     setError(null);
-    api.start(brief).then(
+    (template ? api.start(brief, template) : api.start(brief)).then(
       () => (setRunning(true), onStarted()),
       (e: unknown) => setError(String(e)),
     ).finally(() => setBusy(false));
@@ -310,8 +322,28 @@ export function Discovery({ api, projectPath, bots, started, inputs, onStarted, 
       : studio.continueBot("pm", "Continue the discovery where you left off.");
     return task.catch((e: unknown) => setError(t(String(e))));
   };
-  if (!running) return <IdeaStep session={session} inputs={inputs} busy={busy} error={error} onStart={start} />;
+  if (!running && draft && !editingIdea) return <ChooseDiscoveryModels
+    session={session} busy={busy} error={error} onBack={() => setEditingIdea(true)}
+    onStart={(template) => start(draft, template)}
+  />;
+  if (!running) return <IdeaStep initial={draft} session={session} inputs={inputs} busy={busy} error={error}
+    onStart={api.extendTime ? (brief) => { setDraft(brief); setEditingIdea(false); } : start} />;
   if (!state) return <Page step={2} session={session}>{error ? <p role="alert" className="text-xs text-bad">{error}</p> : <Kanban size={16} className="text-ink-3" />}</Page>;
+  if (recovery?.budget.hold && api.extendTime && api.recover) {
+    const extend = api.extendTime;
+    const recover = api.recover;
+    return <DiscoveryBudgetPause
+      session={session} step={Math.min(currentStep(state), DESIGN_STEP - 1)} budget={recovery.budget}
+      preview={<DocPreview state={state} paused />} busy={busy} error={error}
+      extend={() => {
+        setBusy(true);
+        setError(null);
+        void extend().then(() => recover(recovery.runtime))
+          .catch((e: unknown) => setError(t(String(e))))
+          .finally(() => setBusy(false));
+      }}
+    />;
+  }
   if (recovery?.paused && api.checkAgents && api.recover) {
     const check = api.checkAgents;
     const recover = api.recover;
@@ -330,6 +362,8 @@ export function Discovery({ api, projectPath, bots, started, inputs, onStarted, 
   }
   const pmIdle = !bots.pm || bots.pm.status === "idle";
   if (state.finished && pmIdle) return <DoneStep session={session} state={state} onBoard={onBoard} onInbox={onInbox} onDesign={onDesign} onRoadmap={onRoadmap} />;
-  return <LiveStep session={session} state={state} bots={bots} error={error} onContinue={() => void resume()} onError={setError} />;
+  return <LiveStep session={session} state={state} bots={bots} error={error} onContinue={() => void resume()} onError={setError}
+    recovery={recovery} history={history} onPause={() => void studio.setPaused("pm", bots.pm?.status !== "paused").catch((e: unknown) => setError(t(String(e))))}
+  />;
 }
 

@@ -6,17 +6,18 @@
 
 use crate::bridge::{self, Asked, Listener, Verdict};
 use crate::claude_adapter;
+use crate::discovery::budget::{Config as BudgetConfig, Meter};
 use crate::codex_adapter::{self, CodexAdapter};
 use crate::event::{Action, BotEvent, Envelope, Question};
 use crate::pipeline::Role;
 use crate::team::{self, BotDef, Runtime};
 use anyhow::{Context, Result, bail};
 use serde_json::{Value, json};
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::io::{BufRead, BufReader, Read, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Child, ChildStdin, Command, Stdio};
-use std::sync::mpsc::{Receiver, Sender, channel};
+use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, channel};
 use std::thread::JoinHandle;
 
 /// Bytes of stderr kept for the failure message.
@@ -41,6 +42,7 @@ pub struct RunSpec {
     /// Claude only: the permission bridge socket Studio listens on during the run.
     pub bridge: Option<PathBuf>,
     pub discovery: bool,
+    pub discovery_budget: Option<BudgetConfig>,
 }
 
 /// Where a Claude run's permission prompts go: Studio's executable and the socket.
@@ -94,6 +96,7 @@ pub fn spec_for(def: &BotDef, cwd: &Path, prompt: &str, bridge_to: Option<Bridge
         turn: team::codex_turn_params(def),
         bridge,
         discovery: false,
+        discovery_budget: None,
     }
 }
 
@@ -168,6 +171,8 @@ struct Run<F> {
     codex: CodexAdapter,
     thread_id: Option<String>,
     codex_questions: HashMap<String, Value>,
+    meter: Option<Meter>,
+    waiting: HashSet<String>,
     /// Claude permission requests waiting for the PO, by request id.
     pending: HashMap<String, Sender<Verdict>>,
     /// The CLI's process id, which is also its process group.
@@ -176,12 +181,17 @@ struct Run<F> {
 }
 
 impl<F: FnMut(Envelope)> Run<F> {
-    fn new(spec: RunSpec, emit: F) -> Self {
-        Run { spec, emit, completed: false, codex: CodexAdapter::new(), thread_id: None, codex_questions: HashMap::new(), pending: HashMap::new(), pid: None, paused: false }
+    fn new(mut spec: RunSpec, emit: F) -> Self {
+        let meter = spec.discovery_budget.take().map(Meter::new);
+        Run { spec, emit, completed: false, codex: CodexAdapter::new(), thread_id: None, codex_questions: HashMap::new(),
+            meter, waiting: HashSet::new(), pending: HashMap::new(), pid: None, paused: false }
     }
 
     fn send(&mut self, event: BotEvent) {
         self.completed |= matches!(event, BotEvent::TurnCompleted { .. });
+        if let BotEvent::QuestionAsked { request_id, .. } | BotEvent::ApprovalRequested { request_id, .. } = &event {
+            self.waiting.insert(request_id.clone());
+        }
         (self.emit)(Envelope::new(&team::key(self.spec.bot), event));
     }
 
@@ -207,6 +217,7 @@ impl<F: FnMut(Envelope)> Run<F> {
         read_stdout(&mut child, lines);
         let mut stdin = child.stdin.take();
         let outcome = self.pump(&mut stdin, &rx);
+        let outcome = outcome.and(self.meter.as_mut().map_or(Ok(()), |meter| meter.update(false, false, true).map(|_| ())));
         drop(stdin);
         if outcome.is_err() || !self.completed {
             // The whole group, so tools the CLI started go with it. A group that already
@@ -243,16 +254,40 @@ impl<F: FnMut(Envelope)> Run<F> {
     /// Feed the runtime and map its output until the turn completes or the output ends.
     fn pump(&mut self, stdin: &mut Option<ChildStdin>, rx: &Receiver<Input>) -> Result<()> {
         self.begin(stdin)?;
-        for input in rx {
-            match input {
+        loop {
+            let input = if self.meter.is_some() {
+                match rx.recv_timeout(std::time::Duration::from_millis(250)) {
+                    Ok(input) => Some(input),
+                    Err(RecvTimeoutError::Timeout) => None,
+                    Err(RecvTimeoutError::Disconnected) => break,
+                }
+            } else if let Ok(input) = rx.recv() {
+                Some(input)
+            } else {
+                break;
+            };
+            if let Some(input) = input {
+                match input {
                 Input::Line(line) => self.line(&line, stdin)?,
-                Input::Approve { request_id, approve } => self.answer(stdin, &request_id, approve)?,
-                Input::Answer { request_id, answers } => self.answer_questions(stdin, &request_id, answers)?,
+                Input::Approve { request_id, approve } => {
+                    self.answer(stdin, &request_id, approve)?;
+                    self.waiting.remove(&request_id);
+                }
+                Input::Answer { request_id, answers } => {
+                    self.answer_questions(stdin, &request_id, answers)?;
+                    self.waiting.remove(&request_id);
+                }
                 Input::Asked(asked) => self.asked(asked),
                 Input::Pause => self.set_paused(true)?,
                 Input::Resume => self.set_paused(false)?,
                 Input::Stop => bail!("stopped by the PO"),
-                Input::Eof => return Ok(()),
+                Input::Eof => break,
+                }
+            }
+            if let Some(meter) = &mut self.meter
+                && meter.update(!self.completed && !self.paused && self.waiting.is_empty(), !self.completed && !self.waiting.is_empty(), false)?.is_some()
+            {
+                bail!("Discovery has reached its execution budget.");
             }
             if self.completed {
                 *stdin = None;
@@ -290,12 +325,20 @@ impl<F: FnMut(Envelope)> Run<F> {
     }
 
     fn line(&mut self, line: &str, stdin: &mut Option<ChildStdin>) -> Result<()> {
+        if let Some(meter) = &mut self.meter {
+            meter.observe(self.spec.runtime, line);
+        }
         let events = match self.spec.runtime {
             Runtime::Claude => claude_adapter::map_line(line),
             Runtime::Codex => {
                 if self.spec.discovery && self.codex_question(line, stdin)? { return Ok(()); }
                 self.handshake(line, stdin)?;
-                self.codex.map_line(line)
+                let events = self.codex.map_line(line);
+                if self.spec.discovery {
+                    events.into_iter().filter(|event| !matches!(event, BotEvent::SessionStarted { .. })).collect()
+                } else {
+                    events
+                }
             }
         };
         for event in events {
@@ -352,6 +395,10 @@ impl<F: FnMut(Envelope)> Run<F> {
             }
             Some(2) => {
                 let id = msg["result"]["thread"]["id"].as_str().context("thread/start answered without a thread id")?.to_string();
+                if self.spec.discovery {
+                    let model = msg["result"]["model"].as_str().map(str::to_string);
+                    self.send(BotEvent::SessionStarted { session_id: id.clone(), model });
+                }
                 write_line(stdin, &codex_adapter::turn_start(3, &id, &self.spec.prompt, &self.spec.turn))?;
                 self.thread_id = Some(id);
                 Ok(())
