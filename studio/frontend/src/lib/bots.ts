@@ -29,7 +29,7 @@ export type BotEvent =
   | { type: "resumed" }
   | { type: "warning"; message: string };
 
-/** Must match BOT_EVENT_VERSION in studio/src-tauri/src/event.rs. */
+/** Must match BOT_EVENT_VERSION in studio/backend/src/event.rs. */
 export const BOT_EVENT_VERSION = 6;
 
 /** One question a bot asks the PO, with the options it offers. */

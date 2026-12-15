@@ -1,5 +1,5 @@
 [workspace]
-members = ["studio/src-tauri"]
+members = ["studio/backend"]
 
 [package]
 name = "conclave"

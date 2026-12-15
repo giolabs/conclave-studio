@@ -36,6 +36,7 @@ import { type TourPlace, onOpenGuide, startTour } from "./lib/tour";
 import { NewIdea, SearchField, Toolbar } from "./components/Toolbar";
 import { ApiContext, desktopApi } from "./lib/api";
 import * as backend from "./lib/backend";
+import { desktopBoard } from "./data/board";
 import { Segmented } from "./components/shared";
 import { type BotLive, type Bots, type Envelope, reduce } from "./lib/bots";
 import { report } from "./lib/errors";
@@ -78,14 +79,14 @@ function useRepo() {
     let closed = false;
     let stop: (() => void) | undefined;
     (async () => {
-      const unsubscribe = await backend.onBoard(
+      const unsubscribe = await desktopBoard.subscribe(
         (b) => setOpened((o) => (o ? { ...o, board: b } : o)),
         (message) => setError(message),
       );
       if (closed) return unsubscribe();
       stop = unsubscribe;
-      const path = await backend.repoPath();
-      const board = path ? await backend.boardSnapshot() : null;
+      const path = await desktopBoard.openedPath();
+      const board = path ? await desktopBoard.snapshot() : null;
       const recent = await backend.repoList();
       if (closed) return;
       setOpened(path && board ? { path, board } : null);

@@ -34,7 +34,7 @@ jobs:
       - run: npm ci
         working-directory: studio
       - name: Design tokens match design/tokens.json
-        run: npm run tokens && git diff --exit-code src/tokens.css
+        run: npm run tokens && git diff --exit-code frontend/src/tokens.css
         working-directory: studio
       - run: npm test
         working-directory: studio

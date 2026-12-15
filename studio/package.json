@@ -8,7 +8,7 @@
     "build": "tsc --noEmit && vite build",
     "test": "vitest run",
     "tokens": "node scripts/tokens.mjs",
-    "tauri": "tauri",
+    "tauri": "TAURI_APP_PATH=$PWD/backend TAURI_FRONTEND_PATH=$PWD tauri",
     "electron:build": "npm run build && cargo build --locked -p conclave-studio --features electron --bin conclave-studio-electron",
     "electron": "electron electron/main.mjs",
     "electron:test": "npm run electron:build && electron electron/smoke.mjs"

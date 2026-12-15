@@ -13,7 +13,7 @@ When a bot finishes, Studio shows its next steps as buttons, but it can't tell w
 
 ## Scope
 - A closed catalog of action kinds: `capture_idea`, `plan_sprint`, `close_sprint`, `write_adr`, `revise_adr`, `write_spec`, `split_tasks`, `implement`, `design`, `review`, `verify`, `accept`, `request_changes`, `answer`, `unknown`.
-- `route::route` in `studio/src-tauri/src/route.rs`: a pure function from an action, its card, the team and the saved rules to a route (a bot and where it runs, the PO, or a choice for the PO), with the rule that decided and a reason.
+- `route::route` in `studio/backend/src/route.rs`: a pure function from an action, its card, the team and the saved rules to a route (a bot and where it runs, the PO, or a choice for the PO), with the rule that decided and a reason.
 - New optional data: `handles` and `owns` in `.conclave/team/<role>.md`, an `[area]` tag at the start of a spec task, `areas` in `.conclave/config.toml`, saved rules in `.conclave/routing.toml`, and a command manifest in `.conclave/actions.toml`.
 - Tauri commands `next_actions` (planned actions with their routes) and `dispatch_action` (route and run, with the PO's pick and an optional saved rule). Every dispatch is appended to `.conclave/studio/routes.jsonl`.
 - A `next` tool on Studio's MCP server (`mcp__conclave__next`) that Claude Code bots call at the end of a turn, and a `next_actions` bot event that carries what they proposed.

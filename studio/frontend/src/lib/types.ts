@@ -1,4 +1,4 @@
-// Mirrors the serde types in studio/src-tauri (board.rs, pipeline/mod.rs).
+// Mirrors the serde types in studio/backend (board.rs, pipeline/mod.rs).
 
 export type Role = "po" | "pm" | "tech_lead" | "backend" | "frontend" | "designer" | "qa";
 

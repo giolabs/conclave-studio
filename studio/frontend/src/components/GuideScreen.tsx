@@ -3,7 +3,7 @@ import { Compass } from "lucide-react";
 import { type ReactNode, useEffect, useRef } from "react";
 import Markdown from "react-markdown";
 import remarkGfm from "remark-gfm";
-import guide from "../../../docs/guide/working-with-conclave-studio.md?raw";
+import guide from "../../../../docs/guide/working-with-conclave-studio.md?raw";
 import { Button } from "@/components/ui/button";
 import { lang, t } from "../lib/i18n";
 import { Toolbar } from "./Toolbar";

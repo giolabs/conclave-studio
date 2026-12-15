@@ -1,9 +1,9 @@
-import cargo from "../../src-tauri/Cargo.toml?raw";
+import cargo from "../../../backend/Cargo.toml?raw";
 
 /** Reads the version from the Studio crate, which the release workflow checks against the rest. */
 export function crateVersion(manifest: string): string {
   const version = /^version = "([^"]+)"/m.exec(manifest)?.[1];
-  if (!version) throw new Error("src-tauri/Cargo.toml has no version");
+  if (!version) throw new Error("backend/Cargo.toml has no version");
   return version;
 }
 

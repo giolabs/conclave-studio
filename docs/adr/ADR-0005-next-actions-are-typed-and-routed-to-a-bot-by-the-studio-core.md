@@ -5,7 +5,7 @@ status: accepted  # proposed | accepted | superseded | rejected — only a perso
 version: 1.0.0  # semver while proposed; accepting sets 1.0.0 and freezes it
 date: 2026-12-12
 deciders: [lucasgio]
-applies_to: ["studio/src-tauri/src/route.rs", "studio/src-tauri/src/actions.rs", "studio/src-tauri/src/bridge.rs", "studio/src-tauri/src/team.rs", "studio/src/lib/nextSteps.ts"]
+applies_to: ["studio/backend/src/route.rs", "studio/backend/src/actions.rs", "studio/backend/src/bridge.rs", "studio/backend/src/team.rs", "studio/frontend/src/lib/nextSteps.ts"]
 supersedes: []
 specs: [SPEC-0005]
 accepted: 2026-12-12
@@ -14,7 +14,7 @@ accepted: 2026-12-12
 
 ## Context
 - Studio v0.1.4 showed a bot's next steps only as text, and the first next-step buttons (PR 73) chose the bot from the words of a command: `/conclave-dev FS-005`, suggested by the PM, went to the PM (seen on the PO's Mac, 2026-12-12).
-- The handoff state machine already decides who holds a conclave card (`studio/src-tauri/src/pipeline/mod.rs`, `next()`), but team definitions (`.conclave/team/<role>.md`) say nothing about which actions a bot handles or which paths it owns, and spec tasks carry no area.
+- The handoff state machine already decides who holds a conclave card (`studio/backend/src/pipeline/mod.rs`, `next()`), but team definitions (`.conclave/team/<role>.md`) say nothing about which actions a bot handles or which paths it owns, and spec tasks carry no area.
 - Repos bring their own plugin commands (`/conclave-dev`, `/conclave-close` in the PO's `flowstore` repo) that Studio knows nothing about.
 - Claude Code runs already load one Studio MCP server per run, the permission bridge (`bridge.rs`, ADR-0003 R-0003-8), so a second tool on it needs no new process or socket.
 
@@ -22,7 +22,7 @@ accepted: 2026-12-12
 Every next step is an `Action` with a kind from a closed catalog, and one pure function in the Studio core, `route::route`, decides who runs it from the action, the card, the team definitions and the PO's saved rules. Actions come from board state, a `conclave_next` tool that bots call at the end of a turn, and a per-repo command manifest; when the data can't name exactly one bot, the PO picks.
 
 ## Rules
-- R-0005-1 MUST decide the bot for a next action only in `route::route` (`studio/src-tauri/src/route.rs`). The UI MUST NOT pick a bot from a command's text.
+- R-0005-1 MUST decide the bot for a next action only in `route::route` (`studio/backend/src/route.rs`). The UI MUST NOT pick a bot from a command's text.
 - R-0005-2 MUST NOT route `accept`, `request_changes` or `answer` to a bot. They open the document or the Decision inbox.
 - R-0005-3 MUST return a choice for the PO when the rules leave zero or several bots. MUST NOT fall back to a default bot.
 - R-0005-4 MUST turn a command found in a bot's reply into an action only through `.conclave/actions.toml`. A command with no entry MUST become an `unknown` action.
@@ -32,7 +32,7 @@ Every next step is an `Action` with a kind from a closed catalog, and one pure f
 ## Verify
 ```bash
 cargo test -q -p conclave-studio --lib route
-! grep -nE "runBot|runInWorktree|assignTask" studio/src/lib/nextSteps.ts
+! grep -nE "runBot|runInWorktree|assignTask" studio/frontend/src/lib/nextSteps.ts
 ```
 
 ## Alternatives

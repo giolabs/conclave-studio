@@ -14,14 +14,14 @@ jobs:
           tag="${GITHUB_REF_NAME#v}"
           cargo_v="$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)"
           plugin_v="$(sed -n 's/.*"version": *"\([^"]*\)".*/\1/p' .claude-plugin/plugin.json | head -1)"
-          studio_v="$(sed -n 's/^version = "\(.*\)"/\1/p' studio/src-tauri/Cargo.toml | head -1)"
-          tauri_v="$(sed -n 's/.*"version": *"\([^"]*\)".*/\1/p' studio/src-tauri/tauri.conf.json | head -1)"
+          studio_v="$(sed -n 's/^version = "\(.*\)"/\1/p' studio/backend/Cargo.toml | head -1)"
+          tauri_v="$(sed -n 's/.*"version": *"\([^"]*\)".*/\1/p' studio/backend/tauri.conf.json | head -1)"
           echo "tag=$tag Cargo.toml=$cargo_v plugin.json=$plugin_v studio=$studio_v tauri.conf=$tauri_v"
           [ "$tag" = "$cargo_v" ] && [ "$tag" = "$plugin_v" ] && [ "$tag" = "$studio_v" ] && [ "$tag" = "$tauri_v" ]
       # ADR-0004, R-0004-7: later releases are tested against what this one leaves on disk.
       - name: The release has its upgrade snapshot
         run: |
-          snapshot="studio/src-tauri/fixtures/upgrade/${GITHUB_REF_NAME}"
+          snapshot="studio/backend/fixtures/upgrade/${GITHUB_REF_NAME}"
           [ -f "$snapshot/expected/read-back.json" ] || { echo "::error::no $snapshot: run UPDATE_UPGRADE_FIXTURE=${GITHUB_REF_NAME} cargo test -p conclave-studio --test upgrade and commit it"; exit 1; }
 
   build:
@@ -82,7 +82,7 @@ jobs:
             0) echo "signed=false" >> "$GITHUB_OUTPUT"; echo "::warning::no Apple secrets: building an ad-hoc signed, not notarized app" ;;
             *) echo "::error::only $set of the 6 Apple secrets are set (see studio/README.md)"; exit 1 ;;
           esac
-          pubkey="$(jq -r '.plugins.updater.pubkey' studio/src-tauri/tauri.conf.json)"
+          pubkey="$(jq -r '.plugins.updater.pubkey' studio/backend/tauri.conf.json)"
           if [ -z "$SECRET_TAURI_SIGNING_PRIVATE_KEY" ]; then
             echo "updater=false" >> "$GITHUB_OUTPUT"
             echo "::warning::no TAURI_SIGNING_PRIVATE_KEY: installed Studios will not be offered this release (see studio/README.md)"
@@ -117,7 +117,7 @@ jobs:
             export TAURI_SIGNING_PRIVATE_KEY="$SECRET_TAURI_SIGNING_PRIVATE_KEY" TAURI_SIGNING_PRIVATE_KEY_PASSWORD="$SECRET_TAURI_SIGNING_PRIVATE_KEY_PASSWORD"
             extra=(--config '{"bundle":{"createUpdaterArtifacts":true}}')
           fi
-          npx tauri build --target universal-apple-darwin --bundles app,dmg --features app "${extra[@]}"
+          npm run tauri -- build --target universal-apple-darwin --bundles app,dmg --features app "${extra[@]}"
       # The bundler notarizes and staples the .app. The .dmg around it is only signed, and
       # Gatekeeper rejects a downloaded disk image that has no ticket of its own.
       - name: Notarize and staple the dmg
@@ -153,7 +153,7 @@ jobs:
         run: |
           key_id() { base64 -d | sed -n 2p | base64 -d | head -c 10 | tail -c 8 | od -An -tx1 | tr -d ' \n'; }
           signed="$(key_id < "target/universal-apple-darwin/release/bundle/macos/Conclave Studio.app.tar.gz.sig")"
-          trusted="$(jq -r '.plugins.updater.pubkey' studio/src-tauri/tauri.conf.json | key_id)"
+          trusted="$(jq -r '.plugins.updater.pubkey' studio/backend/tauri.conf.json | key_id)"
           echo "signed with key $signed, Studio trusts key $trusted"
           [ "$signed" = "$trusted" ] || { echo "::error::TAURI_SIGNING_PRIVATE_KEY does not match plugins.updater.pubkey in tauri.conf.json (see studio/README.md)"; exit 1; }
       - name: Name the update archive
