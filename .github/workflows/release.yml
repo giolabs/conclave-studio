@@ -96,6 +96,9 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: ${{ needs.check-version.outputs.commit }}
+          fetch-depth: 0
+      - name: Load the packaging driver from the workflow revision
+        run: git show "$GITHUB_WORKFLOW_SHA:studio/electron/package-macos.sh" > "$RUNNER_TEMP/package-macos.sh"
       - name: Choose release signing mode
         id: mode
         shell: bash
@@ -131,7 +134,7 @@ jobs:
         working-directory: studio
       - name: Package Electron with an ad-hoc signature
         if: steps.mode.outputs.signed != 'true'
-        run: bash studio/electron/package-macos.sh "$PWD/electron-dist"
+        run: STUDIO_SOURCE_DIR="$PWD/studio" bash "$RUNNER_TEMP/package-macos.sh" "$PWD/electron-dist"
       - name: Package, notarize and sign Electron and its update manifest
         if: steps.mode.outputs.signed == 'true'
         env:
@@ -156,9 +159,13 @@ jobs:
           security set-keychain-settings -lut 21600 "$keychain"
           security import "$cert" -P "$APPLE_CERTIFICATE_PASSWORD" -T /usr/bin/codesign -t cert -f pkcs12 -k "$keychain"
           security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$password" "$keychain"
-          export ELECTRON_SIGNING_KEYCHAIN="$keychain" ELECTRON_SIGNED_CHANNEL=true
+          # codesign resolves identities through the user search list and system trust store.
+          security list-keychains -d user -s "$keychain"
+          identity_count="$(security find-identity -v -p codesigning "$keychain" | awk -F '"' -v name="$APPLE_SIGNING_IDENTITY" '$2 == name { count++ } END { print count+0 }')"
+          test "$identity_count" = 1 || { echo "::error::Expected one matching Developer ID signing identity in the temporary keychain."; exit 1; }
+          export ELECTRON_SIGNED_CHANNEL=true STUDIO_SOURCE_DIR="$PWD/studio"
           env -u APPLE_CERTIFICATE -u APPLE_CERTIFICATE_PASSWORD -u TAURI_SIGNING_PRIVATE_KEY -u TAURI_SIGNING_PRIVATE_KEY_PASSWORD \
-            bash studio/electron/package-macos.sh "$PWD/electron-dist"
+            bash "$RUNNER_TEMP/package-macos.sh" "$PWD/electron-dist"
           version="${RELEASE_TAG#v}"
           written="docs/releases/$RELEASE_TAG.md"
           [ -f "$written" ] || written=/dev/null

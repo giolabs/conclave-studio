@@ -1,12 +1,29 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-cd "$(dirname "$0")/.."
+cd "${STUDIO_SOURCE_DIR:-$(dirname "$0")/..}"
 version="$(node -p 'require("./package.json").version')"
 app_name="Conclave Studio"
 output="$(mkdir -p "${1:-../dist}" && cd "${1:-../dist}" && pwd)"
 staging="$(mktemp -d)"
 trap 'rm -rf "$staging"' EXIT
+
+notarize() {
+  local artifact="$1" result="$staging/notary-result.json" status=0 submission
+  local -a notary_args=(--apple-id "$APPLE_ID" --password "$APPLE_PASSWORD" --team-id "$APPLE_TEAM_ID")
+  xcrun notarytool submit "$artifact" "${notary_args[@]}" --wait --output-format json > "$result" || status=$?
+  cat "$result"
+  if [ "$status" -ne 0 ] || ! jq -e '.status == "Accepted"' "$result" >/dev/null; then
+    submission="$(jq -r '.id // empty' "$result" 2>/dev/null || true)"
+    if [ -n "$submission" ]; then xcrun notarytool log "$submission" "${notary_args[@]}" || true; fi
+    return 1
+  fi
+}
+
+verify_developer_signature() {
+  codesign --verify --deep --strict --verbose=2 "$1"
+  codesign --display --verbose=4 "$1" 2>&1 | grep -F "Authority=$APPLE_SIGNING_IDENTITY"
+}
 
 npm run build
 for arch in aarch64 x86_64; do
@@ -45,20 +62,26 @@ packager_args=(
   --extend-info="$staging/network.plist" --icon=backend/icons/icon.icns
   --extra-resource="$staging/conclave-studio-electron" --out="$staging/build"
 )
-if [ -n "${APPLE_SIGNING_IDENTITY:-}" ]; then
-  packager_args+=(--osx-sign.identity="$APPLE_SIGNING_IDENTITY")
-  if [ "${ELECTRON_SIGNED_CHANNEL:-}" = true ]; then
-    touch "$staging/app/electron/signed-update-channel"
-  fi
-fi
-if [ -n "${ELECTRON_SIGNING_KEYCHAIN:-}" ]; then
-  packager_args+=(--osx-sign.keychain="$ELECTRON_SIGNING_KEYCHAIN")
+if [ "${ELECTRON_SIGNED_CHANNEL:-}" = true ]; then
+  test -n "${APPLE_SIGNING_IDENTITY:-}"
+  touch "$staging/app/electron/signed-update-channel"
 fi
 node_modules/.bin/electron-packager "${packager_args[@]}"
 bundle="$staging/build/$app_name-darwin-universal/$app_name.app"
 if [ -n "${APPLE_SIGNING_IDENTITY:-}" ]; then
+  node --input-type=module - "$bundle" "$(node -p 'require("./package.json").devDependencies.electron')" <<'JS'
+import { sign } from "@electron/osx-sign";
+
+await sign({
+  app: process.argv[2],
+  version: process.argv[3],
+  identity: process.env.APPLE_SIGNING_IDENTITY,
+  keychain: process.env.ELECTRON_SIGNING_KEYCHAIN,
+});
+JS
+  verify_developer_signature "$bundle"
   ditto -c -k --sequesterRsrc --keepParent "$bundle" "$staging/notarize.zip"
-  xcrun notarytool submit "$staging/notarize.zip" --apple-id "$APPLE_ID" --password "$APPLE_PASSWORD" --team-id "$APPLE_TEAM_ID" --wait
+  notarize "$staging/notarize.zip"
   xcrun stapler staple "$bundle"
   xcrun stapler validate "$bundle"
   spctl -a -vv "$bundle"
@@ -80,7 +103,8 @@ if [ -n "${APPLE_SIGNING_IDENTITY:-}" ]; then
     codesign_args+=(--keychain "$ELECTRON_SIGNING_KEYCHAIN")
   fi
   codesign "${codesign_args[@]}" "$dmg"
-  xcrun notarytool submit "$dmg" --apple-id "$APPLE_ID" --password "$APPLE_PASSWORD" --team-id "$APPLE_TEAM_ID" --wait
+  verify_developer_signature "$dmg"
+  notarize "$dmg"
   xcrun stapler staple "$dmg"
   xcrun stapler validate "$dmg"
   spctl -a -t open --context context:primary-signature -vv "$dmg"
