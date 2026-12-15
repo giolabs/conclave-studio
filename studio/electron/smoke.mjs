@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { copyFile, mkdir, mkdtemp, readFile, rename, rm, writeFile } from "node:fs/promises";
+import { copyFile, mkdir, mkdtemp, readFile, rename, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
@@ -250,6 +250,61 @@ async function verifyArchitectureReview(window, seed, spec) {
   await assert.rejects(readFile(seed.proposed), { code: "ENOENT" });
 }
 
+async function verifySlop(window, repo) {
+  await clickText(window, "AI Slop");
+  await visible(window, 'document.querySelector("[data-testid=slop-screen]")?.innerText.includes("SlopLens setup")', "the missing SlopLens state");
+  const binary = process.env.ELECTRON_SLOPLENS_TEST_BIN;
+  if (!binary) return;
+
+  await symlink(binary, join(repo, "..", "bin", "sloplens"));
+  const git = (...args) => execFileSync("git", ["-c", "user.name=Fixture author", "-c", "user.email=fixture@example.com", ...args], { cwd: repo });
+  git("symbolic-ref", "HEAD", "refs/heads/main");
+  const source = join(repo, "checkout.ts");
+  const clean = "export const amount: number = 12;\n";
+  const dirty = clean + "export const unchecked = amount as any;\n";
+  await writeFile(join(repo, ".sloplens.json"), '{"max_score":25,"fail_on":"error"}');
+  await writeFile(source, clean);
+  git("add", "checkout.ts");
+  git("commit", "-qm", "Start checkout");
+  git("switch", "-qc", "feat/checkout");
+  await writeFile(source, dirty);
+  git("add", "checkout.ts");
+  git("commit", "-qm", "Add unchecked amount");
+
+  await clickText(window, "Check again");
+  await clickText(window, "Run SlopLens");
+  await visible(window, 'document.querySelector("[data-testid=slop-score]")?.textContent && document.querySelector("[data-testid=slop-screen]").innerText.includes("Failing")', "a finished scan with findings");
+  await visible(window, 'document.querySelector("[data-testid=slop-inspector]")?.innerText.includes("checkout.ts:2")', "the finding location");
+  await visible(window, 'document.querySelector(".studio-slop-source")?.innerText.includes("export const unchecked")', "the source excerpt");
+  assert.match(await window.webContents.executeJavaScript('document.querySelector("[data-testid=slop-inspector]").innerText'), /SL020.*Fixture author/s);
+  await clickText(window, "Fix with a bot");
+  await visible(window, 'document.querySelector(".studio-slop-draft textarea")?.value.includes("checkout.ts:2")', "the editable bot prompt");
+
+  const originalDialog = dialog.showMessageBox;
+  const readGuidance = () => readFile(join(repo, "CLAUDE.md"), "utf8");
+  try {
+    dialog.showMessageBox = async (_window, options) => {
+      assert.match(options.message, /SL020.*CLAUDE.md/);
+      return { response: 1 };
+    };
+    assert.equal(await invoke(window, "slop_add_guidance", { rule: "SL020" }), null);
+    await assert.rejects(readGuidance(), { code: "ENOENT" });
+    dialog.showMessageBox = async () => ({ response: 0 });
+    await clickText(window, "Add to CLAUDE.md");
+    await visible(window, 'document.querySelector("[data-testid=slop-inspector]").innerText.includes("Guidance saved in CLAUDE.md")', "saved guidance");
+    assert.equal(await invoke(window, "slop_add_guidance", { rule: "SL020" }), "CLAUDE.md");
+    assert.equal((await readGuidance()).match(/SlopLens SL020/g)?.length, 1);
+  } finally {
+    dialog.showMessageBox = originalDialog;
+  }
+
+  await clickText(window, "Last 30 days");
+  await visible(window, 'document.querySelector(".studio-slop-chart svg circle") !== null', "persisted scan history");
+  assert.equal((await invoke(window, "slop_status")).history[0].scope, "branch");
+  assert.equal(await readFile(source, "utf8"), dirty);
+  console.log("Electron: AI Slop ran the real CLI, showed the score, Git author and source, drafted a bot request, and saved guidance after confirmation.");
+}
+
 async function verifyDesktop() {
   // macOS limits Unix-domain socket paths, including the repository path in the Claude bridge.
   const dir = await mkdtemp(join(process.platform === "darwin" ? "/tmp" : tmpdir(), "cs-e-"));
@@ -267,6 +322,7 @@ async function verifyDesktop() {
     console.log("Electron: cancel and accept returned through the native dialog boundary.");
     await verifyBot(window);
     console.log("Electron: the Rust bot event stream reached the UI and was saved to history.");
+    await verifySlop(window, options.repo);
     await verifyArchitecture(window, options.repo);
   } finally {
     desktop?.window.destroy();

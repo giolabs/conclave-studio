@@ -1,5 +1,5 @@
 import { Rail, Resizer, usePanel, useWindowWidth } from "../lib/resize";
-import { ChevronDown, ChevronRight, FileText, FolderGit2, GitBranch, Inbox, Kanban, Moon, PanelLeft, Pause, Play, Plus, Route, Settings2, Sun, Timer, Users, Workflow, Wrench, X } from "lucide-react";
+import { Activity, ChevronDown, ChevronRight, FileText, FolderGit2, GitBranch, Inbox, Kanban, Moon, PanelLeft, Pause, Play, Plus, Route, Settings2, Sun, Timer, Users, Workflow, Wrench, X } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { ROLES, TEAM } from "../lib/format";
 import { type Bots, type ContextUse, type Plan, fullness, statusLabel } from "../lib/bots";
@@ -8,10 +8,11 @@ import type { BotStatus, Project, Role, Runtime, RuntimeCheck } from "../lib/typ
 import { Avatar } from "./Avatar";
 import { ContextMeter, PlanMeter } from "./shared";
 import { t } from "../lib/i18n";
+import { inDesktop } from "../lib/desktop";
 import { LangToggle } from "./LangToggle";
 import { HelpMenu } from "./tour/HelpMenu";
 
-export type Screen = "board" | "inbox" | "flow" | "documents" | "roadmap" | "sprints" | "team" | "models" | "requirements" | "guide";
+export type Screen = "board" | "inbox" | "flow" | "documents" | "roadmap" | "sprints" | "team" | "models" | "requirements" | "guide" | "slop";
 
 function NavItem({ icon, label, active, badge, onClick }: { icon: ReactNode; label: string; active?: boolean; badge?: number; onClick?: () => void }) {
   return (
@@ -206,6 +207,7 @@ export function Sidebar({ repo, path, projects = [], onSwitch, onAdd, onForget, 
         <NavItem icon={<Timer size={14} />} label={t("Sprints")} active={screen === "sprints"} onClick={() => onNavigate("sprints")} />
         <NavItem icon={<Users size={14} />} label={t("Team settings")} active={screen === "team" || screen === "models"} onClick={() => onNavigate("team")} />
         <NavItem icon={<Wrench size={14} />} label={t("Requirements")} badge={attention} active={screen === "requirements"} onClick={() => onNavigate("requirements")} />
+        {inDesktop() && <NavItem icon={<Activity size={14} />} label={t("AI Slop")} active={screen === "slop"} onClick={() => onNavigate("slop")} />}
       </nav>
       <OtherProjects projects={projects.filter((p) => p.path !== path)} onSwitch={onSwitch} onAdd={onAdd} onForget={onForget} />
       <div className="flex items-center px-4 pt-[22px] pb-1.5 text-2xs font-semibold text-ink-3">

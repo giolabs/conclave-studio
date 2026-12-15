@@ -1607,3 +1607,389 @@ button.studio-roadmap-epic:hover,
 .studio-architecture-review-feedback {
   grid-column: 1 / -1;
 }
+
+.studio-slop {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+  container-type: inline-size;
+}
+
+.studio-slop-scroll {
+  display: grid;
+  min-height: 0;
+  flex: 1;
+  align-content: start;
+  gap: 13px;
+  overflow: auto;
+  padding: 20px 26px 28px;
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+
+.studio-slop-header,
+.studio-slop-actions,
+.studio-slop-meta,
+.studio-slop-scopes {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 9px;
+}
+
+.studio-slop-header {
+  justify-content: space-between;
+  padding-bottom: 11px;
+}
+
+.studio-slop-header h1 {
+  margin-block: 3px 7px;
+  color: var(--text-primary);
+  font-size: clamp(28px, 3.2cqw, 39px);
+  font-weight: 500;
+  letter-spacing: -0.045em;
+}
+
+.studio-slop-eyebrow,
+.studio-slop-inspector h3 {
+  color: var(--text-tertiary);
+  font-size: 9px;
+  font-weight: 500;
+  letter-spacing: 0.13em;
+  text-transform: uppercase;
+}
+
+.studio-slop-meta code {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  background: var(--bg-hover);
+  padding: 3px 7px;
+}
+
+.studio-slop-scopes [role="tablist"] {
+  min-height: 34px;
+  border: 1px solid var(--border);
+  background: var(--bg-subtle);
+}
+
+.studio-slop-scopes [aria-selected="true"] {
+  background: var(--bg-hover);
+}
+
+.studio-slop-layout,
+.studio-slop-primary,
+.studio-slop-metrics,
+.studio-slop-rankings {
+  display: grid;
+  min-width: 0;
+  align-content: start;
+  gap: 11px;
+}
+
+.studio-slop-layout[data-inspecting="true"] {
+  grid-template-columns: minmax(0, 2.65fr) minmax(230px, 1fr);
+  align-items: start;
+}
+
+.studio-slop-metrics {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.studio-slop-rankings {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.studio-slop-panel {
+  min-width: 0;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: var(--bg-subtle);
+  padding: 13px;
+}
+
+.studio-slop-panel header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px 9px;
+}
+
+.studio-slop-panel h2 {
+  color: var(--text-primary);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.studio-slop-panel header > span,
+.studio-slop-chart header > code,
+.studio-slop-metrics section > span {
+  font-size: 10px;
+}
+
+.studio-slop-metrics h2 {
+  color: var(--text-tertiary);
+  font-size: 9px;
+  letter-spacing: 0.13em;
+  text-transform: uppercase;
+}
+
+.studio-slop-metrics strong {
+  color: var(--text-primary);
+  font-size: 26px;
+  font-weight: 600;
+  line-height: 1.45;
+}
+
+.studio-slop-metrics strong[data-tone="ok"] {
+  color: var(--st-green);
+}
+
+.studio-slop-badge {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 4px;
+  padding: 2px 7px;
+  font-size: 10px;
+}
+
+.studio-slop-badge[data-tone="ok"] {
+  background: var(--st-green-soft);
+  color: var(--st-green);
+}
+
+.studio-slop-badge[data-tone="bad"] {
+  background: var(--st-red-soft);
+  color: var(--st-red);
+}
+
+.studio-slop-badge[data-tone="warn"] {
+  background: var(--st-needs-po-soft);
+  color: var(--st-needs-po);
+}
+
+.studio-slop-chart {
+  min-height: 135px;
+}
+
+.studio-slop-chart header > code {
+  margin-inline-start: auto;
+  color: var(--st-red);
+}
+
+.studio-slop-chart svg {
+  width: 100%;
+  height: 95px;
+  margin-top: 5px;
+  overflow: visible;
+}
+
+.studio-slop-chart circle { fill: var(--st-green); }
+.studio-slop-trend { stroke: var(--st-green); stroke-width: 2; }
+.studio-slop-threshold { stroke: var(--st-red); stroke-dasharray: 3 4; opacity: 0.45; }
+
+.studio-slop-ranking header {
+  justify-content: space-between;
+}
+
+.studio-slop-ranking ul {
+  display: grid;
+  gap: 5px;
+  margin-top: 8px;
+}
+
+.studio-slop-ranking li {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(25px, 1fr) 17px;
+  align-items: center;
+  gap: 7px;
+  font-size: 11px;
+}
+
+.studio-slop-ranking li > span,
+.studio-slop-findings li button > :is(span, code) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.studio-slop-ranking li span code {
+  margin-inline-end: 7px;
+  color: var(--text-tertiary);
+  font-size: 10px;
+}
+
+.studio-slop-bar {
+  height: 5px;
+  overflow: hidden;
+  border-radius: 4px;
+  background: var(--bg-hover);
+}
+
+.studio-slop-bar i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--text-tertiary);
+}
+
+.studio-slop-findings {
+  padding: 0;
+}
+
+.studio-slop-findings header {
+  padding: 8px 12px;
+}
+
+.studio-slop-findings header select {
+  margin-inline-start: auto;
+  appearance: auto;
+  border-radius: 5px;
+  background: var(--bg-hover);
+  padding: 3px 5px;
+  color: var(--text-primary);
+}
+
+.studio-slop-findings ul {
+  max-height: 310px;
+  overflow: auto;
+}
+
+.studio-slop-findings li button {
+  display: grid;
+  width: 100%;
+  grid-template-columns: 6px 42px minmax(0, 1.7fr) minmax(85px, 0.9fr) minmax(60px, 0.5fr);
+  align-items: center;
+  gap: 8px;
+  border-top: 1px solid var(--border);
+  padding: 7px 12px;
+  text-align: start;
+  font-size: 11px;
+}
+
+.studio-slop-findings li button:is(:hover, [aria-pressed="true"]) {
+  background: var(--bg-hover);
+  color: var(--text-primary);
+}
+
+.studio-slop-findings li button i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--st-needs-po);
+}
+
+.studio-slop-findings li button i[data-tone="bad"] {
+  background: var(--st-red);
+}
+
+.studio-slop-findings > p {
+  padding: 8px 12px 12px;
+}
+
+.studio-slop-inspector,
+.studio-slop-draft,
+.studio-slop-empty {
+  display: grid;
+  gap: 8px;
+  align-content: start;
+  justify-items: start;
+}
+
+.studio-slop-inspector {
+  min-height: 470px;
+  overflow-wrap: anywhere;
+}
+
+.studio-slop-inspector-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--text-primary);
+}
+
+.studio-slop-inspector h2 {
+  font-size: 16px;
+  text-transform: capitalize;
+}
+
+.studio-slop-location {
+  font-size: 10px;
+}
+
+.studio-slop-source {
+  width: 100%;
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg-window);
+  padding: 5px;
+  font-size: 10px;
+}
+
+.studio-slop-source > span {
+  display: grid;
+  grid-template-columns: 30px max-content;
+  gap: 4px;
+  padding: 2px 5px;
+}
+
+.studio-slop-source > span[data-current="true"] {
+  background: var(--st-red-soft);
+  color: var(--text-primary);
+}
+
+.studio-slop-source > span > span {
+  color: var(--text-tertiary);
+}
+
+.studio-slop-guidance {
+  display: grid;
+  width: 100%;
+  justify-items: start;
+  gap: 6px;
+  border-top: 1px solid var(--border);
+  padding-top: 9px;
+}
+
+.studio-slop-guidance blockquote {
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg-surface);
+  padding: 7px 9px;
+  color: var(--text-primary);
+}
+
+.studio-slop-draft header,
+.studio-slop-draft label {
+  width: 100%;
+}
+
+.studio-slop-draft header {
+  justify-content: space-between;
+}
+
+.studio-slop-draft label textarea {
+  display: block;
+  width: 100%;
+  margin-top: 5px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg-surface);
+  padding: 8px 10px;
+  color: var(--text-primary);
+}
+
+@container (max-width: 880px) {
+  .studio-slop-layout[data-inspecting="true"] { grid-template-columns: minmax(0, 1fr); }
+  .studio-slop-inspector { min-height: auto; }
+}
+
+@container (max-width: 650px) {
+  .studio-slop-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .studio-slop-rankings { grid-template-columns: minmax(0, 1fr); }
+  .studio-slop-scroll { padding-inline: 15px; }
+}
