@@ -4,6 +4,7 @@ A day-to-day instruction manual for working with Studio. It follows one feature 
 
 If you prefer the terminal, every step that touches documents also has a `conclave` command or a `/conclave:` skill in Claude Code. They read and write the same markdown files as the app, so you can switch at any time.
 
+- [Prologue](#prologue)
 - [1. Set up](#1-set-up)
 - [2. Find your way around](#2-find-your-way-around)
 - [3. The loop: idea → ADR → spec → tasks → code → review](#3-the-loop-idea--adr--spec--tasks--code--review)
@@ -11,11 +12,35 @@ If you prefer the terminal, every step that touches documents also has a `concla
 - [5. Reading a document](#5-reading-a-document)
 - [6. Watching the team: Handoff flow, Activity and Bot detail](#6-watching-the-team-handoff-flow-activity-and-bot-detail)
 - [7. Documents, Sprints and search](#7-documents-sprints-and-search)
+- [Discovery, Roadmap and delivery](#discovery-roadmap-and-delivery)
+- [Architecture Preview](#architecture-preview)
 - [8. Your team: runtimes, models and effort](#8-your-team-runtimes-models-and-effort)
 - [9. Requirements, logs and troubleshooting](#9-requirements-logs-and-troubleshooting)
+- [AI Slop and AI Security](#ai-slop-and-ai-security)
 - [10. The same work from the terminal and Claude Code](#10-the-same-work-from-the-terminal-and-claude-code)
 - [Where things live in your repo](#where-things-live-in-your-repo)
 - [Keyboard shortcuts](#keyboard-shortcuts)
+
+## Prologue
+
+### What is Conclave Studio?
+
+Conclave Studio is a local workspace for building software with an AI-assisted team. It connects product intent, engineering decisions and implementation around a Git repository. You work as the product owner. The PM and Tech Lead draft ideas, ADRs and specs. Implementation bots take tasks, QA reviews the result, and you decide what moves forward.
+
+The Markdown files in your repository keep the history of what the team agreed to and why. Studio makes that work visible through the board, the decision inbox and the handoffs. Claude Code and Codex provide the agent runtimes.
+
+### What are we trying to achieve?
+
+- **Make decisions reviewable.** Record the options, trade-offs and acceptance criteria before implementation starts.
+- **Keep work traceable.** Follow an idea through its ADR, SPEC, tasks and review, and see who owns the next step.
+- **Keep the team in control.** Ask for changes, confirm decisions and review evidence at the points where it matters.
+- **Keep the workflow portable.** Use the same project files in Studio, Git, the terminal and the team's review process.
+
+### Where are we headed?
+
+The next step is to make the impact of a proposed feature visible earlier. Architecture Preview connects a specification and its acceptance criteria to the layers, files and ADR rules it may affect. The goal is to review the shape of the change while it is still possible to change the plan.
+
+Longer term, the roadmap explores connecting decisions and tasks to pull requests, CI and issue trackers, working across repositories in one workspace, and making Studio available on more platforms. Those items are planned directions. The chapters below explain the workflows available in the app.
 
 ## 1. Set up
 
@@ -74,6 +99,8 @@ Two rules hold everywhere:
 2. Watch the card appear in **Idea**, then move to **ADR** when the PM hands it to the Tech Lead.
 3. When the ADR card pulses, it is your turn: open the **Decision inbox**.
 
+![Team Board with cards in different stages](./images/manual/en/team-board.webp "Read the columns from Idea to Done. Open the next-step card when Studio needs your decision.")
+
 ## 4. The Decision inbox
 
 Everything that needs you lands here, newest first, under **Needs your decision**; what you already decided is under **Decided**.
@@ -85,6 +112,8 @@ Everything that needs you lands here, newest first, under **Needs your decision*
 - **Questions from a bot.** When a bot asks you something mid-run, its question shows as a card with options. Your answer goes straight back to the waiting bot.
 - **Tool approvals.** Risky tool calls (anything outside a bot's allowed list) wait here with **Approve** / **Deny**. The bot stays paused until you choose, even if you switch the app language or restart the app.
 - **Tasks to assign.** A ready spec's tasks show **Who takes it?**: the bot you pick starts on the task in its own worktree and hands it to QA when it is done.
+
+![Decision Inbox showing items waiting for review](./images/manual/en/decision-inbox.webp "Open an item to review the proposal and see the actions it supports.")
 
 ## 5. Reading a document
 
@@ -155,11 +184,44 @@ Some repos plan with the Scrum "Conclave" Claude Code plugin, which keeps its ow
 
 When a set-up project opens, Studio reads its documents in the background (a toast says so; keep working) and lists the formats it found: the Scrum plugin's `conclave/` folder, OpenSpec, Spec Kit, GSD, ADRs in another format, mvp-idea product docs and agent rules. If there is something it can convert, a dialog offers **Convert and reopen**; **Not now** waits until Studio restarts, and **Don't ask again** turns the offer off for that project (`.conclave/studio/convert-dismissed`). Today only the Scrum plugin has a converter; the other formats stay as context the bots read. Converting closes the project, switches to a new branch, `conclave-import-scrum`, writes one conclave document per plugin file with a live log, checks them, and opens the project again. It is `conclave import scrum`, which you can also run yourself (`--dry-run` lists what it would write). Numbers are kept: `ADR-001` → `ADR-0001`, story `FS-005` with its `AC-FS-005.md` scenarios → `SPEC-0005`, `SPRINT-000` → `SPRINT-0000`, with every reference renamed. The plugin's MUST rules become `R-NNNN-N` rules, its grey zones become open questions, and every section it did not record becomes a `[?]` for you to answer. Nothing is imported in a final status: accepted ADRs come back as `proposed` (the old status stays in `imported_status`) so a person accepts them again. The plugin's files stay untouched and nothing is committed. Once imported, the board shows each document once, as its conclave version.
 
+![Handoff Flow map and activity panels](./images/manual/en/handoff-flow.webp "The map shows the bots and their routes. The timeline and live feed add the context for each handoff.")
+
 ## 7. Documents, Sprints and search
 
 - **Documents** lists every idea, ADR, spec and sprint in the repository, filtered by kind, with status, version, grey zones and rules. Click one to open it.
 - **Sprints** shows each sprint with its dates and the progress of its specs' tasks. Create one with `conclave new sprint` or `/conclave:sprint`; a sprint lists the `ready` specs it covers.
 - **⌘K** opens search over ADRs, specs, ideas and notes from anywhere. ↑/↓ move, Enter opens, Esc closes.
+
+![Documents library with repository files](./images/manual/en/documents.webp "Use the list to find documents by type and status, then open a row to read it.")
+
+## Discovery, Roadmap and delivery
+
+### Go from an idea to a plan
+
+Choose **New project** and describe the problem, the people affected and what success would look like. Discovery lets the PM collect context, surface questions and draft the MVP manifesto, technical stack, data model, business rules and delivery plan. Review the proposals and request changes when an assumption needs more work. **Ready to plan** means the product documents can feed the Roadmap.
+
+### Read the Roadmap
+
+Open **Roadmap** from Discovery or the workspace. Read the launch scope and the epics, then select an epic to see its goal and how it fits into the plan. The roadmap reads the Markdown product plan, including `docs/product/scrum.md`.
+
+![Roadmap showing a product goal and epics](./images/manual/en/roadmap.webp "Select an epic to inspect the goal and the work the plan assigns to it.")
+
+### Follow delivery in Sprints
+
+Open **Sprints** to see the sprint goal, the linked specs and their tasks. Use the sprint document when you need the plan in Markdown. The progress you see comes from the actual specs and tasks in the repository.
+
+![Sprint delivery view with a goal and task list](./images/manual/en/sprints.webp "Follow the sprint goal and check how many linked tasks have moved through the board.")
+
+## Architecture Preview
+
+1. Open a SPEC with a valid architecture declaration and choose **View architecture**.
+2. Use **Current** to see the observed layers and dependencies. Use **Proposed** to see the files and relationships declared for the feature.
+3. Select an acceptance criterion to inspect its linked tasks and the files those tasks would create or change.
+4. If a proposed dependency conflicts with an accepted ADR, open the rule from the inspector. You can request changes to the SPEC or draft a separate ADR revision for review.
+
+The proposed diagram is a preview based on the declaration. The observed diagram and repository analysis explain the static evidence Studio could read.
+
+![Proposed architecture layers with a selected criterion and ADR rule](./images/manual/en/architecture-preview.webp "Choose a scenario, compare the observed and proposed dependencies, and open the related ADR from the inspector.")
 
 ## 8. Your team: runtimes, models and effort
 
@@ -180,6 +242,8 @@ Saving writes the bot's file under `.conclave/team/<role>.md`, so the team's set
 
 Team-wide choices live in `.conclave/team/models.toml`.
 
+![Settings for each team role and its runtime](./images/manual/en/team-settings.webp "Open a role to see its model, runtime and instructions.")
+
 ## 9. Requirements, logs and troubleshooting
 
 **Requirements** is a health check of **This Mac** (`claude`, `codex`, `git`, `gh`, and `conclave` on your `PATH`) and **This project** (conclave config, `.conclave/team`, the `conclave` Claude Code plugin, `.gitignore`). Each missing piece has a fix that shows you the exact command or diff before it runs, runs only on your click, never uses `sudo` and never edits your shell profile. Project repairs are left uncommitted for you to review. An old `conclave-sdd@giolabs` plugin is offered a one-click move to `conclave@giolabs`.
@@ -190,6 +254,22 @@ When something goes wrong:
 - A bot shows **Blocked** or "The last run failed": open its Bot detail, read the last turn, then **Continue** or **Run** it again.
 - A card does not move: check its grey zones. A document with any left cannot advance.
 - The app was closed during a run: the run shows as interrupted in Bot detail; **Continue** resumes it.
+
+![Requirements grouped by machine and repository](./images/manual/en/requirements.webp "Use the status of each check to find the missing prerequisite before starting work.")
+
+## AI Slop and AI Security
+
+### Review code quality with AI Slop
+
+Open **AI Slop**, select a comparison available for the checkout and run SlopLens. Review the score and open a finding to see its rule, source excerpt and location. Use **Fix with a bot** to prepare a draft that you can review before handing it off.
+
+![SlopLens results and finding details](./images/manual/en/ai-slop.webp "Select a finding to inspect its rule, location and the source excerpt.")
+
+### Review a security audit with AI Security
+
+Run the Cloudflare security audit in a supported runtime and import its JSON report in **AI Security**. Choose the repository or branch scope that matches the report. Open a finding to read its severity, verification verdict and remediation guidance. Review coverage gaps as well as confirmed findings. **Prepare remediation** creates a draft for review.
+
+![Imported Cloudflare report and a selected finding](./images/manual/en/ai-security.webp "Use the report scope, severity and verification verdict to decide what to review first.")
 
 ## 10. The same work from the terminal and Claude Code
 

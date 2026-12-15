@@ -235,6 +235,8 @@ async function verifyHelpAndSettings(window, repo) {
   await clickText(window, "Ayuda");
   await clickText(window, "Manual de instrucciones");
   await visible(window, 'document.querySelector(".studio-manual h1")?.textContent === "Manual de instrucciones"', "the Spanish instruction manual");
+  await clickText(window, "Leer el prólogo");
+  await visible(window, 'document.querySelector("#prologue")?.innerText.includes("¿Hacia dónde queremos llegar?")', "the Spanish prologue");
   await enter(window, ".studio-manual-search input", "configurá");
   await visible(window, 'document.querySelector(".studio-manual-results")?.innerText.includes("Configurá Studio y abrí un repositorio")', "an accent-insensitive chapter search");
   await window.webContents.executeJavaScript('document.querySelector(".studio-manual-results > button").click()');
@@ -243,6 +245,8 @@ async function verifyHelpAndSettings(window, repo) {
   await visible(window, 'document.querySelector(".studio-manual-chapter [lang=en]")?.innerText.includes("On first launch")', "the full reference");
   await clickText(window, "Siguiente capítulo");
   await visible(window, 'document.querySelector(".studio-manual-chapter h2")?.textContent === "Ubicate en el workspace"', "next chapter navigation");
+  await clickText(window, "Siguiente capítulo");
+  await verifyManualIllustration(window, "Tablero del equipo", "próximo paso");
   await window.webContents.executeJavaScript(`document.querySelector('[aria-label="Ajustes del menú lateral"]').click()`);
   await clickText(window, "Apariencia e idioma");
   await changeLanguage(window, "Use English", "en", `${appearance}?.innerText.includes("Appearance and language")`);
@@ -250,9 +254,34 @@ async function verifyHelpAndSettings(window, repo) {
   await clickText(window, "Help");
   await clickText(window, "Instruction manual");
   await visible(window, 'document.querySelector(".studio-manual h1")?.textContent === "Instruction manual"', "the English instruction manual");
+  await clickText(window, "Read the prologue");
+  await visible(window, 'document.querySelector("#prologue")?.innerText.includes("Where are we headed?")', "the English prologue");
+  await clickText(window, "Architecture Preview");
+  await verifyManualIllustration(window, "Proposed architecture", "related ADR");
   await clickText(window, "Team board");
   await visible(window, '!!document.querySelector(".graphite-board-workspace")', "the same board after both changes");
   console.log("Electron: the Help menu restored keyboard focus, shortcut filtering and both manuals worked, and the language changes kept the repository and its document language.");
+}
+
+async function verifyManualIllustration(window, alt, caption) {
+  const didLoad = await visible(window, `(() => {
+    const figure = document.querySelector(".studio-manual-figure");
+    if (!figure) return false;
+    const image = figure.querySelector("img");
+    figure.scrollIntoView({ block: "nearest" });
+    return image?.complete && image.naturalWidth > 0;
+  })()`, "an offline manual illustration");
+  assert.ok(didLoad);
+  const [readAlt, readCaption] = await window.webContents.executeJavaScript(`(() => {
+    const figure = document.querySelector(".studio-manual-figure");
+    return [figure.querySelector("img").alt, figure.querySelector("figcaption").textContent];
+  })()`);
+  assert.ok(readAlt.includes(alt));
+  assert.ok(readCaption.includes(caption));
+  await window.webContents.executeJavaScript('document.querySelector(".studio-manual-figure-trigger").click()');
+  await visible(window, '!!document.querySelector(".studio-manual-image-dialog img")', "the enlarged manual illustration");
+  await window.webContents.executeJavaScript('document.querySelector(".studio-manual-image-dialog button").click()');
+  await visible(window, '!document.querySelector(".studio-manual-image-dialog[data-open]")', "dismissal of the enlarged illustration");
 }
 
 async function verifyScreens(window) {

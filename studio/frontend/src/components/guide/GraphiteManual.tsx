@@ -117,7 +117,10 @@ export function GraphiteManual({ source, section, onTour, onBack, repo }: GuideP
                 <span className="studio-manual-icon"><BookOpen size={23} aria-hidden /></span>
                 <h2 ref={heading} tabIndex={-1}>{t("Work with Conclave Studio")}</h2>
                 <p>{t("Your team drafts decisions, specs and code in the repository. You decide what moves forward.")}</p>
-                {onTour && <button type="button" className="studio-support-button" onClick={onTour}><Compass size={15} />{t("Take the tour")}</button>}
+                <div className="studio-manual-intro-actions">
+                  <button type="button" className="studio-support-button" onClick={() => go("prologue")}><BookOpen size={15} />{t("Read the prologue")}</button>
+                  {onTour && <button type="button" className="studio-support-button" onClick={onTour}><Compass size={15} />{t("Take the tour")}</button>}
+                </div>
               </section>
               <section className="studio-manual-start">
                 <h2>{t("Start with a task")}</h2>

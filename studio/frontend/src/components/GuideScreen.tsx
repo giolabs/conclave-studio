@@ -2,6 +2,7 @@
 import { Compass } from "lucide-react";
 import { useEffect, useRef } from "react";
 import guide from "../../../../docs/guide/working-with-conclave-studio.md?raw";
+import spanishGuide from "../../../../docs/guide/working-with-conclave-studio.es.md?raw";
 import { Button } from "@/components/ui/button";
 import { lang, t } from "../lib/i18n";
 import { Toolbar } from "./Toolbar";
@@ -49,8 +50,7 @@ function ClassicGuide({ section, onTour }: GuideProps) {
       </Toolbar>
       <div ref={body} className="min-h-0 flex-1 overflow-y-auto">
         <article className="prose-doc prose-guide mx-auto max-w-[760px] px-8 py-8">
-          {lang() === "es" && <p className="rounded-lg bg-subtle px-3 py-2 text-xs text-ink-2">{t("The guide is in English, like the rest of the repository's documentation.")}</p>}
-          <GuideMarkdown source={guide} jump={jump} />
+          <GuideMarkdown source={lang() === "es" ? spanishGuide : guide} jump={jump} />
         </article>
       </div>
     </main>

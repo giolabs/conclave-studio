@@ -3,6 +3,9 @@
 // A test checks that every text the app shows has an entry here.
 export const ES: Record<string, string> = {
   "Instruction manual": "Manual de instrucciones",
+  "Read the prologue": "Leer el prólogo",
+  "Illustration": "Ilustración",
+  "Enlarge illustration: {0}": "Ampliar ilustración: {0}",
   "Set up your first repository": "Configurá tu primer repositorio",
   "Connect a runtime and open your project.": "Conectá un runtime y abrí tu proyecto.",
   "Take an idea to review": "Llevá una idea hasta revisión",
@@ -989,7 +992,6 @@ export const ES: Record<string, string> = {
   "Sprint": "Sprint",
   "No handoffs in this range.": "No hay handoffs en este rango.",
   "Take the tour": "Hacer el recorrido",
-  "The guide is in English, like the rest of the repository's documentation.": "La guía está en inglés, como el resto de la documentación del repositorio.",
   "Help": "Ayuda",
   "{0} stops": "{0} paradas",
   "Jump to a stop": "Ir a una parada",
