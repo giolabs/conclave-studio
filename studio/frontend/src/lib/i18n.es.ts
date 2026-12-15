@@ -2,6 +2,16 @@
 // The register is Rioplatense voseo ("Elegí", "Podés"): keep new entries in it.
 // A test checks that every text the app shows has an entry here.
 export const ES: Record<string, string> = {
+  "Set up Conclave Studio": "Configurá Conclave Studio",
+  "Home": "Inicio",
+  "Bring your repo.": "Traé tu repo.",
+  "Keep the final say.": "Tené la última palabra.",
+  "Work from a shared spec, review decisions, and send work to the agents you already use.": "Trabajá desde una spec compartida, revisá decisiones y asigná tareas a los agentes que ya usás.",
+  "Connect runtimes": "Conectar runtimes",
+  "Skip to Home": "Ir al inicio",
+  "Workspace preview": "Vista previa del espacio de trabajo",
+  "From idea to code, with your team in the loop.": "De la idea al código, con tu equipo al tanto.",
+  "Open a repository to see it here.": "Abrí un repositorio para verlo acá.",
   ", so the team's setup is versioned with the repo. No bot can run": ", así la configuración del equipo queda versionada con el repo. Ningún bot puede ejecutar",
   "ADRs": "ADRs",
   "ADRs and specs": "ADRs y specs",

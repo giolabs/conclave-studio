@@ -12,6 +12,7 @@ import { FlowScreen } from "./components/FlowScreen";
 import { InboxScreen } from "./components/InboxScreen";
 import { Home } from "./components/home/Home";
 import { Splash, useSplash } from "./components/home/Splash";
+import { graphiteEnabled, GraphiteTitleBar } from "./components/graphite/TitleBar";
 import { Onboarding } from "./components/onboarding/Onboarding";
 import { Opening } from "./components/RepoStates";
 import { SetupWizard } from "./components/setup/SetupWizard";
@@ -586,7 +587,8 @@ function Studio({ onStatus }: { onStatus: (status: { ready: boolean; opening: st
   return (
     <ApiContext.Provider value={api}>
       <NoticesContext.Provider value={notices}>
-      <div className="relative flex h-full">
+      <div className="studio-workspace relative flex h-full">
+        {graphiteEnabled() && <div className="absolute inset-x-0 top-0"><GraphiteTitleBar title="Conclave Studio" section={repo} /></div>}
         <NoticeToasts onError={setFailure} />
         <ConvertLayer
           state={convert.state}

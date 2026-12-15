@@ -185,7 +185,7 @@ export function BoardView({ cards, onOpen, bots = {}, layout = "board", sprint, 
       <Summary cards={cards} bots={bots} sprint={sprint} now={now} />
       {banner}
       {layout === "list" && <ListView cards={cards} onOpen={onOpen} />}
-      <div ref={columns} data-tour="board" className={`scroll-quiet min-h-0 flex-1 gap-2 overflow-x-auto px-6 pb-6 ${layout === "list" ? "hidden" : "flex"}`}>
+      <div ref={columns} data-tour="board" className={`studio-board-columns scroll-quiet min-h-0 flex-1 gap-2 overflow-x-auto px-6 pb-6 ${layout === "list" ? "hidden" : "flex"}`}>
         {STAGES.map((s) => (
           <Column key={s} stage={s} cards={cards.filter((c) => c.stage === s)} onOpen={onOpen} reduced={reduced} bots={bots} />
         ))}
