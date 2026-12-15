@@ -972,9 +972,10 @@ async function verifyDiscovery() {
       await answer(window, `Approve ${name}?`, "Approve and continue");
     }
     await visible(window, 'document.querySelector(".studio-discovery-work h1")?.textContent === "Ready to plan"', "Ready to plan");
-    const summary = await window.webContents.executeJavaScript('document.querySelector(".studio-discovery-summary")?.innerText');
-    assert.match(summary, /6 of 6/);
-    assert.match(summary, /IDEA-0001/);
+    await visible(window, `(() => {
+      const summary = document.querySelector(".studio-discovery-summary")?.innerText;
+      return summary?.includes("6 of 6") && summary.includes("IDEA-0001");
+    })()`, "the completed Discovery summary");
     assert.match(await readFile(join(repo, "docs/product/discovery.md"), "utf8"), /Above the limit: Team lead/);
     assert.match(await readFile(join(repo, "docs/product/mvp-manifesto.md"), "utf8"), /Keep declined requests/);
     const progress = await invoke(window, "discovery_state");
