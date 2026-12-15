@@ -12,6 +12,7 @@ import { FlowScreen } from "./components/FlowScreen";
 import { InboxScreen } from "./components/InboxScreen";
 import { Home } from "./components/home/Home";
 import { Splash, useSplash } from "./components/home/Splash";
+import { LatestHandoffs } from "./components/graphite/LatestHandoffs";
 import { graphiteEnabled, GraphiteTitleBar } from "./components/graphite/TitleBar";
 import { Onboarding } from "./components/onboarding/Onboarding";
 import { Opening } from "./components/RepoStates";
@@ -682,7 +683,7 @@ function Studio({ onStatus }: { onStatus: (status: { ready: boolean; opening: st
           <FlowScreen activity={opened.board.activity} history={history} bots={bots} now={now} repo={repo} pending={inbox} onOpen={open} onInbox={() => setView({ screen: "inbox" })} onPauseAll={pauseAll} steps={next.steps} onStep={next.act} onDismissStep={next.dismiss} />
         ) : (
           <main className="flex min-w-0 flex-1 flex-col">
-            <Toolbar title={t("Team board")} breadcrumb={sprint ? `${repo} / ${sprint.id}` : repo}>
+            <Toolbar title={t("Team board")} description={t("Follow work from idea to review and see what needs your decision.")} breadcrumb={sprint ? `${repo} / ${sprint.id}` : repo}>
               <Segmented label={t("Layout")} value={layout} onChange={setLayout} options={[["board", t("Board")], ["list", t("List")]]} />
               <SearchField />
               <NewIdea onClick={() => document.getElementById("composer")?.focus()} />
@@ -692,7 +693,7 @@ function Studio({ onStatus }: { onStatus: (status: { ready: boolean; opening: st
                 {error}
               </p>
             )}
-            <div className="flex min-h-0 flex-1">
+            <div className={graphiteEnabled() ? "graphite-board-workspace" : "flex min-h-0 flex-1"}>
               <BoardView
                 cards={opened.board.cards}
                 onOpen={open}
@@ -702,7 +703,14 @@ function Studio({ onStatus }: { onStatus: (status: { ready: boolean; opening: st
                 now={now}
                 banner={<NextStepCard steps={next.steps} now={now} onDo={next.act} onAsk={(bot) => setView({ bot })} onDismiss={next.dismiss} onCopy={next.copy} />}
               />
-              <ActivityFeed activity={opened.board.activity} now={now} bots={bots} onSend={(text) => api.runBot("pm", text)} />
+              {graphiteEnabled() ? (
+                <div className="graphite-board-dock">
+                  <ActivityFeed activity={opened.board.activity} conversation={history} now={now} bots={bots} onSend={(text) => api.runBot("pm", text)} />
+                  <LatestHandoffs activity={opened.board.activity} now={now} onFlow={() => setView({ screen: "flow" })} />
+                </div>
+              ) : (
+                <ActivityFeed activity={opened.board.activity} now={now} bots={bots} onSend={(text) => api.runBot("pm", text)} />
+              )}
             </div>
           </main>
         )}

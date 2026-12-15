@@ -82,7 +82,7 @@ export function FlowScreen({ activity, history = [], bots, now, repo, pending = 
   const tabs: [Tab, string][] = [["map", t("Map")], ["interaction", t("Interaction")], ["feed", t("Live feed")]];
   return (
     <main className="flex min-w-0 flex-1 flex-col">
-      <Toolbar title={t("Handoff flow")} breadcrumb={repo}>
+      <Toolbar title={t("Handoff flow")} description={t("See how work moves between agents and when it returns to you.")} breadcrumb={repo}>
         <Pill tone={working ? "ok" : "idle"}>{working ? t("Live · {0} working", working) : t("Live · idle")}</Pill>
         {onPauseAll && (
           <Button variant="outline" size="sm" disabled={!running} onClick={() => onPauseAll(true)}>
@@ -90,7 +90,7 @@ export function FlowScreen({ activity, history = [], bots, now, repo, pending = 
           </Button>
         )}
       </Toolbar>
-      <div ref={area} className="relative flex min-h-0 flex-1" data-layout={compact ? "compact" : width >= WIDE ? "wide" : "standard"}>
+      <div ref={area} className="studio-flow-layout relative flex min-h-0 flex-1" data-layout={compact ? "compact" : width >= WIDE ? "wide" : "standard"}>
         {compact ? (
           <div className="flex min-w-0 flex-1 flex-col">
             <div role="tablist" aria-label={t("Flow views")} className="flex gap-4 border-b border-line px-6 pt-2.5">
@@ -108,12 +108,12 @@ export function FlowScreen({ activity, history = [], bots, now, repo, pending = 
           </div>
         ) : (
           <>
-            <div className="flex min-w-0 flex-1 flex-col bg-subtle">
+            <div className="studio-flow-map flex min-w-0 flex-1 flex-col bg-subtle">
               {strip}
               <div data-tour="flow-map" className="min-h-[280px] flex-1 bg-subtle px-4 py-3">{graph}</div>
               <div className="shrink-0 overflow-y-auto">{timeline}</div>
             </div>
-            {feed(`shrink-0 border-l border-line ${width >= WIDE ? "w-[360px]" : "w-[320px]"}`)}
+            {feed(`studio-flow-feed shrink-0 border-l border-line ${width >= WIDE ? "w-[360px]" : "w-[320px]"}`)}
           </>
         )}
       </div>

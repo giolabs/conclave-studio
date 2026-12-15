@@ -280,3 +280,71 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+.studio-page-heading {
+  display: grid;
+  gap: 6px;
+}
+
+.graphite-board-workspace {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.graphite-board-workspace > :first-child {
+  min-height: 0;
+}
+
+.graphite-board-dock {
+  display: grid;
+  flex: 0 0 clamp(180px, 27vh, 260px);
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  gap: 12px;
+  min-height: 0;
+  padding: 0 24px 18px;
+}
+
+.graphite-board-panel {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--bg-surface);
+}
+
+.graphite-panel-heading {
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--border);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+[data-ui="graphite"] .studio-inbox-layout,
+[data-ui="graphite"] .studio-flow-layout {
+  gap: 12px;
+  padding: 10px 24px 18px;
+}
+
+[data-ui="graphite"] .studio-inbox-layout > section,
+[data-ui="graphite"] .studio-inbox-detail,
+[data-ui="graphite"] .studio-flow-map,
+[data-ui="graphite"] .studio-flow-feed {
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--bg-surface);
+}
+
+[data-ui="graphite"] .studio-inbox-detail footer {
+  border-radius: 0 0 10px 10px;
+}
+
+@media (max-height: 690px) {
+  .graphite-board-dock {
+    flex-basis: 165px;
+  }
+}

@@ -2,6 +2,13 @@
 // The register is Rioplatense voseo ("Elegí", "Podés"): keep new entries in it.
 // A test checks that every text the app shows has an entry here.
 export const ES: Record<string, string> = {
+  "Follow work from idea to review and see what needs your decision.": "Seguí el trabajo desde la idea hasta la revisión y mirá qué necesita tu decisión.",
+  "Review the decisions and questions that need your input.": "Revisá las decisiones y preguntas que necesitan tu respuesta.",
+  "See how work moves between agents and when it returns to you.": "Mirá cómo pasa el trabajo de un agente a otro y cuándo vuelve a vos.",
+  "Bot conversations": "Conversaciones con los bots",
+  "Send a message to start a conversation.": "Enviá un mensaje para iniciar una conversación.",
+  "Latest handoffs": "Últimos traspasos",
+  "Open handoff flow": "Abrir el flujo de traspasos",
   "Set up Conclave Studio": "Configurá Conclave Studio",
   "Home": "Inicio",
   "Bring your repo.": "Traé tu repo.",
