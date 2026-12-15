@@ -95,6 +95,17 @@ function useFinish(api: OnboardingApi, discovery: DiscoveryApi, importPrevious: 
 
 /** The intro, then four first-launch steps. Nothing is written to a repository here: setup happens when a project is added. */
 export function Onboarding({ api, account, requirements, discovery = sampleDiscovery(), state, intro = false, introReady = true, onDone }: OnboardingProps) {
+  const [configuredAccount, setConfiguredAccount] = useState<StudioAccountApi>();
+  useEffect(() => {
+    if (!account) return;
+    let active = true;
+    void account.status().then(
+      (status) => { if (active && status.providers.length > 0) setConfiguredAccount(account); },
+      () => { if (active) setConfiguredAccount(undefined); },
+    );
+    return () => { active = false; };
+  }, [account]);
+  const canSignIn = account !== undefined && configuredAccount === account;
   const [signIn, setSignIn] = useState(false);
   const [viaSignIn, setViaSignIn] = useState(false);
   const [languageChanged] = useState(reloadedForLanguage);
@@ -107,14 +118,14 @@ export function Onboarding({ api, account, requirements, discovery = sampleDisco
   const { step, page, go, back, next } = useSteps(setError);
   const { busy, choose, create, skip } = useFinish(api, discovery, importPrevious, onDone, setError);
   const endIntro = useCallback(() => setPlaying(false), []);
-  const welcomeNext = () => account ? setSignIn(true) : go(1);
-  if (signIn && account) {
+  const welcomeNext = () => canSignIn ? setSignIn(true) : go(1);
+  if (signIn && canSignIn && account) {
     return <StudioSignIn api={account} onBack={() => setSignIn(false)} onNext={() => { setSignIn(false); setViaSignIn(true); go(1); }} />;
   }
   return (
     <Frame step={step} version={state.version}>
       {playing && introReady && <Intro onDone={endIntro} />}
-      {step === 0 && (graphiteEnabled() ? <GraphiteWelcome languageChanged={languageChanged} onContinueLocally={() => { setViaSignIn(false); go(1); }} onSignIn={account ? () => setSignIn(true) : undefined} busy={busy} error={error} /> : <Welcome onNext={welcomeNext} />)}
+      {step === 0 && (graphiteEnabled() ? <GraphiteWelcome languageChanged={languageChanged} onContinueLocally={() => { setViaSignIn(false); go(1); }} onSignIn={canSignIn ? () => setSignIn(true) : undefined} busy={busy} error={error} /> : <Welcome onNext={welcomeNext} />)}
       {step === 1 && <Runtimes api={api} checks={checks} tools={tools} error={error} onRetry={reload} onError={setError} onInstall={requirements ? setInstalling : undefined} onBack={viaSignIn ? () => setSignIn(true) : back} onNext={next} />}
       {requirements && installing && (
         <InstallFlow

@@ -710,6 +710,10 @@ async function verifyLocalStartup() {
     assert.ok(["dark", "light"].includes(firstPaint.theme));
     assert.equal(firstPaint.background, firstPaint.theme === "dark" ? "rgb(21, 21, 19)" : "rgb(246, 244, 239)");
     await visible(window, 'document.querySelector(".graphite-welcome .graphite-primary")?.textContent.includes("Continue locally") && !document.querySelector(".graphite-splash, .intro")', "the unobstructed local action");
+    assert.deepEqual((await invoke(window, "studio_account_status")).providers, []);
+    assert.equal(await window.webContents.executeJavaScript(`[...document.querySelectorAll(".graphite-welcome-actions button")].some(button => button.textContent.includes("Sign in to Studio"))`), false);
+    await verifyLegalDocument(window, "Privacy", "Retention and deletion");
+    await verifyLegalDocument(window, "Terms of use", "Software license");
     await clickText(window, "Continue locally");
     await clickText(window, "Continue");
     for (let page = 0; page < 3; page++) await clickText(window, "Next");
