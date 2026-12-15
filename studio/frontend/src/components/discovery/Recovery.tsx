@@ -1,6 +1,6 @@
 import { CirclePause, Clock3, FilePen, Info, Layers, X } from "lucide-react";
 import { useState, type ReactNode } from "react";
-import type { Brief, DiscoveryRecovery, DiscoveryState, RuntimeAvailability } from "../../lib/discovery";
+import type { Brief, DiscoveryRecovery, DiscoveryState, Profile, RuntimeAvailability } from "../../lib/discovery";
 import type { Runtime } from "../../lib/types";
 import { t } from "../../lib/i18n";
 import { openLink } from "../../lib/backend";
@@ -89,6 +89,7 @@ export function Recovery({ recovery, state, step, session, tracks, preview, chec
   const [idea, setIdea] = useState("");
   const [kind, setKind] = useState("");
   const [lang, setLang] = useState<Brief["lang"]>("en");
+  const [profile, setProfile] = useState<Profile>("somewhat");
   const context = recovery.paused === "context";
   const current = recovery.agents.find((agent) => agent.runtime === recovery.runtime)!;
   const other = recovery.agents.find((agent) => agent.runtime !== recovery.runtime)!;
@@ -160,6 +161,14 @@ export function Recovery({ recovery, state, step, session, tracks, preview, chec
             <label>{t("The idea")}<textarea rows={4} value={idea} onChange={(e) => setIdea(e.target.value)} /></label>
             <label>{t("Kind of product")}<input value={kind} onChange={(e) => setKind(e.target.value)} /></label>
             <label>{t("Documents in")}<select value={lang} onChange={(e) => setLang(e.target.value as Brief["lang"])}><option value="en">English</option><option value="es">Español</option></select></label>
+            <label>
+              {t("How technical should the questions be?")}
+              <select value={profile} onChange={(e) => setProfile(e.target.value as Profile)}>
+                <option value="technical">{t("Technical")}</option>
+                <option value="somewhat">{t("Somewhat")}</option>
+                <option value="not technical">{t("Not technical")}</option>
+              </select>
+            </label>
           </div>
         ) : (
           <>
@@ -176,7 +185,7 @@ export function Recovery({ recovery, state, step, session, tracks, preview, chec
         <div className="discovery-recovery-actions">
           {target ? <button disabled={busy} onClick={() => setTarget(undefined)}>{t("Back")}</button> : <DialogClose disabled={busy}>{t("Close")}</DialogClose>}
           {target ? (
-            <button data-primary disabled={busy || !idea.trim()} onClick={() => act(() => resume(target, { idea, kind, lang, profile: "somewhat", inputs }))}>
+            <button data-primary disabled={busy || !idea.trim()} onClick={() => act(() => resume(target, { idea, kind, lang, profile, inputs }))}>
               {t("Continue with {0}", agentName(target))}
             </button>
           ) : primary ? (
