@@ -9,6 +9,7 @@ contextBridge.exposeInMainWorld("conclaveDesktop", {
     ipcRenderer.on("studio:event", listener);
     return () => ipcRenderer.removeListener("studio:event", listener);
   },
+  reload: () => ipcRenderer.invoke("studio:reload"),
   pickDirectory: (title) => ipcRenderer.invoke("studio:pickDirectory", title),
   notify: (title, body) => ipcRenderer.invoke("studio:notify", title, body),
 });

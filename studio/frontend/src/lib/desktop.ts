@@ -2,6 +2,7 @@
 interface ElectronDesktop {
   invoke(command: string, args: Record<string, unknown>): Promise<unknown>;
   listen(event: string, listener: (payload: unknown) => void): () => void;
+  reload(): Promise<void>;
   pickDirectory(title: string): Promise<string | null>;
   notify(title: string, body: string): Promise<boolean>;
 }

@@ -29,18 +29,19 @@ function Stepper({ step }: { step: number }) {
 
 /** The window of every first-launch step: drag area, stepper, the step, and the footer. */
 export function Frame({ step, version, children }: { step: number; version: string; children: ReactNode }) {
+  const cover = graphiteEnabled() && step === 0;
   return (
     <main className="studio-onboarding flex h-full flex-col" data-tauri-drag-region>
-      {graphiteEnabled() ? <GraphiteTitleBar title={t("Set up Conclave Studio")} section={t("Step {0} of {1}", step + 1, STEPS.length)} /> : <div className="h-[52px] shrink-0" data-tauri-drag-region />}
+      {graphiteEnabled() ? <GraphiteTitleBar title={cover ? "Conclave Studio" : t("Set up Conclave Studio")} section={cover ? undefined : t("Step {0} of {1}", step + 1, STEPS.length)} themeControl /> : <div className="h-[52px] shrink-0" data-tauri-drag-region />}
       <div className="studio-onboarding-content flex min-h-0 flex-1 flex-col items-center gap-9 overflow-y-auto px-6 pt-2 pb-6" data-tauri-drag-region>
-        {step < STEPS.length - 1 && <Stepper step={step} />}
+        {!cover && step < STEPS.length - 1 && <Stepper step={step} />}
         {children}
       </div>
-      <footer className="flex h-11 shrink-0 items-center gap-4 px-6 text-xs text-ink-3">
+      {!cover && <footer className="flex h-11 shrink-0 items-center gap-4 px-6 text-xs text-ink-3">
         <span className="font-mono text-2xs">{`conclave ${version}`}</span>
         <span className="flex-1">{t("Shown on first launch only")}</span>
         <LangToggle />
-      </footer>
+      </footer>}
     </main>
   );
 }

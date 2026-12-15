@@ -3,6 +3,8 @@
 //! Each runtime adapter turns its CLI's output into [`event::BotEvent`]s, so the UI never
 //! knows which runtime produced an event (R-0003-4).
 
+#[cfg(any(feature = "app", feature = "electron"))]
+pub mod account;
 pub mod actions;
 pub mod board;
 pub mod bridge;

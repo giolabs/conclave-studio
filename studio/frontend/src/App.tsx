@@ -14,6 +14,7 @@ import { Home } from "./components/home/Home";
 import { Splash, useSplash } from "./components/home/Splash";
 import { LatestHandoffs } from "./components/graphite/LatestHandoffs";
 import { graphiteEnabled, GraphiteTitleBar } from "./components/graphite/TitleBar";
+import { studioAccount } from "./data/account";
 import { Onboarding } from "./components/onboarding/Onboarding";
 import { Opening } from "./components/RepoStates";
 import { SetupWizard } from "./components/setup/SetupWizard";
@@ -36,6 +37,8 @@ import { RoadmapScreen } from "./components/RoadmapScreen";
 import { desktopRoadmap, sampleRoadmap } from "./data/roadmap";
 import { TeamScreen } from "./components/TeamScreen";
 import { ModelsScreen } from "./components/models/ModelsScreen";
+import { AppearanceScreen } from "./components/AppearanceScreen";
+import { ShortcutsScreen } from "./components/ShortcutsScreen";
 import { GuideScreen } from "./components/GuideScreen";
 import { TourLayer } from "./components/tour/TourLayer";
 import { type TourPlace, onOpenGuide, startTour } from "./lib/tour";
@@ -233,6 +236,7 @@ function useGuide(show: () => void): string | undefined {
 
 /** The developer guide, read from Home before any repository is open. */
 function HomeGuide({ onBack }: { onBack: () => void }) {
+  if (graphiteEnabled()) return <GuideScreen onBack={onBack} />;
   return (
     <div className="flex h-full flex-col">
       <div className="flex h-11 shrink-0 items-center pl-20" data-tauri-drag-region>
@@ -470,7 +474,7 @@ export default function App() {
   const splash = useSplash(splashOnStart, status.ready);
   return (
     <>
-      <Studio onStatus={setStatus} />
+      <Studio onStatus={setStatus} introReady={splash === "off"} />
       {splash !== "off" && <Splash opening={status.opening} leaving={splash === "leaving"} />}
     </>
   );
@@ -484,7 +488,7 @@ function useUiLanguage() {
   }, []);
 }
 
-function Studio({ onStatus }: { onStatus: (status: { ready: boolean; opening: string | null }) => void }) {
+function Studio({ onStatus, introReady }: { introReady: boolean; onStatus: (status: { ready: boolean; opening: string | null }) => void }) {
   useUiLanguage();
   const { opened, projects, error, opening, pick, openNew, switchTo, close, forget, ready, adopt, reopen, clearError } = useRepo();
   const path = opened?.path;
@@ -561,7 +565,7 @@ function Studio({ onStatus }: { onStatus: (status: { ready: boolean; opening: st
       leaveSetup();
       if (repo && next) setStage({ path: repo.path, kind: next, inputs: [] });
     };
-    return <Onboarding api={onboardingApi} requirements={requirementsApi} discovery={discoveryApi} state={onboarding} intro={backend.inDesktop() || new URLSearchParams(window.location.search).has("intro")} onDone={done} />;
+    return <Onboarding api={onboardingApi} account={backend.inDesktop() ? studioAccount : undefined} requirements={requirementsApi} discovery={discoveryApi} state={onboarding} introReady={introReady} intro={backend.inDesktop() || new URLSearchParams(window.location.search).has("intro")} onDone={done} />;
   }
   if (setup) {
     return (
@@ -674,7 +678,7 @@ function Studio({ onStatus }: { onStatus: (status: { ready: boolean; opening: st
           onClose={close}
           inbox={inbox}
           bots={bots}
-          screen={"screen" in view ? view.screen : "document" in view && (view.architecture || view.architectureReturn) ? "documents" : null}
+          screen={"screen" in view ? view.screen : "document" in view ? "documents" : null}
           onNavigate={(screen) => setView({ screen })}
           bot={"bot" in view ? view.bot : null}
           onOpenBot={(bot) => setView({ bot })}
@@ -687,7 +691,11 @@ function Studio({ onStatus }: { onStatus: (status: { ready: boolean; opening: st
           onLogs={() => requirementsApi.openLogs().catch((e: unknown) => setFailure(String(e)))}
         />}
         {"screen" in view && view.screen === "guide" ? (
-          <GuideScreen section={section} onTour={() => startTour(0)} />
+          <GuideScreen repo={repo} section={section} onBack={() => setView({ screen: "board" })} onTour={() => startTour(0)} />
+        ) : "screen" in view && view.screen === "shortcuts" ? (
+          <ShortcutsScreen repo={repo} onBack={() => setView({ screen: "board" })} />
+        ) : "screen" in view && view.screen === "appearance" ? (
+          <AppearanceScreen key={opened.path} repo={repo} />
         ) : onRequirements ? (
           <RequirementsScreen api={requirementsApi} repo={repo} onSetup={() => setView({ screen: "board" })} />
         ) : onMap ? (

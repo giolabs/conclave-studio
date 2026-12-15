@@ -739,7 +739,9 @@ dependencies = [
  "tauri-plugin-dialog",
  "tauri-plugin-notification",
  "tauri-plugin-updater",
+ "tempfile",
  "toml",
+ "url",
 ]
 
 [[package]]

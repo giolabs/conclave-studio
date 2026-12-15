@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
+import { mkdtempSync, rmSync } from "node:fs";
 import { copyFile, mkdir, mkdtemp, readFile, rename, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -117,6 +118,174 @@ async function verifyBoard(window, file) {
   console.log(`Electron: the real board rendered a Markdown edit in ${Date.now() - editedAt} ms without reloading.`);
 }
 
+async function selectTheme(window, theme) {
+  const current = await window.webContents.executeJavaScript("document.documentElement.dataset.theme");
+  if (current !== theme) {
+    await visible(window, `(() => {
+      const button = document.querySelector('button[aria-label="Switch to ${theme} theme"]');
+      if (!button) return false;
+      button.click();
+      return true;
+    })()`, `the ${theme} theme control`);
+  }
+  await visible(window, `document.documentElement.dataset.theme === "${theme}"`, `the ${theme} theme`);
+}
+
+async function verifyGraphiteMenu(window) {
+  const project = 'button[aria-label="Switch repository"]';
+  await visible(window, `document.querySelector(${JSON.stringify(project)})?.innerText.includes("Local repository")`, "the Graphite repository switcher");
+  const order = await window.webContents.executeJavaScript(
+    '[...document.querySelectorAll(".studio-sidebar nav button")].map((button) => button.querySelector("span:nth-child(2)").textContent)',
+  );
+  assert.deepEqual(order, ["Team board", "Decision inbox", "Handoff flow", "Documents", "Roadmap", "Sprints", "Team settings", "Requirements", "AI Slop", "AI Security"]);
+  await window.webContents.executeJavaScript(`document.querySelector(${JSON.stringify(project)}).click()`);
+  await visible(window, 'document.querySelector("[aria-label=Repositories][data-slot=popover-content]")?.innerText.includes("Add repository")', "project actions in the switcher");
+  await clickText(window, "Hide sidebar");
+  await visible(window, `(() => {
+    const button = document.querySelector('button[aria-label="Show sidebar"]');
+    if (!button) return false;
+    button.click();
+    return true;
+  })()`, "the collapsed sidebar and its restore action");
+  await visible(window, `!!document.querySelector(${JSON.stringify(project)})`, "the restored Graphite sidebar");
+  const style = await window.webContents.executeJavaScript(`(() => {
+    const sidebar = getComputedStyle(document.querySelector(".studio-sidebar"));
+    const active = getComputedStyle(document.querySelector(".studio-sidebar nav [aria-current=page]"));
+    return [sidebar.backgroundColor, sidebar.fontFamily, active.backgroundColor];
+  })()`);
+  assert.equal(style[0], "rgb(239, 237, 231)");
+  assert.match(style[1], /Poppins/);
+  assert.equal(style[2], "rgb(248, 231, 219)");
+  const avatars = await window.webContents.executeJavaScript(`[...document.querySelectorAll(".studio-sidebar-team .studio-avatar-disc")]
+    .map((disc) => getComputedStyle(disc).backgroundImage)`);
+  assert.equal(avatars.length, 7);
+  assert.match(avatars[0], /246, 160, 102/);
+  assert.ok(avatars.slice(1).every((gradient) => gradient === avatars[1]));
+  assert.notEqual(avatars[0], avatars[1]);
+}
+
+async function openLanguage(window, scope, language) {
+  const selector = `${scope} .studio-language-trigger`;
+  await visible(window, `(() => {
+    const trigger = document.querySelector(${JSON.stringify(selector)});
+    if (!trigger) return false;
+    trigger.click();
+    return true;
+  })()`, "the language selector");
+  await visible(window, `!!document.querySelector('.studio-language-popover button[lang="${language}"]')`, "the available language");
+}
+
+async function changeLanguage(window, label, code, marker) {
+  const reloaded = new Promise((resolve) => window.webContents.once("did-finish-load", resolve));
+  await clickText(window, label);
+  await reloaded;
+  await visible(window, `document.documentElement.lang === "${code}" && !document.querySelector(".graphite-splash") && (${marker})`, `the ${code} renderer after reload`);
+}
+
+async function verifyWelcomeLanguages(window) {
+  await openLanguage(window, ".graphite-welcome", "es");
+  assert.equal(await window.webContents.executeJavaScript(
+    'document.querySelector(".studio-language-popover button[aria-pressed=true]").textContent.trim()',
+  ), "English");
+  await changeLanguage(window, "Español", "es", 'document.querySelector(".graphite-welcome h1")?.innerText.includes("Bienvenido") && !document.querySelector(".intro")');
+  await visible(window, 'document.querySelector(".graphite-language-notice")?.innerText.includes("español")', "the Spanish language confirmation");
+  await openLanguage(window, ".graphite-welcome", "en");
+  await changeLanguage(window, "English", "en", 'document.querySelector(".graphite-welcome h1")?.innerText.includes("Welcome")');
+}
+
+async function verifyHelpAndSettings(window, repo) {
+  const press = (keyCode) => {
+    window.webContents.sendInputEvent({ type: "keyDown", keyCode });
+    window.webContents.sendInputEvent({ type: "keyUp", keyCode });
+  };
+  await clickText(window, "Help");
+  await visible(window, '!!document.querySelector(".studio-help-popover")', "the Graphite Help popover");
+  press("Down");
+  press("Escape");
+  await visible(window, 'document.activeElement.matches(".studio-help-trigger") && !document.querySelector(".studio-help-popover[data-open]")', "focus returning to Help");
+  await clickText(window, "Help");
+  await clickText(window, "Keyboard shortcuts");
+  const table = 'document.querySelector("[data-testid=keyboard-shortcuts]")';
+  await visible(window, `${table}?.querySelectorAll("tbody tr").length === 6`, "the standalone shortcut table");
+  async function filter(value) {
+    await window.webContents.executeJavaScript(`(() => {
+      const input = ${table}.querySelector("input");
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(input, ${JSON.stringify(value)});
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    })()`);
+  }
+  await filter("Esc");
+  await visible(window, `${table}.querySelectorAll("tbody tr").length === 2`, "the Esc shortcut matches");
+  await filter("print");
+  await visible(window, `${table}.querySelector(".studio-shortcuts-empty")?.innerText.includes("print")`, "the no-matches state");
+  await clickText(window, "Clear search");
+  await visible(window, `${table}.querySelectorAll("tbody tr").length === 6`, "the restored shortcut table");
+
+  await window.webContents.executeJavaScript(`document.querySelector('[aria-label="Sidebar settings"]').click()`);
+  await clickText(window, "Appearance and language");
+  const appearance = 'document.querySelector("[data-testid=appearance-language]")';
+  await visible(window, `${appearance}?.querySelector(".studio-appearance-config code")?.textContent.includes('lang = "en"')`, "the current repository document language");
+  await openLanguage(window, "[data-testid=appearance-language]", "es");
+  await changeLanguage(window, "Español", "es", `${appearance}?.innerText.includes("Apariencia e idioma")`);
+  assert.equal(await invoke(window, "repo_path"), repo);
+  assert.equal(await invoke(window, "repo_document_language"), "en");
+  await clickText(window, "Ayuda");
+  await clickText(window, "Atajos de teclado");
+  await visible(window, `${table}?.querySelector("h1")?.textContent === "Atajos de teclado"`, "the localized shortcut table");
+  await clickText(window, "Ayuda");
+  await clickText(window, "Manual de instrucciones");
+  await visible(window, 'document.querySelector(".studio-manual h1")?.textContent === "Manual de instrucciones"', "the Spanish instruction manual");
+  await clickText(window, "Leer el prólogo");
+  await visible(window, 'document.querySelector("#prologue")?.innerText.includes("¿Hacia dónde queremos llegar?")', "the Spanish prologue");
+  await enter(window, ".studio-manual-search input", "configurá");
+  await visible(window, 'document.querySelector(".studio-manual-results")?.innerText.includes("Configurá Studio y abrí un repositorio")', "an accent-insensitive chapter search");
+  await window.webContents.executeJavaScript('document.querySelector(".studio-manual-results > button").click()');
+  await visible(window, 'document.querySelector(".studio-manual-chapter [lang=es] ol")?.innerText.includes("Continuá en modo local")', "the Spanish chapter instructions");
+  await clickText(window, "Leer la referencia completa en inglés");
+  await visible(window, 'document.querySelector(".studio-manual-chapter [lang=en]")?.innerText.includes("On first launch")', "the full reference");
+  await clickText(window, "Siguiente capítulo");
+  await visible(window, 'document.querySelector(".studio-manual-chapter h2")?.textContent === "Ubicate en el workspace"', "next chapter navigation");
+  await clickText(window, "Siguiente capítulo");
+  await verifyManualIllustration(window, "Tablero del equipo", "próximo paso");
+  await clickText(window, "Architecture Preview");
+  await verifyManualIllustration(window, "Capas de la arquitectura propuesta", "ADR relacionado");
+  await window.webContents.executeJavaScript(`document.querySelector('[aria-label="Ajustes del menú lateral"]').click()`);
+  await clickText(window, "Apariencia e idioma");
+  await changeLanguage(window, "Use English", "en", `${appearance}?.innerText.includes("Appearance and language")`);
+  assert.equal(await invoke(window, "repo_path"), repo);
+  await clickText(window, "Help");
+  await clickText(window, "Instruction manual");
+  await visible(window, 'document.querySelector(".studio-manual h1")?.textContent === "Instruction manual"', "the English instruction manual");
+  await clickText(window, "Read the prologue");
+  await visible(window, 'document.querySelector("#prologue")?.innerText.includes("Where are we headed?")', "the English prologue");
+  await clickText(window, "Architecture Preview");
+  await verifyManualIllustration(window, "Proposed architecture", "related ADR");
+  await clickText(window, "Team board");
+  await visible(window, '!!document.querySelector(".graphite-board-workspace")', "the same board after both changes");
+  console.log("Electron: the Help menu restored keyboard focus, shortcut filtering and both manuals worked, and the language changes kept the repository and its document language.");
+}
+
+async function verifyManualIllustration(window, alt, caption) {
+  const didLoad = await visible(window, `(() => {
+    const figure = document.querySelector(".studio-manual-figure");
+    if (!figure) return false;
+    const image = figure.querySelector("img");
+    figure.scrollIntoView({ block: "nearest" });
+    return image?.complete && image.naturalWidth > 0;
+  })()`, "an offline manual illustration");
+  assert.ok(didLoad);
+  const [readAlt, readCaption] = await window.webContents.executeJavaScript(`(() => {
+    const figure = document.querySelector(".studio-manual-figure");
+    return [figure.querySelector("img").alt, figure.querySelector("figcaption").textContent];
+  })()`);
+  assert.ok(readAlt.includes(alt));
+  assert.ok(readCaption.includes(caption));
+  await window.webContents.executeJavaScript('document.querySelector(".studio-manual-figure-trigger").click()');
+  await visible(window, '!!document.querySelector(".studio-manual-image-dialog img")', "the enlarged manual illustration");
+  await window.webContents.executeJavaScript('document.querySelector(".studio-manual-image-dialog button").click()');
+  await visible(window, '!document.querySelector(".studio-manual-image-dialog[data-open]")', "dismissal of the enlarged illustration");
+}
+
 async function verifyScreens(window) {
   await window.webContents.executeJavaScript(`document.querySelector(${JSON.stringify(card)}).click()`);
   await visible(window, 'document.querySelector(\'[data-tour="document"]\')?.innerText.includes("Checkout after edit")', "Document detail");
@@ -195,7 +364,12 @@ async function verifyArchitecture(window, repo) {
   await clickText(window, "Proposed");
   await visible(window, '!!document.querySelector(".studio-architecture-mermaid summary")', "the Mermaid panel");
   await window.webContents.executeJavaScript('document.querySelector(".studio-architecture-mermaid summary").click()');
-  await visible(window, '!!document.querySelector("[data-testid=architecture-mermaid] svg")', "the Mermaid dependency diagram");
+  const mermaid = 'document.querySelector("[data-testid=architecture-mermaid] svg")';
+  await visible(window, `${mermaid}?.innerHTML.includes("#fffefa")`, "the light Mermaid diagram");
+  await selectTheme(window, "dark");
+  await visible(window, `${mermaid}?.innerHTML.includes("#1d1d1a")`, "the redrawn dark Mermaid diagram");
+  await selectTheme(window, "light");
+  await visible(window, `${mermaid}?.innerHTML.includes("#fffefa")`, "the restored light Mermaid diagram");
   await window.webContents.executeJavaScript('document.querySelector(".studio-architecture-mermaid summary").click()');
   await clickText(window, "Attach diagrams to spec");
   await visible(window, 'document.body.innerText.includes("Current and proposed diagrams saved to the SPEC.")', "the attached diagrams confirmation");
@@ -397,6 +571,68 @@ async function verifySecurity(window, repo) {
   console.log("Electron: imported Cloudflare full and branch reports, preserved verdicts, loaded the threat model and prepared a remediation draft.");
 }
 
+async function verifyStudioSignIn() {
+  const dir = await mkdtemp(join(process.platform === "darwin" ? "/tmp" : tmpdir(), "cs-auth-"));
+  let desktop;
+  try {
+    const { dataDir, backendEnv } = await fixture(dir);
+    await rm(join(dataDir, "onboarding-done"));
+    const path = join(dir, "bin");
+    const fixturePath = decodeURIComponent(new URL("./fixtures/studio-account.mjs", import.meta.url).pathname);
+    await Promise.all(["curl", "open"].map((name) => writeFile(join(path, name),
+      `#!/bin/sh\nexec "$ELECTRON_SMOKE_NODE" "$CONCLAVE_ACCOUNT_FIXTURE" ${name} "$@"\n`, { mode: 0o755 })));
+    desktop = await createDesktopWindow({ dataDir, show: false, backendEnv: {
+      ...backendEnv,
+      CONCLAVE_ACCOUNT_FIXTURE: fixturePath,
+      CONCLAVE_ACCOUNT_FIXTURE_STATE: dir,
+      CONCLAVE_GITHUB_ISSUER: "https://github.studio-auth.example",
+      CONCLAVE_GITHUB_CLIENT_ID: "github-desktop",
+      CONCLAVE_GOOGLE_ISSUER: "https://google.studio-auth.example",
+      CONCLAVE_GOOGLE_CLIENT_ID: "google-desktop",
+    } });
+    const { window } = desktop;
+    await visible(window, 'document.querySelectorAll(".graphite-splash .studio-logo-seat").length === 7', "the seven Pencil logo paths in the splash");
+    await visible(window, '!document.querySelector(".graphite-splash") && document.querySelectorAll(".intro .studio-avatar").length === 7', "the first-launch team after the splash");
+    await visible(window, '!document.querySelector(".intro") && !!document.querySelector(".graphite-welcome .studio-logo")', "the first-launch welcome");
+    await selectTheme(window, "light");
+    assert.equal(await window.webContents.executeJavaScript(
+      'getComputedStyle(document.querySelector(".graphite-titlebar")).backgroundColor',
+    ), "rgb(251, 250, 247)");
+    await verifyWelcomeLanguages(window);
+    console.log("Electron: Welcome switched English → Español → English and showed the new language after each reload.");
+    await clickText(window, "Sign in to Studio");
+    assert.equal(await window.webContents.executeJavaScript("document.documentElement.dataset.theme"), "light");
+    await clickText(window, "Continue with Google");
+    await visible(window, 'document.querySelector("[data-testid=studio-account-challenge]")?.innerText.includes("ABCD-EFGH")', "the Google device code");
+    await writeFile(join(dir, "attempt.txt"), "denied");
+    await visible(window, 'document.querySelector("[data-testid=studio-sign-in] [role=alert]")?.innerText.includes("declined")', "the denied sign-in state");
+    await clickText(window, "Continue with Google");
+    await visible(window, '!!document.querySelector("[data-testid=studio-account-challenge]")', "the retried Google challenge");
+    await writeFile(join(dir, "attempt.txt"), "approved");
+    await visible(window, 'document.querySelector("[data-testid=studio-sign-in]")?.innerText.includes("Linked as Fixture Product Owner")', "the linked Google identity");
+    assert.equal((await invoke(window, "studio_account_status")).identity.provider, "google");
+    await clickText(window, "Continue with GitHub");
+    await visible(window, 'document.querySelector("[data-testid=studio-account-challenge]")?.innerText.includes("ABCD-EFGH")', "the GitHub device code");
+    await until(async () => {
+      try { return (await readFile(join(dir, "polled.txt"), "utf8")) === "pending"; }
+      catch (error) { if (error.code === "ENOENT") return false; throw error; }
+    }, "a pending token poll");
+    assert.match(await readFile(join(dir, "browser.txt"), "utf8"), /^https:\/\/github\.studio-auth\.example\/activate/);
+    await writeFile(join(dir, "attempt.txt"), "approved");
+    await until(async () => (await invoke(window, "studio_account_status")).identity?.provider === "github", "the linked GitHub identity");
+    const identity = await readFile(join(dataDir, "studio-identity.json"), "utf8");
+    assert.equal(JSON.parse(identity).provider, "github");
+    assert.doesNotMatch(identity, /private-fixture/);
+    await clickText(window, "Continue to runtimes");
+    await visible(window, '!!document.querySelector("[data-testid=runtime-claude]")', "runtime setup after Studio sign-in");
+    console.log("Electron: Studio sign-in opened the browser, handled denial and approval, saved the profile and continued to runtimes.");
+  } finally {
+    desktop?.window.destroy();
+    await desktop?.backend.close();
+    await rm(dir, { recursive: true, force: true });
+  }
+}
+
 async function verifyDesktop() {
   // macOS limits Unix-domain socket paths, including the repository path in the Claude bridge.
   const dir = await mkdtemp(join(process.platform === "darwin" ? "/tmp" : tmpdir(), "cs-e-"));
@@ -407,7 +643,10 @@ async function verifyDesktop() {
     const { window } = desktop;
     assert.equal(await window.webContents.executeJavaScript("typeof window.require"), "undefined");
     await assert.rejects(invoke(window, "host_quit_message"), /Invalid desktop command/);
+    assert.equal(await window.webContents.executeJavaScript("document.documentElement.dataset.theme"), "light");
     await verifyBoard(window, file);
+    await verifyGraphiteMenu(window);
+    await verifyHelpAndSettings(window, options.repo);
     await verifyScreens(window);
     console.log("Electron: document detail, library, inbox, handoffs, team and requirements opened.");
     await verifyApproval(window, file);
@@ -568,13 +807,16 @@ async function verifyDiscovery() {
 }
 
 app.setName("Conclave Studio Electron Smoke Test");
+const profile = mkdtempSync(join(tmpdir(), "conclave-electron-profile-"));
+app.setPath("userData", profile);
+process.on("exit", () => rmSync(profile, { recursive: true, force: true }));
 // Let the test report an assertion even if cleanup closes the only window.
 app.on("window-all-closed", () => {});
 setTimeout(() => {
   console.error("Timed out waiting for the Electron desktop smoke test.");
   app.exit(1);
 }, 60_000).unref();
-app.whenReady().then(verifyDesktop).then(verifyDiscovery).then(
+app.whenReady().then(verifyStudioSignIn).then(verifyDesktop).then(verifyDiscovery).then(
   () => app.exit(0),
   (error) => {
     console.error(error);

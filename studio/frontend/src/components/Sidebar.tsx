@@ -1,18 +1,20 @@
 import { Rail, Resizer, usePanel, useWindowWidth } from "../lib/resize";
-import { Activity, ChevronDown, ChevronRight, FileText, FolderGit2, GitBranch, Inbox, Kanban, Moon, PanelLeft, Pause, Play, Plus, Route, Settings2, ShieldCheck, Sun, Timer, Users, Workflow, Wrench, X } from "lucide-react";
+import { Activity, ChevronDown, ChevronRight, ChevronsUpDown, FileText, FolderGit2, GitBranch, Inbox, Kanban, PanelLeft, Pause, Play, Plus, Route, Settings2, ShieldCheck, Timer, Users, Workflow, Wrench, X } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { ROLES, TEAM } from "../lib/format";
 import { type Bots, type ContextUse, type Plan, fullness, statusLabel } from "../lib/bots";
-import { useTheme } from "../lib/theme";
+import { ThemeToggle } from "./ThemeToggle";
 import type { BotStatus, Project, Role, Runtime, RuntimeCheck } from "../lib/types";
 import { Avatar } from "./Avatar";
 import { ContextMeter, PlanMeter } from "./shared";
 import { t } from "../lib/i18n";
 import { inDesktop } from "../lib/desktop";
 import { LangToggle } from "./LangToggle";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { graphiteEnabled } from "./graphite/TitleBar";
 import { HelpMenu } from "./tour/HelpMenu";
 
-export type Screen = "board" | "inbox" | "flow" | "documents" | "roadmap" | "sprints" | "team" | "models" | "requirements" | "guide" | "slop" | "security";
+export type Screen = "board" | "inbox" | "flow" | "documents" | "roadmap" | "sprints" | "team" | "models" | "requirements" | "guide" | "shortcuts" | "appearance" | "slop" | "security";
 
 function NavItem({ icon, label, active, badge, onClick }: { icon: ReactNode; label: string; active?: boolean; badge?: number; onClick?: () => void }) {
   return (
@@ -21,7 +23,7 @@ function NavItem({ icon, label, active, badge, onClick }: { icon: ReactNode; lab
       disabled={!onClick}
       aria-current={active ? "page" : undefined}
       title={onClick ? undefined : t("Coming in a later version")}
-      className={`flex h-7 items-center gap-[7px] rounded-lg pr-2 pl-[25px] text-left text-sm text-ink disabled:opacity-60 ${active ? "bg-primary-soft font-semibold" : "hover:bg-hover"}`}
+      className={`studio-sidebar-nav-item flex h-7 items-center gap-[7px] rounded-lg pr-2 pl-[25px] text-left text-sm text-ink disabled:opacity-60 ${active ? "bg-primary-soft font-semibold" : "hover:bg-hover"}`}
     >
       <span className={active ? "text-primary" : "text-ink-2"}>{icon}</span>
       <span className="flex-1">{label}</span>
@@ -35,17 +37,6 @@ function statusColor(status: BotStatus): string {
   if (status === "thinking" || status === "working") return "text-busy";
   if (status === "waiting_for_po") return "text-needs-po";
   return "text-ink-3";
-}
-
-/** Switches between light and dark. The icon shows the theme you would switch to. */
-function ThemeToggle() {
-  const [theme, toggle] = useTheme();
-  const label = theme === "dark" ? t("Switch to light theme") : t("Switch to dark theme");
-  return (
-    <button onClick={toggle} aria-label={label} title={label} className="rounded p-0.5 text-ink-3 hover:bg-hover hover:text-ink">
-      {theme === "dark" ? <Sun size={13} /> : <Moon size={13} />}
-    </button>
-  );
 }
 
 const RUNTIME_NAMES: [Runtime, string][] = [["claude", t("Claude Code")], ["codex", t("Codex")]];
@@ -126,6 +117,54 @@ function OtherProjects({ projects, onSwitch, onAdd, onForget }: { projects: Proj
   );
 }
 
+function ProjectMenu({ repo, path, projects, onSwitch, onAdd, onForget, onClose, onHide }: {
+  repo: string;
+  path: string;
+  projects: Project[];
+  onClose?: () => void;
+  onHide: () => void;
+} & ProjectActions) {
+  const [open, setOpen] = useState(false);
+  return <Popover open={open} onOpenChange={setOpen}>
+    <PopoverTrigger className="studio-sidebar-project" aria-label={t("Switch repository")} title={path}>
+      <FolderGit2 size={17} className="studio-sidebar-project-icon" />
+      <span><strong>{repo}</strong><small>{t("Local repository")}</small></span>
+      <ChevronsUpDown size={13} aria-hidden />
+    </PopoverTrigger>
+    <PopoverContent align="start" aria-label={t("Repositories")} className="w-64 gap-1 border border-line p-2">
+      <OtherProjects projects={projects} onForget={onForget}
+        onSwitch={onSwitch && ((next) => { setOpen(false); onSwitch(next); })}
+        onAdd={onAdd && (() => { setOpen(false); onAdd(); })} />
+      <div className="border-t border-line pt-1">
+        {onClose && <button type="button" className="studio-sidebar-menu-action" onClick={() => { setOpen(false); onClose(); }}>
+          <X size={14} />{t("Close project")}
+        </button>}
+        <button type="button" className="studio-sidebar-menu-action" onClick={() => { setOpen(false); onHide(); }}>
+          <PanelLeft size={14} />{t("Hide sidebar")}
+        </button>
+      </div>
+    </PopoverContent>
+  </Popover>;
+}
+
+function SidebarSettings({ children, onSetup, onAppearance }: { children?: ReactNode; onSetup?: () => void; onAppearance: () => void }) {
+  const [open, setOpen] = useState(false);
+  return <Popover open={open} onOpenChange={setOpen}>
+    <PopoverTrigger aria-label={t("Sidebar settings")} title={t("Sidebar settings")} className="studio-sidebar-settings">
+      <Settings2 size={14} />
+    </PopoverTrigger>
+    <PopoverContent side="top" align="end" aria-label={t("Sidebar settings")} className="w-60 gap-1 border border-line p-2">
+      <button type="button" className="studio-sidebar-menu-action" onClick={() => { setOpen(false); onAppearance(); }}>
+        <Settings2 size={14} />{t("Appearance and language")}
+      </button>
+      {onSetup && <button type="button" className="studio-sidebar-menu-action" onClick={() => { setOpen(false); onSetup(); }}>
+        <Settings2 size={14} />{t("Runtimes and sign-in")}
+      </button>}
+      {children}
+    </PopoverContent>
+  </Popover>;
+}
+
 interface SidebarProps {
   repo: string;
   path: string;
@@ -164,10 +203,11 @@ interface SidebarProps {
 const NARROW_WINDOW = 1100;
 
 export function Sidebar({ repo, path, projects = [], onSwitch, onAdd, onForget, onClose, inbox, bots, screen, onNavigate, bot = null, onOpenBot, onPauseAll, onSetup, runtimes, accounts = [], now = Date.now(), attention = 0, onLogs }: SidebarProps) {
+  const graphite = graphiteEnabled();
   const live = Object.values(bots);
   const active = live.filter((b) => b && ["thinking", "working", "waiting_for_po"].includes(b.status)).length;
   const paused = live.filter((b) => b?.status === "paused").length;
-  const saved = usePanel("sidebar", 240, 200, 420);
+  const saved = usePanel("sidebar", graphite ? 214 : 240, 200, 420);
   // In a narrow window the sidebar folds on its own; opening it there lasts until it is hidden again.
   const [peek, setPeek] = useState(false);
   const narrow = useWindowWidth() < NARROW_WINDOW;
@@ -179,88 +219,101 @@ export function Sidebar({ repo, path, projects = [], onSwitch, onAdd, onForget, 
       </Rail>
     );
   }
+  const otherProjects = projects.filter((project) => project.path !== path);
+  const usage = runtimes && <RuntimeMeters runtimes={runtimes} bots={bots} accounts={accounts} now={now} />;
   return (
-    <aside style={{ width: panel.width }} className="studio-sidebar relative flex shrink-0 flex-col border-r border-line bg-sidebar" data-tauri-drag-region>
+    <aside style={{ width: panel.width }} data-graphite-menu={graphite || undefined} className="studio-sidebar relative flex shrink-0 flex-col border-r border-line bg-sidebar" data-tauri-drag-region>
       <Resizer panel={panel} edge="right" label={t("Resize sidebar")} />
-      <div className="flex h-[52px] items-center justify-end px-[18px] text-ink-3" data-tauri-drag-region data-window-titlebar>
-        <button onClick={panel.toggle} aria-label={t("Hide sidebar")} title={t("Hide sidebar")} className="rounded-md p-1 hover:bg-hover hover:text-ink">
-          <PanelLeft size={15} />
-        </button>
-      </div>
-      <div className="px-4 pt-3.5 pb-1.5 text-2xs font-semibold text-ink-3">{t("Projects")}</div>
-      <nav data-tour="nav" className="flex flex-col gap-px px-2">
-        <div className="flex h-7 items-center gap-1.5 px-2">
-          <ChevronDown size={11} className="text-ink-3" />
-          <FolderGit2 size={14} className="text-ink-2" />
-          <span className="min-w-0 flex-1 truncate font-mono text-xs font-semibold">{repo}</span>
-          {onClose && (
-            <button onClick={onClose} aria-label={t("Close {0}", repo)} title={t("Close project")} className="rounded p-0.5 text-ink-3 hover:bg-hover hover:text-ink">
-              <X size={12} />
+      {graphite ? <ProjectMenu repo={repo} path={path} projects={otherProjects}
+        onSwitch={onSwitch} onAdd={onAdd} onForget={onForget} onClose={onClose} onHide={panel.toggle} /> : <>
+        <div className="flex h-[52px] items-center justify-end px-[18px] text-ink-3" data-tauri-drag-region data-window-titlebar>
+          <button onClick={panel.toggle} aria-label={t("Hide sidebar")} title={t("Hide sidebar")} className="rounded-md p-1 hover:bg-hover hover:text-ink">
+            <PanelLeft size={15} />
+          </button>
+        </div>
+        <div className="px-4 pt-3.5 pb-1.5 text-2xs font-semibold text-ink-3">{t("Projects")}</div>
+      </>}
+      <div className="studio-sidebar-scroll">
+        {graphite && <p className="studio-sidebar-section-label">{t("Workspace")}</p>}
+        <nav data-tour="nav" className="flex flex-col gap-px px-2">
+          {!graphite && <div className="flex h-7 items-center gap-1.5 px-2">
+            <ChevronDown size={11} className="text-ink-3" />
+            <FolderGit2 size={14} className="text-ink-2" />
+            <span className="min-w-0 flex-1 truncate font-mono text-xs font-semibold">{repo}</span>
+            {onClose && (
+              <button onClick={onClose} aria-label={t("Close {0}", repo)} title={t("Close project")} className="rounded p-0.5 text-ink-3 hover:bg-hover hover:text-ink">
+                <X size={12} />
+              </button>
+            )}
+          </div>}
+          <NavItem icon={<Kanban size={14} />} label={t("Team board")} active={screen === "board"} onClick={() => onNavigate("board")} />
+          <NavItem icon={<Inbox size={14} />} label={t("Decision inbox")} badge={inbox} active={screen === "inbox"} onClick={() => onNavigate("inbox")} />
+          <NavItem icon={<Workflow size={14} />} label={t("Handoff flow")} active={screen === "flow"} onClick={() => onNavigate("flow")} />
+          <NavItem icon={<FileText size={14} />} label={t("Documents")} active={screen === "documents"} onClick={() => onNavigate("documents")} />
+          <NavItem icon={<Route size={14} />} label={t("Roadmap")} active={screen === "roadmap"} onClick={() => onNavigate("roadmap")} />
+          <NavItem icon={<Timer size={14} />} label={t("Sprints")} active={screen === "sprints"} onClick={() => onNavigate("sprints")} />
+          <NavItem icon={<Users size={14} />} label={t("Team settings")} active={screen === "team" || screen === "models"} onClick={() => onNavigate("team")} />
+          <NavItem icon={<Wrench size={14} />} label={t("Requirements")} badge={attention} active={screen === "requirements"} onClick={() => onNavigate("requirements")} />
+          {inDesktop() && <NavItem icon={<Activity size={14} />} label={t("AI Slop")} active={screen === "slop"} onClick={() => onNavigate("slop")} />}
+          {inDesktop() && <NavItem icon={<ShieldCheck size={14} />} label={t("AI Security")} active={screen === "security"} onClick={() => onNavigate("security")} />}
+        </nav>
+        {!graphite && <OtherProjects projects={otherProjects} onSwitch={onSwitch} onAdd={onAdd} onForget={onForget} />}
+        <div className="studio-sidebar-team-heading flex items-center px-4 pt-[22px] pb-1.5 text-2xs font-semibold text-ink-3">
+          <span className="flex-1">{t("Team")}</span>
+          {onPauseAll && active + paused > 0 && (
+            <button onClick={() => onPauseAll(active > 0)} className="flex items-center gap-1 rounded px-1 font-medium text-ink-2 hover:bg-hover hover:text-ink">
+              {active > 0 ? <Pause size={10} /> : <Play size={10} />} {active > 0 ? t("Pause all") : t("Resume all")}
             </button>
           )}
         </div>
-        <NavItem icon={<Kanban size={14} />} label={t("Team board")} active={screen === "board"} onClick={() => onNavigate("board")} />
-        <NavItem icon={<Workflow size={14} />} label={t("Handoff flow")} active={screen === "flow"} onClick={() => onNavigate("flow")} />
-        <NavItem icon={<Inbox size={14} />} label={t("Decision inbox")} badge={inbox} active={screen === "inbox"} onClick={() => onNavigate("inbox")} />
-        <NavItem icon={<FileText size={14} />} label={t("Documents")} active={screen === "documents"} onClick={() => onNavigate("documents")} />
-        <NavItem icon={<Route size={14} />} label={t("Roadmap")} active={screen === "roadmap"} onClick={() => onNavigate("roadmap")} />
-        <NavItem icon={<Timer size={14} />} label={t("Sprints")} active={screen === "sprints"} onClick={() => onNavigate("sprints")} />
-        <NavItem icon={<Users size={14} />} label={t("Team settings")} active={screen === "team" || screen === "models"} onClick={() => onNavigate("team")} />
-        <NavItem icon={<Wrench size={14} />} label={t("Requirements")} badge={attention} active={screen === "requirements"} onClick={() => onNavigate("requirements")} />
-        {inDesktop() && <NavItem icon={<Activity size={14} />} label={t("AI Slop")} active={screen === "slop"} onClick={() => onNavigate("slop")} />}
-        {inDesktop() && <NavItem icon={<ShieldCheck size={14} />} label={t("AI Security")} active={screen === "security"} onClick={() => onNavigate("security")} />}
-      </nav>
-      <OtherProjects projects={projects.filter((p) => p.path !== path)} onSwitch={onSwitch} onAdd={onAdd} onForget={onForget} />
-      <div className="flex items-center px-4 pt-[22px] pb-1.5 text-2xs font-semibold text-ink-3">
-        <span className="flex-1">{t("Team")}</span>
-        {onPauseAll && active + paused > 0 && (
-          <button onClick={() => onPauseAll(active > 0)} className="flex items-center gap-1 rounded px-1 font-medium text-ink-2 hover:bg-hover hover:text-ink">
-            {active > 0 ? <Pause size={10} /> : <Play size={10} />} {active > 0 ? t("Pause all") : t("Resume all")}
-          </button>
-        )}
+        <ul className="studio-sidebar-team flex flex-col gap-px px-2" aria-label={t("Team")}>
+          {TEAM.map((role) => {
+            const live = bots[role];
+            const status = live?.status ?? "idle";
+            const label = role === "po" ? graphite ? t("You") : t("Human") : statusLabel(live);
+            const name = graphite ? role === "po" ? t("Product Owner") : ROLES[role].short : ROLES[role].name;
+            return (
+              <li key={role}>
+                <button
+                  data-status={status}
+                  onClick={role === "po" || !onOpenBot ? undefined : () => onOpenBot(role)}
+                  aria-current={bot === role ? "page" : undefined}
+                  className={`flex h-8 w-full items-center gap-[9px] rounded-lg px-2 text-left ${bot === role ? "bg-primary-soft" : role === "po" ? "cursor-default" : "hover:bg-hover"}`}
+                >
+                  <Avatar role={role} size={graphite ? 27 : 20} status={graphite || role === "po" ? undefined : status} />
+                  <span className={`min-w-0 flex-1 truncate text-sm ${bot === role ? "font-semibold" : ""}`}>{name}</span>
+                  <span data-testid={`status-${role}`} className={`max-w-[110px] truncate text-2xs ${role === "po" ? "text-ink-3" : statusColor(status)}`} title={label}>
+                    {label}
+                  </span>
+                </button>
+              </li>
+            );
+          })}
+        </ul>
       </div>
-      <ul className="flex flex-col gap-px px-2" aria-label={t("Team")}>
-        {TEAM.map((role) => {
-          const live = bots[role];
-          const status = live?.status ?? "idle";
-          const label = role === "po" ? t("Human") : statusLabel(live);
-          return (
-            <li key={role}>
-              <button
-                onClick={role === "po" || !onOpenBot ? undefined : () => onOpenBot(role)}
-                aria-current={bot === role ? "page" : undefined}
-                className={`flex h-8 w-full items-center gap-[9px] rounded-lg px-2 text-left ${bot === role ? "bg-primary-soft" : role === "po" ? "cursor-default" : "hover:bg-hover"}`}
-              >
-                <Avatar role={role} status={role === "po" ? undefined : status} />
-                <span className={`flex-1 text-sm ${bot === role ? "font-semibold" : ""}`}>{ROLES[role].name}</span>
-                <span data-testid={`status-${role}`} className={`max-w-[110px] truncate text-2xs ${role === "po" ? "text-ink-3" : statusColor(status)}`} title={label}>
-                  {label}
-                </span>
-              </button>
-            </li>
-          );
-        })}
-      </ul>
-      <div className="flex-1" />
-      {runtimes && <RuntimeMeters runtimes={runtimes} bots={bots} accounts={accounts} now={now} />}
-      <div data-tour="sidebar-footer" className="border-t border-line">
-      {onLogs && (
-        <div className="px-2 pt-2">
-          <HelpMenu onLogs={onLogs} />
-        </div>
-      )}
-      <div className="flex items-center gap-1.5 px-4 py-2.5 text-2xs">
-        <GitBranch size={12} className="text-ink-3" />
-        <span className="min-w-0 flex-1 truncate font-mono text-ink-2" title={path}>{path}</span>
-        <LangToggle />
+      {!graphite && usage}
+      {graphite ? <div data-tour="sidebar-footer" className="studio-sidebar-footer">
+        <div className="min-w-0 flex-1">{onLogs && <HelpMenu onLogs={onLogs} onShortcuts={() => onNavigate("shortcuts")} />}</div>
         <ThemeToggle />
-        {onSetup && (
-          <button onClick={onSetup} aria-label={t("Runtimes and sign-in")} title={t("Runtimes and sign-in")} className="rounded p-0.5 text-ink-3 hover:bg-hover hover:text-ink">
-            <Settings2 size={13} />
-          </button>
+        <SidebarSettings onSetup={onSetup} onAppearance={() => onNavigate("appearance")}>{usage}</SidebarSettings>
+      </div> : <div data-tour="sidebar-footer" className="border-t border-line">
+        {onLogs && (
+          <div className="px-2 pt-2">
+            <HelpMenu onLogs={onLogs} />
+          </div>
         )}
-      </div>
-      </div>
+        <div className="flex items-center gap-1.5 px-4 py-2.5 text-2xs">
+          <GitBranch size={12} className="text-ink-3" />
+          <span className="min-w-0 flex-1 truncate font-mono text-ink-2" title={path}>{path}</span>
+          <LangToggle />
+          <ThemeToggle />
+          {onSetup && (
+            <button onClick={onSetup} aria-label={t("Runtimes and sign-in")} title={t("Runtimes and sign-in")} className="rounded p-0.5 text-ink-3 hover:bg-hover hover:text-ink">
+              <Settings2 size={13} />
+            </button>
+          )}
+        </div>
+      </div>}
     </aside>
   );
 }

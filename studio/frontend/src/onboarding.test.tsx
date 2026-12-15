@@ -26,6 +26,24 @@ async function toGetStarted() {
 }
 
 describe("Onboarding", () => {
+  it("can continue locally when Studio identity providers are unavailable", async () => {
+    const account = {
+      status: async () => ({ providers: [], identity: null }),
+      start: vi.fn(),
+      open: vi.fn(),
+      poll: vi.fn(),
+      cancel: vi.fn().mockResolvedValue(undefined),
+    };
+    render(<Onboarding api={sampleOnboarding()} account={account} state={SAMPLE_ONBOARDING} onDone={vi.fn()} />);
+    click("Get started");
+    await screen.findByText(/sign-in is unavailable in this installation/i);
+    expect(screen.getByRole("button", { name: "Continue with GitHub" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Continue with Google" })).toBeDisabled();
+    click("Continue locally");
+    await screen.findByTestId("runtime-claude");
+    expect(account.start).not.toHaveBeenCalled();
+  });
+
   it("shows what Studio does, then opens the chosen repository without setting it up", async () => {
     const api = sampleOnboarding();
     const open = vi.spyOn(api, "open");

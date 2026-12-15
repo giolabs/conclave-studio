@@ -41,6 +41,8 @@ async function confirm(window, { title, message, button, cancel = "Cancel" }) {
 
 function registerIpc(window, backend) {
   const channels = {
+    // Reload the current renderer without relaxing the navigation guard.
+    reload: () => window.webContents.reload(),
     invoke: (command, args) => {
       if (typeof command !== "string" || command.startsWith("host_")) {
         throw new Error("Invalid desktop command.");

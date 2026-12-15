@@ -5,6 +5,7 @@
 // `t("{0} of {1} bots", 4, 6)`, so a translation can put them in another order. The choice is
 // kept in localStorage and read once when the app loads; switching reloads the window.
 // Text that comes from the Rust side with values in it is matched by the patterns in i18n.es.ts.
+import { desktopBridge } from "./desktop";
 import { ES, ES_PATTERNS } from "./i18n.es";
 
 export type Lang = "en" | "es";
@@ -20,6 +21,15 @@ function stored(): Lang {
 }
 
 const current: Lang = stored();
+const RELOADED_IN_LANGUAGE = "conclave-studio-language-reloaded";
+
+export function reloadedForLanguage(): boolean {
+  return typeof sessionStorage !== "undefined" && sessionStorage.getItem(RELOADED_IN_LANGUAGE) === current;
+}
+
+export function clearLanguageReload(): void {
+  sessionStorage.removeItem(RELOADED_IN_LANGUAGE);
+}
 
 export function lang(): Lang {
   return current;
@@ -53,7 +63,10 @@ export function t(text: string, ...args: (string | number)[]): string {
 /** Keep the choice and load the app again in that language. */
 export function switchLang(to: Lang): void {
   localStorage.setItem(KEY, to);
-  window.location.reload();
+  sessionStorage.setItem(RELOADED_IN_LANGUAGE, to);
+  const electron = desktopBridge();
+  if (electron) void electron.reload();
+  else window.location.reload();
 }
 
 /** The text for a count: `one` when it is 1, `many` otherwise; both get the count as `{0}`. */

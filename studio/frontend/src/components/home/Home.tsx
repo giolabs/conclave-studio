@@ -26,7 +26,7 @@ export function Home({ onOpen, error, projects = [], onSwitch, onForget, onGuide
   const graphite = graphiteEnabled();
   return (
     <main className="studio-home flex h-full flex-col" data-tauri-drag-region>
-      {graphite && <GraphiteTitleBar title="Conclave Studio" section={t("Home")} />}
+      {graphite && <GraphiteTitleBar title="Conclave Studio" section={t("Home")} themeControl />}
       <div className="studio-home-layout flex min-h-0 flex-1 flex-col items-center justify-center overflow-y-auto px-6 py-10" data-tauri-drag-region>
         <div className="studio-home-hero flex flex-col items-center">
           <Hero />
@@ -43,7 +43,7 @@ export function Home({ onOpen, error, projects = [], onSwitch, onForget, onGuide
             )}
             {onGuide && (
               <button onClick={onGuide} className="flex h-9 items-center gap-2 rounded-full border border-line-strong bg-surface px-4 text-sm font-medium hover:bg-hover">
-                {t("Developer guide")}
+                {t("Instruction manual")}
                 <BookOpen size={14} className="text-ink-2" />
               </button>
             )}

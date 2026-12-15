@@ -31,7 +31,7 @@ export const STOPS: TourStop[] = [
   { place: { screen: "team" }, target: "team", title: t("Shape your team"), body: t("Pick Claude Code or Codex for each bot, the tools it may use without asking and its instructions. Each bot is a file in .conclave/team/, versioned with the repo.") },
   { place: { screen: "models" }, target: "models", title: t("Spend where it matters"), body: t("Templates (Max quality, Balanced, Economy), a model and effort per bot, and a usage guard that eases support bots near your plan limit.") },
   { place: { screen: "requirements" }, target: "requirements", title: t("Keep the Mac ready"), body: t("Checks the CLIs and the project, installs or repairs what is missing after showing the exact command, and opens the logs.") },
-  { place: { screen: "board" }, target: "sidebar-footer", title: t("Make it yours"), body: t("Switch English or Spanish and light or dark here. Help replays this tour, jumps to a stop and opens the developer guide.") },
+  { place: { screen: "board" }, target: "sidebar-footer", title: t("Make it yours"), body: t("Use the footer controls to change the language or theme. Help replays this tour and opens the instruction manual.") },
 ];
 
 /** Stops grouped as Help lists them: a name and the first and last stop, counted from 0. */

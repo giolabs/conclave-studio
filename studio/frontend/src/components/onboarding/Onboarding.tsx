@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { t } from "../../lib/i18n";
+import { clearLanguageReload, reloadedForLanguage, t } from "../../lib/i18n";
 import type { OnboardingApi } from "../../lib/onboarding";
 import type { RequirementsApi } from "../../lib/requirements";
 import { InstallFlow } from "../requirements/InstallFlow";
@@ -13,6 +13,8 @@ import { Intro } from "./Intro";
 import { Runtimes } from "./Runtimes";
 import { Welcome } from "./Welcome";
 import { graphiteEnabled } from "../graphite/TitleBar";
+import type { StudioAccountApi } from "../../data/account";
+import { StudioSignIn } from "./StudioSignIn";
 import { GraphiteWelcome } from "./GraphiteWelcome";
 
 /** The runtime and tool checks, read on mount, on demand, and when the window gets focus back from Terminal. */
@@ -34,11 +36,13 @@ function useChecks(api: OnboardingApi, onError: (e: string) => void) {
 
 interface OnboardingProps {
   api: OnboardingApi;
+  account?: StudioAccountApi;
   /** Lets step 2 install a runtime that is missing. Without it the step only shows the command. */
   requirements?: RequirementsApi;
   state: OnboardingState;
   /** Play the animated intro before Welcome. Tests and previews of a single step leave it off. */
   intro?: boolean;
+  introReady?: boolean;
   /** Creates a new project and reads the folder new projects go in. */
   discovery?: DiscoveryApi;
   /**
@@ -90,8 +94,11 @@ function useFinish(api: OnboardingApi, discovery: DiscoveryApi, importPrevious: 
 }
 
 /** The intro, then four first-launch steps. Nothing is written to a repository here: setup happens when a project is added. */
-export function Onboarding({ api, requirements, discovery = sampleDiscovery(), state, intro = false, onDone }: OnboardingProps) {
-  const [playing, setPlaying] = useState(intro);
+export function Onboarding({ api, account, requirements, discovery = sampleDiscovery(), state, intro = false, introReady = true, onDone }: OnboardingProps) {
+  const [signIn, setSignIn] = useState(false);
+  const [languageChanged] = useState(reloadedForLanguage);
+  const [playing, setPlaying] = useState(intro && !languageChanged);
+  useEffect(() => { if (languageChanged) clearLanguageReload(); }, [languageChanged]);
   const [error, setError] = useState<string | null>(null);
   const [importPrevious, setImportPrevious] = useState(false);
   const [installing, setInstalling] = useState<Runtime | null>(null);
@@ -99,11 +106,15 @@ export function Onboarding({ api, requirements, discovery = sampleDiscovery(), s
   const { step, page, go, back, next } = useSteps(setError);
   const { busy, choose, create, skip } = useFinish(api, discovery, importPrevious, onDone, setError);
   const endIntro = useCallback(() => setPlaying(false), []);
+  const welcomeNext = () => account ? setSignIn(true) : go(1);
+  if (signIn && account) {
+    return <StudioSignIn api={account} onBack={() => setSignIn(false)} onNext={() => { setSignIn(false); go(1); }} />;
+  }
   return (
     <Frame step={step} version={state.version}>
-      {playing && <Intro onDone={endIntro} />}
-      {step === 0 && (graphiteEnabled() ? <GraphiteWelcome onNext={() => go(1)} onSkip={skip} busy={busy} error={error} /> : <Welcome onNext={() => go(1)} />)}
-      {step === 1 && <Runtimes api={api} checks={checks} tools={tools} error={error} onRetry={reload} onError={setError} onInstall={requirements ? setInstalling : undefined} onBack={back} onNext={next} />}
+      {playing && introReady && <Intro onDone={endIntro} />}
+      {step === 0 && (graphiteEnabled() ? <GraphiteWelcome languageChanged={languageChanged} onNext={welcomeNext} nextLabel={account ? t("Sign in to Studio") : undefined} onSkip={skip} busy={busy} error={error} /> : <Welcome onNext={welcomeNext} />)}
+      {step === 1 && <Runtimes api={api} checks={checks} tools={tools} error={error} onRetry={reload} onError={setError} onInstall={requirements ? setInstalling : undefined} onBack={account ? () => setSignIn(true) : back} onNext={next} />}
       {requirements && installing && (
         <InstallFlow
           api={requirements}
