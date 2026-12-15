@@ -1,12 +1,14 @@
 {
   "name": "conclave-studio",
   "private": true,
-  "version": "0.1.7",
+  "version": "0.2.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "start": "npm run electron:build && electron electron/main.mjs",
+    "package:mac": "bash electron/package-macos.sh",
     "build": "tsc --noEmit && vite build",
-    "test": "vitest run",
+    "test": "vitest run && node --test electron/profile.node-test.mjs",
     "tokens": "node scripts/tokens.mjs",
     "tauri": "TAURI_APP_PATH=$PWD/backend TAURI_FRONTEND_PATH=$PWD tauri",
     "electron:build": "npm run build && cargo build --locked -p conclave-studio --features electron --bin conclave-studio-electron",
