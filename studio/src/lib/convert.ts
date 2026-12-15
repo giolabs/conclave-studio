@@ -1,3 +1,4 @@
+import { invoke, listen } from "./desktop";
 // Converting a project's documents to conclave documents when it opens: a background scan,
 // the PO's choice, then a conversion with live progress and the project opened again.
 // Tests and the browser preview pass their own `ConvertApi`.
@@ -36,17 +37,11 @@ export interface ConvertApi {
   listen(on: (p: Progress) => void): Promise<() => void>;
 }
 
-async function invoke<T>(command: string, args?: Record<string, unknown>): Promise<T> {
-  const core = await import("@tauri-apps/api/core");
-  return core.invoke<T>(command, args);
-}
-
-export const tauriConvert: ConvertApi = {
+export const desktopConvert: ConvertApi = {
   scan: () => invoke("convert_scan"),
   dismiss: () => invoke("convert_dismiss"),
   run: (path) => invoke("convert_run", { path }),
   listen: async (on) => {
-    const { listen } = await import("@tauri-apps/api/event");
     return listen<Progress>("convert-progress", (e) => on(e.payload));
   },
 };

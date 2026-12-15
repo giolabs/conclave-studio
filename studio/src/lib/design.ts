@@ -1,3 +1,4 @@
+import { invoke as call } from "./desktop";
 // The design phase after a discovery: what it needs from the backend, and sample data for the
 // browser preview and the tests.
 
@@ -47,12 +48,7 @@ export interface DesignApi {
   resume(): Promise<void>;
 }
 
-async function call<T>(cmd: string, args?: Record<string, unknown>): Promise<T> {
-  const { invoke } = await import("@tauri-apps/api/core");
-  return invoke<T>(cmd, args);
-}
-
-export const tauriDesign: DesignApi = {
+export const desktopDesign: DesignApi = {
   tools: () => call("design_tools"),
   start: (brief) => call("design_start", { brief }),
   state: () => call("design_state"),

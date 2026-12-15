@@ -1,5 +1,5 @@
 // What the first-launch screens need from the backend. Tests pass their own implementation.
-import { tauriApi } from "./api";
+import { desktopApi } from "./api";
 import * as backend from "./backend";
 import type { Opened, Project, RepoInfo, Runtime, RuntimeCheck, ToolCheck } from "./types";
 import { t } from "./i18n";
@@ -17,9 +17,9 @@ export interface OnboardingApi {
   finish(importPrevious: boolean): Promise<Project[]>;
 }
 
-export const tauriOnboarding: OnboardingApi = {
-  runtimes: () => tauriApi.setupCheck(),
-  fix: (runtime) => tauriApi.setupFix(runtime),
+export const desktopOnboarding: OnboardingApi = {
+  runtimes: () => desktopApi.setupCheck(),
+  fix: (runtime) => desktopApi.setupFix(runtime),
   tools: () => backend.onboardingTools(),
   pickFolder: () => backend.pickFolder(),
   inspect: (path) => backend.inspectRepo(path),

@@ -1,6 +1,6 @@
+import { invoke, listen } from "./desktop";
 // In-app updates (ADR-0004): what the update screens need from the backend. Tests and the
 // browser preview pass their own implementation.
-import * as backend from "./backend";
 
 /** A newer release, as `update_check` and the `update-available` event give it. */
 export interface UpdateInfo {
@@ -56,12 +56,7 @@ export interface UpdateApi {
   listen(handlers: { available: (info: UpdateInfo) => void; progress: (p: UpdateProgress) => void; failed: (message: string) => void; check: () => void }): Promise<() => void>;
 }
 
-async function invoke<T>(command: string, args?: Record<string, unknown>): Promise<T> {
-  const core = await import("@tauri-apps/api/core");
-  return core.invoke<T>(command, args);
-}
-
-export const tauriUpdate: UpdateApi = {
+export const desktopUpdate: UpdateApi = {
   status: () => invoke("update_status"),
   check: () => invoke("update_check"),
   install: (stopBots) => invoke("update_install", { stopBots }),
@@ -69,7 +64,6 @@ export const tauriUpdate: UpdateApi = {
   onQuit: (enabled) => invoke("update_on_quit", { enabled }),
   selfCheck: () => invoke("update_self_check"),
   listen: async ({ available, progress, failed, check }) => {
-    const { listen } = await import("@tauri-apps/api/event");
     const stops = await Promise.all([
       listen<UpdateInfo>("update-available", (e) => available(e.payload)),
       listen<UpdateProgress>("update-progress", (e) => progress(e.payload)),
@@ -116,8 +110,4 @@ export function noteLines(notes: string, max = 6): string[] {
 
 export function megabytes(bytes: number): string {
   return (bytes / 1_000_000).toFixed(1);
-}
-
-export function inTauri(): boolean {
-  return backend.inTauri();
 }

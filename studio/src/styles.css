@@ -567,3 +567,12 @@ body {
 .scroll-quiet:hover::-webkit-scrollbar-thumb {
   background: var(--color-line-strong);
 }
+
+/* Electron's custom title bar shares the existing desktop header, with clickable controls. */
+html[data-host="electron"] [data-window-titlebar] {
+  app-region: drag;
+}
+
+html[data-host="electron"] [data-window-titlebar] :is(button, a, input, select, [role="button"]) {
+  app-region: no-drag;
+}

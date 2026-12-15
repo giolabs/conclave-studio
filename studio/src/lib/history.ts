@@ -1,3 +1,4 @@
+import { invoke, listen } from "./desktop";
 // Every bot's conversation, as the app keeps it in `.conclave/studio/history/`: what each turn
 // said and did, for the live feed and Bot detail. New events join it as they arrive.
 import { useEffect, useState } from "react";
@@ -76,15 +77,14 @@ export function exchanges(history: HistoryEntry[], bot: Role, about: string | nu
 }
 
 async function read(): Promise<HistoryEntry[]> {
-  const { invoke } = await import("@tauri-apps/api/core");
   return invoke<HistoryEntry[]>("bot_history");
 }
 
 /** The open repository's conversations, oldest first, growing as the bots work. */
 export function useHistory(path: string | undefined, sample: HistoryEntry[] = []): HistoryEntry[] {
-  const [entries, setEntries] = useState<HistoryEntry[]>(backend.inTauri() ? [] : sample);
+  const [entries, setEntries] = useState<HistoryEntry[]>(backend.inDesktop() ? [] : sample);
   useEffect(() => {
-    if (!backend.inTauri() || !path) return;
+    if (!backend.inDesktop() || !path) return;
     setEntries([]);
     let stop: (() => void) | undefined;
     let closed = false;
@@ -93,7 +93,6 @@ export function useHistory(path: string | undefined, sample: HistoryEntry[] = []
       setEntries((all) => [...all, { at_ms: Date.now(), v: env.v, bot: env.bot as Role, event: env.event }]);
     };
     (async () => {
-      const { listen } = await import("@tauri-apps/api/event");
       const events = await backend.onBotEvent(add);
       const asks = await listen<HistoryEntry>("bot-asked", (e) => setEntries((all) => [...all, e.payload]));
       const listening = () => {

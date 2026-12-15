@@ -6,9 +6,9 @@
 //! backed up, and only a download whose signature matches the key built into the app is
 //! installed. Anything that fails before the install leaves the running version untouched.
 
-use crate::{Runs, data_dir, running_bots, text};
-use conclave_studio::logs;
-use conclave_studio::upgrade::{self, Prepared};
+use super::{Desktop, data_dir, now_ms, running_bots, text};
+use crate::logs;
+use crate::upgrade::{self, Prepared};
 use serde::Serialize;
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -68,7 +68,7 @@ pub struct Status {
 
 /// Back up and migrate the data folder before anything reads it.
 pub fn prepare_data(app: &AppHandle) -> Launch {
-    let outcome = data_dir(app).and_then(|dir| upgrade::prepare(&dir, &app.package_info().version.to_string(), crate::now_ms() / 1000).map_err(text));
+    let outcome = app.path().app_data_dir().map_err(|e| e.to_string()).and_then(|dir| upgrade::prepare(&dir, &app.package_info().version.to_string(), now_ms() / 1000).map_err(text));
     match &outcome {
         Ok(p) if p.backup.is_some() => logs::info("update", &format!("data folder backed up to {} and migrated: {:?}", p.backup.as_deref().unwrap_or_default(), p.migrated)),
         Ok(_) => {}
@@ -152,8 +152,8 @@ pub fn update_status(app: AppHandle, launch: State<Launch>) -> Status {
 /// After an update, read the open repository back with this build (board, team, models, bot
 /// turns), so a format it cannot read shows before a bot starts. Empty with no repository open.
 #[tauri::command]
-pub fn update_self_check(repo: State<crate::Repo>) -> Result<Vec<upgrade::Check>, String> {
-    let open = repo.0.lock().map_err(|e| e.to_string())?.clone();
+pub fn update_self_check(desktop: State<'_, Desktop>) -> Result<Vec<upgrade::Check>, String> {
+    let open = desktop.0.repo.0.lock().map_err(|e| e.to_string())?.clone();
     Ok(open.map(|root| upgrade::self_check(&root)).unwrap_or_default())
 }
 
@@ -165,7 +165,7 @@ pub async fn update_check(app: AppHandle) -> Result<Option<UpdateInfo>, String> 
 /// Install now: stop the bots when `stop_bots`, back up, download, verify, install, restart.
 #[tauri::command]
 pub async fn update_install(app: AppHandle, stop_bots: bool) -> Result<(), String> {
-    let bots = running_bots(&app);
+    let bots = running_bots(&app.state::<Desktop>());
     if !bots.is_empty() && !stop_bots {
         return Err(format!("{} still working: stop them first", bots.join(", ")));
     }
@@ -191,7 +191,7 @@ pub fn install_when_idle(app: AppHandle) {
     std::thread::spawn(move || loop {
         std::thread::sleep(IDLE_POLL);
         let pending = app.state::<Pending>();
-        if !pending.when_idle.load(Ordering::SeqCst) || !running_bots(&app).is_empty() {
+        if !pending.when_idle.load(Ordering::SeqCst) || !running_bots(&app.state::<Desktop>()).is_empty() {
             continue;
         }
         pending.when_idle.store(false, Ordering::SeqCst);
@@ -234,8 +234,8 @@ async fn install(app: &AppHandle) -> Result<(), String> {
     let handle = app.clone();
     tauri::async_runtime::spawn_blocking(move || stop_all_bots(&handle)).await.map_err(|e| e.to_string())??;
     progress(app, "backup", 0, None);
-    let dir = data_dir(app)?;
-    let saved = upgrade::backup(&dir, &update.current_version, crate::now_ms() / 1000).map_err(text)?;
+    let dir = data_dir(&app.state::<Desktop>())?;
+    let saved = upgrade::backup(&dir, &update.current_version, now_ms() / 1000).map_err(text)?;
     logs::info("update", &format!("installing {} over {}, data backed up to {}", update.version, update.current_version, saved.display()));
     let mut downloaded = 0u64;
     let bytes = update
@@ -252,7 +252,8 @@ async fn install(app: &AppHandle) -> Result<(), String> {
 /// Stop every running bot and wait for it to exit. Their turns are already saved under
 /// `.conclave/studio/bots/`, so each can be continued after the restart.
 fn stop_all_bots(app: &AppHandle) -> Result<(), String> {
-    let runs = app.state::<Runs>();
+    let desktop = app.state::<Desktop>();
+    let runs = &desktop.inner().0.runs;
     {
         let live = runs.0.lock().map_err(|e| format!("run state is poisoned: {e}"))?;
         for run in live.values().filter(|r| !r.is_finished()) {
@@ -260,7 +261,7 @@ fn stop_all_bots(app: &AppHandle) -> Result<(), String> {
         }
     }
     let started = Instant::now();
-    while !running_bots(app).is_empty() {
+    while !running_bots(&desktop).is_empty() {
         if started.elapsed() > STOP_WAIT {
             logs::warn("update", "bots did not exit in time; installing anyway");
             return Ok(());

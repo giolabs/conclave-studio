@@ -1,4 +1,5 @@
-// What the inbox and document screens need from the backend. `tauriApi` calls the Rust
+import { invoke as call } from "./desktop";
+// What the inbox and document screens need from the backend. `desktopApi` calls the Rust
 // commands; tests and the browser preview pass their own implementation.
 import { createContext, useContext } from "react";
 import type { Asked } from "./history";
@@ -59,12 +60,7 @@ export interface Api {
   setupFix(runtime: Runtime): Promise<string | null>;
 }
 
-async function call<T>(cmd: string, args?: Record<string, unknown>): Promise<T> {
-  const { invoke } = await import("@tauri-apps/api/core");
-  return invoke<T>(cmd, args);
-}
-
-export const tauriApi: Api = {
+export const desktopApi: Api = {
   inbox: () => call("inbox_items"),
   document: (id) => call("document_view", { id }),
   diff: (path, commit) => call("document_diff", { path, commit }),
@@ -98,7 +94,7 @@ export const tauriApi: Api = {
   setupFix: (runtime) => call("setup_fix", { runtime }),
 };
 
-export const ApiContext = createContext<Api>(tauriApi);
+export const ApiContext = createContext<Api>(desktopApi);
 
 export function useApi(): Api {
   return useContext(ApiContext);

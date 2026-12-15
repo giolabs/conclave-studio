@@ -3,7 +3,7 @@ import * as backend from "./backend";
 
 /** Keep `message` in the log. In a plain browser there is no log file and nothing happens. */
 export function report(message: string): void {
-  if (!backend.inTauri()) return;
+  if (!backend.inDesktop()) return;
   // The log is the last place an error can go: when it fails too, the console still has both.
   backend.logError(message).catch((e: unknown) => console.error("could not write Studio's log:", e, message));
 }

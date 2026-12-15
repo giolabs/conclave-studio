@@ -18,7 +18,7 @@ export interface RequirementsApi {
   apply(ids: string[]): Promise<string[]>;
 }
 
-export const tauriRequirements: RequirementsApi = {
+export const desktopRequirements: RequirementsApi = {
   check: backend.requirementsCheck,
   plan: backend.installPlan,
   run: backend.installRun,
