@@ -39,6 +39,8 @@ The browser handles consent. Rust keeps the device code in memory and uses the a
 
 A `v*` tag builds `Conclave-Studio-<version>-universal.dmg` for Apple Silicon and Intel. A stable release requires a Developer ID Application certificate, notarization, and the Studio updater signing key. With no Apple signing secrets, the workflow produces an ad-hoc signed DMG and publishes it as a pre-release. With only some Apple secrets configured, it fails.
 
+If the release workflow needs a fix after a tag was pushed, merge the workflow fix into `main` and run `gh workflow run release.yml --ref main -f tag=vX.Y.Z`. This runs the updated workflow while building and publishing the source already pinned by that tag.
+
 | Secret | Value |
 | --- | --- |
 | `APPLE_CERTIFICATE` | The Developer ID Application certificate and key exported as `.p12`, in base64: `openssl base64 -A -in cert.p12` |
