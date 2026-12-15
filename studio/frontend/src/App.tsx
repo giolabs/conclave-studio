@@ -245,7 +245,17 @@ function HomeGuide({ onBack }: { onBack: () => void }) {
 }
 
 /** Home › New project: open a repository you have, or create one for an idea. */
-function StartPage({ onBack, ...props }: { onBack: () => void } & Omit<Parameters<typeof StartProject>[0], "api" | "title">) {
+function StartPage({ onBack, ...props }: { onBack: () => void } & Omit<Parameters<typeof StartProject>[0], "api" | "title" | "onBack">) {
+  if (graphiteEnabled()) {
+    return (
+      <main className="studio-project-page">
+        <GraphiteTitleBar title="Conclave Studio" section={t("New project")} />
+        <div className="studio-project-scroll">
+          <StartProject api={discoveryApi} title={t("Start a project")} onBack={onBack} {...props} />
+        </div>
+      </main>
+    );
+  }
   return (
     <div className="flex h-full flex-col">
       <div className="flex h-11 shrink-0 items-center pl-20" data-tauri-drag-region>
@@ -320,13 +330,19 @@ function useStage(path: string | undefined, pick: (then: (path: string) => void)
 }
 
 /** The sprint the board names in its summary: the active one, if the repo has one. */
-function useActiveSprint(cards: number): DocRow | undefined {
-  const [sprint, setSprint] = useState<DocRow | undefined>();
+function useActiveSprint(path: string | undefined, cards: number): DocRow | undefined {
+  const [result, setResult] = useState<{ path: string; sprint?: DocRow }>();
   useEffect(() => {
-    // A repo that cannot list its documents still shows its board, just without the sprint.
-    api.documents().then((docs) => setSprint(docs.find((d) => d.kind === "sprint" && d.status === "active")), () => setSprint(undefined));
-  }, [cards]);
-  return sprint;
+    if (!path) return;
+    let active = true;
+    // Opening Home or switching repos should not load or show another repo's sprint.
+    const update = (docs: DocRow[]) => {
+      if (active) setResult({ path, sprint: docs.find((doc) => doc.kind === "sprint" && doc.status === "active") });
+    };
+    api.documents().then(update, () => update([]));
+    return () => { active = false; };
+  }, [path, cards]);
+  return result?.path === path ? result?.sprint : undefined;
 }
 
 /** The folder name of a repository path. */
@@ -463,6 +479,7 @@ function Studio({ onStatus }: { onStatus: (status: { ready: boolean; opening: st
   useUiLanguage();
   const { opened, projects, error, opening, pick, openNew, switchTo, close, forget, ready, adopt, reopen, clearError } = useRepo();
   const path = opened?.path;
+  const [discoveryNavigation, setDiscoveryNavigation] = useState(false);
   const [view, setView] = useView(path);
   const { stage, setStage, starting, setStarting, addRepo, toDiscovery, toDesign, created, leaveDiscovery } = useStage(path, pick, openNew, setView);
   const onLive = useRef<((before: Bots, env: Envelope) => void) | null>(null);
@@ -502,7 +519,7 @@ function Studio({ onStatus }: { onStatus: (status: { ready: boolean; opening: st
   const attention = useAttention(path, onRequirements);
   const [searching, setSearching] = useSearch();
   const [layout, setLayout] = useState<"board" | "list">("board");
-  const sprint = useActiveSprint(opened?.board.cards.length ?? 0);
+  const sprint = useActiveSprint(path, opened?.board.cards.length ?? 0);
   const [now, setNow] = useState(() => (backend.inDesktop() ? Date.now() : SAMPLE_NOW));
   const showGuide = useCallback(() => setView({ screen: "guide" }), [setView]);
   const cards = opened?.board.cards ?? NO_CARDS;
@@ -580,6 +597,10 @@ function Studio({ onStatus }: { onStatus: (status: { ready: boolean; opening: st
   const pauseAll = (paused: boolean) => api.setPaused(null, paused).then(() => setFailure(null), (e: unknown) => setFailure(String(e)));
   // The board shows its own errors under the toolbar; elsewhere they go in the banner.
   const onBoard = "screen" in view && view.screen === "board";
+  const onMap = stage?.path === opened.path && stage.kind === "map";
+  const onDesign = onBoard && !onMap && ((stage?.path === opened.path && stage.kind === "design") || designMark.get(opened.path));
+  const onDiscovery = onBoard && !onMap && !onDesign && ((stage?.path === opened.path && stage.kind === "discovery") || discoveryMark.get(opened.path));
+  const immersiveDiscovery = graphiteEnabled() && onDiscovery;
   const notice = failure ?? (onBoard ? null : error);
   const dismiss = () => {
     setFailure(null);
@@ -589,7 +610,24 @@ function Studio({ onStatus }: { onStatus: (status: { ready: boolean; opening: st
     <ApiContext.Provider value={api}>
       <NoticesContext.Provider value={notices}>
       <div className="studio-workspace relative flex h-full">
-        {graphiteEnabled() && <div className="absolute inset-x-0 top-0"><GraphiteTitleBar title="Conclave Studio" section={repo} /></div>}
+        {graphiteEnabled() && (
+          <div className="absolute inset-x-0 top-0">
+            <GraphiteTitleBar
+              title={immersiveDiscovery ? t("Discovery · {0}", repo) : "Conclave Studio"}
+              section={repo}
+              actions={immersiveDiscovery ? (
+                <button
+                  type="button"
+                  className="graphite-section studio-discovery-nav"
+                  aria-expanded={discoveryNavigation}
+                  onClick={() => setDiscoveryNavigation((open) => !open)}
+                >
+                  {discoveryNavigation ? t("Hide sidebar") : t("Show sidebar")}
+                </button>
+              ) : undefined}
+            />
+          </div>
+        )}
         <NoticeToasts onError={setFailure} />
         <ConvertLayer
           state={convert.state}
@@ -616,8 +654,8 @@ function Studio({ onStatus }: { onStatus: (status: { ready: boolean; opening: st
         <UpdateLayer api={updateApi} {...turns(bots)} onOpenBot={(bot) => setView({ bot })} onNotes={() => openLink(LINKS.release)} now={Date.now} />
         {searching && <SearchPalette onOpen={open} onClose={() => setSearching(false)} />}
         {/* The tour's welcome waits until the PO answers the conversion dialog. */}
-        {opened.board.initialized && convert.state.phase !== "offer" && <TourLayer go={tourPlace} onIdea={focusComposer} />}
-        <Sidebar
+        {!immersiveDiscovery && opened.board.initialized && convert.state.phase !== "offer" && <TourLayer go={tourPlace} onIdea={focusComposer} />}
+        {(!immersiveDiscovery || discoveryNavigation) && <Sidebar
           repo={repo}
           path={opened.path}
           projects={projects}
@@ -638,19 +676,20 @@ function Studio({ onStatus }: { onStatus: (status: { ready: boolean; opening: st
           now={now}
           attention={attention}
           onLogs={() => requirementsApi.openLogs().catch((e: unknown) => setFailure(String(e)))}
-        />
+        />}
         {"screen" in view && view.screen === "guide" ? (
           <GuideScreen section={section} onTour={() => startTour(0)} />
         ) : onRequirements ? (
           <RequirementsScreen api={requirementsApi} repo={repo} onSetup={() => setView({ screen: "board" })} />
-        ) : stage?.path === opened.path && stage.kind === "map" ? (
+        ) : onMap ? (
           <DocMapScreen key={opened.path} api={discoveryApi} repo={repo} onDiscovery={(inputs) => toDiscovery(opened.path, inputs)} onContinue={() => setStage(null)} />
-        ) : onBoard && ((stage?.path === opened.path && stage.kind === "design") || designMark.get(opened.path)) ? (
+        ) : onDesign ? (
           <Design key={opened.path} api={designApi} bots={bots} started={designMark.get(opened.path)} onStarted={() => designMark.set(opened.path)} onBoard={() => leaveDiscovery(opened.path, { screen: "board" })} />
-        ) : onBoard && ((stage?.path === opened.path && stage.kind === "discovery") || discoveryMark.get(opened.path)) ? (
+        ) : onDiscovery ? (
           <Discovery
             key={opened.path}
             api={discoveryApi}
+            projectPath={opened.path}
             bots={bots}
             started={discoveryMark.get(opened.path)}
             inputs={stage?.inputs ?? []}

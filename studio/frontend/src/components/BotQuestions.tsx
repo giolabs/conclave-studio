@@ -40,7 +40,7 @@ function Options({ q, picks, setPicks }: { q: BotQuestion; picks: Picks; setPick
 }
 
 /** One bot's questions, answered together. Bots never decide for the PO, so nothing is preselected. */
-function Asking({ role, live, onError, onAnswered }: { role: Role; live: BotLive; onError: (e: string) => void; onAnswered: (requestId: string) => void }) {
+function Asking({ role, live, onError, onAnswered }: { role: Role; live: BotLive; onError: (e: string) => void; onAnswered: () => void }) {
   const api = useApi();
   const [picks, setPicks] = useState<Picks>({});
   const [own, setOwn] = useState<Record<string, string>>({});
@@ -48,7 +48,7 @@ function Asking({ role, live, onError, onAnswered }: { role: Role; live: BotLive
   if (!asked) return null;
   const answers = Object.fromEntries(asked.questions.map((q) => [q.question, answerOf(q, picks, own)]));
   const complete = Object.values(answers).every((a) => a !== null);
-  const done = () => onAnswered(asked.requestId);
+  const done = onAnswered;
   const send = () => api.answerQuestions(role, asked.requestId, answers as Record<string, string>).then(done, (e: unknown) => onError(String(e)));
   const skip = () => api.approve(role, asked.requestId, false).then(done, (e: unknown) => onError(String(e)));
   return (
@@ -81,13 +81,13 @@ function Asking({ role, live, onError, onAnswered }: { role: Role; live: BotLive
 /** Bots waiting for the PO to answer their questions. */
 export function BotQuestions({ bots, onError }: { bots: Bots; onError: (e: string) => void }) {
   // Answered here, until the bot's next event says so.
-  const [answered, setAnswered] = useState<string[]>([]);
-  const asking = (Object.entries(bots) as [Role, BotLive][]).filter(([, b]) => b?.question && !answered.includes(b.question.requestId));
+  const [answered, setAnswered] = useState<Partial<Record<Role, BotLive["question"]>>>({});
+  const asking = (Object.entries(bots) as [Role, BotLive][]).filter(([role, live]) => live?.question && live.question !== answered[role]);
   if (asking.length === 0) return null;
   return (
     <section aria-label={t("Questions from the bots")} className="flex flex-col gap-2 border-b border-line px-6 py-3">
       {asking.map(([role, live]) => (
-        <Asking key={role} role={role} live={live} onError={onError} onAnswered={(id) => setAnswered((a) => [...a, id])} />
+        <Asking key={`${role}:${live.question?.requestId}`} role={role} live={live} onError={onError} onAnswered={() => setAnswered((previous) => ({ ...previous, [role]: live.question }))} />
       ))}
     </section>
   );

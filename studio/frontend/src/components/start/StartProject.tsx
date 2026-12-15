@@ -19,10 +19,10 @@ function Flow({ steps }: { steps: string[] }) {
   );
 }
 
-function ChoiceCard({ id, choice, onPick, icon: Icon, title, about, children }: { id: Choice; choice: Choice; onPick: (c: Choice) => void; icon: typeof Sparkles; title: string; about: string; children: ReactNode }) {
+function ChoiceCard({ id, choice, onPick, icon: Icon, title, about, children, compact = false }: { id: Choice; choice: Choice; onPick: (c: Choice) => void; icon: typeof Sparkles; title: string; about: string; children: ReactNode; compact?: boolean }) {
   const on = id === choice;
   return (
-    <section aria-label={title} onClick={() => onPick(id)} className={`flex flex-1 cursor-pointer flex-col gap-3.5 rounded-2xl border bg-surface p-5 ${on ? "border-primary ring-1 ring-primary" : "border-line"}`}>
+    <section aria-label={title} data-selected={on} className={`studio-project-choice flex flex-1 cursor-pointer flex-col gap-3.5 rounded-2xl border bg-surface p-5 ${on ? "border-primary ring-1 ring-primary" : "border-line"}`} onClick={() => onPick(id)}>
       <div className="flex items-start gap-3">
         <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-[10px] ${on ? "bg-primary text-primary-foreground" : "bg-primary-soft text-primary-text"}`}>
           <Icon size={19} />
@@ -33,7 +33,7 @@ function ChoiceCard({ id, choice, onPick, icon: Icon, title, about, children }: 
         </span>
         <input type="radio" name="start" aria-label={title} checked={on} onChange={() => onPick(id)} className="mt-1 h-4 w-4 accent-[var(--accent)]" />
       </div>
-      {children}
+      {compact ? <div className="studio-project-details" hidden={!on}>{children}</div> : children}
     </section>
   );
 }
@@ -84,7 +84,7 @@ function NewProject({ api, busy, onCreate }: { api: DiscoveryApi; busy: boolean;
       <Flow steps={[t("Your idea"), t("Research"), t("MVP, stack, model, rules"), t("Plan")]} />
       <label className="flex flex-col gap-1.5">
         <span className="text-xs font-medium text-ink-2">{t("Project name")}</span>
-        <input value={name} onChange={(e) => setName(e.target.value)} placeholder="vetbook" className="h-9 rounded-lg border border-line bg-subtle px-3 font-mono text-sm outline-none placeholder:text-ink-3" />
+        <input value={name} onChange={(e) => setName(e.target.value)} placeholder="vetbook" className="h-9 rounded-lg border border-line bg-subtle px-3 font-mono text-sm outline-none placeholder:text-ink-3 focus-visible:ring-2 focus-visible:ring-primary/50" />
       </label>
       <div className="flex flex-col gap-1.5">
         <span className="text-xs font-medium text-ink-2">{t("Folder")}</span>
@@ -99,7 +99,7 @@ function NewProject({ api, busy, onCreate }: { api: DiscoveryApi; busy: boolean;
         {t("Run git init. No remote, nothing is pushed.")}
       </label>
       <div className="flex justify-end">
-        <button onClick={() => onCreate(parent, name.trim(), git)} disabled={!valid || busy} className="flex h-10 items-center gap-2 rounded-full bg-primary px-[18px] text-base font-semibold text-primary-foreground disabled:opacity-50">
+        <button onClick={() => onCreate(parent, name.trim(), git)} disabled={!valid || busy} className="studio-project-submit flex h-10 items-center gap-2 rounded-full bg-primary px-[18px] text-base font-semibold text-primary-foreground disabled:opacity-50">
           {t("Create and start discovery")} {busy ? <LoaderCircle size={16} className="motion-safe:animate-spin" /> : <ArrowRight size={16} />}
         </button>
       </div>
@@ -121,24 +121,28 @@ interface StartProjectProps {
   onCreate: (parent: string, name: string, git: boolean) => void;
   /** What goes under the cards: the import option and the way out. */
   children?: ReactNode;
+  /** The standalone Graphite page opens with the new project form expanded. */
+  onBack?: () => void;
 }
 
 /** Open a project you have, or start a new one from an idea. Both lead to the discovery when docs are missing. */
-export function StartProject({ api, title, eyebrow, recent = [], busy, error, onChoose, onRecent, onCreate, children }: StartProjectProps) {
-  const [choice, setChoice] = useState<Choice>("existing");
+export function StartProject({ api, title, eyebrow, recent = [], busy, error, onChoose, onRecent, onCreate, children, onBack }: StartProjectProps) {
+  const [choice, setChoice] = useState<Choice>(() => onBack ? "new" : "existing");
   return (
-    <section className="flex w-full max-w-[900px] flex-col gap-5">
+    <section className={onBack ? "studio-project-layout" : "flex w-full max-w-[900px] flex-col gap-5"}>
       <header className="flex flex-col gap-2">
-        {eyebrow && <span className="text-xs font-semibold text-primary-text">{eyebrow}</span>}
+        {(eyebrow || onBack) && <span className="text-xs font-semibold text-primary-text">{eyebrow ?? t("New project")}</span>}
         <h1 className="text-[28px] font-semibold">{title}</h1>
         <p className="text-base leading-5 text-ink-2">{t("Bring a repository you already have, or start from an idea. Either way Studio checks what is written down and helps you fill the gaps.")}</p>
+        {onBack && <button type="button" onClick={onBack} className="studio-project-back">{t("Back")}</button>}
       </header>
-      {error && <p role="alert" className="text-xs text-bad">{error}</p>}
-      <div className="flex flex-col gap-4 md:flex-row">
-        <ChoiceCard id="existing" choice={choice} onPick={setChoice} icon={FolderOpen} title={t("Open a project I have")} about={t("A git repository on this Mac. Studio maps every document in it first.")}>
+      {!onBack && error && <p role="alert" className="text-xs text-bad">{error}</p>}
+      <div className={onBack ? "studio-project-options" : "flex flex-col gap-4 md:flex-row"}>
+        {onBack && error && <p role="alert" className="studio-project-error">{error}</p>}
+        <ChoiceCard compact={!!onBack} id="existing" choice={choice} onPick={setChoice} icon={FolderOpen} title={t("Open a project I have")} about={t("A git repository on this Mac. Studio maps every document in it first.")}>
           <Existing recent={recent} busy={busy} onChoose={onChoose} onRecent={onRecent} />
         </ChoiceCard>
-        <ChoiceCard id="new" choice={choice} onPick={setChoice} icon={Sparkles} title={t("Start a new project from an idea")} about={t("No code yet. Studio creates the folder and the PM runs the discovery with you.")}>
+        <ChoiceCard compact={!!onBack} id="new" choice={choice} onPick={setChoice} icon={Sparkles} title={t("Start a new project from an idea")} about={t("No code yet. Studio creates the folder and the PM runs the discovery with you.")}>
           <NewProject api={api} busy={busy} onCreate={onCreate} />
         </ChoiceCard>
       </div>
