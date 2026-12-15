@@ -2,16 +2,41 @@ name: release
 on:
   push:
     tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing release tag to publish from main
+        required: true
+        type: string
 permissions:
-  contents: write
+  contents: read
+env:
+  RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
 jobs:
   check-version:
     runs-on: ubuntu-latest
+    outputs:
+      commit: ${{ steps.source.outputs.commit }}
     steps:
+      - name: Validate tag and workflow ref
+        shell: bash
+        run: |
+          [[ "$RELEASE_TAG" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]
+          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
+            test "$GITHUB_REF" = refs/heads/main
+          fi
       - uses: actions/checkout@v4
+        with:
+          ref: refs/tags/${{ env.RELEASE_TAG }}
+          fetch-depth: 0
+      - name: Pin the tagged source for all jobs
+        id: source
+        run: |
+          git merge-base --is-ancestor HEAD origin/main
+          echo "commit=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
       - name: Tag matches Cargo.toml, plugin.json and Studio
         run: |
-          tag="${GITHUB_REF_NAME#v}"
+          tag="${RELEASE_TAG#v}"
           cargo_v="$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)"
           plugin_v="$(sed -n 's/.*"version": *"\([^"]*\)".*/\1/p' .claude-plugin/plugin.json | head -1)"
           studio_v="$(sed -n 's/^version = "\(.*\)"/\1/p' studio/backend/Cargo.toml | head -1)"
@@ -22,8 +47,8 @@ jobs:
       # ADR-0004, R-0004-7: later releases are tested against what this one leaves on disk.
       - name: The release has its upgrade snapshot
         run: |
-          snapshot="studio/backend/fixtures/upgrade/${GITHUB_REF_NAME}"
-          [ -f "$snapshot/expected/read-back.json" ] || { echo "::error::no $snapshot: run UPDATE_UPGRADE_FIXTURE=${GITHUB_REF_NAME} cargo test -p conclave-studio --test upgrade and commit it"; exit 1; }
+          snapshot="studio/backend/fixtures/upgrade/${RELEASE_TAG}"
+          [ -f "$snapshot/expected/read-back.json" ] || { echo "::error::no $snapshot: run UPDATE_UPGRADE_FIXTURE=${RELEASE_TAG} cargo test -p conclave-studio --test upgrade and commit it"; exit 1; }
 
   build:
     needs: check-version
@@ -39,9 +64,22 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.check-version.outputs.commit }}
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: ${{ matrix.target }}
+      - name: Install the native musl C toolchain
+        if: endsWith(matrix.target, '-musl')
+        env:
+          RUST_TARGET: ${{ matrix.target }}
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes --no-install-recommends musl-tools
+          target_suffix="${RUST_TARGET//-/_}"
+          linker_key="$(printf '%s' "$target_suffix" | tr '[:lower:]' '[:upper:]')"
+          echo "CC_${target_suffix}=musl-gcc" >> "$GITHUB_ENV"
+          echo "CARGO_TARGET_${linker_key}_LINKER=musl-gcc" >> "$GITHUB_ENV"
       - run: cargo build --release --locked --target ${{ matrix.target }}
       - run: tar -czf conclave-${{ matrix.target }}.tar.gz -C target/${{ matrix.target }}/release conclave
       - uses: actions/upload-artifact@v4
@@ -56,6 +94,8 @@ jobs:
       signed: ${{ steps.mode.outputs.signed }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.check-version.outputs.commit }}
       - name: Choose release signing mode
         id: mode
         shell: bash
@@ -119,8 +159,8 @@ jobs:
           export ELECTRON_SIGNING_KEYCHAIN="$keychain" ELECTRON_SIGNED_CHANNEL=true
           env -u APPLE_CERTIFICATE -u APPLE_CERTIFICATE_PASSWORD -u TAURI_SIGNING_PRIVATE_KEY -u TAURI_SIGNING_PRIVATE_KEY_PASSWORD \
             bash studio/electron/package-macos.sh "$PWD/electron-dist"
-          version="${GITHUB_REF_NAME#v}"
-          written="docs/releases/$GITHUB_REF_NAME.md"
+          version="${RELEASE_TAG#v}"
+          written="docs/releases/$RELEASE_TAG.md"
           [ -f "$written" ] || written=/dev/null
           node studio/electron/release-manifest.mjs "$version" "${ELECTRON_MINIMUM_VERSION:-0.0.0}" electron-dist "$written" "$GITHUB_REPOSITORY"
           studio/node_modules/.bin/tauri signer sign --app-version "$version" electron-dist/electron-stable.json
@@ -135,10 +175,14 @@ jobs:
           if-no-files-found: error
 
   publish:
-    needs: [build, studio]
+    needs: [check-version, build, studio]
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.check-version.outputs.commit }}
       - uses: actions/download-artifact@v4
         with:
           path: dist
@@ -162,11 +206,12 @@ jobs:
 
           NOTE
           fi
-          written="docs/releases/${GITHUB_REF_NAME}.md"
+          written="docs/releases/${RELEASE_TAG}.md"
           if [ -f "$written" ]; then cat "$written" >> notes.md; else echo "::warning::no $written: the release only gets the generated notes"; fi
           cat notes.md
       - uses: softprops/action-gh-release@v2
         with:
+          tag_name: ${{ env.RELEASE_TAG }}
           generate_release_notes: true
           body_path: notes.md
           prerelease: ${{ needs.studio.outputs.signed != 'true' }}
