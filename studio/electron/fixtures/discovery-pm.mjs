@@ -45,11 +45,11 @@ async function write(path, text) {
 
 const files = [
   ["discovery.md", ""],
-  ["mvp-manifesto.md", "# MVP manifesto\n\n## What it is\nRefund approvals for support teams.\n\n## Launch agreement\nRequest, review and keep a history.\n\n## Metrics from day 1\nTime to decision.\n"],
+  ["mvp-manifesto.md", "# MVP manifesto\n\n## What it is\nRefund approvals for support teams.\n\n## Launch agreement\nRequest, review and keep a history.\n\n## Growth after launch\nExecute approved refunds automatically.\n\n## Metrics from day 1\nTime to decision.\n"],
   ["tech-stack.md", "# Tech stack\n\n## Decisions\nWrite the audit trail in the repository.\n"],
   ["model.md", "# Data model\n\n## Entities\nRefund request and approval.\n"],
   ["business-logic.md", "# Business rules\n\n## Invariants\nStore the name of the reviewer.\n"],
-  ["scrum.md", "# Plan\n\n## Epics\n### EP-1 · Request a refund\n### EP-2 · Review the request\n\n## Sprints\n### Sprint 1 · Launch workflow\nEpics: EP-1, EP-2.\n"],
+  ["scrum.md", "# Plan\n\n## Epics\n### EP-1 · Request a refund\nGive support agents a clear way to request a refund.\n### EP-2 · Review the request\nRecord each decision in an audit trail.\n\n## Sprints\n### Sprint 1 · Launch workflow\nEpics: EP-1, EP-2.\n"],
 ];
 
 event({ type: "system", subtype: "init", cwd: process.cwd(), model: "fixture" });

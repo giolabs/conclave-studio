@@ -233,6 +233,7 @@ export interface DocRow {
   grey_zones: number;
   rules: number;
   verify: number;
+  goal?: string | null;
   start: string | null;
   end: string | null;
   specs: string[];

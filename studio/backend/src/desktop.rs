@@ -19,6 +19,7 @@ use crate::inbox::{self, InboxItem};
 use crate::install::{self, Plan, Tool};
 use crate::repair::{self, Change};
 use crate::requirements::{self, Requirement};
+use crate::roadmap;
 use crate::library;
 use crate::convert;
 use crate::history;
@@ -269,6 +270,10 @@ fn document_view(repo: &Repo, id: String) -> Result<DocumentView, String> {
 
 fn document_diff(repo: &Repo, path: String, commit: String) -> Result<String, String> {
     document::diff(&root(repo)?, &path, &commit).map_err(text)
+}
+
+fn roadmap_plan(repo: &Repo) -> Result<Option<roadmap::ProductPlan>, String> {
+    roadmap::read(&root(repo)?).map_err(text)
 }
 
 fn documents(repo: &Repo) -> Result<Vec<library::DocRow>, String> {

@@ -3,6 +3,9 @@ import type { HistoryEntry } from "../lib/history";
 import { ChevronRight } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import Markdown from "react-markdown";
+import remarkGfm from "remark-gfm";
+import { Button } from "@/components/ui/button";
+import { graphiteEnabled } from "./graphite/TitleBar";
 import { ACCEPTABLE_FROM, useApi } from "../lib/api";
 import type { DocumentView } from "../lib/types";
 import type { Bots } from "../lib/bots";
@@ -66,12 +69,12 @@ function Body({ doc, mode, diff }: { doc: DocumentView; mode: Mode; diff: string
   // react-markdown renders no raw HTML, so a document can't inject script into the webview.
   return (
     <div className="prose-doc">
-      <Markdown components={{ h2: ({ children }) => <h2 id={slug(String(children))}>{children}</h2> }}>{doc.body}</Markdown>
+      <Markdown remarkPlugins={[remarkGfm]} components={{ h2: ({ children }) => <h2 id={slug(String(children))}>{children}</h2> }}>{doc.body}</Markdown>
     </div>
   );
 }
 
-export function DocumentScreen({ id, bots = {}, history = [] }: { id: string; bots?: Bots; history?: HistoryEntry[] }) {
+export function DocumentScreen({ id, bots = {}, history = [], onSprints }: { id: string; bots?: Bots; history?: HistoryEntry[]; onSprints?: () => void }) {
   const api = useApi();
   const [doc, setDoc] = useState<DocumentView | null>(null);
   const [mode, setMode] = useState<Mode>("rendered");
@@ -90,13 +93,15 @@ export function DocumentScreen({ id, bots = {}, history = [] }: { id: string; bo
 
   if (error) return <p role="alert" className="p-6 text-xs text-bad">{error}</p>;
   if (!doc) return null;
+  const sprintDetail = doc.kind === "sprint" && graphiteEnabled();
   const acceptable = doc.owner === null && ACCEPTABLE_FROM[doc.kind ?? ""] === doc.status;
   const blockedBy = doc.errors[0] ?? (doc.grey_zones > 0 ? t("{0} grey zone(s) left: answer them in the Decision inbox first.", doc.grey_zones) : null);
   const modes: [Mode, string][] = [["rendered", t("Rendered")], ["source", t("Source")]];
   if (base) modes.push(["diff", t("Diff vs {0}", base.commit)]);
   return (
     <main data-tour="document" className="flex min-w-0 flex-1 flex-col">
-      <Toolbar title={doc.id} breadcrumb={doc.path}>
+      <Toolbar title={sprintDetail ? doc.title || doc.id : doc.id} breadcrumb={doc.path} description={sprintDetail ? t("Sprint details") : undefined}>
+        {sprintDetail && onSprints && <Button variant="outline" size="sm" onClick={onSprints}>{t("Back to sprints")}</Button>}
         <Segmented label={t("View")} value={mode} onChange={setMode} options={modes} />
       </Toolbar>
       <div className="flex h-11 shrink-0 items-center gap-3.5 border-b border-line px-6 text-xs">

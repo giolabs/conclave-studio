@@ -30,6 +30,8 @@ import { type Screen, Sidebar } from "./components/Sidebar";
 import { DocumentsScreen } from "./components/DocumentsScreen";
 import { OPEN_SEARCH, SearchPalette } from "./components/SearchPalette";
 import { SprintsScreen } from "./components/SprintsScreen";
+import { RoadmapScreen } from "./components/RoadmapScreen";
+import { desktopRoadmap, sampleRoadmap } from "./data/roadmap";
 import { TeamScreen } from "./components/TeamScreen";
 import { ModelsScreen } from "./components/models/ModelsScreen";
 import { GuideScreen } from "./components/GuideScreen";
@@ -431,6 +433,7 @@ function setupFor(path: string): SetupApi {
 }
 
 const onboardingApi = backend.inDesktop() ? desktopOnboarding : sampleOnboarding();
+const roadmapData = backend.inDesktop() ? desktopRoadmap : sampleRoadmap;
 const discoveryApi = backend.inDesktop() ? desktopDiscovery : sampleDiscovery();
 const designApi = backend.inDesktop() ? desktopDesign : sampleDesignApi();
 const requirementsApi = localized(backend.inDesktop() ? desktopRequirements : sampleRequirements());
@@ -696,6 +699,7 @@ function Studio({ onStatus }: { onStatus: (status: { ready: boolean; opening: st
             onStarted={() => discoveryMark.set(opened.path)}
             onBoard={() => leaveDiscovery(opened.path, { screen: "board" })}
             onInbox={() => leaveDiscovery(opened.path, { screen: "inbox" })}
+            onRoadmap={() => leaveDiscovery(opened.path, { screen: "roadmap" })}
             onDesign={() => toDesign(opened.path)}
           />
         ) : !opened.board.initialized ? (
@@ -707,13 +711,15 @@ function Studio({ onStatus }: { onStatus: (status: { ready: boolean; opening: st
         ) : "bot" in view ? (
           <BotScreen key={view.bot} role={view.bot} live={bots[view.bot]} cards={opened.board.cards} activity={opened.board.activity} history={history} now={now} onSetup={() => setSetup(true)} />
         ) : "document" in view ? (
-          <DocumentScreen key={view.document} id={view.document} bots={bots} history={history} />
+          <DocumentScreen key={view.document} id={view.document} bots={bots} history={history} onSprints={() => setView({ screen: "sprints" })} />
         ) : view.screen === "inbox" ? (
           <InboxScreen now={now} onOpen={open} bots={bots} activity={opened.board.activity} />
         ) : view.screen === "documents" ? (
           <DocumentsScreen onOpen={open} />
+        ) : view.screen === "roadmap" ? (
+          <RoadmapScreen key={opened.path} data={roadmapData} repo={repo} onSprints={() => setView({ screen: "sprints" })} onDocuments={() => setView({ screen: "documents" })} />
         ) : view.screen === "sprints" ? (
-          <SprintsScreen cards={opened.board.cards} onOpen={open} />
+          <SprintsScreen key={opened.path} cards={opened.board.cards} onOpen={open} now={now} onRoadmap={() => setView({ screen: "roadmap" })} />
         ) : view.screen === "team" ? (
           <TeamScreen onOpenBot={(bot) => setView({ bot })} onSetup={() => setSetup(true)} onModels={() => setView({ screen: "models" })} />
         ) : view.screen === "models" ? (

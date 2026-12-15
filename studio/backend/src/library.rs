@@ -21,6 +21,7 @@ pub struct DocRow {
     pub grey_zones: usize,
     pub rules: usize,
     pub verify: usize,
+    pub goal: Option<String>,
     pub start: Option<String>,
     pub end: Option<String>,
     /// For a sprint: the specs its text names, in id order.
@@ -66,6 +67,7 @@ fn row(d: &Doc, spec_ids: &[&str]) -> Option<DocRow> {
         grey_zones: lint::check(d).blockers.len(),
         rules: d.rules.len(),
         verify: d.verify.len(),
+        goal: (kind == Kind::Sprint).then(|| crate::roadmap::sprint_goal(&d.text)).flatten(),
         start: date(d, "start"),
         end: date(d, "end"),
         specs,

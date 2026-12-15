@@ -184,7 +184,7 @@ function Count({ n, label, detail }: { n: number | string; label: string; detail
 }
 
 /** What the discovery left in the repo, and what to do next. */
-function DoneStep({ state, onBoard, onInbox, onDesign, session }: { state: DiscoveryState; onBoard: () => void; onInbox: () => void; onDesign: () => void; session?: Session }) {
+function DoneStep({ state, onBoard, onInbox, onDesign, onRoadmap, session }: { state: DiscoveryState; onBoard: () => void; onInbox: () => void; onDesign: () => void; onRoadmap?: () => void; session?: Session }) {
   return (
     <Page step={DESIGN_STEP} side={<DocPreview state={state} />} session={session}>
       <Header eyebrow={t("Discovery finished")} title={t("Ready to plan")}>
@@ -217,7 +217,10 @@ function DoneStep({ state, onBoard, onInbox, onDesign, session }: { state: Disco
         <button onClick={onBoard} className="flex h-10 items-center gap-2 rounded-full border border-line bg-surface px-4 text-base font-medium hover:border-line-strong">
           <LayoutDashboard size={15} /> {t("Open the board")}
         </button>
-        <button onClick={onDesign} className="studio-discovery-primary flex h-10 items-center gap-2 rounded-full bg-primary px-[18px] text-base font-semibold text-primary-foreground">
+        {onRoadmap && <Primary onClick={onRoadmap} label={t("Open roadmap")} />}
+        <button onClick={onDesign} className={onRoadmap
+          ? "flex h-10 items-center gap-2 rounded-full border border-line bg-surface px-4 text-base font-medium hover:border-line-strong"
+          : "studio-discovery-primary flex h-10 items-center gap-2 rounded-full bg-primary px-[18px] text-base font-semibold text-primary-foreground"}>
           <Palette size={15} /> {t("Design the screens")}
         </button>
       </div>
@@ -269,12 +272,13 @@ interface DiscoveryProps {
   onStarted: () => void;
   onBoard: () => void;
   onInbox: () => void;
+  onRoadmap?: () => void;
   /** Go on to the design phase with the Designer. */
   onDesign: () => void;
 }
 
 /** Idea, then the PM's discovery live, then what it left. */
-export function Discovery({ api, projectPath, bots, started, inputs, onStarted, onBoard, onInbox, onDesign }: DiscoveryProps) {
+export function Discovery({ api, projectPath, bots, started, inputs, onStarted, onBoard, onInbox, onDesign, onRoadmap }: DiscoveryProps) {
   const studio = useApi();
   const [running, setRunning] = useState(started);
   const [busy, setBusy] = useState(false);
@@ -301,7 +305,7 @@ export function Discovery({ api, projectPath, bots, started, inputs, onStarted, 
   if (!running) return <IdeaStep session={session} inputs={inputs} busy={busy} error={error} onStart={start} />;
   if (!state) return <Page step={2} session={session}>{error ? <p role="alert" className="text-xs text-bad">{error}</p> : <Kanban size={16} className="text-ink-3" />}</Page>;
   const pmIdle = !bots.pm || bots.pm.status === "idle";
-  if (state.finished && pmIdle) return <DoneStep session={session} state={state} onBoard={onBoard} onInbox={onInbox} onDesign={onDesign} />;
+  if (state.finished && pmIdle) return <DoneStep session={session} state={state} onBoard={onBoard} onInbox={onInbox} onDesign={onDesign} onRoadmap={onRoadmap} />;
   return <LiveStep session={session} state={state} bots={bots} error={error} onContinue={() => void resume()} onError={setError} />;
 }
 
