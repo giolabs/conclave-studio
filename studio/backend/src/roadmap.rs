@@ -91,10 +91,9 @@ fn sections<'a>(markdown: &'a str, prefix: &str) -> Vec<(&'a str, &'a str)> {
         }
         if fence.is_none()
             && let Some(title) = line.strip_prefix(prefix)
+            && let Some((previous, start)) = active.replace((title.trim(), offset + raw.len()))
         {
-            if let Some((previous, start)) = active.replace((title.trim(), offset + raw.len())) {
-                result.push((previous, markdown[start..offset].trim()));
-            }
+            result.push((previous, markdown[start..offset].trim()));
         }
         offset += raw.len();
     }
