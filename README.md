@@ -88,7 +88,7 @@ rm -rf ~/.local/share/conclave ~/.local/bin/conclave
 
 ### Releasing
 
-Bump `version` in `Cargo.toml`, `.claude-plugin/plugin.json`, `studio/backend/Cargo.toml` and `studio/backend/tauri.conf.json`, write the notes in `docs/releases/vX.Y.Z.md`, merge, then push a `vX.Y.Z` tag. The release workflow checks that the tag matches all four, builds the four binaries (static musl on Linux) and the signed Conclave Studio `.dmg` (see [`studio/README.md`](studio/README.md) for the secrets it needs), and publishes them with `SHA256SUMS` and `install.sh`.
+Update the versions in the Cargo manifests and lockfile, `.claude-plugin/plugin.json`, and Studio’s npm manifest and lockfile. Add notes in `docs/releases/vX.Y.Z.md` and generate the upgrade snapshot. After merging, push the matching `vX.Y.Z` tag. The workflow publishes the four CLI builds and the universal Electron installer for macOS. It includes signed update assets when release signing is configured. See [Studio’s release instructions](studio/README.md).
 
 ## Usage in Claude Code
 

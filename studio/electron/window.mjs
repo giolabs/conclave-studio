@@ -11,7 +11,7 @@ const signedChannel = fileURLToPath(new URL("./signed-update-channel", import.me
 
 function makeWindow(show) {
   const window = new BrowserWindow({
-    title: "Conclave Studio · Electron",
+    title: "Conclave Studio",
     titleBarStyle: "hiddenInset",
     width: 1512,
     height: 950,
@@ -118,7 +118,7 @@ function keepRunsOnClose(window, backend, updates) {
       await backend.close();
       window.destroy();
     })().catch((error) => {
-      dialog.showErrorBox("Conclave Studio · Electron", error.message);
+      dialog.showErrorBox("Conclave Studio", error.message);
       void backend.close().finally(() => window.destroy());
     }).finally(() => { closing = false; });
   });

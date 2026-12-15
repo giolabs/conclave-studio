@@ -15,11 +15,10 @@ jobs:
           cargo_v="$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)"
           plugin_v="$(sed -n 's/.*"version": *"\([^"]*\)".*/\1/p' .claude-plugin/plugin.json | head -1)"
           studio_v="$(sed -n 's/^version = "\(.*\)"/\1/p' studio/backend/Cargo.toml | head -1)"
-          tauri_v="$(sed -n 's/.*"version": *"\([^"]*\)".*/\1/p' studio/backend/tauri.conf.json | head -1)"
           electron_v="$(jq -r .version studio/package.json)"
-          [ "$tag" = "$electron_v" ]
-          echo "tag=$tag Cargo.toml=$cargo_v plugin.json=$plugin_v studio=$studio_v tauri.conf=$tauri_v"
-          [ "$tag" = "$cargo_v" ] && [ "$tag" = "$plugin_v" ] && [ "$tag" = "$studio_v" ] && [ "$tag" = "$tauri_v" ]
+          lock_v="$(jq -r '.packages[""].version' studio/package-lock.json)"
+          echo "tag=$tag Cargo.toml=$cargo_v plugin.json=$plugin_v studio=$studio_v electron=$electron_v lock=$lock_v"
+          test "$tag" = "$cargo_v" && test "$tag" = "$plugin_v" && test "$tag" = "$studio_v" && test "$tag" = "$electron_v" && test "$tag" = "$lock_v"
       # ADR-0004, R-0004-7: later releases are tested against what this one leaves on disk.
       - name: The release has its upgrade snapshot
         run: |
@@ -50,160 +49,51 @@ jobs:
           name: conclave-${{ matrix.target }}
           path: conclave-${{ matrix.target }}.tar.gz
 
-  # Conclave Studio: one universal .dmg (SPEC-0004 task 12). With the six Apple secrets it is
-  # signed with the Developer ID certificate, notarized and stapled. With none of them it gets
-  # an ad-hoc signature and the release is published as a pre-release: macOS then asks the
-  # user to allow the app in Privacy & Security on first launch.
   studio:
     needs: check-version
     runs-on: macos-latest
     outputs:
       signed: ${{ steps.mode.outputs.signed }}
-    env:
-      SECRET_APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
-      SECRET_APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
-      SECRET_APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
-      SECRET_APPLE_ID: ${{ secrets.APPLE_ID }}
-      SECRET_APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
-      SECRET_APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
-      # In-app updates (ADR-0004): the archive Studio downloads is signed with this key.
-      SECRET_TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
-      SECRET_TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
     steps:
       - uses: actions/checkout@v4
-      - name: Signed with all six secrets, ad-hoc with none
+      - name: Choose release signing mode
         id: mode
-        run: |
-          set=0
-          for v in APPLE_CERTIFICATE APPLE_CERTIFICATE_PASSWORD APPLE_SIGNING_IDENTITY APPLE_ID APPLE_PASSWORD APPLE_TEAM_ID; do
-            name="SECRET_$v"
-            if [ -n "${!name}" ]; then set=$((set + 1)); else echo "repository secret $v is not set"; fi
-          done
-          case "$set" in
-            6) echo "signed=true" >> "$GITHUB_OUTPUT" ;;
-            0) echo "signed=false" >> "$GITHUB_OUTPUT"; echo "::warning::no Apple secrets: building an ad-hoc signed, not notarized app" ;;
-            *) echo "::error::only $set of the 6 Apple secrets are set (see studio/README.md)"; exit 1 ;;
-          esac
-          pubkey="$(jq -r '.plugins.updater.pubkey' studio/backend/tauri.conf.json)"
-          if [ -z "$SECRET_TAURI_SIGNING_PRIVATE_KEY" ]; then
-            echo "updater=false" >> "$GITHUB_OUTPUT"
-            echo "::warning::no TAURI_SIGNING_PRIVATE_KEY: installed Studios will not be offered this release (see studio/README.md)"
-          elif [ -z "$pubkey" ]; then
-            echo "::error::TAURI_SIGNING_PRIVATE_KEY is set but plugins.updater.pubkey in tauri.conf.json is empty"; exit 1
-          else
-            echo "updater=true" >> "$GITHUB_OUTPUT"
-          fi
-      - uses: dtolnay/rust-toolchain@stable
-        with:
-          targets: aarch64-apple-darwin,x86_64-apple-darwin
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
-          cache-dependency-path: studio/package-lock.json
-      - run: npm ci
-        working-directory: studio
-      - name: Build the app and the dmg
-        working-directory: studio
-        run: |
-          if [ "${{ steps.mode.outputs.signed }}" = "true" ]; then
-            export APPLE_CERTIFICATE="$SECRET_APPLE_CERTIFICATE" APPLE_CERTIFICATE_PASSWORD="$SECRET_APPLE_CERTIFICATE_PASSWORD"
-            export APPLE_SIGNING_IDENTITY="$SECRET_APPLE_SIGNING_IDENTITY"
-            export APPLE_ID="$SECRET_APPLE_ID" APPLE_PASSWORD="$SECRET_APPLE_PASSWORD" APPLE_TEAM_ID="$SECRET_APPLE_TEAM_ID"
-          else
-            # "-" is the ad-hoc identity: Apple Silicon refuses to run code with no signature at all.
-            export APPLE_SIGNING_IDENTITY="-"
-          fi
-          extra=()
-          if [ "${{ steps.mode.outputs.updater }}" = "true" ]; then
-            export TAURI_SIGNING_PRIVATE_KEY="$SECRET_TAURI_SIGNING_PRIVATE_KEY" TAURI_SIGNING_PRIVATE_KEY_PASSWORD="$SECRET_TAURI_SIGNING_PRIVATE_KEY_PASSWORD"
-            extra=(--config '{"bundle":{"createUpdaterArtifacts":true}}')
-          fi
-          npm run tauri -- build --target universal-apple-darwin --bundles app,dmg --features app "${extra[@]}"
-      # The bundler notarizes and staples the .app. The .dmg around it is only signed, and
-      # Gatekeeper rejects a downloaded disk image that has no ticket of its own.
-      - name: Notarize and staple the dmg
-        if: steps.mode.outputs.signed == 'true'
-        run: |
-          dmg="$(ls target/universal-apple-darwin/release/bundle/dmg/*.dmg)"
-          xcrun notarytool submit "$dmg" --apple-id "$SECRET_APPLE_ID" --password "$SECRET_APPLE_PASSWORD" --team-id "$SECRET_APPLE_TEAM_ID" --wait
-          xcrun stapler staple "$dmg"
-      - name: Gatekeeper accepts the app and the dmg
-        if: steps.mode.outputs.signed == 'true'
-        run: |
-          bundle=target/universal-apple-darwin/release/bundle
-          spctl -a -vv "$bundle/macos/Conclave Studio.app"
-          xcrun stapler validate "$bundle/macos/Conclave Studio.app"
-          dmg="$(ls "$bundle"/dmg/*.dmg)"
-          xcrun stapler validate "$dmg"
-          spctl -a -t open --context context:primary-signature -vv "$dmg"
-      - name: The ad-hoc signature is valid
-        if: steps.mode.outputs.signed != 'true'
-        run: codesign --verify --deep --strict --verbose=2 "target/universal-apple-darwin/release/bundle/macos/Conclave Studio.app"
-      - name: Name the dmg
-        run: |
-          suffix=""
-          [ "${{ steps.mode.outputs.signed }}" = "true" ] || suffix="-unsigned"
-          mkdir -p dist
-          cp "$(ls target/universal-apple-darwin/release/bundle/dmg/*.dmg)" "dist/Conclave-Studio-${GITHUB_REF_NAME#v}-universal${suffix}.dmg"
-      # The archive the in-app updater downloads, and its signature. latest.json is written in
-      # the publish job, which has the release notes.
-      # A key that does not match the public key built into Studio makes every installed Studio
-      # refuse the update ("signed with a different key"), as v0.1.5 and v0.1.6 did.
-      - name: The update archive is signed with the key Studio trusts
-        if: steps.mode.outputs.updater == 'true'
-        run: |
-          key_id() { base64 -d | sed -n 2p | base64 -d | head -c 10 | tail -c 8 | od -An -tx1 | tr -d ' \n'; }
-          signed="$(key_id < "target/universal-apple-darwin/release/bundle/macos/Conclave Studio.app.tar.gz.sig")"
-          trusted="$(jq -r '.plugins.updater.pubkey' studio/backend/tauri.conf.json | key_id)"
-          echo "signed with key $signed, Studio trusts key $trusted"
-          [ "$signed" = "$trusted" ] || { echo "::error::TAURI_SIGNING_PRIVATE_KEY does not match plugins.updater.pubkey in tauri.conf.json (see studio/README.md)"; exit 1; }
-      - name: Name the update archive
-        if: steps.mode.outputs.updater == 'true'
-        run: |
-          macos=target/universal-apple-darwin/release/bundle/macos
-          cp "$macos/Conclave Studio.app.tar.gz" "dist/Conclave-Studio-${GITHUB_REF_NAME#v}-universal.app.tar.gz"
-          cp "$macos/Conclave Studio.app.tar.gz.sig" "dist/Conclave-Studio-${GITHUB_REF_NAME#v}-universal.app.tar.gz.sig"
-      - uses: actions/upload-artifact@v4
-        with:
-          name: conclave-studio-dmg
-          path: |
-            dist/*.dmg
-            dist/*.app.tar.gz
-            dist/*.app.tar.gz.sig
-
-  studio-electron:
-    needs: [check-version, studio]
-    runs-on: macos-latest
-    steps:
-      - uses: actions/checkout@v4
-      - name: Check whether signing is configured
-        id: channel
+        shell: bash
         env:
-          APP_SIGNED: ${{ needs.studio.outputs.signed }}
+          APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
         run: |
-          if [ "$APP_SIGNED" = true ] && [ -n "$TAURI_SIGNING_PRIVATE_KEY" ]; then
-            echo "enabled=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "::warning::Electron update assets require Apple signing and the Studio update key."
-            echo "enabled=false" >> "$GITHUB_OUTPUT"
-          fi
+          configured=0
+          for name in APPLE_CERTIFICATE APPLE_CERTIFICATE_PASSWORD APPLE_SIGNING_IDENTITY APPLE_ID APPLE_PASSWORD APPLE_TEAM_ID; do
+            if [ -n "${!name}" ]; then configured=$((configured + 1)); fi
+          done
+          case "$configured" in
+            0) echo "signed=false" >> "$GITHUB_OUTPUT" ;;
+            6)
+              test -n "$TAURI_SIGNING_PRIVATE_KEY" || { echo "::error::A stable release requires the Studio updater signing key."; exit 1; }
+              echo "signed=true" >> "$GITHUB_OUTPUT" ;;
+            *) echo "::error::Configure all six Apple signing secrets, or none for an ad-hoc pre-release."; exit 1 ;;
+          esac
       - uses: dtolnay/rust-toolchain@stable
-        if: steps.channel.outputs.enabled == 'true'
         with:
           targets: aarch64-apple-darwin,x86_64-apple-darwin
       - uses: actions/setup-node@v4
-        if: steps.channel.outputs.enabled == 'true'
         with:
           node-version: 22
           cache: npm
           cache-dependency-path: studio/package-lock.json
       - run: npm ci
-        if: steps.channel.outputs.enabled == 'true'
         working-directory: studio
-      - name: Package the signed Electron app and sign its channel
-        if: steps.channel.outputs.enabled == 'true'
+      - name: Package Electron with an ad-hoc signature
+        if: steps.mode.outputs.signed != 'true'
+        run: bash studio/electron/package-macos.sh "$PWD/electron-dist"
+      - name: Package, notarize and sign Electron and its update manifest
+        if: steps.mode.outputs.signed == 'true'
         env:
           APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
           APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
@@ -226,7 +116,7 @@ jobs:
           security set-keychain-settings -lut 21600 "$keychain"
           security import "$cert" -P "$APPLE_CERTIFICATE_PASSWORD" -T /usr/bin/codesign -t cert -f pkcs12 -k "$keychain"
           security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$password" "$keychain"
-          export ELECTRON_SIGNING_KEYCHAIN="$keychain"
+          export ELECTRON_SIGNING_KEYCHAIN="$keychain" ELECTRON_SIGNED_CHANNEL=true
           env -u APPLE_CERTIFICATE -u APPLE_CERTIFICATE_PASSWORD -u TAURI_SIGNING_PRIVATE_KEY -u TAURI_SIGNING_PRIVATE_KEY_PASSWORD \
             bash studio/electron/package-macos.sh "$PWD/electron-dist"
           version="${GITHUB_REF_NAME#v}"
@@ -239,14 +129,13 @@ jobs:
           trusted="$(jq -r '.plugins.updater.pubkey' studio/backend/tauri.conf.json | key_id)"
           [ -n "$signed" ] && [ "$signed" = "$trusted" ]
       - uses: actions/upload-artifact@v4
-        if: steps.channel.outputs.enabled == 'true'
         with:
-          name: conclave-studio-electron
+          name: conclave-studio-macos
           path: electron-dist/*
           if-no-files-found: error
 
   publish:
-    needs: [build, studio, studio-electron]
+    needs: [build, studio]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -258,7 +147,7 @@ jobs:
         run: |
           cd dist
           shopt -s nullglob
-          sha256sum conclave-*.tar.gz Conclave-Studio-*.dmg Conclave-Studio-*.app.tar.gz Conclave-Studio-Electron-*.zip > SHA256SUMS
+          sha256sum conclave-*.tar.gz Conclave-Studio-*.dmg Conclave-Studio-Electron-*.zip > SHA256SUMS
           cat SHA256SUMS
       # The body is the hand-written notes in docs/releases/<tag>.md, when there are any, under
       # a warning when Conclave Studio is not signed. GitHub appends the list of pull requests.
@@ -276,20 +165,6 @@ jobs:
           written="docs/releases/${GITHUB_REF_NAME}.md"
           if [ -f "$written" ]; then cat "$written" >> notes.md; else echo "::warning::no $written: the release only gets the generated notes"; fi
           cat notes.md
-      # The manifest installed Studios read (ADR-0004). Both Mac architectures get the universal
-      # archive. A pre-release is never offered: releases/latest skips it.
-      - name: Update manifest
-        run: |
-          version="${GITHUB_REF_NAME#v}"
-          archive="Conclave-Studio-${version}-universal.app.tar.gz"
-          if [ ! -f "dist/$archive.sig" ]; then echo "no signed update archive: no latest.json"; exit 0; fi
-          url="https://github.com/${GITHUB_REPOSITORY}/releases/download/${GITHUB_REF_NAME}/${archive}"
-          written="docs/releases/${GITHUB_REF_NAME}.md"
-          [ -f "$written" ] || written=/dev/null
-          jq -n --arg v "$version" --rawfile notes "$written" --arg date "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
-            --arg url "$url" --rawfile sig "dist/$archive.sig" \
-            '{version: $v, notes: $notes, pub_date: $date, platforms: {"darwin-aarch64": {url: $url, signature: $sig}, "darwin-x86_64": {url: $url, signature: $sig}}}' > dist/latest.json
-          cat dist/latest.json
       - uses: softprops/action-gh-release@v2
         with:
           generate_release_notes: true
@@ -298,9 +173,6 @@ jobs:
           files: |
             dist/conclave-*.tar.gz
             dist/Conclave-Studio-*.dmg
-            dist/Conclave-Studio-*.app.tar.gz
-            dist/Conclave-Studio-*.app.tar.gz.sig
-            dist/latest.json
             dist/Conclave-Studio-Electron-*.zip
             dist/electron-stable.json
             dist/electron-stable.json.sig

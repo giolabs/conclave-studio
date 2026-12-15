@@ -12,7 +12,7 @@ adrs: [ADR-0001, ADR-0003]
 The conclave CLI and plugin help one person and one agent write ADRs and specs. Once several agents work at the same time (one plans, one writes the ADR, others write code), the PO loses track of who has what, what is blocked and what is waiting on them. Studio puts that team on one screen. The PO decides, and the bots do the rest.
 
 ## Scope
-- macOS app (Tauri 2, ADR-0003) for one repo at a time. The sidebar lists the repos opened before, to switch between them or add another. Light and dark themes, accent `#FF8912`, following `conclave-studio.pen`.
+- The macOS release app uses Electron with the existing Rust backend from v0.2.0. Studio opens one repo at a time. The sidebar lists the repos opened before, to switch between them or add another. Light and dark themes, accent `#FF8912`, following `conclave-studio.pen`.
 - Screens: Team board, Handoff flow, Decision inbox, Document detail, Bot detail. A setup screen replaces the design's Sign in (ADR-0003, question 3).
 - Team: the PO (human) plus six bots: PM, Tech Lead, Backend, Frontend, Designer and QA. Each bot has a role, instructions, tool policy, runtime (Claude Code or Codex) and model.
 - New document kind `idea` (`docs/ideas/IDEA-NNNN`), with template and lint. Tasks are the `## Tasks` items of a spec, shown as `SPEC-NNNN · Tn`.
@@ -103,7 +103,7 @@ The system SHALL animate the UI from live `BotEvent`s (R-0003-4): the bot's avat
 4. `BotEvent` type and Claude stream-json adapter, tested against recorded fixtures → verify: `cargo test -p conclave-studio claude_adapter`
 5. Codex app-server adapter (types generated with `codex app-server generate-json-schema`, pinned version), tested against recorded fixtures → verify: `cargo test -p conclave-studio codex_adapter`
 6. Pipeline state machine and handoff log → verify: `cargo test -p conclave-studio pipeline`
-7. Tauri shell, design tokens from the `.pen` file, and Team board and Activity screens → verify: `cd studio && npm test && npm run build`
+7. Desktop shell with design tokens from the `.pen` file, Team Board and Activity. The initial Tauri shell was replaced by Electron for v0.2.0 → verify: `cd studio && npm test && npm run electron:test`
 8. Decision inbox, Document detail and the native accept dialog → verify: `cd studio && npm test`
 9. Live animations driven by `BotEvent`, with a Reduce Motion fallback, tested against a recorded event replay → verify: `cd studio && npm test -- animations`
 10. Bot detail, team settings and worktree manager → verify: `cargo test -p conclave-studio worktree`
