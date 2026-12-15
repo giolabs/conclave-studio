@@ -1,10 +1,12 @@
 # Conclave Studio
 
+[Product README](../README.md) · [README en español](../README.es.md)
+
 From v0.2.0, Conclave Studio for macOS ships as Electron. The React, TypeScript and Tailwind renderer uses the Rust backend over JSON Lines. Git projects and bot sessions continue to live in their original repositories.
 
 - `backend/` contains the Rust commands, runtimes and board.
 - `frontend/src/` contains the renderer. `npm run dev` serves the browser preview with sample data.
-- `electron/` contains the desktop host, its packaging and the signed updater.
+- `electron/` contains the desktop host, its packaging and the signed updater. The Graphite app icon is in `electron/assets/`. The packager verifies that the bundle uses the icon declared in `package.json`.
 - `design/tokens.json` contains the Pencil design tokens. `npm run tokens` updates `frontend/src/tokens.css`.
 
 ```bash
@@ -61,5 +63,5 @@ To package locally, install both Rust macOS targets, run `npm ci` in `studio/`, 
 Every release keeps an upgrade snapshot under `backend/fixtures/upgrade/<tag>/`. Generate it before tagging:
 
 ```bash
-UPDATE_UPGRADE_FIXTURE=v0.2.0 cargo test --locked -p conclave-studio --test upgrade
+UPDATE_UPGRADE_FIXTURE=v0.2.1 cargo test --locked -p conclave-studio --test upgrade
 ```

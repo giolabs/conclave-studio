@@ -1,7 +1,7 @@
 {
   "name": "conclave",
   "displayName": "Conclave Studio",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Conclave Studio's Claude Code plugin. ADRs and specs with no grey zones: local repo memory, versionable SDD-compatible templates, refinement in short rounds and executable verification. Rust binary.",
   "author": { "name": "Giolabs" },
   "license": "MIT",
