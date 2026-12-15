@@ -19,6 +19,8 @@ pub mod desktop;
 pub mod discovery;
 pub mod dispatch;
 pub mod event;
+#[cfg(any(feature = "app", feature = "electron", test))]
+mod explorer;
 pub mod history;
 pub mod impact;
 pub mod inbox;

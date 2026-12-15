@@ -734,6 +734,7 @@ dependencies = [
  "conclave",
  "globset",
  "minisign-verify",
+ "rustix",
  "serde",
  "serde_json",
  "tauri",
