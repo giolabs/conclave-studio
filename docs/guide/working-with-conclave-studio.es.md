@@ -113,7 +113,7 @@ Abrí **Sprints** para ver el objetivo del sprint, las specs vinculadas y sus ta
 ## Architecture Preview
 
 1. Abrí una SPEC que tenga una declaración de arquitectura válida y elegí **Ver arquitectura**.
-2. Usá **Actual** para ver las capas y dependencias observadas. Usá **Propuesta** para ver los archivos y relaciones declarados para la funcionalidad.
+2. Usá **Actual** para ver las capas y dependencias observadas. Usá **Propuesto** para ver los archivos y relaciones declarados para la funcionalidad.
 3. Seleccioná un criterio de aceptación para inspeccionar sus tareas y los archivos que se crearían o modificarían.
 4. Si una dependencia propuesta entra en conflicto con un ADR aceptado, abrí la regla desde el inspector. Podés pedir cambios en la SPEC o redactar una revisión del ADR para aprobar por separado.
 
@@ -150,7 +150,7 @@ Abrí **AI Slop**, elegí una comparación disponible para el checkout y ejecut�
 
 ### Revisá una auditoría con AI Security
 
-Ejecutá la auditoría de seguridad de Cloudflare en un runtime compatible e importá su reporte JSON en **AI Security**. Elegí el alcance de repositorio o rama que corresponda al reporte. Abrí un hallazgo para leer la severidad, el veredicto de verificación y la sugerencia de corrección. Revisá los huecos de cobertura además de los hallazgos confirmados. **Preparar remediación** deja un borrador para revisar.
+Ejecutá la auditoría de seguridad de Cloudflare en un runtime compatible e importá su reporte JSON en **AI Security**. Elegí el alcance de repositorio o rama que corresponda al reporte. Abrí un hallazgo para leer la severidad, el veredicto de verificación y la sugerencia de corrección. Revisá los huecos de cobertura además de los hallazgos confirmados. **Preparar corrección** deja un borrador para revisar.
 
 ![Reporte de Cloudflare importado con un hallazgo seleccionado](./images/manual/es/ai-security.webp "Usá el alcance, la severidad y el veredicto para decidir qué revisar primero.")
 

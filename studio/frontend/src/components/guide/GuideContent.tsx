@@ -24,7 +24,7 @@ function ManualFigure({ url, alt, caption }: { url: string; alt: string; caption
     <figure className="studio-manual-figure">
       <Dialog>
         <DialogTrigger type="button" className="studio-manual-figure-trigger" aria-label={t("Enlarge illustration: {0}", imageName)}>
-          <img src={url} alt={alt} loading="lazy" decoding="async" width={1360} height={854} />
+          <img src={url} alt={alt} decoding="async" width={1360} height={854} />
           <span aria-hidden><Maximize2 size={15} /></span>
         </DialogTrigger>
         <DialogContent className="studio-manual-image-dialog" showCloseButton={false}>

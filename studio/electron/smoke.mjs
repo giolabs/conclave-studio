@@ -247,6 +247,8 @@ async function verifyHelpAndSettings(window, repo) {
   await visible(window, 'document.querySelector(".studio-manual-chapter h2")?.textContent === "Ubicate en el workspace"', "next chapter navigation");
   await clickText(window, "Siguiente capítulo");
   await verifyManualIllustration(window, "Tablero del equipo", "próximo paso");
+  await clickText(window, "Architecture Preview");
+  await verifyManualIllustration(window, "Capas de la arquitectura propuesta", "ADR relacionado");
   await window.webContents.executeJavaScript(`document.querySelector('[aria-label="Ajustes del menú lateral"]').click()`);
   await clickText(window, "Apariencia e idioma");
   await changeLanguage(window, "Use English", "en", `${appearance}?.innerText.includes("Appearance and language")`);
