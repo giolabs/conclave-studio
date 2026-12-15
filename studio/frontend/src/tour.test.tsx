@@ -60,10 +60,10 @@ describe("guided tour", () => {
     expect(within(chapters).getAllByLabelText("Seen")).toHaveLength(1);
   });
 
-  it("opens the developer guide in the app, with its tables", () => {
+  it("opens the instruction manual in the app, with its tables", () => {
     render(<App />);
     fireEvent.click(screen.getByRole("button", { name: /Help/ }));
-    fireEvent.click(screen.getByRole("button", { name: "Developer guide" }));
+    fireEvent.click(screen.getByRole("button", { name: "Instruction manual" }));
     expect(screen.getByRole("heading", { level: 1, name: "Working with Conclave Studio" })).toBeInTheDocument();
     expect(screen.getAllByRole("table").length).toBeGreaterThan(3);
     expect(document.getElementById("keyboard-shortcuts")).not.toBeNull();

@@ -1,6 +1,6 @@
 # Working with Conclave Studio
 
-A day-to-day guide for developers. It follows one feature from the first idea to merged code, and stops at every screen of the app on the way. You play the **product owner (PO)**: the bots draft, build and review; only you accept a decision, mark a spec ready or approve reviewed work.
+A day-to-day instruction manual for working with Studio. It follows one feature from the first idea to merged code, and stops at every screen of the app on the way. You play the **product owner (PO)**: the bots draft, build and review; only you accept a decision, mark a spec ready or approve reviewed work.
 
 If you prefer the terminal, every step that touches documents also has a `conclave` command or a `/conclave:` skill in Claude Code. They read and write the same markdown files as the app, so you can switch at any time.
 
@@ -23,7 +23,7 @@ You need a Mac with macOS 13 or later, a git repository, and at least one bot ru
 
 1. Download the `.dmg` from the [releases page](https://github.com/giolabs/conclave-studio/releases) and drag Conclave Studio to Applications.
 2. On first launch, the onboarding walks you through four steps:
-   - **Welcome.**
+   - **Welcome**: choose English or Spanish, then continue through the Studio sign-in screen. You can continue locally.
    - **Runtimes**: Studio checks that `claude` and/or `codex` are installed and signed in. One runtime is enough. A missing sign-in opens Terminal on the CLI's own login command; Studio never sees your password or tokens.
    - **First project**: pick a repository. If it has no `.conclave/config.toml`, Studio shows what `conclave init` will write (language, SDD framework, solo or team mode) and does it on your click.
    - **Your team**: the PO (you) and six bots: PM, Tech Lead, Backend, Frontend, Designer and QA. Each one runs on Claude Code by default; switch any of them to Codex here or later.
@@ -31,7 +31,7 @@ You need a Mac with macOS 13 or later, a git repository, and at least one bot ru
    - When the repository has no SDD framework, picking OpenSpec, Spec Kit or GSD shows the framework's own install and setup commands (for example `openspec init --tools claude,codex`). They run only on your click, without sudo; Studio never installs Node.js, Python or uv for you and says so when one is missing. **Run in Terminal** runs the same command where you can watch it.
 4. Open **Requirements** in the sidebar once to see that everything is green, and use **Add to PATH** if you want the `conclave` command in your terminal. It is the same binary the app uses.
 
-Studio has no account of its own. Bots run the `claude` and `codex` CLIs under the login you already have in them, on your machine. Whether your plan allows that use is governed by each provider's terms (see the [README](../../README.md#desktop-app-macos)).
+Studio can work locally. Bots run the `claude` and `codex` CLIs under the login you already have in them, on your machine. Whether your plan allows that use is governed by each provider's terms (see the [README](../../README.md#desktop-app-macos)).
 
 ## 2. Find your way around
 
@@ -41,7 +41,7 @@ The **sidebar** is always on the left:
 - **Screens**: Team board, Handoff flow, Decision inbox (with a count of what waits for you), Documents, Sprints, Team settings and Requirements.
 - **Team**: you and each bot, with what it is doing right now (Thinking, Working, Waiting for PO, Blocked, Idle). Click a bot to open its detail.
 - **Runtimes and Usage**: how full the context window of each runtime is and, once a bot run reports it, how much of your plan's 5-hour and weekly limits you have used. **Pause all** / **Resume all** stops or restarts every bot at once.
-- **Footer**: **Help** (⌘?), with the guided tour, a jump to any of its stops, this guide and the logs; then the git branch, the language switch (EN/ES: bots write to you in that language from their next run; documents keep the repository's `lang`) and the light/dark theme switch.
+- **Footer**: **Help** (⌘?), with the guided tour, a jump to any of its stops, the instruction manual, keyboard shortcuts and the logs. In Graphite, use **Settings → Appearance and language** to change the app language. Bot messages use that language on the next run. Documents keep the repository's `lang`.
 
 Every screen has a toolbar with its title, a breadcrumb, a **Search** field (⌘K) and, on the board, **New idea**. Panels can be resized by dragging their edge and collapsed; the window remembers the sizes.
 

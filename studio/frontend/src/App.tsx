@@ -236,6 +236,7 @@ function useGuide(show: () => void): string | undefined {
 
 /** The developer guide, read from Home before any repository is open. */
 function HomeGuide({ onBack }: { onBack: () => void }) {
+  if (graphiteEnabled()) return <GuideScreen onBack={onBack} />;
   return (
     <div className="flex h-full flex-col">
       <div className="flex h-11 shrink-0 items-center pl-20" data-tauri-drag-region>
@@ -690,7 +691,7 @@ function Studio({ onStatus, introReady }: { introReady: boolean; onStatus: (stat
           onLogs={() => requirementsApi.openLogs().catch((e: unknown) => setFailure(String(e)))}
         />}
         {"screen" in view && view.screen === "guide" ? (
-          <GuideScreen section={section} onTour={() => startTour(0)} />
+          <GuideScreen repo={repo} section={section} onBack={() => setView({ screen: "board" })} onTour={() => startTour(0)} />
         ) : "screen" in view && view.screen === "shortcuts" ? (
           <ShortcutsScreen repo={repo} onBack={() => setView({ screen: "board" })} />
         ) : "screen" in view && view.screen === "appearance" ? (

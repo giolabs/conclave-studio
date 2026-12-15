@@ -43,7 +43,7 @@ export function Home({ onOpen, error, projects = [], onSwitch, onForget, onGuide
             )}
             {onGuide && (
               <button onClick={onGuide} className="flex h-9 items-center gap-2 rounded-full border border-line-strong bg-surface px-4 text-sm font-medium hover:bg-hover">
-                {t("Developer guide")}
+                {t("Instruction manual")}
                 <BookOpen size={14} className="text-ink-2" />
               </button>
             )}

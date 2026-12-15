@@ -83,7 +83,7 @@ export function HelpMenu({ onLogs, onShortcuts }: { onLogs: () => void; onShortc
           })}
         </ul>
         <div className="my-1 h-px bg-line" />
-        <Item icon={<BookOpen size={15} />} label={t("Developer guide")} onClick={pick(() => openGuide())} />
+        <Item icon={<BookOpen size={15} />} label={t("Instruction manual")} onClick={pick(() => openGuide())} />
         <Item icon={<Keyboard size={15} />} label={t("Keyboard shortcuts")} onClick={pick(onShortcuts ?? (() => openGuide("keyboard-shortcuts")))} />
         <Item icon={<ScrollText size={15} />} label={t("Open logs")} onClick={pick(onLogs)} />
         <div className="my-1 h-px bg-line" />

@@ -32,11 +32,11 @@ describe("home", () => {
     expect(opened).toEqual([`${LINKS.repo}/releases/tag/v${APP_VERSION}`, LINKS.repo]);
   });
 
-  it("reads the developer guide with no repository open, and comes back", () => {
+  it("reads the instruction manual with no repository open, and comes back", () => {
     render(<App />);
     fireEvent.click(screen.getByRole("button", { name: "Close checkout-api" }));
-    fireEvent.click(screen.getByRole("button", { name: "Developer guide" }));
-    expect(screen.getByRole("heading", { name: "Developer guide" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Instruction manual" }));
+    expect(screen.getByRole("heading", { name: "Instruction manual" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Take the tour" })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Back" }));
     expect(screen.getByRole("heading", { name: "Conclave Studio" })).toBeInTheDocument();

@@ -232,13 +232,27 @@ async function verifyHelpAndSettings(window, repo) {
   await clickText(window, "Ayuda");
   await clickText(window, "Atajos de teclado");
   await visible(window, `${table}?.querySelector("h1")?.textContent === "Atajos de teclado"`, "the localized shortcut table");
+  await clickText(window, "Ayuda");
+  await clickText(window, "Manual de instrucciones");
+  await visible(window, 'document.querySelector(".studio-manual h1")?.textContent === "Manual de instrucciones"', "the Spanish instruction manual");
+  await enter(window, ".studio-manual-search input", "configurá");
+  await visible(window, 'document.querySelector(".studio-manual-results")?.innerText.includes("Configurá Studio y abrí un repositorio")', "an accent-insensitive chapter search");
+  await window.webContents.executeJavaScript('document.querySelector(".studio-manual-results > button").click()');
+  await visible(window, 'document.querySelector(".studio-manual-chapter [lang=es] ol")?.innerText.includes("Continuá en modo local")', "the Spanish chapter instructions");
+  await clickText(window, "Leer la referencia completa en inglés");
+  await visible(window, 'document.querySelector(".studio-manual-chapter [lang=en]")?.innerText.includes("On first launch")', "the full reference");
+  await clickText(window, "Siguiente capítulo");
+  await visible(window, 'document.querySelector(".studio-manual-chapter h2")?.textContent === "Ubicate en el workspace"', "next chapter navigation");
   await window.webContents.executeJavaScript(`document.querySelector('[aria-label="Ajustes del menú lateral"]').click()`);
   await clickText(window, "Apariencia e idioma");
   await changeLanguage(window, "Use English", "en", `${appearance}?.innerText.includes("Appearance and language")`);
   assert.equal(await invoke(window, "repo_path"), repo);
+  await clickText(window, "Help");
+  await clickText(window, "Instruction manual");
+  await visible(window, 'document.querySelector(".studio-manual h1")?.textContent === "Instruction manual"', "the English instruction manual");
   await clickText(window, "Team board");
   await visible(window, '!!document.querySelector(".graphite-board-workspace")', "the same board after both changes");
-  console.log("Electron: the Help menu restored keyboard focus, shortcut filtering worked, and both language changes kept the repository and its document language.");
+  console.log("Electron: the Help menu restored keyboard focus, shortcut filtering and both manuals worked, and the language changes kept the repository and its document language.");
 }
 
 async function verifyScreens(window) {

@@ -83,7 +83,7 @@ export function TourDone({ onGuide, onIdea, onClose }: { onGuide: () => void; on
         <span className="flex-1 text-xs text-ink-3">{t("Replay from Help → Take the tour")}</span>
         <Button variant="outline" onClick={onGuide}>
           <BookOpen />
-          {t("Developer guide")}
+          {t("Instruction manual")}
         </Button>
         <Button onClick={onIdea} autoFocus>
           <Plus />
