@@ -35,6 +35,8 @@ Onboarding can link an optional Studio identity using an existing OpenID provide
 | GitHub | `CONCLAVE_GITHUB_ISSUER` and `CONCLAVE_GITHUB_CLIENT_ID` |
 | Google | `CONCLAVE_GOOGLE_ISSUER` and `CONCLAVE_GOOGLE_CLIENT_ID` |
 
+For a signed release, set the four public settings above as GitHub Actions repository variables. Each provider can be enabled independently by setting both variables for that button. Keep the upstream OAuth client secrets in the identity provider. Configure the tenant's provider consent screens using the finalized Privacy and Terms URLs after review. The app reads the issuer's discovery document and expects Device Authorization and UserInfo for each public client.
+
 The browser handles consent. Rust keeps the device code in memory and uses the access token only to read UserInfo. Studio saves the linked profile in the local app-data directory. Repo access and bot runtime sign-in use the existing Git, GitHub CLI, Claude Code and Codex flows. Users can continue locally. The Electron smoke verifies the protocol against a deterministic provider fixture.
 
 ## Release
@@ -63,5 +65,5 @@ To package locally, install both Rust macOS targets, run `npm ci` in `studio/`, 
 Every release keeps an upgrade snapshot under `backend/fixtures/upgrade/<tag>/`. Generate it before tagging:
 
 ```bash
-UPDATE_UPGRADE_FIXTURE=v0.2.1 cargo test --locked -p conclave-studio --test upgrade
+UPDATE_UPGRADE_FIXTURE=v0.2.2 cargo test --locked -p conclave-studio --test upgrade
 ```

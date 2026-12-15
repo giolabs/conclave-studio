@@ -1,12 +1,12 @@
 import { ArrowRight, Globe } from "lucide-react";
 import { lang, t } from "../../lib/i18n";
+import { LegalLinks } from "./LegalLinks";
 import { LanguagePicker } from "../LanguagePicker";
 import { Logo } from "../home/Logo";
 
-export function GraphiteWelcome({ onNext, onSkip, busy, error, nextLabel, languageChanged }: {
-  onNext: () => void;
-  nextLabel?: string;
-  onSkip: () => void;
+export function GraphiteWelcome({ onContinueLocally, onSignIn, busy, error, languageChanged }: {
+  onContinueLocally: () => void;
+  onSignIn?: () => void;
   busy: boolean;
   error: string | null;
   languageChanged: boolean;
@@ -28,11 +28,12 @@ export function GraphiteWelcome({ onNext, onSkip, busy, error, nextLabel, langua
         <h1>{t("Welcome to")}<br />Conclave Studio.</h1>
         <p className="max-w-[430px] text-ink-2">{t("A team of AI agents proposes ADRs, specs and code in your repo. You make the calls.")}</p>
         <div className="graphite-welcome-actions">
-          <button className="graphite-primary graphite-launch-button" onClick={onNext} disabled={busy}>
-            {nextLabel ?? t("Get started")} <ArrowRight size={16} />
+          <button className="graphite-primary graphite-launch-button" onClick={onContinueLocally} disabled={busy}>
+            {t("Continue locally")} <ArrowRight size={16} />
           </button>
-          <button className="graphite-launch-button text-ink-2 hover:bg-hover" onClick={onSkip} disabled={busy}>{t("Skip to Home")}</button>
+          {onSignIn && <button className="graphite-launch-button text-ink-2 hover:bg-hover" onClick={onSignIn} disabled={busy}>{t("Sign in to Studio")}</button>}
         </div>
+        <LegalLinks />
         {error && <p role="alert" className="text-sm text-bad">{error}</p>}
       </div>
       <aside className="graphite-welcome-preview" aria-label={t("What happens next")}>

@@ -210,3 +210,5 @@ See [docs/adr](docs/adr) and [docs/specs](docs/specs).
 ## License
 
 [MIT](LICENSE) © Giolabs
+
+[Privacy notice draft](PRIVACY.md) · [Terms of use draft](TERMS.md)

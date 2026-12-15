@@ -1,4 +1,6 @@
 import { useEffect, useState } from "react";
+import { TEAM } from "../../lib/format";
+import { Avatar } from "../Avatar";
 import { t } from "../../lib/i18n";
 import { APP_VERSION } from "../../lib/version";
 import { useReducedMotion } from "../../lib/motion";
@@ -8,10 +10,10 @@ import { graphiteEnabled, GraphiteTitleBar } from "../graphite/TitleBar";
 /** The splash stays at least this long, so it never flashes. */
 export const SPLASH_MIN_MS = 600;
 const FADE_MS = 200;
-// The full entrance finishes at 1100 ms. Reduced motion keeps Pencil's 900 ms hold.
-const GRAPHITE_ENTRANCE_MS = 1100;
-const GRAPHITE_STILL_MS = 900;
-const GRAPHITE_FADE_MS = 240;
+// Give the single Graphite entrance time to finish. A still frame is enough with Reduce Motion.
+const GRAPHITE_ENTRANCE_MS = 880;
+const GRAPHITE_STILL_MS = 200;
+const GRAPHITE_FADE_MS = 230;
 
 /**
  * Whether the launch splash is on screen: from the first render until Studio is ready and
@@ -22,7 +24,7 @@ export function useSplash(enabled: boolean, ready: boolean): "on" | "leaving" | 
   const graphite = graphiteEnabled();
   const reduced = useReducedMotion();
   const minimum = graphite ? reduced ? GRAPHITE_STILL_MS : GRAPHITE_ENTRANCE_MS : SPLASH_MIN_MS;
-  const fade = graphite && !reduced ? GRAPHITE_FADE_MS : FADE_MS;
+  const fade = graphite ? reduced ? 0 : GRAPHITE_FADE_MS : FADE_MS;
   const [shown, setShown] = useState(false);
   const [phase, setPhase] = useState<"on" | "leaving" | "off">(enabled ? "on" : "off");
   useEffect(() => {
@@ -42,7 +44,7 @@ export function useSplash(enabled: boolean, ready: boolean): "on" | "leaving" | 
 }
 
 /** Covers the window while Studio starts: the mark, the name and what it is opening. */
-export function Splash({ opening, leaving }: { opening: string | null; leaving: boolean }) {
+export function Splash({ opening, leaving, firstLaunch = false }: { opening: string | null; leaving: boolean; firstLaunch?: boolean }) {
   const graphite = graphiteEnabled();
   const status = opening ? t("Opening {0}…", opening) : t("Starting…");
   if (graphite) {
@@ -51,17 +53,32 @@ export function Splash({ opening, leaving }: { opening: string | null; leaving: 
         className={`graphite-splash fixed inset-0 z-[100] overflow-hidden bg-window ${leaving ? "graphite-splash-leave" : ""}`}
         data-tauri-drag-region>
         <div className="absolute inset-x-0 top-0"><GraphiteTitleBar title="Conclave Studio" /></div>
-        <div className="graphite-splash-stage" aria-hidden>
-          <div className="graphite-splash-emblem">
-            <svg className="graphite-splash-trail" viewBox="0 0 160 160">
-              <circle cx="80" cy="80" r="72" pathLength="100" />
-            </svg>
-            <Logo size={160} animated decorative markOnly />
+        <div className="graphite-splash-content" style={{ transitionDuration: `${GRAPHITE_FADE_MS}ms` }}>
+          <div className="graphite-splash-stage" aria-hidden>
+            <div className="graphite-splash-emblem">
+              <svg className="graphite-splash-trail" viewBox="0 0 160 160">
+                <circle cx="80" cy="80" r="72" pathLength="100" />
+              </svg>
+              <Logo size={160} decorative markOnly />
+              {firstLaunch && (
+                <div className="graphite-splash-team">
+                  {TEAM.map((role, index) => {
+                    const angle = -Math.PI / 2 + (index * 2 * Math.PI) / TEAM.length;
+                    const position = {
+                      left: `${50 + 47 * Math.cos(angle)}%`,
+                      top: `${50 + 47 * Math.sin(angle)}%`,
+                      animationDelay: `${index * 40}ms`,
+                    };
+                    return <span key={role} style={position}><Avatar role={role} size={34} /></span>;
+                  })}
+                </div>
+              )}
+            </div>
+            <p className="graphite-splash-name">Conclave Studio</p>
           </div>
-          <p className="graphite-splash-name">Conclave Studio</p>
+          <p className="graphite-splash-progress text-xs text-ink-3">{status}</p>
+          <p className="graphite-splash-version font-mono text-2xs text-ink-3">v{APP_VERSION}</p>
         </div>
-        <p className="graphite-splash-progress text-xs text-ink-3">{status}</p>
-        <p className="graphite-splash-version font-mono text-2xs text-ink-3">v{APP_VERSION}</p>
       </div>
     );
   }

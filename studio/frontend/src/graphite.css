@@ -282,9 +282,27 @@
 }
 
 .graphite-splash {
-  --splash-enter: cubic-bezier(0.22, 1, 0.36, 1);
-  --splash-exit: cubic-bezier(0.4, 0, 1, 1);
+  --splash-ease: cubic-bezier(0.22, 0.61, 0.36, 1);
   text-align: center;
+}
+
+.graphite-splash-content {
+  position: absolute;
+  inset: 0;
+  transition-property: opacity;
+  transition-timing-function: ease-in-out;
+}
+
+.graphite-launch-screen {
+  height: 100%;
+  opacity: 1;
+  transition: opacity 240ms ease-out;
+}
+
+.graphite-launch-screen[data-loading="true"] {
+  visibility: hidden;
+  opacity: 0;
+  transition: none;
 }
 
 .graphite-splash-stage {
@@ -305,17 +323,22 @@
 }
 
 .graphite-splash-emblem .studio-logo {
-  width: 76%;
+  width: 52%;
   height: auto;
   --logo-ink: var(--accent);
-  animation:
-    graphite-splash-land 680ms var(--splash-enter) both,
-    graphite-splash-hover 1.65s ease-in-out 740ms infinite;
+  animation: graphite-splash-reveal 480ms var(--splash-ease) both;
 }
 
-.graphite-splash-emblem .studio-logo-seat {
-  transform-origin: center;
-  animation: graphite-splash-seat-in 170ms var(--splash-enter) both;
+.graphite-splash-team {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.graphite-splash-team > span {
+  position: absolute;
+  translate: -50% -50%;
+  animation: graphite-splash-fade-in 320ms var(--splash-ease) both;
 }
 
 .graphite-splash-trail {
@@ -329,7 +352,7 @@
   stroke-linecap: round;
   opacity: 0;
   transform-origin: center;
-  animation: graphite-splash-trail 1.65s linear 80ms infinite;
+  animation: graphite-splash-trail 2.4s linear 140ms infinite;
 }
 
 .graphite-splash-name {
@@ -339,14 +362,14 @@
   font-weight: 500;
   letter-spacing: -0.045em;
   line-height: 1.2;
-  animation: graphite-splash-name-in 360ms var(--splash-enter) 620ms both;
+  animation: graphite-splash-reveal 380ms var(--splash-ease) 190ms both;
 }
 
 .graphite-splash-progress {
   position: absolute;
   inset: auto 18px 11%;
   font-variant-numeric: tabular-nums;
-  animation: graphite-splash-fade-in 260ms var(--splash-enter) 820ms both;
+  animation: graphite-splash-fade-in 320ms var(--splash-ease) 270ms both;
 }
 
 .graphite-splash-version {
@@ -354,62 +377,41 @@
   inset: auto 0 4%;
 }
 
-.graphite-splash-leave {
+.graphite-splash-leave .graphite-splash-content {
   opacity: 0;
-  transition: opacity 240ms var(--splash-exit);
 }
 
 .graphite-splash-leave .graphite-splash-stage {
-  transform: translateY(-5px);
-  transition: transform 240ms var(--splash-exit);
+  scale: 0.96;
+  transition: scale 230ms ease-in-out;
 }
 
 @keyframes graphite-splash-fade-in { from { opacity: 0; } }
-@keyframes graphite-splash-name-in { from { opacity: 0; transform: translateY(6px); } }
 
-@keyframes graphite-splash-seat-in {
-  from { opacity: 0; transform: scale(1.16); }
-}
-
-@keyframes graphite-splash-land {
-  0% { opacity: 0; transform: translateY(14px) scale(0.9, 0.95); }
-  44% { opacity: 1; transform: translateY(-10px) scale(0.99, 1.04); }
-  74% { transform: translateY(3px) scale(1.025, 0.96); }
-  100% { transform: none; }
-}
-
-@keyframes graphite-splash-hover {
-  0%, 100% { transform: none; }
-  38% { transform: translateY(-10px) scale(0.988, 1.025); }
-  73% { transform: translateY(3px) scale(1.023, 0.972); }
+@keyframes graphite-splash-reveal {
+  from { opacity: 0; transform: translateY(4px) scale(0.985); }
+  to { opacity: 1; transform: none; }
 }
 
 @keyframes graphite-splash-trail {
   0% { transform: rotate(-100deg); stroke-dasharray: 1 99; opacity: 0; }
-  18% { stroke-dasharray: 16 84; opacity: 0.22; }
-  48% { stroke-dasharray: 24 76; opacity: 0.18; }
-  75% { stroke-dasharray: 6 94; opacity: 0.12; }
+  18% { stroke-dasharray: 16 84; opacity: 0.13; }
+  48% { stroke-dasharray: 24 76; opacity: 0.11; }
+  75% { stroke-dasharray: 6 94; opacity: 0.08; }
   100% { transform: rotate(260deg); stroke-dasharray: 1 99; opacity: 0; }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .studio-logo-assemble .studio-logo-seat,
-  .graphite-splash :is(.studio-logo, .studio-logo-seat, .graphite-splash-name, .graphite-splash-progress) {
+  .graphite-splash :is(.studio-logo, .studio-logo-seat, .graphite-splash-name, .graphite-splash-progress),
+  .graphite-splash-team > span {
     animation: none;
   }
 
   .graphite-splash-trail { display: none; }
-  .graphite-splash { animation: graphite-splash-fade-in 200ms ease-out both; }
 
-  .graphite-splash-leave {
-    animation: none;
-    transition: opacity 200ms ease-out;
-  }
-
-  .graphite-splash-leave .graphite-splash-stage {
-    transform: none;
-    transition: none;
-  }
+  .graphite-launch-screen { transition: none; }
+  .graphite-splash-leave .graphite-splash-stage { scale: 1; transition: none; }
 }
 
 @media (max-width: 820px) {
@@ -3649,3 +3651,57 @@ button.studio-sidebar-menu-action:hover {
   text-align: left;
 }
 .studio-card-file-popover button:hover, .studio-card-file-popover button:focus-visible { background: var(--bg-hover); }
+
+.studio-legal-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+
+.graphite-welcome-copy > .studio-legal-links { margin-top: 16px; }
+
+.studio-legal-links button:hover,
+.studio-legal-links button:focus-visible {
+  color: var(--text-primary);
+  text-decoration: underline;
+}
+
+.studio-legal-dialog[data-slot="dialog-content"] {
+  display: flex;
+  width: min(740px, calc(100vw - 32px));
+  max-width: none;
+  max-height: min(720px, calc(100vh - 48px));
+  flex-direction: column;
+  gap: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--border-strong);
+  border-radius: 14px;
+  background: var(--bg-surface);
+  color: var(--text-primary);
+}
+
+.studio-legal-header {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  border-bottom: 1px solid var(--border);
+  padding: 14px 22px;
+}
+
+.studio-legal-header h2 { font-size: 17px; font-weight: 600; }
+
+.studio-legal-document {
+  min-height: 0;
+  padding: 6px 22px 24px;
+  overflow: auto;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.studio-legal-document table { display: block; max-width: 100%; overflow-x: auto; }
+.studio-legal-document li button { color: var(--accent-text); text-decoration: underline; }

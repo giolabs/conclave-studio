@@ -57,7 +57,7 @@ import { desktopOnboarding } from "./lib/onboarding";
 import { localized, needsAttention, sampleRequirements, desktopRequirements } from "./lib/requirements";
 import { SAMPLE_ONBOARDING, SAMPLE_REPO, sampleOnboarding } from "./lib/sampleOnboarding";
 import type { Activity, Board, BoardCard, BotStatus, DocRow, OnboardingState, Opened, Project, Role, Runtime, RuntimeCheck } from "./lib/types";
-import { lang, t } from "./lib/i18n";
+import { lang, reloadedForLanguage, t } from "./lib/i18n";
 import { useNextSteps } from "./lib/nextSteps";
 import { NoticesContext, useNotices } from "./lib/useNotices";
 import { NextStepCard } from "./components/NextStep";
@@ -468,19 +468,28 @@ function turns(bots: Bots): { running: Role[]; interrupted: Role[] } {
 }
 
 // The splash shows when Studio starts as an app; `?splash` shows it in the browser preview.
-const splashOnStart = backend.inDesktop() || new URLSearchParams(window.location.search).has("splash");
+const splashOnStart = backend.inDesktop() || previewQuery.has("splash") || (graphiteEnabled() && previewQuery.has("intro"));
 
 /** Studio, under the splash it starts with. */
+const languageReload = reloadedForLanguage();
+
+type LaunchStatus = { ready: boolean; opening: string | null; firstLaunch: boolean };
+
 export default function App() {
-  const [status, setStatus] = useState<{ ready: boolean; opening: string | null }>({ ready: false, opening: null });
+  const [status, setStatus] = useState<LaunchStatus>({ ready: false, opening: null, firstLaunch: false });
   const splash = useSplash(splashOnStart, status.ready);
   const required = useRequiredUpdate(updateApi);
   if (required.info) return <RequiredUpdate info={required.info} progress={required.progress} working={required.working} error={required.error} onInstall={required.install} />;
-  if (required.checking) return <Splash opening={null} leaving={false} />;
+  const loading = required.checking || splash !== "off";
+  const studio = !required.checking && <Studio onStatus={setStatus} introReady={splash === "off"} />;
   return (
     <>
-      <Studio onStatus={setStatus} introReady={splash === "off"} />
-      {splash !== "off" && <Splash opening={status.opening} leaving={splash === "leaving"} />}
+      {graphiteEnabled() ? (
+        <div className="graphite-launch-screen" data-loading={loading} inert={loading}>
+          {studio}
+        </div>
+      ) : studio}
+      {loading && <Splash opening={status.opening} leaving={splash === "leaving"} firstLaunch={status.firstLaunch} />}
     </>
   );
 }
@@ -493,7 +502,7 @@ function useUiLanguage() {
   }, []);
 }
 
-function Studio({ onStatus, introReady }: { introReady: boolean; onStatus: (status: { ready: boolean; opening: string | null }) => void }) {
+function Studio({ onStatus, introReady }: { introReady: boolean; onStatus: (status: LaunchStatus) => void }) {
   useUiLanguage();
   const { opened, projects, error, opening, pick, openNew, switchTo, close, forget, ready, adopt, reopen, clearError } = useRepo();
   const path = opened?.path;
@@ -558,7 +567,8 @@ function Studio({ onStatus, introReady }: { introReady: boolean; onStatus: (stat
 
   const started = onboarding !== undefined && (onboarding || opened !== undefined) && !opening;
   const openingName = opening ? name(opening) : null;
-  useEffect(() => onStatus({ ready: started, opening: openingName }), [onStatus, started, openingName]);
+  const firstLaunch = Boolean(onboarding) && !languageReload;
+  useEffect(() => onStatus({ ready: started, opening: openingName, firstLaunch }), [onStatus, started, openingName, firstLaunch]);
 
   if (onboarding === undefined) return <Opening name={null} />;
   if (convert.state.phase === "running") {
@@ -572,7 +582,7 @@ function Studio({ onStatus, introReady }: { introReady: boolean; onStatus: (stat
       leaveSetup();
       if (repo && next) setStage({ path: repo.path, kind: next, inputs: [] });
     };
-    return <Onboarding api={onboardingApi} account={backend.inDesktop() ? studioAccount : undefined} requirements={requirementsApi} discovery={discoveryApi} state={onboarding} introReady={introReady} intro={backend.inDesktop() || new URLSearchParams(window.location.search).has("intro")} onDone={done} />;
+    return <Onboarding api={onboardingApi} account={backend.inDesktop() ? studioAccount : undefined} requirements={requirementsApi} discovery={discoveryApi} state={onboarding} introReady={introReady} intro={!graphiteEnabled() && (backend.inDesktop() || previewQuery.has("intro"))} onDone={done} />;
   }
   if (setup) {
     return (

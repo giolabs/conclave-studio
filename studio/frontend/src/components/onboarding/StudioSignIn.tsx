@@ -2,6 +2,7 @@ import { ArrowLeft, ArrowRight, Check, ExternalLink, GitFork } from "lucide-reac
 import { useEffect, useState } from "react";
 import type { AccountDevice, AccountProvider, AccountStatus, StudioAccountApi } from "../../data/account";
 import { t } from "../../lib/i18n";
+import { LegalLinks } from "./LegalLinks";
 import { GraphiteTitleBar } from "../graphite/TitleBar";
 
 const providerName: Record<AccountProvider, string> = { github: "GitHub", google: "Google" };
@@ -27,7 +28,6 @@ export function StudioSignIn({ api, onBack, onNext }: { api: StudioAccountApi; o
   const [device, setDevice] = useState<AccountDevice>();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [info, setInfo] = useState<"privacy" | "terms">();
 
   useEffect(() => {
     let active = true;
@@ -114,14 +114,7 @@ export function StudioSignIn({ api, onBack, onNext }: { api: StudioAccountApi; o
         <p className="studio-sign-in-eyebrow">{t("Account")}</p>
         <h1>{t("Sign in to")}<br />Conclave Studio.</h1>
         <p>{t("Link your Product Owner identity. You confirm decisions in Studio with your existing repository access.")}</p>
-        <footer>
-          <div className="flex flex-wrap items-center gap-4">
-            <button type="button" onClick={() => setInfo((old) => old === "privacy" ? undefined : "privacy")} aria-expanded={info === "privacy"}>{t("Privacy")}</button>
-            <button type="button" onClick={() => setInfo((old) => old === "terms" ? undefined : "terms")} aria-expanded={info === "terms"}>{t("Provider terms")}</button>
-          </div>
-          {info === "privacy" && <p>{t("Studio keeps your linked profile on this device. Your password stays with your identity provider.")}</p>}
-          {info === "terms" && <p>{t("Your identity provider shows its terms when you authorize Studio in the browser.")}</p>}
-        </footer>
+        <footer><LegalLinks /></footer>
       </section>
       <section className="studio-sign-in-card" aria-label={t("Studio account")}>
         <header><h2>{t("Continue with")}</h2><p>{t("Sign-in opens in your browser.")}</p></header>

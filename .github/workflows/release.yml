@@ -90,6 +90,11 @@ jobs:
   studio:
     needs: check-version
     runs-on: macos-latest
+    env:
+      CONCLAVE_GITHUB_ISSUER: ${{ vars.CONCLAVE_GITHUB_ISSUER }}
+      CONCLAVE_GITHUB_CLIENT_ID: ${{ vars.CONCLAVE_GITHUB_CLIENT_ID }}
+      CONCLAVE_GOOGLE_ISSUER: ${{ vars.CONCLAVE_GOOGLE_ISSUER }}
+      CONCLAVE_GOOGLE_CLIENT_ID: ${{ vars.CONCLAVE_GOOGLE_CLIENT_ID }}
     outputs:
       signed: ${{ steps.mode.outputs.signed }}
     steps:
@@ -97,6 +102,18 @@ jobs:
         with:
           ref: ${{ needs.check-version.outputs.commit }}
           fetch-depth: 0
+      - name: Validate optional Studio identity settings
+        shell: bash
+        run: |
+          for provider in GITHUB GOOGLE; do
+            issuer="CONCLAVE_${provider}_ISSUER"
+            client="CONCLAVE_${provider}_CLIENT_ID"
+            if [[ -z "${!issuer}" && -z "${!client}" ]]; then continue; fi
+            if [[ "${!issuer}" != https://* || -z "${!client}" ]]; then
+              echo "::error::$provider sign-in requires an HTTPS issuer and a public client ID."
+              exit 1
+            fi
+          done
       - name: Load the packaging driver from the workflow revision
         run: git show "$GITHUB_WORKFLOW_SHA:studio/electron/package-macos.sh" > "$RUNNER_TEMP/package-macos.sh"
       - name: Choose release signing mode
