@@ -73,33 +73,36 @@ function useFadeTick(all: Notice[], now: number): number {
 }
 
 /** macOS notifications while the window is in the background; focusing it opens the last one. */
-function useNative(go: (target: Target) => void): [boolean, (on: boolean) => void, (n: Notice) => void] {
+function useNative(open: (notice: Notice) => void, path?: string): [boolean, (on: boolean) => void, (n: Notice) => void] {
   const [native, setNativeState] = useState(() => localStorage.getItem(NATIVE_KEY) !== "off");
-  const last = useRef<Target | null>(null);
+  const last = useRef<{ path: string | undefined; notice: Notice } | null>(null);
   useEffect(() => {
     const back = () => {
-      if (last.current) go(last.current);
+      if (last.current?.path === path && last.current) open(last.current.notice);
       last.current = null;
     };
     window.addEventListener("focus", back);
     return () => window.removeEventListener("focus", back);
-  }, [go]);
+  }, [open, path]);
   const setNative = (on: boolean) => {
     localStorage.setItem(NATIVE_KEY, on ? "on" : "off");
     setNativeState(on);
   };
   const send = (n: Notice) => {
     if (!native || !backend.inDesktop() || document.hasFocus()) return;
-    last.current = n.target;
+    last.current = { path, notice: n };
     backend.notifyNative(n.title, n.body).catch((e: unknown) => report(`could not show a macOS notification: ${String(e)}`));
   };
   return [native, setNative, send];
 }
 
-export function useNotices(path: string | undefined, cards: BoardCard[], activity: Activity[], bots: Bots, now: number, go: (target: Target) => void): Notices {
+export function useNotices(path: string | undefined, cards: BoardCard[], activity: Activity[], bots: Bots, now: number, go: (target: Target) => void, redirect?: (n: Notice) => boolean): Notices {
   const [all, update] = useStore(path);
   const [dismissed, setDismissed] = useState<ReadonlySet<string>>(new Set());
-  const [native, setNative, sendNative] = useNative(go);
+  const navigate = useCallback((n: Notice) => {
+    if (!redirect?.(n)) go(n.target);
+  }, [go, redirect]);
+  const [native, setNative, sendNative] = useNative(navigate, path);
   const add = useCallback(
     (fresh: Notice[]) => {
       if (!fresh.length) return;
@@ -126,7 +129,7 @@ export function useNotices(path: string | undefined, cards: BoardCard[], activit
     setNative,
     open: (n) => {
       read((m) => m.id === n.id);
-      go(n.target);
+      navigate(n);
     },
     close: (n) => {
       setDismissed((d) => new Set(d).add(n.id));

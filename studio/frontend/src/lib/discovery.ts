@@ -2,6 +2,7 @@ import { invoke as call, pickDirectory } from "./desktop";
 // The document map and the discovery: what they need from the backend, and sample data for
 // the browser preview and the tests.
 import { t } from "./i18n";
+import type { Runtime } from "./types";
 
 export type Group = "read" | "unread" | "skipped";
 export type CheckState = "done" | "partial" | "missing";
@@ -49,6 +50,34 @@ export interface DiscoveryState {
   finished: boolean;
 }
 
+export type DiscoveryBlock = "usage" | "monthly_spend" | "context";
+export interface RuntimeAvailability {
+  runtime: Runtime;
+  status: "available" | "blocked" | "unknown" | "missing" | "signed_out";
+  reason: DiscoveryBlock | null;
+  limits: { window: string; rejected: boolean; resets_at_ms: number | null }[];
+}
+
+export type DiscoveryTemplate = "balanced" | "max_quality";
+export interface DiscoveryBudget {
+  active_ms: number;
+  limit_ms: number;
+  tokens: number;
+  cached: number;
+  reported: boolean;
+  waiting_for_user: boolean;
+  hold: "time" | "tokens" | null;
+}
+
+export interface DiscoveryRecovery {
+  runtime: Runtime;
+  paused: DiscoveryBlock | null;
+  has_brief: boolean;
+  budget: DiscoveryBudget;
+  template: DiscoveryTemplate | null;
+  agents: [RuntimeAvailability, RuntimeAvailability];
+}
+
 export interface DiscoveryApi {
   /** Every markdown file of the open repository, and whether it says enough to plan. */
   map(): Promise<DocMap>;
@@ -59,8 +88,12 @@ export interface DiscoveryApi {
   /** Create `parent/name`, with git init when asked. Resolves to its path. */
   createProject(parent: string, name: string, gitInit: boolean): Promise<string>;
   /** Start the PM on the discovery. */
-  start(brief: Brief): Promise<void>;
+  start(brief: Brief, template?: DiscoveryTemplate): Promise<void>;
+  extendTime?(): Promise<void>;
   state(): Promise<DiscoveryState>;
+  availability?(): Promise<DiscoveryRecovery>;
+  checkAgents?(runtime?: Runtime): Promise<DiscoveryRecovery>;
+  recover?(runtime: Runtime, brief?: Brief): Promise<void>;
 }
 
 export const desktopDiscovery: DiscoveryApi = {
@@ -68,8 +101,12 @@ export const desktopDiscovery: DiscoveryApi = {
   projectsDir: () => call("projects_dir"),
   pickFolder: () => pickDirectory(t("Where should the project go?")),
   createProject: (parent, name, gitInit) => call("project_create", { parent, name, gitInit }),
-  start: (brief) => call("discovery_start", { brief }),
+  start: (brief, template) => call("discovery_start", { brief, template: template ?? null }),
+  extendTime: () => call("discovery_extend"),
   state: () => call("discovery_state"),
+  availability: () => call("discovery_availability"),
+  checkAgents: (runtime) => call("discovery_check_agents", { runtime: runtime ?? null }),
+  recover: (runtime, brief) => call("discovery_resume", { runtime, brief: brief ?? null }),
 };
 
 /** The phases after the map, in the order the PM writes their documents. */
