@@ -49,6 +49,7 @@ macro_rules! commands {
             () answer_question[repo](id: String, line: usize, key: char, note: Option<String>) -> Result<(), String>;
             () resolve_grey_zone[repo](id: String, line: usize, field: Option<String>, text: String) -> Result<(), String>;
             () answer_in_words[repo](id: String, line: usize, words: String) -> Result<(), String>;
+            (async) fill_grey_zones[app, repo, runs](id: String, prompt: String, label: String) -> Result<(), String>;
             () request_changes[repo](id: String, note: String) -> Result<(), String>;
             () run_check[repo](id: String) -> Result<Vec<Outcome>, String>;
             (async) accept[app, repo](id: String) -> Result<Option<String>, String>;

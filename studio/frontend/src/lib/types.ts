@@ -76,9 +76,19 @@ export interface InboxItem {
   sections: [number, number];
   /** Grey zones that are not questions: assumptions marked [?] and an empty `applies_to`. */
   unresolved: Unresolved[];
+  review?: GreyReview;
 }
 
 /** A grey zone the PO resolves by writing what the document should say. */
+export interface GreyReview {
+  outcome: "running" | "complete" | "failed";
+  started_at: number;
+  finished_at: number | null;
+  patch: string;
+  truncated: boolean;
+  error: string | null;
+}
+
 export interface Unresolved {
   /** 1-based line in the file; 0 for a frontmatter key that is not there yet. */
   line: number;
@@ -86,6 +96,7 @@ export interface Unresolved {
   field: string | null;
   /** What it says now, without its [?] markers. */
   text: string;
+  section?: string;
 }
 
 export type Kind = "idea" | "adr" | "spec" | "sprint";

@@ -115,7 +115,7 @@ function Center({ notices, now, onPick }: { notices: Notices; now: number; onPic
         <span className="text-sm font-semibold text-ink">{t("Notifications")}</span>
         {notices.unread > 0 && <Pill tone="needs-po">{t("{0} new", notices.unread)}</Pill>}
         <span className="flex-1" />
-        <button onClick={notices.readAll} disabled={!notices.unread} className="text-xs font-medium text-primary-text disabled:text-ink-3">{t("Mark all read")}</button>
+        <button type="button" onClick={notices.readAll} disabled={!notices.unread} className="min-h-7 rounded-md px-1.5 text-xs font-medium text-primary-text hover:bg-hover disabled:text-ink-3">{t("Mark all read")}</button>
       </div>
       <div role="tablist" className="flex gap-1.5 px-3.5 pb-2.5">
         {tabs.map(([id, label]) => (
@@ -154,7 +154,7 @@ export function NoticeBell() {
           </span>
         )}
       </PopoverTrigger>
-      <PopoverContent side="bottom" align="end" className="w-[380px] gap-0 overflow-hidden rounded-xl border border-line-strong p-0 shadow-lg ring-0">
+      <PopoverContent side="bottom" align="end" className="studio-notice-center w-[380px] gap-0 overflow-hidden rounded-xl border border-line-strong p-0 shadow-lg ring-0">
         <Center notices={notices} now={notices.now} onPick={() => setOpen(false)} />
       </PopoverContent>
     </Popover>

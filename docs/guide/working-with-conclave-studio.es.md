@@ -64,7 +64,7 @@ Abrí **Bandeja de decisiones** y entrá en un elemento de **Necesita tu decisi�
 - Si un bot está esperando una respuesta o permiso para ejecutar una herramienta, respondé desde su tarjeta. La pausa se conserva al recargar Studio.
 - En una tarea lista para asignar, elegí el rol que la implementará.
 
-Elegí **Preguntar a Bot Tech Lead** para pedirle que explique una propuesta desde la misma decisión. Su respuesta aparece en el panel de conversación. Si le pedís que complete zonas grises, la Bandeja actualiza las preguntas y opciones a medida que cambia el Markdown. **Pedir cambios** registra tu nota y devuelve el borrador al autor para revisión.
+Elegí **Preguntar a Bot Tech Lead** para pedirle que explique una propuesta desde la misma decisión. Su respuesta aparece en el panel de conversación. Los campos sin completar muestran la sección y qué información falta. Si le pedís al bot que los complete, la Bandeja actualiza las preguntas en vivo y, cuando termina, muestra qué líneas se agregaron o cambiaron en el Markdown para que puedas revisarlas antes de aceptar. **Pedir cambios** registra tu nota y devuelve el borrador al autor para revisión.
 
 ![Bandeja de decisiones con elementos pendientes de revisión](./images/manual/es/decision-inbox.webp "Abrí un elemento para revisar la propuesta y las acciones disponibles.")
 
@@ -78,7 +78,7 @@ Cuando la SPEC tiene una declaración de arquitectura válida, **Ver arquitectur
 <!-- chapter: operations-room -->
 ## Sala de operaciones
 
-Abrí **Sala de operaciones** desde la barra lateral del workspace. La línea de tiempo reúne los mensajes registrados, las operaciones agrupadas, los cambios de documentos, las decisiones pendientes y los traspasos. Podés filtrar por agente o tipo de evento. Desactivá **Seguir al final** para leer eventos anteriores y usá **Volver a lo último** para ponerte al día.
+Abrí **Sala de operaciones** desde la barra lateral del workspace. Arriba podés ver qué agentes están trabajando, cuántos elementos esperan tu decisión y cuál fue el último resultado. **Necesita tu decisión** reúne las preguntas, los permisos y las tareas agrupadas por SPEC. El historial conserva los mensajes, los cambios de documentos y los traspasos, con filtros por agente o evento. **Marcar todo como leído** limpia el contador de notificaciones. Las decisiones y permisos siguen pendientes hasta que los respondas. Desactivá **Seguir al final** para leer eventos anteriores y usá **Volver a lo último** para ponerte al día.
 
 ![Línea de tiempo y panel de decisión de la Sala de operaciones](./images/manual/es/operations-room.webp "Abrí una decisión junto a la actividad registrada del equipo.")
 

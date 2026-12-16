@@ -1,7 +1,7 @@
 // Grey zones with nothing to pick: assumptions marked [?] (many come from a conversion's
 // empty sections) and an empty `applies_to`. The PO writes what the document should say, or
 // asks the author bot to fill them in.
-import { ArrowUpRight } from "lucide-react";
+import { ArrowUpRight, FileQuestion } from "lucide-react";
 import { useState } from "react";
 import { isBotBusy, type BotLive } from "../../lib/bots";
 import { useApi } from "../../lib/api";
@@ -20,11 +20,21 @@ function Row({ id, u, onDone }: { id: string; u: Unresolved; onDone: () => void 
   const [text, setText] = useState(u.text);
   const [error, setError] = useState<string | null>(null);
   const scope = u.field === "applies_to";
-  const label = scope ? t("Files it applies to") : u.field ? u.field : t("Line {0}", u.line);
+  const label = scope ? t("Files it applies to") : u.field ?? t("Line {0}", u.line);
+  const explanation = scope ? t("List the files or folders this decision applies to.")
+    : u.section === "Scope" ? t("Define what this work covers.")
+    : u.section === "Business rules" ? t("Specify the rule the implementation must follow.")
+    : u.section === "Tasks" ? t("Describe the work and how to verify it.")
+    : t("Replace this placeholder with the missing detail.");
   const save = () => api.resolveGreyZone(id, u.line, u.field, text).then(onDone, (e: unknown) => setError(String(e)));
   return (
     <li className="flex flex-col gap-1.5 rounded-lg border border-line bg-surface px-3 py-2">
-      <span className="font-mono text-2xs text-ink-3">{label}</span>
+      <div className="flex flex-wrap items-center gap-2">
+        <FileQuestion size={15} className="text-primary-text" aria-hidden />
+        <strong className="text-sm">{u.section ? t(u.section) : label}</strong>
+        {u.section && <span className="font-mono text-2xs text-ink-3">{label}</span>}
+      </div>
+      <p className="text-xs text-ink-2">{explanation}</p>
       <textarea
         aria-label={label}
         value={text}
@@ -52,12 +62,14 @@ export function UnresolvedGreyZones({ id, author, unresolved, live, onOpen, onDo
   const ask = () => {
     setStarting(true);
     setError(null);
-    void api.runBot(author, fillPrompt(id, unresolved), { text: t("Fill in the {0} unresolved grey zones", unresolved.length), about: id })
-      .catch((e: unknown) => setError(String(e))).finally(() => setStarting(false));
+    const label = t("Fill in the {0} unresolved grey zones", unresolved.length);
+    const prompt = fillPrompt(id, unresolved);
+    const job = api.fillGreyZones ? api.fillGreyZones(id, prompt, label) : api.runBot(author, prompt, { text: label, about: id });
+    void job.then(onDone).catch((e: unknown) => setError(String(e))).finally(() => setStarting(false));
   };
   return (
     <section aria-label={t("Also unresolved")} className="flex flex-col gap-2">
-      <h3 className="text-sm font-semibold text-ink">{t("Also unresolved")}</h3>
+      <h3 className="text-sm font-semibold text-ink">{t("Fields to complete · {0}", unresolved.length)}</h3>
       <p className="text-xs text-ink-3">{t("Write what the document should say, or let the bot fill them in from the repository.")}</p>
       <ul className="flex flex-col gap-1.5">
         {unresolved.map((u) => (

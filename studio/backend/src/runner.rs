@@ -42,6 +42,7 @@ pub struct RunSpec {
     /// Claude only: the permission bridge socket Studio listens on during the run.
     pub bridge: Option<PathBuf>,
     pub discovery: bool,
+    pub grey_review: Option<crate::grey_review::ReviewRun>,
     pub discovery_budget: Option<BudgetConfig>,
 }
 
@@ -96,6 +97,7 @@ pub fn spec_for(def: &BotDef, cwd: &Path, prompt: &str, bridge_to: Option<Bridge
         turn: team::codex_turn_params(def),
         bridge,
         discovery: false,
+        grey_review: None,
         discovery_budget: None,
     }
 }

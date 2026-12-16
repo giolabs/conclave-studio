@@ -47,6 +47,8 @@ pub struct ActivityDocument {
     pub path: String,
     pub status: Option<String>,
     pub at_ms: u64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub reviewed_at: Option<u64>,
 }
 
 /// Recent repository Markdown for the operations timeline, including Discovery drafts.
@@ -68,12 +70,20 @@ pub fn activity_documents(root: &Path) -> Vec<ActivityDocument> {
         let title = doc.title.as_deref().unwrap_or(fallback);
         let title = doc.id.as_deref().and_then(|id| title.strip_prefix(id))
             .map_or(title, |title| title.trim_start_matches(':').trim());
+        let reviewed_at = doc.id.as_deref().and_then(|id| match crate::grey_review::load(root, id) {
+            Ok(review) => review.and_then(|review| (!review.patch.is_empty()).then_some(review.finished_at).flatten()),
+            Err(error) => {
+                crate::logs::warn("review", &format!("could not read the review for {id}: {error:#}"));
+                None
+            }
+        });
         Some(ActivityDocument {
             id: doc.id,
             title: title.to_string(),
             path,
             status: doc.status,
             at_ms,
+            reviewed_at,
         })
     }).collect()
 }

@@ -808,6 +808,7 @@ function Studio({ onStatus, introReady }: { introReady: boolean; onStatus: (stat
               }
             }}
             onModels={() => setView({ screen: "models" })}
+            onPendingInbox={() => setView({ screen: "inbox" })}
             onDiscovery={discoveryOpen ? returnToDiscovery : undefined}
           />
         ) : view.screen === "inbox" ? (

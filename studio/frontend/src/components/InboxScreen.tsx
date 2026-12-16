@@ -3,7 +3,7 @@ import { Resizer, usePanel } from "../lib/resize";
 import { ArrowUpRight, CircleAlert, MessageSquare } from "lucide-react";
 import { type ReactNode, useCallback, useEffect, useState } from "react";
 import { useApi } from "../lib/api";
-import type { Bots } from "../lib/bots";
+import { isBotBusy, type Bots } from "../lib/bots";
 import type { HistoryEntry } from "../lib/history";
 import { AskBot } from "./AskBot";
 import { CODERS, ROLES, ago, statusName } from "../lib/format";
@@ -11,6 +11,7 @@ import type { Activity, DocumentView, InboxItem, Question, Role } from "../lib/t
 import { Avatar } from "./Avatar";
 import { Approval } from "./BotScreen";
 import { DecisionBar, ImpactPanel, QuestionCard, ReadyPanel, VerifyPanel } from "./Decide";
+import { ReviewResult } from "./inbox/ReviewResult";
 import { UnresolvedGreyZones } from "./inbox/Unresolved";
 import { SearchField, Toolbar } from "./Toolbar";
 import { Pill, Segmented } from "./shared";
@@ -134,7 +135,8 @@ function Detail({ item, now, onOpen, onDone, bots, history }: {
   const isTask = item.card.status === null;
   // A task of a ready spec that nobody took yet: the decision is who implements it.
   const unassigned = isTask && item.card.stage === "tasks";
-  const blockedBy = item.errors[0] ?? (item.card.grey_zones > 0 ? t("Answer the {0} before accepting.", greyLabel(item.card.grey_zones)) : null);
+  const runningReview = item.review?.outcome === "running" && (isBotBusy(bots[item.author]) || now - item.review.started_at < 5000);
+  const blockedBy = runningReview ? t("Wait for the review to finish before accepting.") : item.errors[0] ?? (item.card.grey_zones > 0 ? t("Answer the {0} before accepting.", greyLabel(item.card.grey_zones)) : null);
   const since = item.since_ms === null || ago(item.since_ms, now) === t("now") ? "" : ` ${t("{0} ago", ago(item.since_ms, now))}`;
   // An option's key, or the PO's own words for a question without options.
   const answered = item.questions.filter((q) => picked[questionKey(q)]?.trim());
@@ -185,9 +187,10 @@ function Detail({ item, now, onOpen, onDone, bots, history }: {
             </p>
           </header>
           {unassigned && <Assign task={item.card.id} onDone={onDone} />}
-          {!isTask && (
+          {item.review && <ReviewResult review={item.review} running={runningReview} />}
+          {!isTask && (item.questions.length > 0 || item.unresolved.length === 0) && (
             <div className="flex items-center border-b border-line pb-2 text-sm font-semibold">
-              <span className="flex-1">{t("Grey zones")}</span>
+              <span className="flex-1">{t("Open questions")}</span>
               <span className="text-xs font-normal text-ink-2">{item.questions.length === 0 ? t("none open") : t("{0} open", item.questions.length)}</span>
             </div>
           )}

@@ -571,11 +571,29 @@ echo '{"type":"result","subtype":"success","is_error":false,"result":"Complete"}
       return true;
     })()`, "the Decision inbox with its pending count");
     await visible(window, 'document.querySelector(".studio-inbox-detail h2")?.textContent === "Review the authentication policy"', "the Tech Lead draft without a handoff");
+    await visible(window, 'document.querySelector(".studio-inbox-detail")?.innerText.includes("Context")', "the section containing the placeholder");
     await clickText(window, "Ask the Tech Lead bot to fill them in");
+    await visible(window, 'document.querySelector(`[aria-label="Review result"]`)?.innerText.includes("Review in progress")', "the running review");
     await visible(window, 'document.querySelector(".studio-inbox-detail fieldset")?.innerText.includes("A review check")', "the new question and its arrow options without leaving the inbox");
     assert.match(await window.webContents.executeJavaScript('document.querySelector(".studio-inbox-detail legend strong")?.textContent'), /Which check/);
     assert.ok(!(await invoke(window, "bot_replay")).some(({ bot, event }) => bot === "tech_lead" && event.type === "turn_completed"),
       "the questionnaire refreshed before the Tech Lead finished");
+    await visible(window, 'document.querySelector(`[aria-label="Review result"]`)?.innerText.includes("Review complete")', "the review result");
+    const patch = await window.webContents.executeJavaScript('document.querySelector(`pre[aria-label="Markdown changes"]`)?.innerText');
+    assert.match(patch, /-- \[\?\] How is the rule checked\?/);
+    assert.match(patch, /\+- Use the repository checks\./);
+    await visible(window, '!!document.querySelector("[data-testid=notice-count]")', "unread notifications after the review");
+    await window.webContents.executeJavaScript('document.querySelector("[data-testid=notice-bell]").click()');
+    await visible(window, '!!document.querySelector(".studio-notice-center")', "the notification center");
+    assert.equal(await window.webContents.executeJavaScript('getComputedStyle(document.querySelector(".studio-notice-center")).getPropertyValue("app-region")'), "no-drag");
+    await clickText(window, "Mark all read");
+    await visible(window, '!document.querySelector("[data-testid=notice-count]")', "the cleared unread badge");
+    const storedNotices = await window.webContents.executeJavaScript(`Object.keys(localStorage)
+      .filter(key => key.startsWith("conclave-studio-notices:"))
+      .flatMap(key => JSON.parse(localStorage.getItem(key)))`);
+    assert.ok(storedNotices.length > 0 && storedNotices.every(({ read }) => read));
+    await window.webContents.executeJavaScript('document.querySelector("[data-testid=notice-bell]").click()');
+    await visible(window, 'document.querySelector(".studio-inbox-detail h2")?.textContent === "Review the authentication policy"', "the decision remains pending after marking notices read");
     const before = await readFile(adr, "utf8");
     await clickText(window, "Ask Tech Lead bot");
     await visible(window, '!!document.querySelector(".studio-decision-chat input:enabled")', "the Tech Lead chat after the edit finishes");
@@ -594,7 +612,7 @@ echo '{"type":"result","subtype":"success","is_error":false,"result":"Complete"}
     const log = await readFile(join(repo, ".conclave/studio/events.jsonl"), "utf8");
     assert.ok(log.trim().split("\n").map(JSON.parse).some((entry) => entry.artifact === "ADR-0006" &&
       entry.from === "po" && entry.to === "tech_lead" && entry.note === "Compare both options first"));
-    console.log("Electron: Decision inbox refreshed an edited Markdown questionnaire, explained the draft in-place, and recorded the PO request for changes.");
+    console.log("Electron: Decision inbox showed the missing section, tracked the live review, showed the Markdown changes, and cleared unread notifications while keeping the decision pending.");
   } finally {
     desktop?.window.destroy();
     await desktop?.backend.close();

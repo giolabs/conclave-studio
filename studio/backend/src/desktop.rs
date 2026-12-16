@@ -604,10 +604,15 @@ fn turn_end(root: &Path, role: Role, task: Option<&str>, ok: bool) -> Vec<BotEve
 }
 
 /// Send every event to the webview. When the turn ends, the run's proposals come first.
-fn emitter(app: Desktop, root: PathBuf, runtime: team::Runtime, role: Role, task: Option<String>, discovery: bool) -> impl FnMut(Envelope) + Send + 'static {
+fn emitter(app: Desktop, root: PathBuf, runtime: team::Runtime, role: Role, task: Option<String>, discovery: bool, review: Option<crate::grey_review::ReviewRun>) -> impl FnMut(Envelope) + Send + 'static {
     move |env: Envelope| {
         if discovery && let Err(error) = discovery::recovery::record(&root, runtime, &env.event, now_ms()) {
             logs::warn("discovery", &format!("could not save runtime state: {error:#}"));
+        }
+        if let (Some(review), BotEvent::TurnCompleted { ok, summary, .. }) = (&review, &env.event)
+            && let Err(error) = review.finish(&root, (!ok).then_some(summary.as_str()), now_ms())
+        {
+            logs::warn("review", &format!("could not save the review result: {error:#}"));
         }
         let extra = match env.event {
             BotEvent::TurnCompleted { ok, .. } => turn_end(&root, role, task.as_deref(), ok),
@@ -681,7 +686,11 @@ fn launch_with_checkpoint(
         config.budget.can_start().map_err(text)?;
     }
     let discovery = spec.discovery;
-    let run = runner::start(spec, emitter(app, root, runtime, role, task, discovery));
+    let review = spec.grey_review.take();
+    if let Some(review) = &review {
+        review.start(&root).map_err(text)?;
+    }
+    let run = runner::start(spec, emitter(app, root, runtime, role, task, discovery, review));
     live.insert(role, run);
     Ok(())
 }
@@ -953,6 +962,18 @@ fn run_bot(app: Desktop, repo: &Repo, runs: &Runs, role: Role, prompt: String, a
     let asked = asked.unwrap_or(history::Asked { text: prompt, about: None });
     record_ask(&app, &root, role, asked)?;
     launch(app, runs, root, spec, None)
+}
+
+fn fill_grey_zones(app: Desktop, repo: &Repo, runs: &Runs, id: String, prompt: String, label: String) -> Result<(), String> {
+    let root = root(repo)?;
+    let review = crate::grey_review::ReviewRun::prepare(&root, &id, now_ms()).map_err(text)?;
+    let role = review.author;
+    let def = bot_for_run(&app, &root, role)?;
+    let mut spec = prepare(&root, &def, &root, &prompt)?;
+    spec.grey_review = Some(review);
+    launch_with_checkpoint(app.clone(), runs, root, spec, None, |root| {
+        record_ask(&app, root, role, history::Asked { text: label, about: Some(id) })
+    })
 }
 
 /// Keep what the PO asked in the bot's conversation and show it in the open window.

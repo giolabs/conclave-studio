@@ -573,7 +573,8 @@ html[data-host="electron"] [data-window-titlebar] {
   app-region: drag;
 }
 
-html[data-host="electron"] [data-window-titlebar] :is(button, a, input, select, [role="button"]) {
+html[data-host="electron"] [data-window-titlebar] :is(button, a, input, select, [role="button"]),
+html[data-host="electron"] .studio-notice-center {
   app-region: no-drag;
 }
 

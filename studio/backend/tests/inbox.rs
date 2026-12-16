@@ -237,3 +237,35 @@ fn a_converted_document_with_grey_zones_waits_in_the_inbox_without_a_handoff() {
     assert!(text.contains("- [x] Where does the user record of truth live? → Clerk, mirrored to Postgres"));
     assert!(text.contains("- Auth0: no free organizations tier.") && text.contains(r#"applies_to: ["apps/api/**","packages/auth/**"]"#), "{text}");
 }
+
+#[test]
+fn a_fill_run_keeps_the_draft_visible_and_records_the_actual_markdown_changes() {
+    use conclave_studio::grey_review::{Outcome, ReviewRun};
+
+    let r = repo("grey-review");
+    std::fs::remove_file(r.0.join(".conclave/studio/events.jsonl")).unwrap();
+    let path = r.0.join("docs/adr/ADR-0005-auth.md");
+    let draft = format!("{}## Open questions\n", ADR.split("## Open questions").next().unwrap())
+        .replace("- Fact with a source.", "- [?] Cite a source.");
+    std::fs::write(&path, &draft).unwrap();
+    let first = inbox::inbox(&r.0).unwrap().pop().unwrap();
+    assert_eq!(first.unresolved[0].section.as_deref(), Some("Context"));
+    assert_eq!(first.card.holder, Role::TechLead);
+    let run = ReviewRun::prepare(&r.0, "ADR-0005", 20).unwrap();
+    run.start(&r.0).unwrap();
+    std::fs::write(&path, draft.replace("[?] Cite a source.", "Document the provider contract.")).unwrap();
+    let active = inbox::inbox(&r.0).unwrap().pop().unwrap();
+    assert!(active.unresolved.is_empty());
+    assert_eq!(active.review.unwrap().outcome, Outcome::Running);
+    run.finish(&r.0, None, 30).unwrap();
+
+    let updated = inbox::inbox(&r.0).unwrap().pop().unwrap();
+    assert_eq!(updated.card.holder, Role::Po);
+    assert_eq!(updated.card.status.as_deref(), Some("proposed"));
+    let result = updated.review.unwrap();
+    assert_eq!(result.outcome, Outcome::Complete);
+    assert!(result.patch.contains("-- [?] Cite a source."));
+    assert!(result.patch.contains("+- Document the provider contract."));
+    assert_eq!(accept(&r.0, "ADR-0005", 31).unwrap(), "accepted");
+    assert!(inbox::inbox(&r.0).unwrap().is_empty());
+}

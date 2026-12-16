@@ -19,6 +19,7 @@ export interface Api {
   answerInWords(id: string, line: number, words: string): Promise<void>;
   /** Rewrite an assumption marked [?], or fill an empty `applies_to` (comma-separated globs). */
   resolveGreyZone(id: string, line: number, field: string | null, text: string): Promise<void>;
+  fillGreyZones?(id: string, prompt: string, label: string): Promise<void>;
   requestChanges(id: string, note: string): Promise<void>;
   runCheck(id: string): Promise<Outcome[]>;
   /** Shows the native confirmation in the backend. Resolves to the new status, or null when cancelled. */
@@ -69,6 +70,7 @@ export const desktopApi: Api = {
   answer: (id, line, key, note) => call("answer_question", { id, line, key, note }),
   answerInWords: (id, line, words) => call("answer_in_words", { id, line, words }),
   resolveGreyZone: (id, line, field, text) => call("resolve_grey_zone", { id, line, field, text }),
+  fillGreyZones: (id, prompt, label) => call("fill_grey_zones", { id, prompt, label }),
   requestChanges: (id, note) => call("request_changes", { id, note }),
   runCheck: (id) => call("run_check", { id }),
   accept: (id) => call("accept", { id }),
