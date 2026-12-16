@@ -3,6 +3,8 @@
 //! writes the product documents under `docs/product/`. Studio follows the run by reading
 //! those files; it never writes them itself.
 
+pub mod recovery;
+
 use crate::onboarding::{self, InitOptions};
 use crate::runner;
 use crate::team::{BotDef, Runtime};
@@ -19,7 +21,7 @@ use std::time::SystemTime;
 const SKILL: &str = include_str!("../../../skills/discovery/SKILL.md");
 
 /// What the PO tells the PM before the discovery starts.
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Deserialize, Serialize)]
 pub struct Brief {
     pub idea: String,
     /// The kind of product, in the PO's words: SaaS B2B, Marketplace, Consumer app ...
@@ -86,8 +88,8 @@ pub fn ensure_setup(root: &Path, lang: &str) -> Result<bool> {
     Ok(true)
 }
 
-/// A bot's definition for a run that asks the PO questions. Questions only reach Studio from
-/// Claude Code, so a bot set to Codex runs this one on Claude Code with its default model.
+/// The Designer's existing approval flow uses the Claude Code bridge.
+/// Discovery configures its Codex question tool separately.
 pub fn for_questions(mut def: BotDef) -> BotDef {
     if def.runtime != Runtime::Claude {
         def.runtime = Runtime::Claude;

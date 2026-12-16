@@ -54,7 +54,7 @@ export function Page({ step, children, side, session }: {
   step: number;
   children: ReactNode;
   side?: ReactNode;
-  session?: { path: string; written: number; total: number };
+  session?: { path: string; written: number; total: number; runtime?: string };
 }) {
   if (session && graphiteEnabled()) {
     return (
@@ -71,7 +71,7 @@ export function Page({ step, children, side, session }: {
         </div>
         <footer className="studio-discovery-footer">
           <span>{t("{0} of {1} documents written", session.written, session.total)}</span>
-          <span className="studio-discovery-runtime">{t("Runs in your own Claude Code")}</span>
+          <span className="studio-discovery-runtime">{session.runtime ?? t("Runs in your own Claude Code")}</span>
           <code className="min-w-0 truncate" title={session.path}>{session.path}</code>
         </footer>
       </main>

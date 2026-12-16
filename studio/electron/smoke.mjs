@@ -994,6 +994,92 @@ async function verifyDiscovery() {
   }
 }
 
+async function verifyDiscoveryRecovery() {
+  for (const first of ["claude", "codex"]) {
+    const dir = await mkdtemp(join(process.platform === "darwin" ? "/tmp" : tmpdir(), "cs-r-"));
+    let desktop;
+    try {
+      const { dataDir, backendEnv } = await fixture(dir);
+      await mkdir(join(dir, "Projects"));
+      await writeFile(join(dir, "bin", "codex"), `#!/bin/sh
+case "$1" in
+  --version) echo "codex 1.0.0" ;;
+  login) exit 0 ;;
+  app-server) exec "$ELECTRON_SMOKE_NODE" "$ELECTRON_DISCOVERY_PM" "$@" ;;
+esac
+`, { mode: 0o755 });
+      const reset = Math.floor(Date.now() / 1000) + 86400;
+      const repo = join(dir, "Projects", "agent-recovery");
+      desktop = await createDesktopWindow({
+        dataDir, show: false,
+        backendEnv: {
+          ...backendEnv,
+          ELECTRON_DISCOVERY_PM: decodeURIComponent(new URL("./fixtures/discovery-recovery.mjs", import.meta.url).pathname),
+          ELECTRON_RECOVERY_FIRST: first,
+          ELECTRON_RECOVERY_RESET: String(reset),
+        },
+      });
+      const { window } = desktop;
+      await clickText(window, "New project");
+      await enter(window, '.studio-project-choice input[placeholder="vetbook"]', "agent-recovery");
+      await clickText(window, "Create and start discovery");
+      await enter(window, "textarea.studio-discovery-idea", "Preserve refunds across sessions");
+      assert.equal(await invoke(window, "repo_path"), repo);
+      if (first === "codex") {
+        await invoke(window, "init_repo", { options: null });
+        const defs = await invoke(window, "team_list");
+        const pm = defs.find(({ role }) => role === "pm");
+        await invoke(window, "team_save", { def: { ...pm, runtime: "codex", model: null } });
+      }
+      await clickText(window, "Internal tool");
+      await clickText(window, "Start discovery");
+      await answer(window, "Who approves the refund?", "Finance");
+      await answer(window, "Approve discovery.md?", "Approve and continue");
+      const firstName = first === "claude" ? "Claude Code" : "Codex";
+      const nextName = first === "claude" ? "Codex" : "Claude Code";
+      const firstLimit = first === "claude" ? "Weekly limit" : "5-hour limit";
+      const checkpoint = join(repo, "docs/product/discovery.md");
+      const original = await readFile(checkpoint, "utf8");
+      const dialog = "[role=dialog].discovery-recovery-dialog";
+      await visible(window, `document.querySelector(${JSON.stringify(dialog)})?.innerText.includes(${JSON.stringify(firstName + " reached a usage limit")})`, "agent limit dialog");
+      await visible(window, `document.querySelector(${JSON.stringify(dialog)})?.innerText.includes(${JSON.stringify(firstLimit + " · resets")})`, "known reset in local time");
+      const initial = await invoke(window, "discovery_availability");
+      assert.equal(initial.agents.find(({ runtime }) => runtime === first).limits[0].resets_at_ms, reset * 1000);
+      await clickText(window, "Close");
+      await visible(window, 'document.querySelector(".studio-discovery-work h1")?.textContent === "Research paused"', "paused Discovery screen");
+      assert.doesNotMatch(await window.webContents.executeJavaScript('document.querySelector(".studio-discovery-tracks").innerText'), /Researching/);
+      await clickText(window, "View agent availability");
+      await clickText(window, `Check ${nextName}`);
+      await clickText(window, `Continue with ${nextName}`);
+      await answer(window, "Approve mvp-manifesto.md?", "Approve and continue");
+      assert.equal(await readFile(checkpoint, "utf8"), original);
+      assert.match(await readFile(join(repo, "docs/product/mvp-manifesto.md"), "utf8"), /Decision from preserved brief: Finance/);
+      if (first === "claude") {
+        await visible(window, `document.querySelector(${JSON.stringify(dialog)})?.innerText.includes("Both agents are paused")`, "both agents blocked");
+        const both = await invoke(window, "discovery_availability");
+        assert.deepEqual(both.agents.map(({ status }) => status), ["blocked", "blocked"]);
+        assert.match(await window.webContents.executeJavaScript(`document.querySelector(${JSON.stringify(dialog)}).innerText`), /5-hour limit · resets/);
+        await assert.rejects(invoke(window, "discovery_resume", { runtime: "claude", brief: null }), /unavailable/);
+        await assert.rejects(invoke(window, "discovery_resume", { runtime: "codex", brief: null }), /unavailable/);
+        await window.webContents.reload();
+        await visible(window, `document.querySelector(${JSON.stringify(dialog)})?.innerText.includes("Both agents are paused")`, "blocked state restored on reload");
+        console.log("Electron: Claude Code → Codex retained the brief, Markdown and decisions; both blocked show both resets and stay paused.");
+      } else {
+        for (const file of ["tech-stack.md", "model.md", "business-logic.md", "scrum.md"]) {
+          await answer(window, `Approve ${file}?`, "Approve and continue");
+        }
+        await visible(window, 'document.querySelector(".studio-discovery-work h1")?.textContent === "Ready to plan"', "Discovery finished after switching to Claude");
+        assert.equal((await invoke(window, "discovery_state")).phases.filter(({ written }) => written).length, 6);
+        console.log("Electron: Codex → Claude Code used the saved brief and approvals, kept the original Markdown, and reached Ready to plan.");
+      }
+    } finally {
+      desktop?.window.destroy();
+      await desktop?.backend.close();
+      await rm(dir, { recursive: true, force: true });
+    }
+  }
+}
+
 async function verifySignedElectronUpdates() {
   const dir = await mkdtemp(join("/tmp", "cs-u-"));
   const { privateKey, publicKey } = generateKeyPairSync("ed25519");
@@ -1103,8 +1189,8 @@ app.on("window-all-closed", () => {});
 setTimeout(() => {
   console.error("Timed out waiting for the Electron desktop smoke test.");
   app.exit(1);
-}, 60_000).unref();
-app.whenReady().then(verifyLocalStartup).then(verifyStudioSignIn).then(verifyDesktop).then(verifyDiscovery).then(verifySignedElectronUpdates).then(
+}, 90_000).unref();
+app.whenReady().then(verifyLocalStartup).then(verifyStudioSignIn).then(verifyDesktop).then(verifyDiscovery).then(verifyDiscoveryRecovery).then(verifySignedElectronUpdates).then(
   () => app.exit(0),
   (error) => {
     console.error(error);

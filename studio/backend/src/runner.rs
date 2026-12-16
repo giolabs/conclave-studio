@@ -40,6 +40,7 @@ pub struct RunSpec {
     pub turn: Value,
     /// Claude only: the permission bridge socket Studio listens on during the run.
     pub bridge: Option<PathBuf>,
+    pub discovery: bool,
 }
 
 /// Where a Claude run's permission prompts go: Studio's executable and the socket.
@@ -92,6 +93,7 @@ pub fn spec_for(def: &BotDef, cwd: &Path, prompt: &str, bridge_to: Option<Bridge
         thread: team::codex_thread_params(def, &cwd.to_string_lossy()),
         turn: team::codex_turn_params(def),
         bridge,
+        discovery: false,
     }
 }
 
@@ -110,6 +112,7 @@ enum Input {
 pub struct RunHandle {
     tx: Sender<Input>,
     thread: JoinHandle<()>,
+    pub discovery: bool,
 }
 
 impl RunHandle {
@@ -153,8 +156,9 @@ impl RunHandle {
 pub fn start(spec: RunSpec, emit: impl FnMut(Envelope) + Send + 'static) -> RunHandle {
     let (tx, rx) = channel();
     let lines = tx.clone();
+    let discovery = spec.discovery;
     let thread = std::thread::spawn(move || Run::new(spec, emit).drive(lines, rx));
-    RunHandle { tx, thread }
+    RunHandle { tx, thread, discovery }
 }
 
 struct Run<F> {
@@ -163,6 +167,7 @@ struct Run<F> {
     completed: bool,
     codex: CodexAdapter,
     thread_id: Option<String>,
+    codex_questions: HashMap<String, Value>,
     /// Claude permission requests waiting for the PO, by request id.
     pending: HashMap<String, Sender<Verdict>>,
     /// The CLI's process id, which is also its process group.
@@ -172,7 +177,7 @@ struct Run<F> {
 
 impl<F: FnMut(Envelope)> Run<F> {
     fn new(spec: RunSpec, emit: F) -> Self {
-        Run { spec, emit, completed: false, codex: CodexAdapter::new(), thread_id: None, pending: HashMap::new(), pid: None, paused: false }
+        Run { spec, emit, completed: false, codex: CodexAdapter::new(), thread_id: None, codex_questions: HashMap::new(), pending: HashMap::new(), pid: None, paused: false }
     }
 
     fn send(&mut self, event: BotEvent) {
@@ -242,7 +247,7 @@ impl<F: FnMut(Envelope)> Run<F> {
             match input {
                 Input::Line(line) => self.line(&line, stdin)?,
                 Input::Approve { request_id, approve } => self.answer(stdin, &request_id, approve)?,
-                Input::Answer { request_id, answers } => self.reply(&request_id, Verdict::Answer(answers)),
+                Input::Answer { request_id, answers } => self.answer_questions(stdin, &request_id, answers)?,
                 Input::Asked(asked) => self.asked(asked),
                 Input::Pause => self.set_paused(true)?,
                 Input::Resume => self.set_paused(false)?,
@@ -276,7 +281,11 @@ impl<F: FnMut(Envelope)> Run<F> {
                 *stdin = None;
                 Ok(())
             }
-            Runtime::Codex => write_line(stdin, &codex_adapter::initialize(1, env!("CARGO_PKG_VERSION"))),
+            Runtime::Codex => {
+                let version = env!("CARGO_PKG_VERSION");
+                let message = if self.spec.discovery { codex_adapter::initialize_discovery(1, version) } else { codex_adapter::initialize(1, version) };
+                write_line(stdin, &message)
+            }
         }
     }
 
@@ -284,12 +293,45 @@ impl<F: FnMut(Envelope)> Run<F> {
         let events = match self.spec.runtime {
             Runtime::Claude => claude_adapter::map_line(line),
             Runtime::Codex => {
+                if self.spec.discovery && self.codex_question(line, stdin)? { return Ok(()); }
                 self.handshake(line, stdin)?;
                 self.codex.map_line(line)
             }
         };
         for event in events {
             self.event(event, stdin)?;
+        }
+        Ok(())
+    }
+
+    /// AskUserQuestion is a Discovery tool. Its response resolves only the exact waiting request.
+    fn codex_question(&mut self, line: &str, stdin: &mut Option<ChildStdin>) -> Result<bool> {
+        let Ok(msg) = serde_json::from_str::<Value>(line) else { return Ok(false) };
+        if msg["method"] != "item/tool/call" || msg.get("id").is_none() {
+            return Ok(false);
+        }
+        let id = &msg["id"];
+        let params = &msg["params"];
+        let questions = serde_json::from_value::<Vec<Question>>(params["arguments"]["questions"].clone());
+        if params["tool"] == "AskUserQuestion" && params["threadId"].as_str() == self.thread_id.as_deref()
+            && let Ok(questions) = questions
+            && (1..=3).contains(&questions.len())
+            && questions.iter().all(|q| !q.question.trim().is_empty() && (2..=4).contains(&q.options.len()))
+        {
+            let request_id = id.to_string();
+            self.codex_questions.insert(request_id.clone(), id.clone());
+            self.send(BotEvent::QuestionAsked { request_id, questions });
+        } else {
+            write_line(stdin, &codex_adapter::question_response(id, false, "Invalid Discovery question.".into()))?;
+        }
+        Ok(true)
+    }
+
+    fn answer_questions(&mut self, stdin: &mut Option<ChildStdin>, request_id: &str, answers: serde_json::Map<String, Value>) -> Result<()> {
+        if self.spec.runtime == Runtime::Claude {
+            self.reply(request_id, Verdict::Answer(answers));
+        } else if let Some(id) = self.codex_questions.remove(request_id) {
+            write_line(stdin, &codex_adapter::question_response(&id, true, json!({"answers": answers}).to_string()))?;
         }
         Ok(())
     }
@@ -355,7 +397,12 @@ impl<F: FnMut(Envelope)> Run<F> {
 
     fn answer(&mut self, stdin: &mut Option<ChildStdin>, request_id: &str, approve: bool) -> Result<()> {
         if self.spec.runtime == Runtime::Codex {
-            return write_line(stdin, &codex_adapter::approval_response(request_id, approve));
+            let response = if let Some(id) = self.codex_questions.remove(request_id) {
+                codex_adapter::question_response(&id, false, "The Product Owner left these questions unanswered.".into())
+            } else {
+                codex_adapter::approval_response(request_id, approve)
+            };
+            return write_line(stdin, &response);
         }
         self.reply(request_id, if approve { Verdict::Allow } else { Verdict::Deny });
         Ok(())
