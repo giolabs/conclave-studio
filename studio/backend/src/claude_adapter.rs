@@ -161,7 +161,8 @@ fn result(msg: &Value) -> Vec<BotEvent> {
     let ok = msg["subtype"] == "success" && !msg["is_error"].as_bool().unwrap_or(false);
     let summary = match str_field(msg, "result") {
         Some(text) if !text.is_empty() => text,
-        _ => msg["subtype"].as_str().unwrap_or("result").to_string(),
+        _ => msg["errors"].as_array().into_iter().flatten().find_map(Value::as_str)
+            .or_else(|| msg["subtype"].as_str()).unwrap_or("result").to_string(),
     };
     out.push(BotEvent::TurnCompleted { ok, summary, duration_ms: msg["duration_ms"].as_u64(), cost_usd: msg["total_cost_usd"].as_f64() });
     out
@@ -247,7 +248,7 @@ mod tests {
     #[test]
     fn claude_adapter_marks_error_results_as_failed() {
         let events = replay(include_str!("../fixtures/claude/max-turns.jsonl"));
-        assert_eq!(events.last(), Some(&BotEvent::TurnCompleted { ok: false, summary: "error_max_turns".into(), duration_ms: Some(90210), cost_usd: Some(0.42) }));
+        assert_eq!(events.last(), Some(&BotEvent::TurnCompleted { ok: false, summary: "Reached maximum number of turns (20)".into(), duration_ms: Some(90210), cost_usd: Some(0.42) }));
     }
 
     #[test]

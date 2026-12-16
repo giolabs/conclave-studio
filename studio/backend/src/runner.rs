@@ -6,17 +6,18 @@
 
 use crate::bridge::{self, Asked, Listener, Verdict};
 use crate::claude_adapter;
+use crate::discovery::budget::{Config as BudgetConfig, Meter};
 use crate::codex_adapter::{self, CodexAdapter};
 use crate::event::{Action, BotEvent, Envelope, Question};
 use crate::pipeline::Role;
 use crate::team::{self, BotDef, Runtime};
 use anyhow::{Context, Result, bail};
 use serde_json::{Value, json};
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::io::{BufRead, BufReader, Read, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Child, ChildStdin, Command, Stdio};
-use std::sync::mpsc::{Receiver, Sender, channel};
+use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, channel};
 use std::thread::JoinHandle;
 
 /// Bytes of stderr kept for the failure message.
@@ -40,6 +41,8 @@ pub struct RunSpec {
     pub turn: Value,
     /// Claude only: the permission bridge socket Studio listens on during the run.
     pub bridge: Option<PathBuf>,
+    pub discovery: bool,
+    pub discovery_budget: Option<BudgetConfig>,
 }
 
 /// Where a Claude run's permission prompts go: Studio's executable and the socket.
@@ -92,6 +95,8 @@ pub fn spec_for(def: &BotDef, cwd: &Path, prompt: &str, bridge_to: Option<Bridge
         thread: team::codex_thread_params(def, &cwd.to_string_lossy()),
         turn: team::codex_turn_params(def),
         bridge,
+        discovery: false,
+        discovery_budget: None,
     }
 }
 
@@ -110,6 +115,7 @@ enum Input {
 pub struct RunHandle {
     tx: Sender<Input>,
     thread: JoinHandle<()>,
+    pub discovery: bool,
 }
 
 impl RunHandle {
@@ -153,8 +159,9 @@ impl RunHandle {
 pub fn start(spec: RunSpec, emit: impl FnMut(Envelope) + Send + 'static) -> RunHandle {
     let (tx, rx) = channel();
     let lines = tx.clone();
+    let discovery = spec.discovery;
     let thread = std::thread::spawn(move || Run::new(spec, emit).drive(lines, rx));
-    RunHandle { tx, thread }
+    RunHandle { tx, thread, discovery }
 }
 
 struct Run<F> {
@@ -163,6 +170,9 @@ struct Run<F> {
     completed: bool,
     codex: CodexAdapter,
     thread_id: Option<String>,
+    codex_questions: HashMap<String, Value>,
+    meter: Option<Meter>,
+    waiting: HashSet<String>,
     /// Claude permission requests waiting for the PO, by request id.
     pending: HashMap<String, Sender<Verdict>>,
     /// The CLI's process id, which is also its process group.
@@ -171,12 +181,17 @@ struct Run<F> {
 }
 
 impl<F: FnMut(Envelope)> Run<F> {
-    fn new(spec: RunSpec, emit: F) -> Self {
-        Run { spec, emit, completed: false, codex: CodexAdapter::new(), thread_id: None, pending: HashMap::new(), pid: None, paused: false }
+    fn new(mut spec: RunSpec, emit: F) -> Self {
+        let meter = spec.discovery_budget.take().map(Meter::new);
+        Run { spec, emit, completed: false, codex: CodexAdapter::new(), thread_id: None, codex_questions: HashMap::new(),
+            meter, waiting: HashSet::new(), pending: HashMap::new(), pid: None, paused: false }
     }
 
     fn send(&mut self, event: BotEvent) {
         self.completed |= matches!(event, BotEvent::TurnCompleted { .. });
+        if let BotEvent::QuestionAsked { request_id, .. } | BotEvent::ApprovalRequested { request_id, .. } = &event {
+            self.waiting.insert(request_id.clone());
+        }
         (self.emit)(Envelope::new(&team::key(self.spec.bot), event));
     }
 
@@ -202,6 +217,7 @@ impl<F: FnMut(Envelope)> Run<F> {
         read_stdout(&mut child, lines);
         let mut stdin = child.stdin.take();
         let outcome = self.pump(&mut stdin, &rx);
+        let outcome = outcome.and(self.meter.as_mut().map_or(Ok(()), |meter| meter.update(false, false, true).map(|_| ())));
         drop(stdin);
         if outcome.is_err() || !self.completed {
             // The whole group, so tools the CLI started go with it. A group that already
@@ -238,16 +254,42 @@ impl<F: FnMut(Envelope)> Run<F> {
     /// Feed the runtime and map its output until the turn completes or the output ends.
     fn pump(&mut self, stdin: &mut Option<ChildStdin>, rx: &Receiver<Input>) -> Result<()> {
         self.begin(stdin)?;
-        for input in rx {
-            match input {
+        loop {
+            let input = if self.meter.is_some() {
+                match rx.recv_timeout(std::time::Duration::from_millis(250)) {
+                    Ok(input) => Some(input),
+                    Err(RecvTimeoutError::Timeout) => None,
+                    Err(RecvTimeoutError::Disconnected) => break,
+                }
+            } else if let Ok(input) = rx.recv() {
+                Some(input)
+            } else {
+                break;
+            };
+            if let Some(input) = input {
+                match input {
                 Input::Line(line) => self.line(&line, stdin)?,
-                Input::Approve { request_id, approve } => self.answer(stdin, &request_id, approve)?,
-                Input::Answer { request_id, answers } => self.reply(&request_id, Verdict::Answer(answers)),
+                Input::Approve { request_id, approve } => {
+                    if self.waiting.contains(&request_id) && self.answer(stdin, &request_id, approve)? {
+                        self.resolved(request_id);
+                    }
+                }
+                Input::Answer { request_id, answers } => {
+                    if self.waiting.contains(&request_id) && self.answer_questions(stdin, &request_id, answers)? {
+                        self.resolved(request_id);
+                    }
+                }
                 Input::Asked(asked) => self.asked(asked),
                 Input::Pause => self.set_paused(true)?,
                 Input::Resume => self.set_paused(false)?,
                 Input::Stop => bail!("stopped by the PO"),
-                Input::Eof => return Ok(()),
+                Input::Eof => break,
+                }
+            }
+            if let Some(meter) = &mut self.meter
+                && meter.update(!self.completed && !self.paused && self.waiting.is_empty(), !self.completed && !self.waiting.is_empty(), false)?.is_some()
+            {
+                bail!("Discovery has reached its execution budget.");
             }
             if self.completed {
                 *stdin = None;
@@ -276,22 +318,72 @@ impl<F: FnMut(Envelope)> Run<F> {
                 *stdin = None;
                 Ok(())
             }
-            Runtime::Codex => write_line(stdin, &codex_adapter::initialize(1, env!("CARGO_PKG_VERSION"))),
+            Runtime::Codex => {
+                let version = env!("CARGO_PKG_VERSION");
+                let message = if self.spec.discovery { codex_adapter::initialize_discovery(1, version) } else { codex_adapter::initialize(1, version) };
+                write_line(stdin, &message)
+            }
         }
     }
 
     fn line(&mut self, line: &str, stdin: &mut Option<ChildStdin>) -> Result<()> {
+        if let Some(meter) = &mut self.meter {
+            meter.observe(self.spec.runtime, line);
+        }
         let events = match self.spec.runtime {
             Runtime::Claude => claude_adapter::map_line(line),
             Runtime::Codex => {
+                if self.spec.discovery && self.codex_question(line, stdin)? { return Ok(()); }
                 self.handshake(line, stdin)?;
-                self.codex.map_line(line)
+                let events = self.codex.map_line(line);
+                if self.spec.discovery {
+                    events.into_iter().filter(|event| !matches!(event, BotEvent::SessionStarted { .. })).collect()
+                } else {
+                    events
+                }
             }
         };
         for event in events {
             self.event(event, stdin)?;
         }
         Ok(())
+    }
+
+    /// AskUserQuestion is a Discovery tool. Its response resolves only the exact waiting request.
+    fn codex_question(&mut self, line: &str, stdin: &mut Option<ChildStdin>) -> Result<bool> {
+        let Ok(msg) = serde_json::from_str::<Value>(line) else { return Ok(false) };
+        if msg["method"] != "item/tool/call" || msg.get("id").is_none() {
+            return Ok(false);
+        }
+        let id = &msg["id"];
+        let params = &msg["params"];
+        let questions = serde_json::from_value::<Vec<Question>>(params["arguments"]["questions"].clone());
+        if params["tool"] == "AskUserQuestion" && params["threadId"].as_str() == self.thread_id.as_deref()
+            && let Ok(questions) = questions
+            && (1..=3).contains(&questions.len())
+            && questions.iter().all(|q| !q.question.trim().is_empty() && (2..=4).contains(&q.options.len()))
+        {
+            let request_id = id.to_string();
+            self.codex_questions.insert(request_id.clone(), id.clone());
+            self.send(BotEvent::QuestionAsked { request_id, questions });
+        } else {
+            write_line(stdin, &codex_adapter::question_response(id, false, "Invalid Discovery question.".into()))?;
+        }
+        Ok(true)
+    }
+
+    fn answer_questions(&mut self, stdin: &mut Option<ChildStdin>, request_id: &str, answers: serde_json::Map<String, Value>) -> Result<bool> {
+        if self.spec.runtime == Runtime::Claude {
+            return Ok(self.reply(request_id, Verdict::Answer(answers)));
+        }
+        let Some(id) = self.codex_questions.remove(request_id) else { return Ok(false) };
+        write_line(stdin, &codex_adapter::question_response(&id, true, json!({"answers": answers}).to_string()))?;
+        Ok(true)
+    }
+
+    fn resolved(&mut self, request_id: String) {
+        self.waiting.remove(&request_id);
+        self.send(BotEvent::RequestResolved { request_id });
     }
 
     /// Codex: `initialize` → `initialized` + `thread/start` → `turn/start` with the prompt.
@@ -310,6 +402,10 @@ impl<F: FnMut(Envelope)> Run<F> {
             }
             Some(2) => {
                 let id = msg["result"]["thread"]["id"].as_str().context("thread/start answered without a thread id")?.to_string();
+                if self.spec.discovery {
+                    let model = msg["result"]["model"].as_str().map(str::to_string);
+                    self.send(BotEvent::SessionStarted { session_id: id.clone(), model });
+                }
                 write_line(stdin, &codex_adapter::turn_start(3, &id, &self.spec.prompt, &self.spec.turn))?;
                 self.thread_id = Some(id);
                 Ok(())
@@ -353,20 +449,26 @@ impl<F: FnMut(Envelope)> Run<F> {
         self.send(BotEvent::ApprovalRequested { request_id: asked.request_id, action, reason: None });
     }
 
-    fn answer(&mut self, stdin: &mut Option<ChildStdin>, request_id: &str, approve: bool) -> Result<()> {
+    fn answer(&mut self, stdin: &mut Option<ChildStdin>, request_id: &str, approve: bool) -> Result<bool> {
         if self.spec.runtime == Runtime::Codex {
-            return write_line(stdin, &codex_adapter::approval_response(request_id, approve));
+            let response = if let Some(id) = self.codex_questions.remove(request_id) {
+                codex_adapter::question_response(&id, false, "The Product Owner left these questions unanswered.".into())
+            } else {
+                codex_adapter::approval_response(request_id, approve)
+            };
+            write_line(stdin, &response)?;
+            return Ok(true);
         }
-        self.reply(request_id, if approve { Verdict::Allow } else { Verdict::Deny });
-        Ok(())
+        Ok(self.reply(request_id, if approve { Verdict::Allow } else { Verdict::Deny }))
     }
 
     /// Hand the PO's verdict to the Claude request that waits for it.
-    fn reply(&mut self, request_id: &str, verdict: Verdict) {
+    fn reply(&mut self, request_id: &str, verdict: Verdict) -> bool {
         let delivered = self.pending.remove(request_id).is_some_and(|reply| reply.send(verdict).is_ok());
         if !delivered {
             self.send(BotEvent::Warning { message: format!("request {request_id} is no longer waiting") });
         }
+        delivered
     }
 }
 

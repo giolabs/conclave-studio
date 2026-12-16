@@ -5,16 +5,18 @@ import { t } from "../../lib/i18n";
 import { graphiteEnabled } from "../graphite/TitleBar";
 
 /** Map, Idea, the six phases, Design and Screens. Steps before `step` are done. */
-export function DiscoveryStepper({ step, phasesOnly = false }: { step: number; phasesOnly?: boolean }) {
+export function DiscoveryStepper({ step, phasesOnly = false, selectingModels = false }: { step: number; phasesOnly?: boolean; selectingModels?: boolean }) {
   // Past the plan, done steps show only their check so the row fits on one line.
   const crowded = !phasesOnly && step > STEPS.length - 3;
   const first = phasesOnly ? 1 : 0;
-  const levels = phasesOnly ? STEPS.slice(first, DESIGN_STEP) : STEPS;
+  const steps = phasesOnly ? STEPS.slice(first, DESIGN_STEP) : STEPS;
+  const levels = phasesOnly ? [...steps.slice(0, 1), t("Models"), ...steps.slice(1)] : steps;
   return (
     <ol aria-label={t("Discovery steps")} className="flex flex-wrap items-center justify-center gap-1">
       {levels.map((label, index) => {
+        const shownStep = phasesOnly && step >= 2 && !selectingModels ? step + 1 : step;
         const i = index + first;
-        const state = i < step ? "done" : i === step ? "current" : "todo";
+        const state = i < shownStep ? "done" : i === shownStep ? "current" : "todo";
         return (
           <li key={label} title={label} aria-current={state === "current" ? "step" : undefined} data-state={state} className="flex items-center gap-1">
             {index > 0 && <span className="h-px w-3 bg-line-strong" />}
@@ -50,18 +52,19 @@ export function Pill({ tone, icon: Icon, children }: { tone: keyof typeof TONES;
 }
 
 /** The page every discovery screen sits on: stepper, the step's column and its side panel. */
-export function Page({ step, children, side, session }: {
+export function Page({ step, children, side, session, selectingModels }: {
+  selectingModels?: boolean;
   step: number;
   children: ReactNode;
   side?: ReactNode;
-  session?: { path: string; written: number; total: number };
+  session?: { path: string; written: number; total: number; runtime?: string };
 }) {
   if (session && graphiteEnabled()) {
     return (
       <main className="studio-discovery">
         <div className="studio-discovery-rail">
           <span className="truncate font-mono text-xs text-ink-2">{session.path.split("/").pop()}</span>
-          <DiscoveryStepper step={step} phasesOnly />
+          <DiscoveryStepper step={step} phasesOnly selectingModels={selectingModels} />
         </div>
         <div className="studio-discovery-scroll">
           <div className="studio-discovery-grid" data-has-preview={!!side}>
@@ -71,7 +74,7 @@ export function Page({ step, children, side, session }: {
         </div>
         <footer className="studio-discovery-footer">
           <span>{t("{0} of {1} documents written", session.written, session.total)}</span>
-          <span className="studio-discovery-runtime">{t("Runs in your own Claude Code")}</span>
+          <span className="studio-discovery-runtime">{session.runtime ?? t("Runs in your own Claude Code")}</span>
           <code className="min-w-0 truncate" title={session.path}>{session.path}</code>
         </footer>
       </main>
