@@ -1202,10 +1202,25 @@ fn repair_apply(repo: &Repo, ids: Vec<String>) -> Result<Vec<String>, String> {
     repair::apply(&root(repo)?, &ids).map_err(text)
 }
 
-fn approve(runs: &Runs, role: Role, request_id: String, approve: bool) -> Result<(), String> {
-    let live = runs_lock(runs)?;
-    let run = live.get(&role).ok_or_else(|| format!("{} is not running", team::key(role)))?;
+fn approve(runs: &Runs, live: &Live, role: Role, request_id: String, approve: bool) -> Result<(), String> {
+    let runs = runs_lock(runs)?;
+    let run = runs.get(&role).ok_or_else(|| format!("{} is not running", team::key(role)))?;
+    if run.discovery && pending_question(live_lock(live)?.turn(&team::key(role)), &request_id).is_some() {
+        return Err("Answer every Discovery question before continuing.".into());
+    }
     run.approve(&request_id, approve).map_err(text)
+}
+
+fn pending_question<'a>(turn: &'a [Envelope], request: &str) -> Option<&'a [crate::event::Question]> {
+    for env in turn.iter().rev() {
+        match &env.event {
+            BotEvent::TurnCompleted { .. } => return None,
+            BotEvent::RequestResolved { request_id } if request_id == request => return None,
+            BotEvent::QuestionAsked { request_id, questions } if request_id == request => return Some(questions),
+            _ => {}
+        }
+    }
+    None
 }
 
 /// The PO's answers to a bot's questions: question text → chosen label(s) or own words.
@@ -1215,16 +1230,15 @@ fn answer_questions(repo: &Repo, runs: &Runs, live: &Live, role: Role, request_i
     if run.discovery {
         let root = root(repo)?;
         let replay = live_lock(live)?;
-        let pending = replay.turn(&team::key(role)).iter().rev().find_map(|env| match &env.event {
-            BotEvent::QuestionAsked { request_id, questions } => Some((request_id, questions)),
-            _ => None,
-        });
-        let Some((id, questions)) = pending.filter(|(id, _)| **id == request_id && !run.is_finished()) else {
+        let Some(questions) = pending_question(replay.turn(&team::key(role)), &request_id).filter(|_| !run.is_finished()) else {
             return Err("This Discovery question is no longer waiting.".into());
         };
-        let kept = answers.iter().filter(|(key, _)| questions.iter().any(|q| &q.question == *key))
-            .map(|(key, value)| (key.clone(), value.clone())).collect();
-        discovery::recovery::record_answers(&root, id, kept).map_err(text)?;
+        if answers.len() != questions.len() || questions.iter().any(|q| {
+            !answers.get(&q.question).and_then(Value::as_str).is_some_and(|answer| !answer.trim().is_empty())
+        }) {
+            return Err("Answer every Discovery question before continuing.".into());
+        }
+        discovery::recovery::record_answers(&root, &request_id, answers.clone()).map_err(text)?;
     }
     run.answer_questions(&request_id, answers).map_err(text)
 }

@@ -2,6 +2,11 @@
 // The register is Rioplatense voseo ("Elegí", "Podés"): keep new entries in it.
 // A test checks that every text the app shows has an entry here.
 export const ES: Record<string, string> = {
+  "Discovery questionnaire": "Cuestionario de Discovery",
+  "Back to Discovery": "Volver a Discovery",
+  "{0} of {1} answered": "{0} de {1} respondidas",
+  "Discovery shortcuts": "Accesos de Discovery",
+  "Answer every Discovery question before continuing.": "Respondé todas las preguntas de Discovery antes de continuar.",
   "The clock is paused while Discovery waits for your response.": "El reloj está en pausa mientras Discovery espera tu respuesta.",
   "Models": "Modelos",
   "No new activity in 2 minutes": "Sin novedades hace 2 minutos",

@@ -870,7 +870,7 @@ function enter(window, selector, value) {
   })()`, selector);
 }
 
-async function answer(window, question, label) {
+async function selectAnswer(window, question, label) {
   await visible(window, `(() => {
     const group = Array.from(document.querySelectorAll('[role="radiogroup"]'))
       .find((item) => item.getAttribute("aria-label") === ${JSON.stringify(question)});
@@ -880,6 +880,10 @@ async function answer(window, question, label) {
     option.querySelector("input").click();
     return true;
   })()`, question);
+}
+
+async function answer(window, question, label) {
+  await selectAnswer(window, question, label);
   await clickText(window, "Send answer");
 }
 
@@ -968,7 +972,27 @@ async function verifyDiscovery() {
     const waiting = (await invoke(window, "discovery_availability")).budget.active_ms;
     await delay(1100);
     assert.equal((await invoke(window, "discovery_availability")).budget.active_ms, waiting);
-    await answer(window, "Who approves refunds above the limit?", "Team lead");
+    const question = "Who approves refunds above the limit?";
+    assert.equal(await window.webContents.executeJavaScript('Boolean(document.querySelector("[data-tour=nav]"))'), false);
+    await selectAnswer(window, question, "Team lead");
+    await visible(window, 'document.querySelector(".studio-discovery-questions")?.innerText.includes("1 of 2 answered")', "the incomplete questionnaire");
+    assert.equal(await window.webContents.executeJavaScript('[...document.querySelectorAll(".studio-discovery-questions button")].find(b => b.textContent.trim()==="Send answer").disabled'), true);
+    const request = (await invoke(window, "bot_replay")).findLast(({ event }) => event.type === "question_asked").event.request_id;
+    await assert.rejects(invoke(window, "answer_questions", { role: "pm", requestId: request, answers: { [question]: "Team lead" } }), /Answer every Discovery question/);
+    await assert.rejects(invoke(window, "approve", { role: "pm", requestId: request, approve: false }), /Answer every Discovery question/);
+    await clickText(window, "Workspace");
+    await clickText(window, "Team board");
+    await visible(window, '!!document.querySelector("[data-tour=nav]") && !document.querySelector(".studio-discovery")', "the Team board opened from Discovery");
+    await clickText(window, "Back to Discovery");
+    await visible(window, 'document.querySelector(".studio-discovery-questions")?.innerText.includes("1 of 2 answered")', "the saved answer after visiting the board");
+    await clickText(window, "Documents");
+    await visible(window, '!!document.querySelector("[data-tour=documents]")', "Documents opened from the wizard");
+    await visible(window, `(() => { const toast = document.querySelector('[data-testid^="toast-question:"]'); if (!toast) return false; toast.click(); return true; })()`, "the PM notification");
+    await visible(window, 'document.activeElement?.getAttribute("aria-label") === "Discovery questionnaire"', "focus returned to the questionnaire");
+    await visible(window, 'document.querySelector(".studio-discovery-questions")?.innerText.includes("1 of 2 answered")', "the first answer after navigating back");
+    assert.equal((await invoke(window, "discovery_availability")).budget.active_ms, waiting);
+    await answer(window, "Where should approved refunds be recorded?", "Audit log");
+    console.log("Electron: Discovery refused partial and skipped replies, kept the first answer across navigation, and resumed only after both answers.");
     await answer(window, "Approve discovery.md?", "Approve and continue");
     await visible(window, 'document.querySelector(".studio-discovery-work h1")?.textContent === "Review MVP manifesto"', "the MVP review step");
     assert.match(await window.webContents.executeJavaScript('document.querySelector(".studio-discovery-rail [aria-current=step]")?.textContent'), /MVP/);

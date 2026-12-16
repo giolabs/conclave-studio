@@ -1,6 +1,6 @@
 import { Avatar } from "../Avatar";
 import { CircleCheck, Pause, Palette, FilePen, FileText, Inbox, Kanban, LayoutDashboard, Lightbulb, ListChecks, LoaderCircle, ShieldCheck } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Markdown from "react-markdown";
 import { useApi } from "../../lib/api";
 import type { BotLive, Bots } from "../../lib/bots";
@@ -147,11 +147,16 @@ function phaseUnderReview(state: DiscoveryState, pm?: BotLive): number {
 }
 
 /** The discovery while the PM works: research, its questions, and the document it writes. */
-function LiveStep({ state, bots, error, onContinue, onError, session, recovery, history, onPause }: {
+function LiveStep({ state, bots, error, onContinue, onError, session, recovery, history, onPause, questionFocus }: {
   state: DiscoveryState; bots: Bots; error: string | null; onContinue: () => void; onError: (e: string) => void; session?: Session;
-  recovery?: DiscoveryRecovery; history: HistoryEntry[]; onPause: () => void;
+  recovery?: DiscoveryRecovery; history: HistoryEntry[]; onPause: () => void; questionFocus?: number;
 }) {
   const pm = bots.pm;
+  const questionRegion = useRef<HTMLDivElement>(null);
+  const request = pm?.question?.requestId;
+  useEffect(() => {
+    if (request) questionRegion.current?.focus();
+  }, [request, questionFocus]);
   const review = phaseUnderReview(state, pm);
   const next = Math.min(currentStep(state) - 2, PHASES.length - 1);
   // A research draft can exist while the PM is still collecting the remaining sections.
@@ -167,9 +172,9 @@ function LiveStep({ state, bots, error, onContinue, onError, session, recovery, 
       {phase === 0 && <Tracks state={state} />}
       {recovery?.budget.waiting_for_user && <p role="status" className="discovery-wizard-notice">{t("The clock is paused while Discovery waits for your response.")}</p>}
       {pm?.approval && <Approval role="pm" live={pm} onError={onError} />}
-      <div className="studio-discovery-questions -mx-6">
-        <BotQuestions bots={pm ? { pm } : {}} onError={onError} />
-      </div>
+      {pm?.question && <div ref={questionRegion} tabIndex={-1} aria-label={t("Discovery questionnaire")} className="studio-discovery-questions -mx-6">
+        <BotQuestions bots={{ pm }} onError={onError} discoveryPath={session?.path ?? "discovery"} />
+      </div>}
       {!pm?.question && (!recovery || !pm || pm.status === "blocked" || pm.status === "idle") && <PmNow pm={pm} onContinue={onContinue} runtime={session?.runtime} />}
       {recovery && <DiscoveryActivity history={history} bots={bots} recovery={recovery} onPause={onPause} />}
       {state.proposed_adrs.length > 0 && (
@@ -279,6 +284,7 @@ interface DiscoveryProps {
   projectPath?: string;
   bots: Bots;
   history?: HistoryEntry[];
+  questionFocus?: number;
   /** A discovery already started in this repo: skip the brief. */
   started: boolean;
   /** Files the PO chose on the map to give the PM. */
@@ -292,7 +298,7 @@ interface DiscoveryProps {
 }
 
 /** Idea, then the PM's discovery live, then what it left. */
-export function Discovery({ api, projectPath, bots, history = [], started, inputs, onStarted, onBoard, onInbox, onDesign, onRoadmap }: DiscoveryProps) {
+export function Discovery({ api, projectPath, bots, history = [], questionFocus, started, inputs, onStarted, onBoard, onInbox, onDesign, onRoadmap }: DiscoveryProps) {
   const studio = useApi();
   const [running, setRunning] = useState(started);
   const [draft, setDraft] = useState<Brief>();
@@ -363,7 +369,7 @@ export function Discovery({ api, projectPath, bots, history = [], started, input
   const pmIdle = !bots.pm || bots.pm.status === "idle";
   if (state.finished && pmIdle) return <DoneStep session={session} state={state} onBoard={onBoard} onInbox={onInbox} onDesign={onDesign} onRoadmap={onRoadmap} />;
   return <LiveStep session={session} state={state} bots={bots} error={error} onContinue={() => void resume()} onError={setError}
-    recovery={recovery} history={history} onPause={() => void studio.setPaused("pm", bots.pm?.status !== "paused").catch((e: unknown) => setError(t(String(e))))}
+    recovery={recovery} history={history} questionFocus={questionFocus} onPause={() => void studio.setPaused("pm", bots.pm?.status !== "paused").catch((e: unknown) => setError(t(String(e))))}
   />;
 }
 

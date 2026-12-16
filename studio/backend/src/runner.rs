@@ -270,12 +270,14 @@ impl<F: FnMut(Envelope)> Run<F> {
                 match input {
                 Input::Line(line) => self.line(&line, stdin)?,
                 Input::Approve { request_id, approve } => {
-                    self.answer(stdin, &request_id, approve)?;
-                    self.waiting.remove(&request_id);
+                    if self.waiting.contains(&request_id) && self.answer(stdin, &request_id, approve)? {
+                        self.resolved(request_id);
+                    }
                 }
                 Input::Answer { request_id, answers } => {
-                    self.answer_questions(stdin, &request_id, answers)?;
-                    self.waiting.remove(&request_id);
+                    if self.waiting.contains(&request_id) && self.answer_questions(stdin, &request_id, answers)? {
+                        self.resolved(request_id);
+                    }
                 }
                 Input::Asked(asked) => self.asked(asked),
                 Input::Pause => self.set_paused(true)?,
@@ -370,13 +372,18 @@ impl<F: FnMut(Envelope)> Run<F> {
         Ok(true)
     }
 
-    fn answer_questions(&mut self, stdin: &mut Option<ChildStdin>, request_id: &str, answers: serde_json::Map<String, Value>) -> Result<()> {
+    fn answer_questions(&mut self, stdin: &mut Option<ChildStdin>, request_id: &str, answers: serde_json::Map<String, Value>) -> Result<bool> {
         if self.spec.runtime == Runtime::Claude {
-            self.reply(request_id, Verdict::Answer(answers));
-        } else if let Some(id) = self.codex_questions.remove(request_id) {
-            write_line(stdin, &codex_adapter::question_response(&id, true, json!({"answers": answers}).to_string()))?;
+            return Ok(self.reply(request_id, Verdict::Answer(answers)));
         }
-        Ok(())
+        let Some(id) = self.codex_questions.remove(request_id) else { return Ok(false) };
+        write_line(stdin, &codex_adapter::question_response(&id, true, json!({"answers": answers}).to_string()))?;
+        Ok(true)
+    }
+
+    fn resolved(&mut self, request_id: String) {
+        self.waiting.remove(&request_id);
+        self.send(BotEvent::RequestResolved { request_id });
     }
 
     /// Codex: `initialize` → `initialized` + `thread/start` → `turn/start` with the prompt.
@@ -442,25 +449,26 @@ impl<F: FnMut(Envelope)> Run<F> {
         self.send(BotEvent::ApprovalRequested { request_id: asked.request_id, action, reason: None });
     }
 
-    fn answer(&mut self, stdin: &mut Option<ChildStdin>, request_id: &str, approve: bool) -> Result<()> {
+    fn answer(&mut self, stdin: &mut Option<ChildStdin>, request_id: &str, approve: bool) -> Result<bool> {
         if self.spec.runtime == Runtime::Codex {
             let response = if let Some(id) = self.codex_questions.remove(request_id) {
                 codex_adapter::question_response(&id, false, "The Product Owner left these questions unanswered.".into())
             } else {
                 codex_adapter::approval_response(request_id, approve)
             };
-            return write_line(stdin, &response);
+            write_line(stdin, &response)?;
+            return Ok(true);
         }
-        self.reply(request_id, if approve { Verdict::Allow } else { Verdict::Deny });
-        Ok(())
+        Ok(self.reply(request_id, if approve { Verdict::Allow } else { Verdict::Deny }))
     }
 
     /// Hand the PO's verdict to the Claude request that waits for it.
-    fn reply(&mut self, request_id: &str, verdict: Verdict) {
+    fn reply(&mut self, request_id: &str, verdict: Verdict) -> bool {
         let delivered = self.pending.remove(request_id).is_some_and(|reply| reply.send(verdict).is_ok());
         if !delivered {
             self.send(BotEvent::Warning { message: format!("request {request_id} is no longer waiting") });
         }
+        delivered
     }
 }
 

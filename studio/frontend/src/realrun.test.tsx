@@ -6,7 +6,7 @@ import { InboxScreen } from "./components/InboxScreen";
 import { Sidebar } from "./components/Sidebar";
 import { BotText } from "./components/shared";
 import { ApiContext } from "./lib/api";
-import { type Bots, reduce } from "./lib/bots";
+import { BOT_EVENT_VERSION, type BotEvent, type Bots, reduce } from "./lib/bots";
 import { sampleApi } from "./lib/sampleApi";
 import type { Activity, InboxItem } from "./lib/types";
 
@@ -23,6 +23,23 @@ const TASK: InboxItem = {
 };
 
 describe("found on a real run", () => {
+  it("keeps Discovery questions pending through tool output until the matching request is resolved", () => {
+    let bots: Bots = {};
+    const send = (event: BotEvent) => { bots = reduce(bots, { v: BOT_EVENT_VERSION, bot: "pm", event }); };
+    send({ type: "question_asked", request_id: "first", questions: [] });
+    send({ type: "text_delta", text: "A queued update" });
+    send({ type: "action_finished", call_id: "unrelated", ok: true, output: "" });
+    send({ type: "question_asked", request_id: "second", questions: [] });
+    send({ type: "request_resolved", request_id: "other" });
+    expect(bots.pm?.status).toBe("waiting_for_po");
+    expect(bots.pm?.question?.requestId).toBe("first");
+    send({ type: "request_resolved", request_id: "first" });
+    expect(bots.pm?.question?.requestId).toBe("second");
+    send({ type: "request_resolved", request_id: "second" });
+    expect(bots.pm?.question).toBeNull();
+    expect(bots.pm?.status).toBe("working");
+  });
+
   it("offers to assign an unassigned task instead of accepting it", async () => {
     const assigned: string[] = [];
     const api = { ...sampleApi(), inbox: async () => [TASK], assignTask: async (task: string, role: string) => void assigned.push(`${task} -> ${role}`) };

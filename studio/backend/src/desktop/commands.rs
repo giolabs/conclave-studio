@@ -98,7 +98,7 @@ macro_rules! commands {
             (async) open_link[](url: String) -> Result<(), String>;
             (async) repair_changes[repo]() -> Result<Vec<Change>, String>;
             (async) repair_apply[repo](ids: Vec<String>) -> Result<Vec<String>, String>;
-            () approve[runs](role: Role, request_id: String, approve: bool) -> Result<(), String>;
+            () approve[runs, live](role: Role, request_id: String, approve: bool) -> Result<(), String>;
             () answer_questions[repo, runs, live](role: Role, request_id: String, answers: serde_json::Map<String, serde_json::Value>) -> Result<(), String>;
         }
     };

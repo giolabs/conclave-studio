@@ -20,6 +20,7 @@ export type BotEvent =
   | { type: "action_finished"; call_id: string; ok: boolean; output: string }
   | { type: "approval_requested"; request_id: string; action: Action; reason: string | null }
   | { type: "question_asked"; request_id: string; questions: BotQuestion[] }
+  | { type: "request_resolved"; request_id: string }
   | { type: "permission_denied"; tool: string; detail: string }
   | { type: "next_actions"; actions: NextAction[] }
   | { type: "turn_completed"; ok: boolean; summary: string; duration_ms: number | null; cost_usd: number | null }
@@ -30,7 +31,7 @@ export type BotEvent =
   | { type: "warning"; message: string };
 
 /** Must match BOT_EVENT_VERSION in studio/backend/src/event.rs. */
-export const BOT_EVENT_VERSION = 6;
+export const BOT_EVENT_VERSION = 7;
 
 /** One question a bot asks the PO, with the options it offers. */
 export interface BotQuestion {
@@ -78,6 +79,7 @@ export interface BotLive {
   approval: { requestId: string; action: string } | null;
   /** Questions the bot waits for the PO to answer, in the Decision inbox. */
   question?: { requestId: string; questions: BotQuestion[] } | null;
+  queuedQuestions?: NonNullable<BotLive["question"]>[];
   /** How full the run's context window is. Either number can be unknown for a while. */
   context?: ContextUse;
   /** The plan limits of the account this bot's runtime is signed in with, as last reported. */
@@ -114,33 +116,50 @@ export function describe(a: Action): string {
   }
 }
 
-function next(bot: BotLive, e: BotEvent): BotLive {
+function next(bot: BotLive, e: BotEvent, version: number): BotLive {
+  const waiting = version >= 7 && Boolean(bot.question || bot.approval);
   switch (e.type) {
     case "session_started":
       // A new session starts with an empty context; the window is the model's and stays.
-      return { ...bot, status: "thinking", action: null, next: null, sessionId: e.session_id || bot.sessionId, context: bot.context ? { used: null, window: bot.context.window } : undefined };
+      return { ...bot, status: "thinking", action: null, question: null, queuedQuestions: [], approval: null, next: null, sessionId: e.session_id || bot.sessionId, context: bot.context ? { used: null, window: bot.context.window } : undefined };
     case "thinking":
-      return { ...bot, status: "thinking", action: null };
+      return waiting ? bot : { ...bot, status: "thinking", action: null };
     case "plan_usage":
       return { ...bot, plan: { ...bot.plan, [e.window]: { percent: e.used_percent, resetsAt: e.resets_at_ms, status: e.status } } };
     case "context_usage":
       return { ...bot, context: { used: e.used_tokens ?? bot.context?.used ?? null, window: e.window_tokens ?? bot.context?.window ?? null } };
     case "text_delta":
-      return { ...bot, status: "thinking", streaming: bot.streaming + e.text };
+      return { ...bot, status: waiting ? bot.status : "thinking", streaming: bot.streaming + e.text };
     case "text":
       return { ...bot, streaming: "", lastText: e.text };
     case "action_started":
-      return { ...bot, status: "working", action: describe(e.action) };
+      return waiting ? bot : { ...bot, status: "working", action: describe(e.action) };
     case "action_finished":
+      if (waiting) return bot;
       return { ...bot, action: null, approval: null, question: null, status: bot.status === "waiting_for_po" ? "working" : bot.status };
     case "approval_requested":
       return { ...bot, status: "waiting_for_po", action: t("asks to {0}", describe(e.action)), approval: { requestId: e.request_id, action: describe(e.action) } };
-    case "question_asked":
-      return { ...bot, status: "waiting_for_po", action: t("asks you a question"), question: { requestId: e.request_id, questions: e.questions } };
+    case "question_asked": {
+      const question = { requestId: e.request_id, questions: e.questions };
+      if (version >= 7 && bot.question && bot.question.requestId !== question.requestId) {
+        if (bot.queuedQuestions?.some((queued) => queued.requestId === question.requestId)) return bot;
+        return { ...bot, queuedQuestions: [...(bot.queuedQuestions ?? []), question] };
+      }
+      return { ...bot, status: "waiting_for_po", action: t("asks you a question"), question };
+    }
+    case "request_resolved": {
+      const approval = bot.approval?.requestId === e.request_id ? null : bot.approval;
+      const queued = bot.queuedQuestions ?? [];
+      const current = bot.question?.requestId === e.request_id;
+      const question = current ? queued[0] ?? null : bot.question;
+      const queuedQuestions = current ? queued.slice(1) : queued.filter((item) => item.requestId !== e.request_id);
+      if (approval === bot.approval && question === bot.question && queuedQuestions.length === queued.length) return bot;
+      return { ...bot, approval, question, queuedQuestions, status: approval || question ? "waiting_for_po" : "working", action: null };
+    }
     case "next_actions":
       return { ...bot, next: e.actions };
     case "turn_completed":
-      return { ...bot, status: e.ok ? "idle" : "blocked", action: e.ok ? null : t(e.summary), streaming: "", approval: null, question: null };
+      return { ...bot, status: e.ok ? "idle" : "blocked", action: e.ok ? null : t(e.summary), streaming: "", approval: null, question: null, queuedQuestions: [] };
     case "paused":
       return bot.status === "paused" ? bot : { ...bot, status: "paused", before: bot.status };
     case "resumed":
@@ -154,7 +173,7 @@ function next(bot: BotLive, e: BotEvent): BotLive {
 /** Apply one envelope. Envelopes from a newer schema are skipped, not guessed at. */
 export function reduce(bots: Bots, env: Envelope): Bots {
   if (env.v > BOT_EVENT_VERSION) return bots;
-  return { ...bots, [env.bot]: next(bots[env.bot] ?? IDLE, env.event) };
+  return { ...bots, [env.bot]: next(bots[env.bot] ?? IDLE, env.event, env.v) };
 }
 
 export function statuses(bots: Bots): Partial<Record<Role, BotStatus>> {

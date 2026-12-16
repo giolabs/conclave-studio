@@ -1,4 +1,5 @@
 import { ArrowLeft, FolderClosed } from "lucide-react";
+import { Popover, PopoverContent, PopoverTrigger } from "./components/ui/popover";
 import { ExplorerDrawer } from "./components/explorer/ExplorerDrawer";
 import { UpdateLayer } from "./components/update/UpdateLayer";
 import { useRequiredUpdate, RequiredUpdate } from "./components/update/RequiredUpdate";
@@ -61,7 +62,8 @@ import { lang, reloadedForLanguage, t } from "./lib/i18n";
 import { useNextSteps } from "./lib/nextSteps";
 import { NoticesContext, useNotices } from "./lib/useNotices";
 import { NextStepCard } from "./components/NextStep";
-import { NoticeToasts } from "./components/notify/Notifications";
+import { NoticeBell, NoticeToasts } from "./components/notify/Notifications";
+import type { Notice } from "./lib/notices";
 import { ConvertLayer, ConvertScreen } from "./components/convert/Convert";
 import { desktopConvert, useConvert } from "./lib/convert";
 import { useHistory } from "./lib/history";
@@ -506,7 +508,8 @@ function Studio({ onStatus, introReady }: { introReady: boolean; onStatus: (stat
   useUiLanguage();
   const { opened, projects, error, opening, pick, openNew, switchTo, close, forget, ready, adopt, reopen, clearError } = useRepo();
   const path = opened?.path;
-  const [discoveryNavigation, setDiscoveryNavigation] = useState(false);
+  const [discoveryQuestionFocus, focusDiscoveryQuestion] = useState(0);
+  const [discoveryBoard, setDiscoveryBoard] = useState<string>();
   const [view, setView] = useView(path);
   const { stage, setStage, starting, setStarting, addRepo, toDiscovery, toDesign, created, leaveDiscovery } = useStage(path, pick, openNew, setView);
   const onLive = useRef<((before: Bots, env: Envelope) => void) | null>(null);
@@ -553,7 +556,20 @@ function Studio({ onStatus, introReady }: { introReady: boolean; onStatus: (stat
   const showGuide = useCallback(() => setView({ screen: "guide" }), [setView]);
   const cards = opened?.board.cards ?? NO_CARDS;
   const activity = opened?.board.activity ?? NO_ACTIVITY;
-  const notices = useNotices(path, cards, activity, bots, now, setView);
+  const discoveryStarted = !!path && discoveryMark.get(path);
+  const discoveryOpen = discoveryStarted || (stage?.path === path && stage?.kind === "discovery");
+  const returnToDiscovery = useCallback(() => {
+    setDiscoveryBoard(undefined);
+    setView({ screen: "board" });
+    focusDiscoveryQuestion((previous) => previous + 1);
+  }, [setView]);
+  const redirectDiscoveryNotice = useCallback((notice: Notice) => {
+    const request = notice.pending && "request" in notice.pending ? notice.pending.request : undefined;
+    if (!discoveryStarted || notice.from !== "pm" || !request || bots.pm?.question?.requestId !== request) return false;
+    returnToDiscovery();
+    return true;
+  }, [discoveryStarted, bots.pm?.question?.requestId, returnToDiscovery]);
+  const notices = useNotices(path, cards, activity, bots, now, setView, redirectDiscoveryNotice);
   onLive.current = notices.onEvent;
   const next = useNextSteps(path, cards, activity, bots, api, setView, setFailure);
   const section = useGuide(showGuide);
@@ -642,7 +658,7 @@ function Studio({ onStatus, introReady }: { introReady: boolean; onStatus: (stat
   const onBoard = "screen" in view && view.screen === "board";
   const onMap = stage?.path === opened.path && stage.kind === "map";
   const onDesign = onBoard && !onMap && ((stage?.path === opened.path && stage.kind === "design") || designMark.get(opened.path));
-  const onDiscovery = onBoard && !onMap && !onDesign && ((stage?.path === opened.path && stage.kind === "discovery") || discoveryMark.get(opened.path));
+  const onDiscovery = onBoard && !onMap && !onDesign && discoveryOpen && discoveryBoard !== path;
   const immersiveDiscovery = graphiteEnabled() && onDiscovery;
   const notice = failure ?? (onBoard ? null : error);
   const dismiss = () => {
@@ -658,14 +674,9 @@ function Studio({ onStatus, introReady }: { introReady: boolean; onStatus: (stat
             <GraphiteTitleBar
               title={immersiveDiscovery ? t("Discovery · {0}", repo) : "Conclave Studio"}
               section={repo}
-              actions={immersiveDiscovery ? (
-                <button
-                  type="button"
-                  className="graphite-section studio-discovery-nav"
-                  aria-expanded={discoveryNavigation}
-                  onClick={() => setDiscoveryNavigation((open) => !open)}
-                >
-                  {discoveryNavigation ? t("Hide sidebar") : t("Show sidebar")}
+              actions={discoveryOpen && !onDiscovery ? (
+                <button type="button" className="graphite-section studio-discovery-nav" onClick={returnToDiscovery}>
+                  {t("Back to Discovery")}
                 </button>
               ) : undefined}
             />
@@ -698,7 +709,7 @@ function Studio({ onStatus, introReady }: { introReady: boolean; onStatus: (stat
         {searching && <SearchPalette onOpen={open} onClose={() => setSearching(false)} />}
         {/* The tour's welcome waits until the PO answers the conversion dialog. */}
         {!immersiveDiscovery && opened.board.initialized && convert.state.phase !== "offer" && <TourLayer go={tourPlace} onIdea={focusComposer} />}
-        {(!immersiveDiscovery || discoveryNavigation) && <Sidebar
+        {!onDiscovery && <Sidebar
           repo={repo}
           path={opened.path}
           projects={projects}
@@ -733,20 +744,29 @@ function Studio({ onStatus, introReady }: { introReady: boolean; onStatus: (stat
         ) : onDesign ? (
           <Design key={opened.path} api={designApi} bots={bots} started={designMark.get(opened.path)} onStarted={() => designMark.set(opened.path)} onBoard={() => leaveDiscovery(opened.path, { screen: "board" })} />
         ) : onDiscovery ? (
-          <Discovery
-            key={opened.path}
-            api={discoveryApi}
-            projectPath={opened.path}
-            bots={bots}
-            history={history}
-            started={discoveryMark.get(opened.path)}
-            inputs={stage?.inputs ?? []}
-            onStarted={() => discoveryMark.set(opened.path)}
-            onBoard={() => leaveDiscovery(opened.path, { screen: "board" })}
-            onInbox={() => leaveDiscovery(opened.path, { screen: "inbox" })}
-            onRoadmap={() => leaveDiscovery(opened.path, { screen: "roadmap" })}
-            onDesign={() => toDesign(opened.path)}
-          />
+          <div className="studio-discovery-shell">
+            {discoveryMark.get(opened.path) && (
+              <DiscoveryAccess onNavigate={(screen) => {
+                if (screen === "board") setDiscoveryBoard(opened.path);
+                setView({ screen });
+              }} />
+            )}
+            <Discovery
+              key={opened.path}
+              api={discoveryApi}
+              projectPath={opened.path}
+              bots={bots}
+              history={history}
+              questionFocus={discoveryQuestionFocus}
+              started={discoveryMark.get(opened.path)}
+              inputs={stage?.inputs ?? []}
+              onStarted={() => discoveryMark.set(opened.path)}
+              onBoard={() => leaveDiscovery(opened.path, { screen: "board" })}
+              onInbox={() => leaveDiscovery(opened.path, { screen: "inbox" })}
+              onRoadmap={() => leaveDiscovery(opened.path, { screen: "roadmap" })}
+              onDesign={() => toDesign(opened.path)}
+            />
+          </div>
         ) : !opened.board.initialized ? (
           <SetupWizard key={opened.path} api={setupFor(opened.path)} repo={repo} onDone={(board, next) => {
             ready(board);
@@ -774,7 +794,7 @@ function Studio({ onStatus, introReady }: { introReady: boolean; onStatus: (stat
             } : undefined}
           />
         ) : view.screen === "inbox" ? (
-          <InboxScreen now={now} onOpen={open} bots={bots} activity={opened.board.activity} />
+          <InboxScreen now={now} onOpen={open} bots={bots} activity={opened.board.activity} excludeDiscoveryPm={discoveryStarted} />
         ) : view.screen === "documents" ? (
           <DocumentsScreen onOpen={open} />
         ) : view.screen === "roadmap" ? (
@@ -840,5 +860,32 @@ function Studio({ onStatus, introReady }: { introReady: boolean; onStatus: (stat
       </div>
       </NoticesContext.Provider>
     </ApiContext.Provider>
+  );
+}
+
+
+function DiscoveryAccess({ onNavigate }: { onNavigate: (screen: Screen) => void }) {
+  const [open, setOpen] = useState(false);
+  const go = (screen: Screen) => { setOpen(false); onNavigate(screen); };
+  return (
+    <nav className="studio-discovery-access" aria-label={t("Discovery shortcuts")}>
+      <button type="button" onClick={() => go("documents")}>{t("Documents")}</button>
+      <button type="button" onClick={() => go("inbox")}>{t("Decision inbox")}</button>
+      <Popover open={open} onOpenChange={setOpen}>
+        <PopoverTrigger>{t("Workspace")}</PopoverTrigger>
+        <PopoverContent align="end" className="studio-discovery-workspace-menu">
+          <button onClick={() => go("board")}>{t("Team board")}</button>
+          <button onClick={() => go("flow")}>{t("Handoff flow")}</button>
+          <button onClick={() => go("roadmap")}>{t("Roadmap")}</button>
+          <button onClick={() => go("sprints")}>{t("Sprints")}</button>
+          <button onClick={() => go("team")}>{t("Team settings")}</button>
+          <button onClick={() => go("requirements")}>{t("Requirements")}</button>
+          <button onClick={() => go("slop")}>{t("AI Slop")}</button>
+          <button onClick={() => go("security")}>{t("AI Security")}</button>
+          <button onClick={() => go("guide")}>{t("Instruction manual")}</button>
+        </PopoverContent>
+      </Popover>
+      <NoticeBell />
+    </nav>
   );
 }
