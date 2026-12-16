@@ -207,7 +207,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: ${{ needs.check-version.outputs.commit }}
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           path: dist
           merge-multiple: true
