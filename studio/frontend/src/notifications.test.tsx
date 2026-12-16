@@ -3,7 +3,7 @@ import { fireEvent, render, renderHook, screen, waitFor } from "@testing-library
 import { describe, expect, it, vi } from "vitest";
 import { FlowScreen } from "./components/FlowScreen";
 import { NextStepCard } from "./components/NextStep";
-import { NoticeBell } from "./components/notify/Notifications";
+import { NoticeBell, NoticeToasts } from "./components/notify/Notifications";
 import type { BotLive, Bots, Envelope } from "./lib/bots";
 import { nextSteps, proposals, suggestedCommands, useNextSteps } from "./lib/nextSteps";
 import { type Notice, TOAST_MS, cardNotices, noticeFor, toasts } from "./lib/notices";
@@ -66,7 +66,7 @@ describe("next steps", () => {
   });
 
   it("puts what waits for the PO first, then the routed actions with the reason", () => {
-    const bots: Bots = { qa: { ...idle(""), status: "waiting_for_po", approval: { requestId: "r1", action: "running npm" } } };
+    const bots: Bots = { qa: { ...idle(""), status: "waiting_for_po", approval: { requestId: "r1", action: "Run a shell command", details: { kind: "command", command: "npm" }, reason: null } } };
     const steps = nextSteps([ADR], [HANDED], bots, [DEV_005, DEV_001]);
     expect(steps.map((s) => s.title)).toEqual(["Answer the QA bot", "Review ADR-0012 and accept it", "Run /conclave-dev FS-005", "Run /conclave-dev FS-001"]);
     expect(steps[1]).toMatchObject({ from: "tech_lead", at: 1000, command: "conclave accept ADR-0012", action: { kind: "open", target: { document: "ADR-0012" } } });
@@ -164,11 +164,23 @@ describe("notifications", () => {
   it("keeps a toast that needs the PO until it is handled, and fades the others", () => {
     const asked = noticeFor({}, env({ type: "approval_requested", request_id: "r1", action: { kind: "command", command: "npm" }, reason: null }), 0) as Notice;
     const done = noticeFor({}, env({ type: "turn_completed", ok: true, summary: "Done", duration_ms: null, cost_usd: null }, "pm"), 0) as Notice;
-    const waiting: Bots = { qa: { ...idle(""), approval: { requestId: "r1", action: "npm" } } };
+    const waiting: Bots = { qa: { ...idle(""), approval: { requestId: "r1", action: "Run a shell command", details: { kind: "command", command: "npm" }, reason: null } } };
     expect(toasts([asked, done], new Set(), waiting, [], 1000).map((n) => n.kind)).toEqual(["needs_you", "finished"]);
     expect(toasts([asked, done], new Set(), waiting, [], TOAST_MS + 1).map((n) => n.kind)).toEqual(["needs_you"]);
     expect(toasts([asked, done], new Set(), {}, [], TOAST_MS + 1)).toEqual([]);
     expect(toasts([asked], new Set([asked.id]), waiting, [], 1000)).toEqual([]);
+  });
+
+  it("opens permission details from the toast before asking for a decision", () => {
+    const asked = noticeFor({}, env({ type: "approval_requested", request_id: "r1",
+      action: { kind: "command", command: "grep -n test harness/fsh.toml" }, reason: null }), 0)!;
+    const notices: Notices = { all: [asked], toasts: [asked], unread: 1, now: 0, native: false,
+      setNative: vi.fn(), open: vi.fn(), close: vi.fn(), readAll: vi.fn(), onEvent: vi.fn() };
+    render(<NoticesContext.Provider value={notices}><NoticeToasts /></NoticesContext.Provider>);
+    expect(screen.getByText("Asks to Run a shell command")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Approve" })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Review a permission" }));
+    expect(notices.open).toHaveBeenCalledWith(asked);
   });
 
   it("counts unread ones on the bell and opens the right screen from the center", () => {

@@ -1,3 +1,4 @@
+import { PermissionDetails } from "./PermissionDetails";
 import { Resizer, usePanel } from "../lib/resize";
 import { Check, ChevronDown, GitBranch, Hand, Lock, Pause, Pencil, Play, Settings2, Square } from "lucide-react";
 import { type ReactNode, useCallback, useEffect, useState } from "react";
@@ -89,12 +90,15 @@ export function Approval({ role, live, onError }: { role: Role; live: BotLive; o
   if (!a || sent === a.requestId) return null;
   const answer = (ok: boolean) => api.approve(role, a.requestId, ok).then(() => setSent(a.requestId), (e: unknown) => onError(String(e)));
   return (
-    <div role="alert" className="needs-po flex items-center gap-3 rounded-xl border border-needs-po bg-needs-po-soft px-4 py-2.5 text-sm">
-      <span className="flex-1 text-ink">
-        {ROLES[role].name}{" "}{t("asks to")}{" "}<b>{a.action}</b>
-      </span>
-      <Button variant="outline" size="sm" onClick={() => answer(false)}>{t("Decline")}</Button>
-      <Button size="sm" onClick={() => answer(true)}>{t("Approve")}</Button>
+    <div role="alert" className="needs-po grid gap-2.5 rounded-xl border border-needs-po bg-needs-po-soft px-4 py-2.5 text-sm">
+      <div className="flex flex-wrap items-center gap-3">
+        <span className="flex-1 text-ink">{ROLES[role].name}{" "}{t("asks to")}{" "}<b>{a.action}</b></span>
+        <div className="flex gap-2">
+          <Button variant="outline" size="sm" onClick={() => answer(false)}>{t("Decline")}</Button>
+          <Button size="sm" onClick={() => answer(true)}>{t("Approve")}</Button>
+        </div>
+      </div>
+      <PermissionDetails approval={a} />
     </div>
   );
 }

@@ -1,10 +1,10 @@
 // Bot detail and team settings (SPEC-0004 task 10).
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { ActivityFeed } from "./components/ActivityFeed";
 import { BotScreen } from "./components/BotScreen";
 import { ApiContext } from "./lib/api";
-import type { BotLive } from "./lib/bots";
+import { reduce, type BotLive } from "./lib/bots";
 import { SAMPLE_BOARD, SAMPLE_NOW } from "./lib/sample";
 import { sampleApi } from "./lib/sampleApi";
 import type { Role } from "./lib/types";
@@ -56,7 +56,7 @@ describe("Bot detail", () => {
   });
 
   it("passes the PO's answer to an approval request", async () => {
-    const live: BotLive = { ...idle, status: "waiting_for_po", action: "asks to editing auth.rs", approval: { requestId: "0", action: "editing auth.rs" } };
+    const live: BotLive = { ...idle, status: "waiting_for_po", action: "asks to editing auth.rs", approval: { requestId: "0", action: "Edit files", details: { kind: "edit_file", path: "src/auth.rs" }, reason: null } };
     const api = show("backend", live);
     fireEvent.click(await screen.findByRole("button", { name: "Approve" }));
     await waitFor(() => expect(api.calls).toContain("approve backend 0 true"));
@@ -93,14 +93,18 @@ describe("Approvals in the Decision inbox", () => {
   it("lists every bot waiting for a yes or no and passes the answer on", async () => {
     const { InboxScreen } = await import("./components/InboxScreen");
     const api = sampleApi();
-    const live: BotLive = { ...idle, status: "waiting_for_po", action: "asks to running tests", approval: { requestId: "p1", action: "running tests" } };
+    const command = "grep -nE 'check|lint|test' harness/fsh.toml";
+    const bots = reduce({}, { v: 7, bot: "tech_lead", event: { type: "approval_requested", request_id: "p1",
+      action: { kind: "command", command }, reason: "Read the verification rules" } });
     render(
       <ApiContext.Provider value={api}>
-        <InboxScreen now={SAMPLE_NOW} onOpen={() => {}} bots={{ tech_lead: live }} />
+        <InboxScreen now={SAMPLE_NOW} onOpen={() => {}} bots={bots} />
       </ApiContext.Provider>,
     );
     const approvals = await screen.findByRole("region", { name: "Approvals" });
-    expect(approvals).toHaveTextContent("Tech Lead bot asks to running tests");
+    expect(approvals).toHaveTextContent("Tech Lead bot asks to Run a shell command");
+    expect(within(approvals).getByLabelText("Requested operation").textContent).toBe(command);
+    expect(approvals).toHaveTextContent("Read the verification rules");
     fireEvent.click(screen.getByRole("button", { name: "Decline" }));
     await waitFor(() => expect(api.calls).toContain("approve tech_lead p1 false"));
   });

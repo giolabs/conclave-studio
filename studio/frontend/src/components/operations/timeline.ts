@@ -1,4 +1,4 @@
-import { describe, type Bots } from "../../lib/bots";
+import { describe, permissionLabel, type Bots } from "../../lib/bots";
 import { invoke, inDesktop } from "../../lib/desktop";
 import { activityVerb } from "../../lib/format";
 import { summary, type HistoryEntry } from "../../lib/history";
@@ -57,7 +57,7 @@ export function timeline(
       const pending = live?.question?.requestId === request || live?.approval?.requestId === request;
       rows.push({
         ...base, type: "decision", label: t("Asked for your input"),
-        text: event.type === "question_asked" ? event.questions.map(({ question }) => question).join("\n") : describe(event.action),
+        text: event.type === "question_asked" ? event.questions.map(({ question }) => question).join("\n") : permissionLabel(event.action),
         decision: pending ? { kind: "agent", role: bot, request } : undefined,
       });
     } else if (event?.type === "turn_completed") {

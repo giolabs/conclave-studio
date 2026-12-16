@@ -67,6 +67,13 @@ export interface ContextUse {
   window: number | null;
 }
 
+export interface ToolApproval {
+  requestId: string;
+  action: string;
+  details: Action;
+  reason: string | null;
+}
+
 export interface BotLive {
   status: BotStatus;
   /** What the avatar says: "editing auth.rs", "running tests". */
@@ -76,7 +83,7 @@ export interface BotLive {
   /** The last complete agent message. */
   lastText: string | null;
   /** An approval the runtime waits for, answered in Bot detail. */
-  approval: { requestId: string; action: string } | null;
+  approval: ToolApproval | null;
   /** Questions the bot waits for the PO to answer, in the Decision inbox. */
   question?: { requestId: string; questions: BotQuestion[] } | null;
   queuedQuestions?: NonNullable<BotLive["question"]>[];
@@ -120,6 +127,17 @@ export function describe(a: Action): string {
   }
 }
 
+/** Name the permission by tool category. Command contents are shown separately. */
+export function permissionLabel(action: Action): string {
+  switch (action.kind) {
+    case "command": return t("Run a shell command");
+    case "edit_file": return t("Edit files");
+    case "read_file": return t("Read a file");
+    case "search": return t("Search");
+    case "other": return t("Use {0}", action.name);
+  }
+}
+
 function next(bot: BotLive, e: BotEvent, version: number): BotLive {
   const waiting = version >= 7 && Boolean(bot.question || bot.approval);
   switch (e.type) {
@@ -141,8 +159,11 @@ function next(bot: BotLive, e: BotEvent, version: number): BotLive {
     case "action_finished":
       if (waiting) return bot;
       return { ...bot, action: null, approval: null, question: null, status: bot.status === "waiting_for_po" ? "working" : bot.status };
-    case "approval_requested":
-      return { ...bot, status: "waiting_for_po", action: t("asks to {0}", describe(e.action)), approval: { requestId: e.request_id, action: describe(e.action) } };
+    case "approval_requested": {
+      const action = permissionLabel(e.action);
+      return { ...bot, status: "waiting_for_po", action: t("asks to {0}", action),
+        approval: { requestId: e.request_id, action, details: e.action, reason: e.reason } };
+    }
     case "question_asked": {
       const question = { requestId: e.request_id, questions: e.questions };
       if (version >= 7 && bot.question && bot.question.requestId !== question.requestId) {

@@ -1,3 +1,4 @@
+import { PermissionDetails } from "../PermissionDetails";
 import {
   ArrowDown, ArrowDownUp, ArrowLeft, ArrowUpRight, Check, CircleCheck, ChevronRight, Eye,
   FileText, Inbox, MessageSquare, Pause, Pencil, Terminal, X,
@@ -163,6 +164,7 @@ function DetailDrawer({ drawer, checkout, docs, items, bots, onDrawer, onDocumen
         <div className="ops-drawer-body">
           {role && <p className="ops-author"><Avatar role={role} size={28} /><strong>{ROLES[role].name}</strong>{item?.since_ms && <Time at={item.since_ms} />}</p>}
           <h2>{item?.card.title ?? questions?.[0]?.question ?? approval?.action ?? t("This decision is no longer pending.")}</h2>
+          {approval && <PermissionDetails approval={approval} />}
           {questions && questions.length > 1 && <ul>{questions.slice(1).map(({ question }) => <li key={question}>{question}</li>)}</ul>}
           {doc && <section><h3>{t("Related document")}</h3><DocumentCard doc={doc} active={false} onPreview={() => onDrawer({ doc, back: drawer.decision })} /></section>}
           {item && item.impact.length > 0 && <section><h3>{t("If you accept")}</h3><ul>{item.impact.map(({ id, effect, note }, index) => <li key={`${id}:${effect}:${index}`}><code>{id}</code>{" "}{t(note)}</li>)}</ul></section>}

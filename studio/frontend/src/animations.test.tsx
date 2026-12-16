@@ -46,7 +46,7 @@ describe("animations: bot status from the replay", () => {
     rerender(sidebar(after(indexOf("tech_lead", "action_started", 1) + 1)));
     expect(screen.getByTestId("status-tech_lead")).toHaveTextContent("running tests");
     rerender(sidebar(after(indexOf("backend", "approval_requested") + 1)));
-    expect(screen.getByTestId("status-backend")).toHaveTextContent("asks to editing auth.rs");
+    expect(screen.getByTestId("status-backend")).toHaveTextContent("asks to Edit files");
   });
 
   it("goes back to idle when the turn completes", () => {

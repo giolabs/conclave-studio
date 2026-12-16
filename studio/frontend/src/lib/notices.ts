@@ -2,7 +2,7 @@
 // ends a run makes one; handoffs between bots, tool calls and text stay in the feeds.
 // Toasts float in the window, the bell keeps the history, and macOS shows the ones that arrive
 // while Studio is in the background ("Notifications · Center" frames of conclave-studio.pen).
-import { type Bots, type Envelope, describe } from "./bots";
+import { type Bots, type Envelope, permissionLabel } from "./bots";
 import { ROLES } from "./format";
 import { t } from "./i18n";
 import type { Target } from "./nextSteps";
@@ -43,7 +43,7 @@ export function noticeFor(bots: Bots, env: Envelope, at: number): Notice | null 
   const base = { from: env.bot, at, read: false };
   switch (e.type) {
     case "approval_requested":
-      return { ...base, id: `approval:${e.request_id}`, kind: "needs_you", title: t("The {0} needs your OK", who), body: t("Asks to {0}", describe(e.action)), target: { screen: "inbox" }, approval: { requestId: e.request_id }, pending: { request: e.request_id } };
+      return { ...base, id: `approval:${e.request_id}`, kind: "needs_you", title: t("The {0} needs your OK", who), body: t("Asks to {0}", permissionLabel(e.action)), target: { screen: "inbox" }, approval: { requestId: e.request_id }, pending: { request: e.request_id } };
     case "question_asked":
       return { ...base, id: `question:${e.request_id}`, kind: "needs_you", title: t("The {0} asks you", who), body: e.questions[0]?.question ?? "", target: { screen: "inbox" }, pending: { request: e.request_id } };
     case "turn_completed": {

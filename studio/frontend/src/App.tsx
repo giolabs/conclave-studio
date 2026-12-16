@@ -684,7 +684,7 @@ function Studio({ onStatus, introReady }: { introReady: boolean; onStatus: (stat
             />
           </div>
         )}
-        <NoticeToasts onError={setFailure} />
+        <NoticeToasts />
         <ConvertLayer
           state={convert.state}
           repo={repo}

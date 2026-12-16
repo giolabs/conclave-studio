@@ -1,3 +1,4 @@
+import { PermissionDetails } from "../PermissionDetails";
 // The live feed: what each bot is doing and saying right now, then everything that happened,
 // newest first: the bots' messages and actions from their kept conversations, and every
 // handoff. Approvals are answered here; questions go to the Decision inbox.
@@ -49,10 +50,13 @@ function LiveItem({ role, b, task, onInbox }: { role: Role; b: BotLive; task: Ac
       )}
       {words && <BotText text={words.length > TAIL ? `…${words.slice(-TAIL)}` : words} className={`text-xs text-ink-2 ${b.streaming ? "caret" : ""}`} />}
       {b.approval && (
-        <div className="flex gap-1.5 pt-0.5">
-          <Button variant="outline" size="sm" onClick={() => answer(false)}>{t("Deny")}</Button>
-          <Button size="sm" onClick={() => answer(true)}>{t("Approve")}</Button>
-        </div>
+        <>
+          <PermissionDetails approval={b.approval} />
+          <div className="flex gap-1.5 pt-0.5">
+            <Button variant="outline" size="sm" onClick={() => answer(false)}>{t("Deny")}</Button>
+            <Button size="sm" onClick={() => answer(true)}>{t("Approve")}</Button>
+          </div>
+        </>
       )}
       {b.question && onInbox && (
         <div className="pt-0.5">

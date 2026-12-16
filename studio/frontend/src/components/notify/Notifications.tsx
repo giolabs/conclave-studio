@@ -4,7 +4,6 @@ import { Bell, Bot, FileText, Inbox, Monitor, X } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { useApi } from "../../lib/api";
 import { ago } from "../../lib/format";
 import { t } from "../../lib/i18n";
 import type { Target } from "../../lib/nextSteps";
@@ -26,13 +25,8 @@ function targetLabel(target: Target): [typeof Inbox, string] {
   return [Inbox, t("Decision inbox")];
 }
 
-function Toast({ notice, notices, now, onError }: { notice: Notice; notices: Notices; now: number; onError: (e: string) => void }) {
-  const api = useApi();
+function Toast({ notice, notices, now }: { notice: Notice; notices: Notices; now: number }) {
   const [label, tone] = KIND[notice.kind];
-  const answer = (ok: boolean) => {
-    if (!notice.approval) return;
-    api.approve(notice.from, notice.approval.requestId, ok).then(() => notices.close(notice), (e: unknown) => onError(String(e)));
-  };
   return (
     <div role="status" data-testid={`toast-${notice.id}`} onClick={() => notices.open(notice)} className="pointer-events-auto flex w-[360px] cursor-pointer gap-2.5 rounded-xl border border-line-strong bg-surface p-3 shadow-lg animate-in fade-in-0 slide-in-from-bottom-2 motion-reduce:animate-none">
       <Avatar role={notice.from} size={26} />
@@ -49,9 +43,7 @@ function Toast({ notice, notices, now, onError }: { notice: Notice; notices: Not
         {notice.body && <p className="line-clamp-2 text-xs text-ink-2">{notice.body}</p>}
         {notice.approval && (
           <div className="flex gap-2 pt-1" onClick={(e) => e.stopPropagation()}>
-            <Button size="xs" onClick={() => answer(true)}>{t("Approve")}</Button>
-            <Button size="xs" variant="outline" onClick={() => answer(false)}>{t("Deny")}</Button>
-            <Button size="xs" variant="outline" onClick={() => notices.open(notice)}>{t("Open inbox")}</Button>
+            <Button size="xs" variant="outline" onClick={() => notices.open(notice)}>{t("Review a permission")}</Button>
           </div>
         )}
       </div>
@@ -60,13 +52,13 @@ function Toast({ notice, notices, now, onError }: { notice: Notice; notices: Not
 }
 
 /** The toasts, bottom right, over every screen. */
-export function NoticeToasts({ onError }: { onError: (e: string) => void }) {
+export function NoticeToasts() {
   const notices = useNoticesContext();
   if (!notices?.toasts.length) return null;
   return (
     <div aria-label={t("Notifications")} className="pointer-events-none absolute right-5 bottom-5 z-40 flex flex-col-reverse gap-2.5">
       {notices.toasts.map((n) => (
-        <Toast key={n.id} notice={n} notices={notices} now={notices.now} onError={onError} />
+        <Toast key={n.id} notice={n} notices={notices} now={notices.now} />
       ))}
     </div>
   );
