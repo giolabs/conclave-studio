@@ -281,7 +281,11 @@ impl<F: FnMut(Envelope)> Run<F> {
                     if delivered {
                         self.resolved(request_id);
                     }
-                    let _ = reply.send(delivered);
+                    if reply.send(delivered).is_err() {
+                        self.send(BotEvent::Warning {
+                            message: "Studio stopped waiting for the permission response.".into(),
+                        });
+                    }
                 }
                 Input::Answer { request_id, answers } => {
                     if self.waiting.contains(&request_id) && self.answer_questions(stdin, &request_id, answers)? {
