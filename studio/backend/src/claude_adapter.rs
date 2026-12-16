@@ -248,7 +248,7 @@ mod tests {
     #[test]
     fn claude_adapter_marks_error_results_as_failed() {
         let events = replay(include_str!("../fixtures/claude/max-turns.jsonl"));
-        assert_eq!(events.last(), Some(&BotEvent::TurnCompleted { ok: false, summary: "error_max_turns".into(), duration_ms: Some(90210), cost_usd: Some(0.42) }));
+        assert_eq!(events.last(), Some(&BotEvent::TurnCompleted { ok: false, summary: "Reached maximum number of turns (20)".into(), duration_ms: Some(90210), cost_usd: Some(0.42) }));
     }
 
     #[test]

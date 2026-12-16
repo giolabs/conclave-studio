@@ -432,8 +432,11 @@ pub fn check_claude(program: &Path) -> Result<Vec<BotEvent>> {
             break;
         }
     }
-    if child.try_wait()?.is_none() {
-        let _ = crate::runner::signal_group(child.id(), "KILL");
+    if child.try_wait()?.is_none()
+        && let Err(error) = crate::runner::signal_group(child.id(), "KILL")
+        && child.try_wait()?.is_none()
+    {
+        return Err(error);
     }
     child.wait()?;
     Ok(events)
