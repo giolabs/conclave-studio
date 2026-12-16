@@ -20,6 +20,8 @@ const EMPTY_SCOPE: &str = "applies_to";
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct InboxItem {
     pub card: BoardCard,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub task: Option<TaskContext>,
     /// The bot that wrote the document or did the work.
     pub author: Role,
     pub questions: Vec<Question>,
@@ -37,6 +39,13 @@ pub struct InboxItem {
     pub unresolved: Vec<Unresolved>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub review: Option<crate::grey_review::Review>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct TaskContext {
+    pub spec_id: String,
+    pub spec_title: Option<String>,
+    pub verify: Option<String>,
 }
 
 /// A grey zone the PO resolves by writing what the document should say.
@@ -91,11 +100,18 @@ fn item(root: &Path, idx: &Index, handoffs: &[Handoff], card: BoardCard, review:
     let author = card.implementer.or(last.map(|h| h.from)).unwrap_or(Role::TechLead);
     // Tasks waiting for review have no document of their own.
     let Some(d) = lookup(idx, &card.id) else {
-        return Ok(InboxItem { since_ms: last.map(|h| h.at_ms), author, questions: vec![], errors: vec![], verify: vec![], impact: vec![], sections: (0, 0), unresolved: vec![], review: None, card });
+        let task = crate::dispatch::split_task(&card.id).ok().and_then(|(spec_id, number)| {
+            let spec = lookup(idx, spec_id)?;
+            let (_, _, verify) = conclave::architecture::tasks_with_verification(&spec.text)
+                .into_iter().find(|(n, _, _)| *n == number)?;
+            Some(TaskContext { spec_id: spec_id.to_owned(), spec_title: spec.title.clone(), verify })
+        });
+        return Ok(InboxItem { task, since_ms: last.map(|h| h.at_ms), author, questions: vec![], errors: vec![], verify: vec![], impact: vec![], sections: (0, 0), unresolved: vec![], review: None, card });
     };
     let raw = read(root, d)?;
     let report = lint::check(d);
     Ok(InboxItem {
+        task: None,
         since_ms: last.map(|h| h.at_ms),
         author,
         questions: grey::questions(&raw),

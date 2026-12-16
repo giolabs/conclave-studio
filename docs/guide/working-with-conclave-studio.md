@@ -104,7 +104,7 @@ Two rules hold everywhere:
 
 ## 4. The Decision inbox
 
-Everything that needs you lands here, newest first, under **Needs your decision**; what you already decided is under **Decided**.
+The **Pending** view has collapsible groups for **Agents waiting**, **Documents to review** and **Tasks to assign**. Search includes tickets inside collapsed SPEC groups. Use **Decided** to find previous decisions.
 
 - **ADRs and specs ready for you.** The detail shows each grey zone as a question with the options the bot found and the one it recommends. Pick one per question (or add a note), then **Accept**. Studio writes your answers into the document, and the bot sees your note on its next turn. **Request changes** sends it back and needs a note.
   - **If you accept** lists what accepting unlocks or changes: tasks that can start, documents that become superseded.
@@ -112,7 +112,7 @@ Everything that needs you lands here, newest first, under **Needs your decision*
   - A document with grey zones that no bot handed to you (written by hand, or converted from another tool) waits here too. A question that came without options takes your answer in words; assumptions marked `[?]` and an empty `applies_to` are listed under **Fields to complete** with the section and the information each field needs. Edit them yourself or ask the bot to fill them in.
 - **Questions from a bot.** When a bot asks you something mid-run, its question shows as a card with options. Your answer goes straight back to the waiting bot.
 - **Tool approvals.** Risky tool calls (anything outside a bot's allowed list) wait here with **Approve** / **Deny**. The bot stays paused until you choose, even if you switch the app language or restart the app.
-- **Tasks to assign.** A ready spec's tasks show **Who takes it?**: the bot you pick starts on the task in its own worktree and hands it to QA when it is done.
+- **Tasks to assign.** Expand a SPEC to see its tickets. Open a ticket to review the objective and its verification command, when provided. Pick a bot and confirm the assignment. The bot starts in its own worktree and hands the task to QA when it is done.
 
 Select **Ask Tech Lead bot** on a draft to ask why it recommends an option. The reply appears alongside the decision. If you ask the bot to fill in unresolved assumptions, Studio refreshes the questions as the Markdown changes. Once the run ends, review the added and removed lines before you accept. **Request changes** records the note and returns the draft to its author for review.
 

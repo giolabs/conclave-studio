@@ -1,19 +1,21 @@
 import { BotQuestions } from "./BotQuestions";
 import { Resizer, usePanel } from "../lib/resize";
-import { ArrowUpRight, CircleAlert, MessageSquare } from "lucide-react";
+import { ArrowUpRight, CircleAlert, MessageSquare, Search } from "lucide-react";
 import { type ReactNode, useCallback, useEffect, useState } from "react";
 import { useApi } from "../lib/api";
 import { isBotBusy, type Bots } from "../lib/bots";
 import type { HistoryEntry } from "../lib/history";
 import { AskBot } from "./AskBot";
-import { CODERS, ROLES, ago, statusName } from "../lib/format";
+import { ROLES, ago, statusName } from "../lib/format";
 import type { Activity, DocumentView, InboxItem, Question, Role } from "../lib/types";
 import { Avatar } from "./Avatar";
 import { Approval } from "./BotScreen";
 import { DecisionBar, ImpactPanel, QuestionCard, ReadyPanel, VerifyPanel } from "./Decide";
+import { InboxQueue, forRequest, matchesInbox, needsAssignment, requests } from "./inbox/InboxQueue";
+import { TaskAssignment } from "./inbox/TaskAssignment";
 import { ReviewResult } from "./inbox/ReviewResult";
 import { UnresolvedGreyZones } from "./inbox/Unresolved";
-import { SearchField, Toolbar } from "./Toolbar";
+import { Toolbar } from "./Toolbar";
 import { Pill, Segmented } from "./shared";
 import { plural, t } from "../lib/i18n";
 
@@ -54,21 +56,15 @@ function Row({ id, title, when, who, selected = false, onSelect, children }: Row
   );
 }
 
-function ListItem({ item, selected, now, onSelect }: { item: InboxItem; selected: boolean; now: number; onSelect: () => void }) {
-  return (
-    <Row id={item.card.id} title={item.card.title} when={item.since_ms === null ? null : ago(item.since_ms, now)} who={item.author} selected={selected} onSelect={onSelect}>
-      {item.card.grey_zones > 0 && <Pill tone="needs-po">{greyLabel(item.card.grey_zones)}</Pill>}
-    </Row>
-  );
-}
-
 /** What the PO already decided, read from the handoff log: approvals and change requests. */
-function Decided({ activity, now, onOpen }: { activity: Activity[]; now: number; onOpen: (id: string) => void }) {
+function Decided({ activity, now, onOpen, query }: { activity: Activity[]; now: number; onOpen: (id: string) => void; query: string }) {
   const mine = activity.filter((a) => a.handoff.from === "po" && (a.handoff.stage === "done" || a.handoff.note));
   if (mine.length === 0) return <p className="px-4 py-6 text-xs text-ink-3">{t("No decisions yet. What you accept or send back shows up here.")}</p>;
+  const matched = mine.filter(({ handoff, title }) => matchesInbox(query, handoff.artifact, title));
+  if (!matched.length) return <p className="px-4 py-6 text-xs text-ink-3">{t("No matching decisions.")}</p>;
   return (
     <ul>
-      {mine.map((a) => {
+      {matched.map((a) => {
         const h = a.handoff;
         const isDocument = !h.artifact.includes(" · ");
         return (
@@ -78,34 +74,6 @@ function Decided({ activity, now, onOpen }: { activity: Activity[]; now: number;
         );
       })}
     </ul>
-  );
-}
-
-/** Hand a ready task to a coding bot. It starts in its own worktree (BR-4). */
-function Assign({ task, onDone }: { task: string; onDone: () => void }) {
-  const api = useApi();
-  const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-  const assign = (role: Role) => {
-    setBusy(true);
-    api.assignTask(task, role).then(onDone, (e: unknown) => {
-      setError(String(e));
-      setBusy(false);
-    });
-  };
-  return (
-    <section aria-label={t("Assign this task")} className="flex flex-col gap-3">
-      <div className="border-b border-line pb-2 text-sm font-semibold">{t("Who takes it?")}</div>
-      <p className="text-xs text-ink-2">{t("The bot you pick starts on this task in its own worktree and hands it to QA when it is done.")}</p>
-      <div className="flex gap-2">
-        {CODERS.map((role) => (
-          <button key={role} disabled={busy} onClick={() => assign(role)} className="flex h-8 items-center gap-2 rounded-full border border-line bg-surface px-3 text-sm font-medium hover:bg-hover disabled:opacity-50">
-            <Avatar role={role} size={18} />{" "}{t("Assign to")}{" "}{ROLES[role].name}
-          </button>
-        ))}
-      </div>
-      {error && <p role="alert" className="text-xs text-bad">{error}</p>}
-    </section>
   );
 }
 
@@ -133,8 +101,6 @@ function Detail({ item, now, onOpen, onDone, bots, history }: {
     }
   };
   const isTask = item.card.status === null;
-  // A task of a ready spec that nobody took yet: the decision is who implements it.
-  const unassigned = isTask && item.card.stage === "tasks";
   const runningReview = item.review?.outcome === "running" && (isBotBusy(bots[item.author]) || now - item.review.started_at < 5000);
   const blockedBy = runningReview ? t("Wait for the review to finish before accepting.") : item.errors[0] ?? (item.card.grey_zones > 0 ? t("Answer the {0} before accepting.", greyLabel(item.card.grey_zones)) : null);
   const since = item.since_ms === null || ago(item.since_ms, now) === t("now") ? "" : ` ${t("{0} ago", ago(item.since_ms, now))}`;
@@ -158,8 +124,8 @@ function Detail({ item, now, onOpen, onDone, bots, history }: {
   return (
     <div className="studio-inbox-detail flex min-w-0 flex-1 flex-col">
       <div className="relative flex min-h-0 flex-1 overflow-y-auto">
-        <div className="flex max-w-[682px] flex-1 flex-col gap-6 px-6 py-5">
-          <header className="flex flex-col gap-2">
+        <div className="flex min-w-0 flex-1 flex-col gap-4 px-5 py-4">
+          <header className="flex flex-col gap-2 border-b border-line pb-4">
             <div className="flex items-center gap-2 text-xs">
               <span className="font-mono font-semibold">{item.card.id}</span>
               {item.card.status && (
@@ -181,14 +147,13 @@ function Detail({ item, now, onOpen, onDone, bots, history }: {
               )}
             </div>
             {chatError && <p role="alert" className="text-xs text-bad">{chatError}</p>}
-            <h2 className="text-[22px] leading-tight font-semibold tracking-[-0.3px]">{item.card.title}</h2>
+            <h2 className="text-[24px] leading-tight font-semibold tracking-[-0.3px]">{item.card.title}</h2>
             <p className="flex items-center gap-[7px] text-xs text-ink-2">
               <Avatar role={item.author} size={18} /> {ROLES[item.author].name}{" "}{item.since_ms === null ? t("wrote it: only you answer its grey zones") : t("handed this to you")}{since}
             </p>
           </header>
-          {unassigned && <Assign task={item.card.id} onDone={onDone} />}
           {item.review && <ReviewResult review={item.review} running={runningReview} />}
-          {!isTask && (item.questions.length > 0 || item.unresolved.length === 0) && (
+          {!isTask && (item.questions.length > 0 || (item.unresolved.length === 0 && !item.review?.patch)) && (
             <div className="flex items-center border-b border-line pb-2 text-sm font-semibold">
               <span className="flex-1">{t("Open questions")}</span>
               <span className="text-xs font-normal text-ink-2">{item.questions.length === 0 ? t("none open") : t("{0} open", item.questions.length)}</span>
@@ -199,11 +164,7 @@ function Detail({ item, now, onOpen, onDone, bots, history }: {
             return <QuestionCard key={`${key}:${i}`} q={q} n={i + 1} picked={picked[key]} onPick={(value) => setPicked((p) => ({ ...p, [key]: value }))} />;
           })}
           {item.unresolved.length > 0 && <UnresolvedGreyZones id={item.card.id} author={item.author} unresolved={item.unresolved} live={bots[item.author]} onOpen={onOpen} onDone={onDone} />}
-        </div>
-        {chat ? (
-          <AskBot doc={chat} role={item.author} live={bots[item.author]} history={history} onClose={() => setChat(undefined)} />
-        ) : !isTask && (
-          <aside className="flex w-[260px] shrink-0 flex-col gap-[18px] border-l border-line bg-subtle px-4 py-5">
+          {!isTask && <aside className="grid gap-3 border-t border-line pt-3">
             {item.errors.length > 0 && (
               <section aria-label={t("Before you accept")} className="flex flex-col gap-2">
                 <h3 className="text-2xs font-semibold text-ink-3">{t("Before you accept")}</h3>
@@ -215,27 +176,31 @@ function Detail({ item, now, onOpen, onDone, bots, history }: {
               </section>
             )}
             <ImpactPanel impact={item.impact} />
-            <ReadyPanel clear={item.sections[0]} total={item.sections[1]} />
-            <VerifyPanel id={item.card.id} commands={item.verify} />
-          </aside>
-        )}
+            <div className="grid gap-3 sm:grid-cols-2">
+              <ReadyPanel clear={item.sections[0]} total={item.sections[1]} />
+              <VerifyPanel id={item.card.id} commands={item.verify} />
+            </div>
+          </aside>}
+        </div>
+        {chat && <AskBot doc={chat} role={item.author} live={bots[item.author]} history={history} onClose={() => setChat(undefined)} />}
       </div>
-      {!unassigned && <DecisionBar id={item.card.id} canAccept={!isTask && blockedBy === null} blockedBy={isTask ? t("Approving reviewed tasks comes with bot runs.") : blockedBy} pending={answered.length} onSave={save} onDone={onDone} />}
+      <DecisionBar id={item.card.id} canAccept={!isTask && blockedBy === null} blockedBy={isTask ? t("Approving reviewed tasks comes with bot runs.") : blockedBy} pending={answered.length} onSave={save} onDone={onDone} />
     </div>
   );
 }
 
 /** Bots waiting for a yes or no before a tool call. */
-function Approvals({ bots, onError }: { bots: Bots; onError: (e: string) => void }) {
-  const waiting = (Object.entries(bots) as [Role, NonNullable<Bots[Role]>][]).filter(([, b]) => b.approval);
-  if (waiting.length === 0) return null;
-  return (
-    <section aria-label={t("Approvals")} className="flex flex-col gap-2 border-b border-line px-6 py-3">
-      {waiting.map(([role, live]) => (
-        <Approval key={role} role={role} live={live} onError={onError} />
-      ))}
-    </section>
-  );
+function AgentDetail({ request, onError }: { request: ReturnType<typeof requests>[number]; onError: (e: string) => void }) {
+  const live = forRequest(request);
+  return <div className="studio-inbox-detail flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto">
+    <header className="flex items-center gap-2 border-b border-line px-5 py-4">
+      <Avatar role={request.role} size={24} />
+      <h2 className="text-lg font-semibold">{ROLES[request.role].name}</h2>
+    </header>
+    {request.kind === "question"
+      ? <BotQuestions bots={{ [request.role]: live }} onError={onError} />
+      : <section aria-label={t("Approvals")} className="px-5 py-4"><Approval role={request.role} live={live} onError={onError} /></section>}
+  </div>;
 }
 
 type Tab = "pending" | "decided";
@@ -245,6 +210,7 @@ export function InboxScreen({ now, onOpen, bots = {}, activity = [], history = [
   const [items, setItems] = useState<InboxItem[] | null>(null);
   const [selected, setSelected] = useState<string | null>(initialDecision ?? null);
   const [tab, setTab] = useState<Tab>("pending");
+  const [query, setQuery] = useState("");
   const panel = usePanel("inbox-list", 330, 260, 560);
   const [error, setError] = useState<string | null>(null);
   const [revision, setRevision] = useState(0);
@@ -265,36 +231,38 @@ export function InboxScreen({ now, onOpen, bots = {}, activity = [], history = [
     void refresh();
     return () => { active = false; clearTimeout(timer); };
   }, [api, revision]);
-  const current = items?.find((i) => i.card.id === selected) ?? items?.[0];
+  const agents = requests(bots, excludeDiscoveryPm);
+  const selectedItem = items?.find(({ card }) => card.id === selected);
+  const activeAgent = agents.find(({ key }) => key === selected) ?? (!selectedItem ? agents[0] : undefined);
+  const current = activeAgent ? undefined : selectedItem ?? items?.[0];
+  const total = (items?.length ?? 0) + agents.length;
   return (
     <main className="flex min-w-0 flex-1 flex-col">
-      <Toolbar title={t("Decision inbox")} description={t("Review the decisions and questions that need your input.")} breadcrumb={t("{0} pending · only you can accept", items?.length ?? 0)}>
-        <Segmented label={t("Decisions")} value={tab} onChange={setTab} options={[["pending", t("Pending")], ["decided", t("Decided")]]} />
-        <SearchField />
+      <Toolbar title={t("Decision inbox")} description={t("Answer agents, review documents and assign tasks.")} breadcrumb={t("{0} pending · only you can accept", total)}>
+        <label className="flex h-8 min-w-0 items-center gap-2 rounded-lg border border-line bg-surface px-2.5 text-ink-2 focus-within:border-primary">
+          <Search size={14} className="shrink-0" />
+          <input type="search" aria-label={t("Find decisions")} value={query} onChange={(event) => setQuery(event.target.value)}
+            placeholder={t("Find documents or tasks")} className="w-44 min-w-0 bg-transparent text-xs text-ink outline-none" />
+        </label>
       </Toolbar>
       {error && <p role="alert" className="bg-bad-soft px-6 py-1.5 text-xs text-bad">{error}</p>}
-      <BotQuestions bots={excludeDiscoveryPm ? { ...bots, pm: undefined } : bots} onError={setError} />
-      <Approvals bots={bots} onError={setError} />
       <div className="studio-inbox-layout flex min-h-0 flex-1">
-        <section data-tour="inbox-list" aria-label={tab === "pending" ? t("Needs your decision") : t("Decided")} style={{ width: panel.width }} className="relative shrink-0 border-r border-line">
+        <section data-tour="inbox-list" aria-label={tab === "pending" ? t("Needs your decision") : t("Decided")} style={{ width: panel.width }} className="studio-inbox-queue relative flex min-h-0 shrink-0 flex-col border-r border-line">
           <Resizer panel={panel} edge="right" label={t("Resize list")} />
-          <div className="h-full overflow-y-auto">
-            <h2 className="flex items-center gap-1.5 px-4 pt-3.5 pb-1.5 text-2xs font-semibold text-ink-3">
-              {tab === "pending" ? t("Needs your decision") : t("Decided")} {tab === "pending" && <span className="font-mono text-2xs font-normal">{items?.length ?? 0}</span>}
-            </h2>
-            {tab === "decided" ? (
-              <Decided activity={activity} now={now} onOpen={onOpen} />
-            ) : (
-              <ul>
-                {items?.map((i) => (
-                  <ListItem key={i.card.id} item={i} now={now} selected={i === current} onSelect={() => setSelected(i.card.id)} />
-                ))}
-              </ul>
-            )}
-            {tab === "pending" && items?.length === 0 && <p className="px-4 py-6 text-xs text-ink-3">{t("Nothing waits for you. Bots hand you work here when it needs a decision.")}</p>}
-  </div>
+          <div className="shrink-0 border-b border-line p-2.5">
+            <Segmented label={t("Decisions")} value={tab} onChange={setTab} options={[["pending", t("Pending · {0}", total)], ["decided", t("Decided")]]} />
+          </div>
+          <div className="min-h-0 flex-1 overflow-y-auto">
+            {tab === "decided"
+              ? <Decided activity={activity} now={now} onOpen={onOpen} query={query} />
+              : <InboxQueue items={items ?? []} agents={agents} query={query} now={now} selected={activeAgent?.key ?? current?.card.id} onSelect={setSelected} />}
+          </div>
         </section>
-        {current && <Detail key={current.card.id} item={current} now={now} onOpen={onOpen} onDone={load} bots={bots} history={history} />}
+        {tab === "pending" && (activeAgent
+          ? <AgentDetail key={activeAgent.key} request={activeAgent} onError={setError} />
+          : current && (needsAssignment(current)
+            ? <TaskAssignment key={current.card.id} item={current} onOpen={onOpen} onDone={load} />
+            : <Detail key={current.card.id} item={current} now={now} onOpen={onOpen} onDone={load} bots={bots} history={history} />))}
       </div>
     </main>
   );

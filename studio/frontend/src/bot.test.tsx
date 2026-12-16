@@ -131,7 +131,7 @@ describe("Questions from a bot in the Decision inbox", () => {
 
   it("shows the questions and options, and sends the answers only when all are answered", async () => {
     const api = await ask();
-    expect(screen.getByText("Which store should ideas use?")).toBeInTheDocument();
+    expect(within(screen.getByRole("region", { name: "Questions from the bots" })).getByText("Which store should ideas use?")).toBeInTheDocument();
     expect(screen.getByText("Shared, needs a server")).toBeInTheDocument();
     const send = screen.getByRole("button", { name: "Send answer" });
     expect(send).toBeDisabled();

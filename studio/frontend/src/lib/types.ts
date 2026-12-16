@@ -66,6 +66,7 @@ export interface Impact {
 
 export interface InboxItem {
   card: BoardCard;
+  task?: { spec_id: string; spec_title: string | null; verify: string | null };
   author: Role;
   questions: Question[];
   errors: string[];

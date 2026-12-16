@@ -3925,3 +3925,22 @@ button.studio-sidebar-menu-action:hover {
 .studio-discovery-workspace-menu > button { text-align: left; }
 
 .studio-discovery-questions:focus { outline: none; }
+
+.studio-inbox-queue [role="tab"] {
+  flex: 1;
+}
+
+.studio-assignment-options {
+  grid-template-columns: repeat(auto-fit, minmax(125px, 1fr));
+}
+
+@media (max-width: 1020px) {
+  [data-ui="graphite"] .studio-inbox-layout {
+    gap: 8px;
+    padding-inline: 12px;
+  }
+
+  .studio-inbox-queue {
+    max-width: 42%;
+  }
+}

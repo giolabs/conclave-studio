@@ -13,6 +13,7 @@ import { BotScreen } from "./components/BotScreen";
 import { DocumentScreen } from "./components/DocumentScreen";
 import { FlowScreen } from "./components/FlowScreen";
 import { InboxScreen } from "./components/InboxScreen";
+import { requestKey } from "./components/inbox/InboxQueue";
 import { Home } from "./components/home/Home";
 import { Splash, useSplash } from "./components/home/Splash";
 import { LatestHandoffs } from "./components/graphite/LatestHandoffs";
@@ -366,7 +367,7 @@ function name(path: string): string {
 
 type ArchitectureRoute = { scenario?: string };
 type View =
-  | { screen: Screen; decisionId?: string; operationsFile?: ActivityDocument }
+  | { screen: Screen; decisionId?: string; decisionFocusAt?: number; operationsFile?: ActivityDocument }
   | { document: string; architecture?: ArchitectureRoute; architectureReturn?: { spec: string; route: ArchitectureRoute } }
   | { bot: Role };
 
@@ -565,13 +566,20 @@ function Studio({ onStatus, introReady }: { introReady: boolean; onStatus: (stat
     setView({ screen: "board" });
     focusDiscoveryQuestion((previous) => previous + 1);
   }, [setView]);
-  const redirectDiscoveryNotice = useCallback((notice: Notice) => {
+  const redirectDecisionNotice = useCallback((notice: Notice) => {
     const request = notice.pending && "request" in notice.pending ? notice.pending.request : undefined;
-    if (!discoveryStarted || notice.from !== "pm" || !request || bots.pm?.question?.requestId !== request) return false;
-    returnToDiscovery();
+    if (!request) return false;
+    const live = bots[notice.from];
+    if (discoveryStarted && notice.from === "pm" && live?.question?.requestId === request && !notice.approval) {
+      returnToDiscovery();
+      return true;
+    }
+    const kind = notice.approval ? "approval" : "question";
+    if (live?.[kind]?.requestId !== request) return false;
+    setView({ screen: "inbox", decisionId: requestKey(notice.from, request, kind), decisionFocusAt: Date.now() });
     return true;
-  }, [discoveryStarted, bots.pm?.question?.requestId, returnToDiscovery]);
-  const notices = useNotices(path, cards, activity, bots, now, setView, redirectDiscoveryNotice);
+  }, [discoveryStarted, bots, returnToDiscovery, setView]);
+  const notices = useNotices(path, cards, activity, bots, now, setView, redirectDecisionNotice);
   onLive.current = notices.onEvent;
   const next = useNextSteps(path, cards, activity, bots, api, setView, setFailure);
   const section = useGuide(showGuide);
@@ -804,7 +812,9 @@ function Studio({ onStatus, introReady }: { introReady: boolean; onStatus: (stat
                   bots.pm?.question?.requestId === decision.request) {
                 returnToDiscovery();
               } else {
-                setView({ screen: "inbox", decisionId: decision.kind === "artifact" ? decision.id : undefined });
+                const decisionId = decision.kind === "artifact" ? decision.id : requestKey(decision.role, decision.request,
+                  bots[decision.role]?.question?.requestId === decision.request ? "question" : "approval");
+                setView({ screen: "inbox", decisionId, decisionFocusAt: Date.now() });
               }
             }}
             onModels={() => setView({ screen: "models" })}
@@ -812,7 +822,7 @@ function Studio({ onStatus, introReady }: { introReady: boolean; onStatus: (stat
             onDiscovery={discoveryOpen ? returnToDiscovery : undefined}
           />
         ) : view.screen === "inbox" ? (
-          <InboxScreen key={opened.path} now={now} onOpen={open} bots={bots} history={history} activity={opened.board.activity} excludeDiscoveryPm={discoveryStarted} initialDecision={view.decisionId} />
+          <InboxScreen key={`${opened.path}:${view.decisionFocusAt ?? ""}`} now={now} onOpen={open} bots={bots} history={history} activity={opened.board.activity} excludeDiscoveryPm={discoveryStarted} initialDecision={view.decisionId} />
         ) : view.screen === "documents" ? (
           view.operationsFile
             ? <OperationsDocument key={view.operationsFile.path} checkout={opened.path} file={view.operationsFile} onBack={() => setView({ screen: "operations" })} />

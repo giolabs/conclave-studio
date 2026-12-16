@@ -588,9 +588,8 @@ echo '{"type":"result","subtype":"success","is_error":false,"result":"Complete"}
     assert.equal(await window.webContents.executeJavaScript('getComputedStyle(document.querySelector(".studio-notice-center")).getPropertyValue("app-region")'), "no-drag");
     await clickText(window, "Mark all read");
     await visible(window, '!document.querySelector("[data-testid=notice-count]")', "the cleared unread badge");
-    const storedNotices = await window.webContents.executeJavaScript(`Object.keys(localStorage)
-      .filter(key => key.startsWith("conclave-studio-notices:"))
-      .flatMap(key => JSON.parse(localStorage.getItem(key)))`);
+    const noticeKey = JSON.stringify(`conclave-studio-notices:${await invoke(window, "repo_path")}`);
+    const storedNotices = await window.webContents.executeJavaScript(`JSON.parse(localStorage.getItem(${noticeKey}) ?? "[]")`);
     assert.ok(storedNotices.length > 0 && storedNotices.every(({ read }) => read));
     await window.webContents.executeJavaScript('document.querySelector("[data-testid=notice-bell]").click()');
     await visible(window, 'document.querySelector(".studio-inbox-detail h2")?.textContent === "Review the authentication policy"', "the decision remains pending after marking notices read");
