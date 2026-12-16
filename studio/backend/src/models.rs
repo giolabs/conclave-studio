@@ -351,7 +351,9 @@ fn with_codex<T>(
         request(&mut stdin, &rx)
     })();
     drop(stdin);
-    let _ = child.kill();
+    if let Err(error) = child.kill() && child.try_wait()?.is_none() {
+        return Err(error).context("stop codex app-server");
+    }
     child.wait().context("wait for codex app-server")?;
     result
 }
