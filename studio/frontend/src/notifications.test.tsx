@@ -69,10 +69,11 @@ describe("next steps", () => {
     const bots: Bots = { qa: { ...idle(""), status: "waiting_for_po", approval: { requestId: "r1", action: "Run a shell command", details: { kind: "command", command: "npm" }, reason: null } } };
     const steps = nextSteps([ADR], [HANDED], bots, [DEV_005, DEV_001]);
     expect(steps.map((s) => s.title)).toEqual(["Answer the QA bot", "Review ADR-0012 and accept it", "Run /conclave-dev FS-005", "Run /conclave-dev FS-001"]);
+    expect(steps[0].action).toEqual({ kind: "open", target: { permission: { role: "qa", id: "r1", sessionId: undefined } } });
     expect(steps[1]).toMatchObject({ from: "tech_lead", at: 1000, command: "conclave accept ADR-0012", action: { kind: "open", target: { document: "ADR-0012" } } });
     expect(steps[2]).toMatchObject({ from: "pm", detail: "The Backend bot handles api", action: { kind: "dispatch", planned: DEV_005 } });
     expect(steps[3].detail).toBe("More than one bot can do it: pick one");
-    expect(nextSteps([ADR], [HANDED], bots, [DEV_005], new Set(["answer:qa", "card:ADR-0012"])).map((s) => s.key)).toEqual(["do:pm:implement:FS-005:/conclave-dev FS-005"]);
+    expect(nextSteps([ADR], [HANDED], bots, [DEV_005], new Set([steps[0].key, "card:ADR-0012"])).map((s) => s.key)).toEqual(["do:pm:implement:FS-005:/conclave-dev FS-005"]);
   });
 
   it("opens the document for an action only the PO can take", () => {

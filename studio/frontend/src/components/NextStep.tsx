@@ -27,6 +27,7 @@ function actionLabel(action: StepAction): string {
     return runner.type === "bot" ? t("Run with the {0}", ROLES[runner.role].short) : t("Run");
   }
   const target = action.target;
+  if ("permission" in target) return t("Review a permission");
   if ("document" in target) return t("Open {0}", target.document);
   if ("bot" in target) return t("Open the {0}", ROLES[target.bot].name);
   return target.screen === "inbox" ? t("Open the inbox") : t("Open sprints");

@@ -1,6 +1,6 @@
 // Bot detail and team settings (SPEC-0004 task 10).
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { ActivityFeed } from "./components/ActivityFeed";
 import { BotScreen } from "./components/BotScreen";
 import { ApiContext } from "./lib/api";
@@ -55,12 +55,17 @@ describe("Bot detail", () => {
     await waitFor(() => expect(screen.queryByText("bot/backend/SPEC-0001-t4")).not.toBeInTheDocument());
   });
 
-  it("passes the PO's answer to an approval request", async () => {
-    const live: BotLive = { ...idle, status: "waiting_for_po", action: "asks to editing auth.rs", approval: { requestId: "0", action: "Edit files", details: { kind: "edit_file", path: "src/auth.rs" }, reason: null } };
-    const api = show("backend", live);
-    fireEvent.click(await screen.findByRole("button", { name: "Approve" }));
-    await waitFor(() => expect(api.calls).toContain("approve backend 0 true"));
-    await waitFor(() => expect(screen.queryByRole("button", { name: "Approve" })).not.toBeInTheDocument());
+  it("opens the pending permission from Bot detail without approving it there", async () => {
+    const live: BotLive = { ...idle, status: "waiting_for_po", approval: {
+      requestId: "0", action: "Edit files", details: { kind: "edit_file", path: "src/auth.rs" }, reason: null,
+    } };
+    const api = sampleApi();
+    const review = vi.fn();
+    render(<ApiContext.Provider value={api}><BotScreen role="backend" live={live} cards={[]} activity={[]} now={0}
+      onPermission={review} /></ApiContext.Provider>);
+    fireEvent.click(await screen.findByRole("button", { name: "Review a permission" }));
+    expect(review).toHaveBeenCalledWith({ role: "backend", id: "0", sessionId: undefined });
+    expect(screen.queryByRole("button", { name: "Approve" })).not.toBeInTheDocument();
   });
 
   it("stops a running bot", async () => {

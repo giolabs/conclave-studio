@@ -204,6 +204,8 @@ export function Sidebar({ repo, path, projects = [], onSwitch, onAdd, onForget, 
     );
   }
   const otherProjects = projects.filter((project) => project.path !== path);
+  const featured = bot ?? TEAM.find((role) => bots[role]?.status === "waiting_for_po") ??
+    TEAM.find((role) => bots[role] && bots[role]?.status !== "idle");
   const usage = runtimes && <RuntimeMeters runtimes={runtimes} bots={bots} accounts={accounts} now={now} />;
   return (
     <aside style={{ width: panel.width }} data-graphite-menu={graphite || undefined} className="studio-sidebar relative flex shrink-0 flex-col border-r border-line bg-sidebar" data-tauri-drag-region>
@@ -233,6 +235,8 @@ export function Sidebar({ repo, path, projects = [], onSwitch, onAdd, onForget, 
           </div>}
         </WorkspaceNavigation>
         {!graphite && <OtherProjects projects={otherProjects} onSwitch={onSwitch} onAdd={onAdd} onForget={onForget} />}
+      </div>
+      <section aria-label={t("Team status")} className="studio-sidebar-team-dock">
         <div className="studio-sidebar-team-heading flex items-center px-4 pt-[22px] pb-1.5 text-2xs font-semibold text-ink-3">
           <span className="flex-1">{t("Team")}</span>
           {onPauseAll && active + paused > 0 && (
@@ -241,7 +245,7 @@ export function Sidebar({ repo, path, projects = [], onSwitch, onAdd, onForget, 
             </button>
           )}
         </div>
-        <ul className="studio-sidebar-team flex flex-col gap-px px-2" aria-label={t("Team")}>
+        <ul className="studio-sidebar-team" aria-label={t("Team")}>
           {TEAM.map((role) => {
             const live = bots[role];
             const status = live?.status ?? "idle";
@@ -253,11 +257,12 @@ export function Sidebar({ repo, path, projects = [], onSwitch, onAdd, onForget, 
                   data-status={status}
                   onClick={role === "po" || !onOpenBot ? undefined : () => onOpenBot(role)}
                   aria-current={bot === role ? "page" : undefined}
-                  className={`flex h-8 w-full items-center gap-[9px] rounded-lg px-2 text-left ${bot === role ? "bg-primary-soft" : role === "po" ? "cursor-default" : "hover:bg-hover"}`}
+                  title={`${name} · ${label}`}
+                  className={`grid w-full place-items-center rounded-md ${bot === role ? "bg-primary-soft" : role === "po" ? "cursor-default" : "hover:bg-hover"}`}
                 >
-                  <Avatar role={role} size={graphite ? 27 : 20} status={graphite || role === "po" ? undefined : status} />
-                  <span className={`min-w-0 flex-1 truncate text-sm ${bot === role ? "font-semibold" : ""}`}>{name}</span>
-                  <span data-testid={`status-${role}`} className={`max-w-[110px] truncate text-2xs ${role === "po" ? "text-ink-3" : statusColor(status)}`} title={label}>
+                  <Avatar role={role} size={graphite ? 22 : 20} status={role === "po" ? undefined : status} />
+                  <span className="sr-only">{name}</span>
+                  <span data-testid={`status-${role}`} className="sr-only">
                     {label}
                   </span>
                 </button>
@@ -265,7 +270,9 @@ export function Sidebar({ repo, path, projects = [], onSwitch, onAdd, onForget, 
             );
           })}
         </ul>
-      </div>
+        {featured && <p className={`studio-sidebar-agent-summary ${statusColor(bots[featured]?.status ?? "idle")}`}
+          title={`${ROLES[featured].short} · ${statusLabel(bots[featured])}`}>{ROLES[featured].short} · {statusLabel(bots[featured])}</p>}
+      </section>
       {!graphite && usage}
       {graphite ? <div data-tour="sidebar-footer" className="studio-sidebar-footer">
         <div className="min-w-0 flex-1">{onLogs && <HelpMenu onLogs={onLogs} onShortcuts={() => onNavigate("shortcuts")} />}</div>

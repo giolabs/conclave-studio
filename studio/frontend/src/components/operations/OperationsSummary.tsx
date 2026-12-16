@@ -19,7 +19,7 @@ export function pendingActions(items: InboxItem[], bots: Bots): Pending[] {
     const label = bot?.question ? t("Answer a question") : t("Review a permission");
     const title = bot?.question?.questions[0]?.question ?? bot?.approval?.action ?? label;
     return [{ id: `${role}:${pending.requestId}`, title, role, group: null, label,
-      decision: { kind: "agent" as const, role, request: pending.requestId } }];
+      decision: { kind: "agent" as const, role, request: pending.requestId, requestKind: bot?.question ? "question" as const : "approval" as const, sessionId: bot?.sessionId } }];
   });
   return [...requests, ...items.map(({ card, author }) => ({
     id: card.id, title: card.title, role: author,

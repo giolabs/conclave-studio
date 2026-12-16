@@ -2934,44 +2934,32 @@ button.studio-sidebar-menu-action:hover {
   border-top: 1px solid var(--border);
 }
 
-.studio-sidebar[data-graphite-menu] .studio-sidebar-team-heading {
-  min-height: 29px;
-  margin: 18px 15px 2px;
+.studio-sidebar-team-dock {
+  flex: none;
   border-top: 1px solid var(--border);
-  padding: 12px 1px 5px;
+  padding: 5px 6px 7px;
 }
 
-.studio-sidebar[data-graphite-menu] .studio-sidebar-team {
+.studio-sidebar .studio-sidebar-team-dock .studio-sidebar-team-heading {
+  padding: 4px 5px;
+}
+
+.studio-sidebar-team-dock .studio-sidebar-team {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
   gap: 1px;
-  padding-inline: 12px;
 }
 
-.studio-sidebar[data-graphite-menu] .studio-sidebar-team button {
-  height: 37px;
-  padding-inline: 4px;
+.studio-sidebar-team-dock .studio-sidebar-team button {
+  height: 30px;
 }
 
-.studio-sidebar[data-graphite-menu] .studio-sidebar-team button > span:nth-child(2) {
-  color: var(--text-primary);
-  font-size: 12px;
-}
-
-.studio-sidebar[data-graphite-menu] .studio-sidebar-team button > span:last-child {
-  max-width: 70px;
-  color: var(--text-tertiary);
+.studio-sidebar-agent-summary {
+  overflow: hidden;
+  margin: 2px 5px 0;
   font-size: 10px;
-}
-
-.studio-sidebar[data-graphite-menu] .studio-sidebar-team button[data-status="working"] > span:last-child {
-  color: var(--st-green);
-}
-
-.studio-sidebar[data-graphite-menu] .studio-sidebar-team button[data-status="waiting_for_po"] > span:last-child {
-  color: var(--st-needs-po);
-}
-
-.studio-sidebar[data-graphite-menu] .studio-sidebar-team button[data-status="blocked"] > span:last-child {
-  color: var(--st-red);
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .studio-sidebar-footer {

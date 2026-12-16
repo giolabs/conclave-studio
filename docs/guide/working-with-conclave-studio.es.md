@@ -37,7 +37,7 @@ A más largo plazo, el roadmap explora conectar decisiones y tareas con pull req
 - **Ejecuciones** contiene la **Sala de operaciones** y el **Flujo de traspasos**. Ahí podés ver la actividad de los agentes y cómo pasan los artefactos de un rol a otro.
 - **Decisiones** abre la **Bandeja de decisiones**, con aprobaciones, preguntas y tareas para asignar.
 - **Proyecto** reúne **Documentos**, **Requisitos** y **Calidad y seguridad**, que agrupa **AI Slop** y **AI Security** en la app de escritorio.
-- **Ajustes del equipo** queda debajo de esos grupos. **Ayuda**, tema y apariencia e idioma siguen en el pie de la barra lateral.
+- **Ajustes del equipo** queda debajo de esos grupos. Los bots y sus estados quedan fijos al pie de la barra lateral, junto a **Ayuda** y a los accesos de tema e idioma.
 
 <!-- chapter: 3-the-loop-idea--adr--spec--tasks--code--review -->
 ## Llevá una idea hasta revisión
@@ -60,7 +60,7 @@ Abrí **Bandeja de decisiones**. En **Pendientes** podés desplegar **Agentes es
 
 - **Aceptar** aplica el cambio de estado después de tu confirmación.
 - **Solicitar cambios** devuelve el documento con tu comentario.
-- Si un bot está esperando una respuesta o permiso para ejecutar una herramienta, respondé desde su tarjeta. La pausa se conserva al recargar Studio.
+- Si un bot pide permiso, **Revisar permiso** desde el Tablero, la Sala o la notificación abre la misma solicitud en la Bandeja. Revisá el comando completo antes de responder. Cuando aprobás, Studio vuelve al registro de esa ejecución. Las preguntas de Discovery se responden en el wizard.
 - En **Tareas para asignar**, desplegá la SPEC y abrí el ticket. Revisá su alcance y el comando de verificación, si está definido. Elegí un bot y confirmá la asignación para que empiece en su propio worktree.
 
 Elegí **Preguntar a Bot Tech Lead** para pedirle que explique una propuesta desde la misma decisión. Su respuesta aparece en el panel de conversación. Los campos sin completar muestran la sección y qué información falta. Si le pedís al bot que los complete, la Bandeja actualiza las preguntas en vivo y, cuando termina, muestra qué líneas se agregaron o cambiaron en el Markdown para que puedas revisarlas antes de aceptar. **Pedir cambios** registra tu nota y devuelve el borrador al autor para revisión.

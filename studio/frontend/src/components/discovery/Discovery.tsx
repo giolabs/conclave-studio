@@ -7,7 +7,8 @@ import type { BotLive, Bots } from "../../lib/bots";
 import { type Brief, DESIGN_STEP, type DiscoveryApi, type DiscoveryRecovery, type DiscoveryState, type DiscoveryTemplate, PHASES, type Profile, currentStep } from "../../lib/discovery";
 import { plural, t } from "../../lib/i18n";
 import { BotQuestions } from "../BotQuestions";
-import { Approval } from "../BotScreen";
+import { PermissionLink } from "../inbox/PermissionApproval";
+import type { PermissionRequest } from "../../lib/permissions";
 import { Recovery, agentName } from "./Recovery";
 import { ChooseDiscoveryModels, DiscoveryActivity, DiscoveryBudgetPause } from "./Wizard";
 import type { HistoryEntry } from "../../lib/history";
@@ -147,9 +148,9 @@ function phaseUnderReview(state: DiscoveryState, pm?: BotLive): number {
 }
 
 /** The discovery while the PM works: research, its questions, and the document it writes. */
-function LiveStep({ state, bots, error, onContinue, onError, session, recovery, history, onPause, questionFocus }: {
+function LiveStep({ state, bots, error, onContinue, onError, session, recovery, history, onPause, questionFocus, onPermission }: {
   state: DiscoveryState; bots: Bots; error: string | null; onContinue: () => void; onError: (e: string) => void; session?: Session;
-  recovery?: DiscoveryRecovery; history: HistoryEntry[]; onPause: () => void; questionFocus?: number;
+  recovery?: DiscoveryRecovery; history: HistoryEntry[]; onPause: () => void; questionFocus?: number; onPermission?: (request: PermissionRequest) => void;
 }) {
   const pm = bots.pm;
   const questionRegion = useRef<HTMLDivElement>(null);
@@ -171,7 +172,7 @@ function LiveStep({ state, bots, error, onContinue, onError, session, recovery, 
       {error && <p role="alert" className="text-xs text-bad">{error}</p>}
       {phase === 0 && <Tracks state={state} />}
       {recovery?.budget.waiting_for_user && <p role="status" className="discovery-wizard-notice">{t("The clock is paused while Discovery waits for your response.")}</p>}
-      {pm?.approval && <Approval role="pm" live={pm} onError={onError} />}
+      <PermissionLink role="pm" live={pm} onPermission={onPermission} />
       {pm?.question && <div ref={questionRegion} tabIndex={-1} aria-label={t("Discovery questionnaire")} className="studio-discovery-questions -mx-6">
         <BotQuestions bots={{ pm }} onError={onError} discoveryPath={session?.path ?? "discovery"} />
       </div>}
@@ -285,6 +286,7 @@ interface DiscoveryProps {
   bots: Bots;
   history?: HistoryEntry[];
   questionFocus?: number;
+  onPermission?: (request: PermissionRequest) => void;
   /** A discovery already started in this repo: skip the brief. */
   started: boolean;
   /** Files the PO chose on the map to give the PM. */
@@ -298,7 +300,7 @@ interface DiscoveryProps {
 }
 
 /** Idea, then the PM's discovery live, then what it left. */
-export function Discovery({ api, projectPath, bots, history = [], questionFocus, started, inputs, onStarted, onBoard, onInbox, onDesign, onRoadmap }: DiscoveryProps) {
+export function Discovery({ api, projectPath, bots, history = [], questionFocus, started, inputs, onStarted, onBoard, onInbox, onDesign, onRoadmap, onPermission }: DiscoveryProps) {
   const studio = useApi();
   const [running, setRunning] = useState(started);
   const [draft, setDraft] = useState<Brief>();
@@ -369,7 +371,7 @@ export function Discovery({ api, projectPath, bots, history = [], questionFocus,
   const pmIdle = !bots.pm || bots.pm.status === "idle";
   if (state.finished && pmIdle) return <DoneStep session={session} state={state} onBoard={onBoard} onInbox={onInbox} onDesign={onDesign} onRoadmap={onRoadmap} />;
   return <LiveStep session={session} state={state} bots={bots} error={error} onContinue={() => void resume()} onError={setError}
-    recovery={recovery} history={history} questionFocus={questionFocus} onPause={() => void studio.setPaused("pm", bots.pm?.status !== "paused").catch((e: unknown) => setError(t(String(e))))}
+    recovery={recovery} history={history} questionFocus={questionFocus} onPermission={onPermission} onPause={() => void studio.setPaused("pm", bots.pm?.status !== "paused").catch((e: unknown) => setError(t(String(e))))}
   />;
 }
 

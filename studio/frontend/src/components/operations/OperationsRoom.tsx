@@ -1,4 +1,3 @@
-import { PermissionDetails } from "../PermissionDetails";
 import {
   ArrowDown, ArrowDownUp, ArrowLeft, ArrowUpRight, Check, CircleCheck, ChevronRight, Eye,
   FileText, Inbox, MessageSquare, Pause, Pencil, Terminal, X,
@@ -142,7 +141,6 @@ function DetailDrawer({ drawer, checkout, docs, items, bots, onDrawer, onDocumen
   const doc = item ? docs.find((entry) => entry.id === item.card.id) : undefined;
   const live = decision?.kind === "agent" ? bots[decision.role] : undefined;
   const questions = decision?.kind === "agent" && live?.question?.requestId === decision.request ? live.question.questions : undefined;
-  const approval = decision?.kind === "agent" && live?.approval?.requestId === decision.request ? live.approval : undefined;
   const role = decision?.kind === "agent" ? decision.role : item?.author;
   const label = "doc" in drawer ? t("Preview") : t("Pending decision");
   return (
@@ -163,8 +161,7 @@ function DetailDrawer({ drawer, checkout, docs, items, bots, onDrawer, onDocumen
       </> : <>
         <div className="ops-drawer-body">
           {role && <p className="ops-author"><Avatar role={role} size={28} /><strong>{ROLES[role].name}</strong>{item?.since_ms && <Time at={item.since_ms} />}</p>}
-          <h2>{item?.card.title ?? questions?.[0]?.question ?? approval?.action ?? t("This decision is no longer pending.")}</h2>
-          {approval && <PermissionDetails approval={approval} />}
+          <h2>{item?.card.title ?? questions?.[0]?.question ?? t("This decision is no longer pending.")}</h2>
           {questions && questions.length > 1 && <ul>{questions.slice(1).map(({ question }) => <li key={question}>{question}</li>)}</ul>}
           {doc && <section><h3>{t("Related document")}</h3><DocumentCard doc={doc} active={false} onPreview={() => onDrawer({ doc, back: drawer.decision })} /></section>}
           {item && item.impact.length > 0 && <section><h3>{t("If you accept")}</h3><ul>{item.impact.map(({ id, effect, note }, index) => <li key={`${id}:${effect}:${index}`}><code>{id}</code>{" "}{t(note)}</li>)}</ul></section>}
@@ -246,6 +243,14 @@ export function OperationsRoom({ repo, checkout, now, bots, history, activity, o
     if (!next) trigger.current?.focus({ preventScroll: true });
   }
 
+  function reviewDecision(decision: Decision) {
+    if (decision.kind === "agent" && decision.requestKind === "approval") {
+      onInbox(decision);
+    } else {
+      changeDrawer({ decision });
+    }
+  }
+
   function stopFollowing() {
     setFollow(false);
     setSince(new Set(allRows.map(({ key }) => key)));
@@ -264,7 +269,7 @@ export function OperationsRoom({ repo, checkout, now, bots, history, activity, o
       </details>;
       case "decision": return <div className={row.decision ? "ops-card ops-decision" : undefined}>
         <BotText text={row.text} />
-        {row.decision && <button type="button" className="ops-button ops-accent" onClick={() => row.decision && changeDrawer({ decision: row.decision })}>{t("Review decision")}<ChevronRight size={15} /></button>}
+        {row.decision && <button type="button" className="ops-button ops-accent" onClick={() => row.decision && reviewDecision(row.decision)}>{row.decision.kind === "agent" && row.decision.requestKind === "approval" ? t("Review a permission") : t("Review decision")}<ChevronRight size={15} /></button>}
       </div>;
     }
   }
@@ -338,7 +343,7 @@ export function OperationsRoom({ repo, checkout, now, bots, history, activity, o
           </div>
         </section>}
       </div>
-      {!drawer && <PendingActions pending={pending} heading={pendingHeading} onReview={(decision) => changeDrawer({ decision })} onOpenInbox={onPendingInbox} />}
+      {!drawer && <PendingActions pending={pending} heading={pendingHeading} onReview={reviewDecision} onOpenInbox={onPendingInbox} />}
       </div>
       {!follow && <button type="button" className="ops-button ops-jump ops-accent" onClick={() => { setFollow(true); setSince(null); }}>
         <ArrowDown size={15} />{t("Back to latest")}{newCount > 0 && <strong>{t("{0} new", newCount)}</strong>}

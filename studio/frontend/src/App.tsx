@@ -14,6 +14,8 @@ import { DocumentScreen } from "./components/DocumentScreen";
 import { FlowScreen } from "./components/FlowScreen";
 import { InboxScreen } from "./components/InboxScreen";
 import { requestKey } from "./components/inbox/InboxQueue";
+import { ExecutionRun } from "./components/operations/ExecutionRun";
+import { executionFor, permissionMatches, type ExecutionFocus, type PermissionRequest } from "./lib/permissions";
 import { Home } from "./components/home/Home";
 import { Splash, useSplash } from "./components/home/Splash";
 import { LatestHandoffs } from "./components/graphite/LatestHandoffs";
@@ -62,7 +64,7 @@ import { localized, needsAttention, sampleRequirements, desktopRequirements } fr
 import { SAMPLE_ONBOARDING, SAMPLE_REPO, sampleOnboarding } from "./lib/sampleOnboarding";
 import type { Activity, Board, BoardCard, BotStatus, DocRow, OnboardingState, Opened, Project, Role, Runtime, RuntimeCheck } from "./lib/types";
 import { lang, reloadedForLanguage, t } from "./lib/i18n";
-import { useNextSteps } from "./lib/nextSteps";
+import { type Target, useNextSteps } from "./lib/nextSteps";
 import { NoticesContext, useNotices } from "./lib/useNotices";
 import { NextStepCard } from "./components/NextStep";
 import { NoticeBell, NoticeToasts } from "./components/notify/Notifications";
@@ -367,7 +369,7 @@ function name(path: string): string {
 
 type ArchitectureRoute = { scenario?: string };
 type View =
-  | { screen: Screen; decisionId?: string; decisionFocusAt?: number; operationsFile?: ActivityDocument }
+  | { screen: Screen; decisionId?: string; decisionFocusAt?: number; operationsFile?: ActivityDocument; permission?: PermissionRequest; execution?: ExecutionFocus; returnToWizard?: boolean }
   | { document: string; architecture?: ArchitectureRoute; architectureReturn?: { spec: string; route: ArchitectureRoute } }
   | { bot: Role };
 
@@ -514,6 +516,8 @@ function Studio({ onStatus, introReady }: { introReady: boolean; onStatus: (stat
   const [discoveryQuestionFocus, focusDiscoveryQuestion] = useState(0);
   const [discoveryBoard, setDiscoveryBoard] = useState<string>();
   const [view, setView] = useView(path);
+  const currentView = useRef(view);
+  currentView.current = view;
   const { stage, setStage, starting, setStarting, addRepo, toDiscovery, toDesign, created, leaveDiscovery } = useStage(path, pick, openNew, setView);
   const onLive = useRef<((before: Bots, env: Envelope) => void) | null>(null);
   const bots = useBots(path, onLive);
@@ -566,22 +570,54 @@ function Studio({ onStatus, introReady }: { introReady: boolean; onStatus: (stat
     setView({ screen: "board" });
     focusDiscoveryQuestion((previous) => previous + 1);
   }, [setView]);
-  const redirectDecisionNotice = useCallback((notice: Notice) => {
+  function approvalExecution(request: PermissionRequest): ExecutionFocus {
+    const task = cards.filter(({ stage, holder }) => stage === "code" && holder === request.role);
+    return executionFor(request, history, task.length === 1 ? task[0].id : undefined);
+  }
+
+  function openPermission(request: PermissionRequest, returnToWizard = false) {
+    if (!permissionMatches(request, bots[request.role])) {
+      setFailure(t("This request is no longer waiting."));
+      return;
+    }
+    setFailure(null);
+    setView({ screen: "inbox", decisionId: requestKey(request.role, request.id, "approval"), decisionFocusAt: Date.now(),
+      permission: request, execution: approvalExecution(request), returnToWizard });
+  }
+
+  function go(target: Target) {
+    if ("permission" in target) openPermission(target.permission);
+    else setView(target);
+  }
+
+  function onApproved(request: PermissionRequest) {
+    if (currentView.current !== view) return;
+    const focused = "screen" in view && view.screen === "inbox" && view.permission?.role === request.role &&
+      view.permission.id === request.id && view.permission.sessionId === request.sessionId;
+    if (focused && view.returnToWizard) returnToDiscovery();
+    else setView({ screen: "operations", execution: (focused && view.execution) || approvalExecution(request) });
+  }
+
+  const redirectDecisionNotice = (notice: Notice) => {
     const request = notice.pending && "request" in notice.pending ? notice.pending.request : undefined;
     if (!request) return false;
     const live = bots[notice.from];
-    if (discoveryStarted && notice.from === "pm" && live?.question?.requestId === request && !notice.approval) {
+    if (notice.approval) {
+      openPermission({ role: notice.from, id: request, sessionId: notice.approval.sessionId ?? live?.sessionId },
+        discoveryStarted && notice.from === "pm");
+      return true;
+    }
+    if (discoveryStarted && notice.from === "pm" && live?.question?.requestId === request) {
       returnToDiscovery();
       return true;
     }
-    const kind = notice.approval ? "approval" : "question";
-    if (live?.[kind]?.requestId !== request) return false;
-    setView({ screen: "inbox", decisionId: requestKey(notice.from, request, kind), decisionFocusAt: Date.now() });
+    if (live?.question?.requestId !== request) return false;
+    setView({ screen: "inbox", decisionId: requestKey(notice.from, request, "question"), decisionFocusAt: Date.now() });
     return true;
-  }, [discoveryStarted, bots, returnToDiscovery, setView]);
-  const notices = useNotices(path, cards, activity, bots, now, setView, redirectDecisionNotice);
+  };
+  const notices = useNotices(path, cards, activity, bots, now, go, redirectDecisionNotice);
   onLive.current = notices.onEvent;
-  const next = useNextSteps(path, cards, activity, bots, api, setView, setFailure);
+  const next = useNextSteps(path, cards, activity, bots, api, go, setFailure);
   const section = useGuide(showGuide);
   const convert = useConvert(path, opened?.board.initialized ?? false, convertApi, reopen);
 
@@ -775,6 +811,7 @@ function Studio({ onStatus, introReady }: { introReady: boolean; onStatus: (stat
               onInbox={() => leaveDiscovery(opened.path, { screen: "inbox" })}
               onRoadmap={() => leaveDiscovery(opened.path, { screen: "roadmap" })}
               onDesign={() => toDesign(opened.path)}
+              onPermission={(request) => openPermission(request, true)}
             />
           </div>
         ) : !opened.board.initialized ? (
@@ -784,7 +821,7 @@ function Studio({ onStatus, introReady }: { introReady: boolean; onStatus: (stat
             if (next === "tour") setTimeout(() => startTour(0), 0);
           }} />
         ) : "bot" in view ? (
-          <BotScreen key={view.bot} role={view.bot} live={bots[view.bot]} cards={opened.board.cards} activity={opened.board.activity} history={history} now={now} onSetup={() => setSetup(true)} />
+          <BotScreen key={view.bot} role={view.bot} live={bots[view.bot]} cards={opened.board.cards} activity={opened.board.activity} history={history} now={now} onSetup={() => setSetup(true)} onPermission={openPermission} />
         ) : "document" in view ? (
           <DocumentScreen
             key={view.document}
@@ -803,17 +840,22 @@ function Studio({ onStatus, introReady }: { introReady: boolean; onStatus: (stat
               if (from) setView({ document: from.spec, architecture: from.route });
             } : undefined}
           />
+        ) : view.screen === "operations" && view.execution ? (
+          <ExecutionRun focus={view.execution} live={bots[view.execution.role]} history={history}
+            onPermission={openPermission} onBack={() => setView({ screen: "operations" })} />
         ) : view.screen === "operations" ? (
           <OperationsRoom key={opened.path} checkout={opened.path} repo={repo} now={now} bots={bots}
             history={history} activity={opened.board.activity}
             onDocument={(doc) => doc.id ? open(doc.id) : setView({ screen: "documents", operationsFile: doc })}
             onInbox={(decision) => {
-              if (discoveryStarted && decision.kind === "agent" && decision.role === "pm" &&
+              if (decision.kind === "agent" && decision.requestKind === "approval") {
+                openPermission({ role: decision.role, id: decision.request, sessionId: decision.sessionId },
+                  discoveryStarted && decision.role === "pm");
+              } else if (discoveryStarted && decision.kind === "agent" && decision.role === "pm" &&
                   bots.pm?.question?.requestId === decision.request) {
                 returnToDiscovery();
               } else {
-                const decisionId = decision.kind === "artifact" ? decision.id : requestKey(decision.role, decision.request,
-                  bots[decision.role]?.question?.requestId === decision.request ? "question" : "approval");
+                const decisionId = decision.kind === "artifact" ? decision.id : requestKey(decision.role, decision.request, decision.requestKind);
                 setView({ screen: "inbox", decisionId, decisionFocusAt: Date.now() });
               }
             }}
@@ -822,7 +864,7 @@ function Studio({ onStatus, introReady }: { introReady: boolean; onStatus: (stat
             onDiscovery={discoveryOpen ? returnToDiscovery : undefined}
           />
         ) : view.screen === "inbox" ? (
-          <InboxScreen key={`${opened.path}:${view.decisionFocusAt ?? ""}`} now={now} onOpen={open} bots={bots} history={history} activity={opened.board.activity} excludeDiscoveryPm={discoveryStarted} initialDecision={view.decisionId} />
+          <InboxScreen key={`${opened.path}:${view.decisionFocusAt ?? ""}`} now={now} onOpen={open} bots={bots} history={history} activity={opened.board.activity} excludeDiscoveryPm={discoveryStarted} initialDecision={view.decisionId} focusedPermission={view.permission} permissionArtifact={view.execution?.artifact} onApproved={onApproved} />
         ) : view.screen === "documents" ? (
           view.operationsFile
             ? <OperationsDocument key={view.operationsFile.path} checkout={opened.path} file={view.operationsFile} onBack={() => setView({ screen: "operations" })} />
@@ -840,7 +882,7 @@ function Studio({ onStatus, introReady }: { introReady: boolean; onStatus: (stat
         ) : view.screen === "models" ? (
           <ModelsScreen bots={bots} />
         ) : view.screen === "flow" ? (
-          <FlowScreen activity={opened.board.activity} history={history} bots={bots} now={now} repo={repo} pending={inbox} onOpen={open} onInbox={() => setView({ screen: "inbox" })} onPauseAll={pauseAll} steps={next.steps} onStep={next.act} onDismissStep={next.dismiss} />
+          <FlowScreen activity={opened.board.activity} history={history} bots={bots} now={now} repo={repo} pending={inbox} onOpen={open} onInbox={() => setView({ screen: "inbox" })} onPermission={openPermission} onPauseAll={pauseAll} steps={next.steps} onStep={next.act} onDismissStep={next.dismiss} />
         ) : (
           <>
             <main className="flex min-w-0 flex-1 flex-col" data-files-open={activeExplorer ? true : undefined}>

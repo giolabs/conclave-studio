@@ -66,7 +66,7 @@ The **sidebar** is always on the left:
 - **Projects**: the open repository and the ones you opened before. Switch with a click; **Add repository…** opens another; the **×** next to the open repository closes it and goes back to the picker (the next launch starts there too). Only one repository is open at a time, and Studio refuses to switch while bots are running in it.
 - **Work** contains Team board, Roadmap and Sprints.
 - **Executions** contains Operations room and Handoff flow. **Decisions** opens the Decision inbox and shows how many items need a response.
-- **Project** contains Documents, Requirements and the Quality and security group for AI Slop and AI Security on desktop. **Team settings** sits below the four groups.
+- **Project** contains Documents, Requirements and the Quality and security group for AI Slop and AI Security on desktop. **Team settings** sits below the four groups. The agents and their statuses stay at the bottom of the sidebar while you scroll the menu.
 - **Team**: you and each bot, with what it is doing right now (Thinking, Working, Waiting for PO, Blocked, Idle). Click a bot to open its detail.
 - **Runtimes and Usage**: how full the context window of each runtime is and, once a bot run reports it, how much of your plan's 5-hour and weekly limits you have used. **Pause all** / **Resume all** stops or restarts every bot at once.
 - **Footer**: **Help** (⌘?), with the guided tour, a jump to any of its stops, the instruction manual, keyboard shortcuts and the logs. In Graphite, use **Settings → Appearance and language** to change the app language. Bot messages use that language on the next run. Documents keep the repository's `lang`.
@@ -113,7 +113,7 @@ The **Pending** view has collapsible groups for **Agents waiting**, **Documents 
   - **Verify** shows the `conclave check <ID>` command and the result of its last run; **Ready to accept** lists the sections with no grey zones left.
   - A document with grey zones that no bot handed to you (written by hand, or converted from another tool) waits here too. A question that came without options takes your answer in words; assumptions marked `[?]` and an empty `applies_to` are listed under **Fields to complete** with the section and the information each field needs. Edit them yourself or ask the bot to fill them in.
 - **Questions from a bot.** When a bot asks you something mid-run, its question shows as a card with options. Your answer goes straight back to the waiting bot.
-- **Tool approvals.** Risky tool calls (anything outside a bot's allowed list) wait here with **Approve** / **Deny**. The bot stays paused until you choose, even if you switch the app language or restart the app.
+- **Tool approvals.** **Review a permission** on the Team board, in the Operations room or in a notification opens the exact request in the Decision inbox. Review the full command or file path before deciding. After you approve, Studio returns to that execution’s log.
 - **Tasks to assign.** Expand a SPEC to see its tickets. Open a ticket to review the objective and its verification command, when provided. Pick a bot and confirm the assignment. The bot starts in its own worktree and hands the task to QA when it is done.
 
 Select **Ask Tech Lead bot** on a draft to ask why it recommends an option. The reply appears alongside the decision. If you ask the bot to fill in unresolved assumptions, Studio refreshes the questions as the Markdown changes. Once the run ends, review the added and removed lines before you accept. **Request changes** records the note and returns the draft to its author for review.
@@ -146,7 +146,7 @@ Open **Executions → Operations room** in the workspace sidebar. The top of the
 
 - **Map**: one card per bot with its status, what it is doing right now and how full its context window is. Packets moving on the routes are artifacts changing hands; the bubble shows the last note one bot left another.
 - **Interaction**: a timeline with one lane per bot, its work as bars and each handoff as a link with the artifact it carried. Zoom between 15 minutes, 1 hour and the whole sprint.
-- **Live feed**: every event as it happens. Filter by **All**, **Between bots** or **For you**; approvals can be answered right there with **Approve** / **Deny**.
+- **Live feed** shows events as they happen. Filter by **All**, **Between bots** or **For you**. Open pending permissions in the Decision inbox with **Review a permission**.
 - **Pause bots** stops every run; **Resume** continues them.
 
 In a narrow window the three views become tabs.

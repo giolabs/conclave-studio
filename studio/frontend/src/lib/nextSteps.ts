@@ -5,14 +5,15 @@
 // ("Next step · Team board" frames of the .pen).
 import { useEffect, useMemo, useState } from "react";
 import { ACCEPTABLE_FROM, type Api } from "./api";
-import type { Bots } from "./bots";
+import type { BotLive, Bots } from "./bots";
+import { pendingPermission, type PermissionRequest } from "./permissions";
 import { ROLES } from "./format";
 import { t } from "./i18n";
 import type { Screen } from "../components/Sidebar";
 import type { ActionKind, Activity, BoardCard, NextAction, Planned, Proposal, Role, Route } from "./types";
 
 /** A screen of the app: what a step or a notification opens. */
-export type Target = { screen: Screen } | { document: string } | { bot: Role };
+export type Target = { screen: Screen } | { document: string } | { bot: Role } | { permission: PermissionRequest };
 
 export type StepAction =
   | { kind: "open"; target: Target }
@@ -77,13 +78,14 @@ function cardStep(card: BoardCard, activity: Activity[]): NextStep {
 }
 
 /** A bot that waits for an approval or answers. */
-function answerStep(role: Role, approval: string | null): NextStep {
+function answerStep(role: Role, bot: BotLive): NextStep {
+  const permission = pendingPermission(role, bot);
   return {
-    key: `answer:${role}`,
+    key: permission ? `approval:${role}:${permission.sessionId ?? ""}:${permission.id}` : `answer:${role}`,
     from: role,
     title: t("Answer the {0}", ROLES[role].name),
-    detail: approval ? t("Asks to {0}", approval) : t("Asks you a question"),
-    action: { kind: "open", target: { screen: "inbox" } },
+    detail: bot.approval ? t("Asks to {0}", bot.approval.action) : t("Asks you a question"),
+    action: { kind: "open", target: permission ? { permission } : { screen: "inbox" } },
     command: null,
     at: null,
   };
@@ -163,7 +165,7 @@ function plannedStep(p: Planned): NextStep {
 
 /** Every next step, what waits for the PO first. `dismissed` holds the keys the PO closed. */
 export function nextSteps(cards: BoardCard[], activity: Activity[], bots: Bots, planned: Planned[], dismissed: ReadonlySet<string> = new Set()): NextStep[] {
-  const waiting = Object.entries(bots).flatMap(([role, b]) => (b && (b.approval || b.question) ? [answerStep(role as Role, b.approval?.action ?? null)] : []));
+  const waiting = Object.entries(bots).flatMap(([role, b]) => (b && (b.approval || b.question) ? [answerStep(role as Role, b)] : []));
   // Tasks are next actions of their own, routed by the core.
   const reviews = cards.filter((c) => c.needs_you && c.status !== null).map((c) => cardStep(c, activity));
   const routed = planned.map(plannedStep);

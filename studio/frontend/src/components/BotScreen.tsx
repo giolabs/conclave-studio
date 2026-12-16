@@ -1,4 +1,5 @@
-import { PermissionDetails } from "./PermissionDetails";
+import { PermissionLink } from "./inbox/PermissionApproval";
+import type { PermissionRequest } from "../lib/permissions";
 import { Resizer, usePanel } from "../lib/resize";
 import { Check, ChevronDown, GitBranch, Hand, Lock, Pause, Pencil, Play, Settings2, Square } from "lucide-react";
 import { type ReactNode, useCallback, useEffect, useState } from "react";
@@ -78,27 +79,6 @@ function Start({ role, tasks, onError }: { role: Role; tasks: BoardCard[]; onErr
       <Button size="sm" disabled={!prompt.trim()} onClick={() => api.runBot(role, prompt.trim()).then(() => setPrompt(""), fail)}>
         <Play size={12} />{" "}{t("Run")}
       </Button>
-    </div>
-  );
-}
-
-/** A runtime asks the PO before a tool call (Codex approvals, Claude through the bridge). */
-export function Approval({ role, live, onError }: { role: Role; live: BotLive; onError: (e: string) => void }) {
-  const api = useApi();
-  const [sent, setSent] = useState<string | null>(null);
-  const a = live.approval;
-  if (!a || sent === a.requestId) return null;
-  const answer = (ok: boolean) => api.approve(role, a.requestId, ok).then(() => setSent(a.requestId), (e: unknown) => onError(String(e)));
-  return (
-    <div role="alert" className="needs-po grid gap-2.5 rounded-xl border border-needs-po bg-needs-po-soft px-4 py-2.5 text-sm">
-      <div className="flex flex-wrap items-center gap-3">
-        <span className="flex-1 text-ink">{ROLES[role].name}{" "}{t("asks to")}{" "}<b>{a.action}</b></span>
-        <div className="flex gap-2">
-          <Button variant="outline" size="sm" onClick={() => answer(false)}>{t("Decline")}</Button>
-          <Button size="sm" onClick={() => answer(true)}>{t("Approve")}</Button>
-        </div>
-      </div>
-      <PermissionDetails approval={a} />
     </div>
   );
 }
@@ -339,6 +319,7 @@ export interface BotScreenProps {
   now: number;
   /** Opens the setup screen, offered when a run is blocked (CLI missing or signed out). */
   onSetup?: () => void;
+  onPermission?: (request: PermissionRequest) => void;
 }
 
 /** What a cut-off bot is told when the PO continues its conversation. The bot reads English. */
@@ -355,7 +336,7 @@ function ContinueRun({ role, onError }: { role: Role; onError: (e: string) => vo
 }
 
 /** What the bot is on right now, and the controls to give it work. */
-function Current({ role, live, running, tasks, onSetup, onError }: { role: Role; live: BotLive | undefined; running: boolean; tasks: BoardCard[]; onSetup?: () => void; onError: (e: string) => void }) {
+function Current({ role, live, running, tasks, onSetup, onPermission, onError }: { role: Role; live: BotLive | undefined; running: boolean; tasks: BoardCard[]; onSetup?: () => void; onPermission?: (request: PermissionRequest) => void; onError: (e: string) => void }) {
   return (
     <Section title={t("Current task")} aside={<span className="text-xs text-ink-2">{running ? statusLabel(live) : "Nothing running"}</span>}>
       {live?.status === "blocked" && (
@@ -369,14 +350,14 @@ function Current({ role, live, running, tasks, onSetup, onError }: { role: Role;
           )}
         </div>
       )}
-      {live && <Approval role={role} live={live} onError={onError} />}
+      <PermissionLink role={role} live={live} onPermission={onPermission} />
       {live?.lastText && <BotText text={live.lastText} className="rounded-xl border border-line bg-subtle px-3.5 py-3" />}
       {!running && <Start role={role} tasks={tasks} onError={onError} />}
     </Section>
   );
 }
 
-export function BotScreen({ role, live, cards, activity, history = [], now, onSetup }: BotScreenProps) {
+export function BotScreen({ role, live, cards, activity, history = [], now, onSetup, onPermission }: BotScreenProps) {
   const api = useApi();
   const [def, setDef] = useState<BotDef | null>(null);
   const [trees, setTrees] = useState<Worktree[]>([]);
@@ -403,7 +384,7 @@ export function BotScreen({ role, live, cards, activity, history = [], now, onSe
         <div className="min-w-0 flex-1 overflow-y-auto">
           <Header role={role} live={live} def={def} activity={activity} />
           <div className="flex flex-col gap-[22px] px-6 py-5">
-            <Current role={role} live={live} running={running} tasks={ready} onSetup={onSetup} onError={setError} />
+            <Current role={role} live={live} running={running} tasks={ready} onSetup={onSetup} onPermission={onPermission} onError={setError} />
             <Conversation said={history.filter((e) => e.bot === role)} now={now} />
             {def && <Settings def={def} onSaved={setDef} onError={setError} />}
             {def && <Tools def={def} />}

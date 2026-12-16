@@ -19,7 +19,7 @@ export function activityDocuments(): Promise<ActivityDocument[]> {
 }
 
 type Base = { key: string; at: number; role?: Role; label: string; artifact?: string };
-export type Decision = { kind: "artifact"; id: string } | { kind: "agent"; role: Role; request: string };
+export type Decision = { kind: "artifact"; id: string } | { kind: "agent"; role: Role; request: string; requestKind: "approval" | "question"; sessionId?: string | null };
 export type Entry =
   | (Base & { type: "message" | "handoff" | "result"; text: string })
   | (Base & { type: "operation"; actions: string[]; until: number })
@@ -34,8 +34,10 @@ export function timeline(
   const rows: Entry[] = [];
   const historyRequests = new Set<string>();
   const contexts = new Map<Role, string>();
+  const sessions = new Map<Role, string>();
 
   history.forEach(({ asked, event, bot, at_ms: at }, index) => {
+    if (event?.type === "session_started") sessions.set(bot, event.session_id);
     const base = { key: `history-${index}-${at}`, at, role: bot, artifact: contexts.get(bot) };
     if (asked) {
       if (asked.about) contexts.set(bot, asked.about);
@@ -53,12 +55,15 @@ export function timeline(
     } else if (event?.type === "question_asked" || event?.type === "approval_requested") {
       const live = bots[bot];
       const request = event.request_id;
-      historyRequests.add(`${bot}:${request}`);
-      const pending = live?.question?.requestId === request || live?.approval?.requestId === request;
+      const sessionId = sessions.get(bot);
+      const current = !live?.sessionId || sessionId === live.sessionId;
+      if (current) historyRequests.add(`${bot}:${request}`);
+      const requestKind = event.type === "approval_requested" ? "approval" : "question";
+      const pending = current && live?.[requestKind]?.requestId === request;
       rows.push({
         ...base, type: "decision", label: t("Asked for your input"),
         text: event.type === "question_asked" ? event.questions.map(({ question }) => question).join("\n") : permissionLabel(event.action),
-        decision: pending ? { kind: "agent", role: bot, request } : undefined,
+        decision: pending ? { kind: "agent", role: bot, request, requestKind, sessionId } : undefined,
       });
     } else if (event?.type === "turn_completed") {
       contexts.delete(bot);
@@ -76,7 +81,7 @@ export function timeline(
     rows.push({
       key: `live-request-${role}-${pending.requestId}`, at: 0, role, type: "decision", label: t("Waiting for your decision"),
       text: live?.question?.questions.map(({ question }) => question).join("\n") ?? live?.approval?.action ?? "",
-      decision: { kind: "agent", role, request: pending.requestId },
+      decision: { kind: "agent", role, request: pending.requestId, requestKind: live?.question ? "question" : "approval", sessionId: live?.sessionId },
     });
   }
 

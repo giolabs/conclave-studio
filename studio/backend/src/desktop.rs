@@ -714,7 +714,8 @@ fn assign_task(app: Desktop, repo: &Repo, runs: &Runs, task: String, role: Role)
     }
     let wt = dispatch::assign(&root, &task, role, now_ms()).map_err(text)?;
     let spec = prepare(&root, &def, Path::new(&wt.path), &prompt)?;
-    launch(app, runs, root, spec, Some(task))
+    let asked = history::Asked { text: prompt, about: Some(task.clone()) };
+    launch_with_checkpoint(app.clone(), runs, root, spec, Some(task), |root| record_ask(&app, root, role, asked))
 }
 
 /// Every markdown file of the open repo, grouped by whether Studio reads it, and whether the

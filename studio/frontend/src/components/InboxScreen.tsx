@@ -9,7 +9,8 @@ import { AskBot } from "./AskBot";
 import { ROLES, ago, statusName } from "../lib/format";
 import type { Activity, DocumentView, InboxItem, Question, Role } from "../lib/types";
 import { Avatar } from "./Avatar";
-import { Approval } from "./BotScreen";
+import { PermissionApproval } from "./inbox/PermissionApproval";
+import { permissionMatches, pendingPermission, type PermissionRequest } from "../lib/permissions";
 import { DecisionBar, ImpactPanel, QuestionCard, ReadyPanel, VerifyPanel } from "./Decide";
 import { InboxQueue, forRequest, matchesInbox, needsAssignment, requests } from "./inbox/InboxQueue";
 import { TaskAssignment } from "./inbox/TaskAssignment";
@@ -190,22 +191,24 @@ function Detail({ item, now, onOpen, onDone, bots, history }: {
 }
 
 /** Bots waiting for a yes or no before a tool call. */
-function AgentDetail({ request, onError }: { request: ReturnType<typeof requests>[number]; onError: (e: string) => void }) {
+function AgentDetail({ request, onError, onApproved, artifact }: { request: ReturnType<typeof requests>[number]; onError: (e: string) => void; onApproved?: (request: PermissionRequest) => void; artifact?: string }) {
   const live = forRequest(request);
+  const permission = pendingPermission(request.role, live);
   return <div className="studio-inbox-detail flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto">
     <header className="flex items-center gap-2 border-b border-line px-5 py-4">
       <Avatar role={request.role} size={24} />
       <h2 className="text-lg font-semibold">{ROLES[request.role].name}</h2>
+      {artifact && <Pill tone="idle" mono>{artifact}</Pill>}
     </header>
     {request.kind === "question"
       ? <BotQuestions bots={{ [request.role]: live }} onError={onError} />
-      : <section aria-label={t("Approvals")} className="px-5 py-4"><Approval role={request.role} live={live} onError={onError} /></section>}
+      : permission && live.approval && <section aria-label={t("Approvals")} className="px-5 py-4"><PermissionApproval request={permission} approval={live.approval} onApproved={onApproved} /></section>}
   </div>;
 }
 
 type Tab = "pending" | "decided";
 
-export function InboxScreen({ now, onOpen, bots = {}, activity = [], history = [], excludeDiscoveryPm = false, initialDecision }: { now: number; onOpen: (id: string) => void; bots?: Bots; activity?: Activity[]; history?: HistoryEntry[]; excludeDiscoveryPm?: boolean; initialDecision?: string }) {
+export function InboxScreen({ now, onOpen, bots = {}, activity = [], history = [], excludeDiscoveryPm = false, initialDecision, focusedPermission, permissionArtifact, onApproved }: { now: number; onOpen: (id: string) => void; bots?: Bots; activity?: Activity[]; history?: HistoryEntry[]; excludeDiscoveryPm?: boolean; initialDecision?: string; focusedPermission?: PermissionRequest; permissionArtifact?: string; onApproved?: (request: PermissionRequest) => void }) {
   const api = useApi();
   const [items, setItems] = useState<InboxItem[] | null>(null);
   const [selected, setSelected] = useState<string | null>(initialDecision ?? null);
@@ -233,8 +236,10 @@ export function InboxScreen({ now, onOpen, bots = {}, activity = [], history = [
   }, [api, revision]);
   const agents = requests(bots, excludeDiscoveryPm);
   const selectedItem = items?.find(({ card }) => card.id === selected);
-  const activeAgent = agents.find(({ key }) => key === selected) ?? (!selectedItem ? agents[0] : undefined);
-  const current = activeAgent ? undefined : selectedItem ?? items?.[0];
+  const strict = focusedPermission && selected === initialDecision;
+  const expired = strict && !permissionMatches(focusedPermission, bots[focusedPermission.role]);
+  const activeAgent = expired ? undefined : agents.find(({ key }) => key === selected) ?? (!strict && !selectedItem ? agents[0] : undefined);
+  const current = strict || activeAgent ? undefined : selectedItem ?? items?.[0];
   const total = (items?.length ?? 0) + agents.length;
   return (
     <main className="flex min-w-0 flex-1 flex-col">
@@ -258,8 +263,10 @@ export function InboxScreen({ now, onOpen, bots = {}, activity = [], history = [
               : <InboxQueue items={items ?? []} agents={agents} query={query} now={now} selected={activeAgent?.key ?? current?.card.id} onSelect={setSelected} />}
           </div>
         </section>
-        {tab === "pending" && (activeAgent
-          ? <AgentDetail key={activeAgent.key} request={activeAgent} onError={setError} />
+        {tab === "pending" && (expired
+          ? <div role="status" className="studio-inbox-detail flex-1 p-5">{t("This request is no longer waiting.")}</div>
+          : activeAgent
+          ? <AgentDetail key={activeAgent.key} request={activeAgent} onError={setError} onApproved={onApproved} artifact={strict ? permissionArtifact : undefined} />
           : current && (needsAssignment(current)
             ? <TaskAssignment key={current.card.id} item={current} onOpen={onOpen} onDone={load} />
             : <Detail key={current.card.id} item={current} now={now} onOpen={onOpen} onDone={load} bots={bots} history={history} />))}

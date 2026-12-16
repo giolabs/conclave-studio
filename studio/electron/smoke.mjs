@@ -3,7 +3,7 @@ import { createHash, generateKeyPairSync, sign, verify as verifySignature } from
 import { createServer } from "node:http";
 import { execFileSync } from "node:child_process";
 import { mkdtempSync, rmSync } from "node:fs";
-import { appendFile, copyFile, mkdir, mkdtemp, readFile, readdir, rename, rm, symlink, writeFile } from "node:fs/promises";
+import { appendFile, cp, copyFile, mkdir, mkdtemp, readFile, readdir, rename, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
@@ -614,6 +614,105 @@ echo '{"type":"result","subtype":"success","is_error":false,"result":"Complete"}
     assert.ok(log.trim().split("\n").map(JSON.parse).some((entry) => entry.artifact === "ADR-0006" &&
       entry.from === "po" && entry.to === "tech_lead" && entry.note === "Compare both options first"));
     console.log("Electron: Decision inbox showed the missing section, tracked the live review, showed the Markdown changes, and cleared unread notifications while keeping the decision pending.");
+  } finally {
+    desktop?.window.destroy();
+    await desktop?.backend.close();
+    await rm(dir, { recursive: true, force: true });
+  }
+}
+
+async function verifyPermissionFlow() {
+  const dir = await mkdtemp(join("/tmp", "cs-permission-"));
+  let desktop;
+  try {
+    const { repo, file, dataDir, backendEnv } = await fixture(dir);
+    const flowstore = process.env.CONCLAVE_SMOKE_FLOWSTORE;
+    if (flowstore) {
+      await rm(file);
+      await Promise.all([
+        cp(join(flowstore, "docs"), join(repo, "docs"), { recursive: true }),
+        cp(join(flowstore, ".conclave/team"), join(repo, ".conclave/team"), { recursive: true }),
+        copyFile(join(flowstore, ".conclave/config.toml"), join(repo, ".conclave/config.toml")),
+      ]);
+    } else {
+      const title = "Shared package scaffold";
+      await writeFile(file, spec(title).replace("status: draft", "status: ready").replace(
+        "1. Read the checkout specification.", "1. Create the workspace.\n2. Add the apps.\n3. Add shared packages. → verify: `pnpm build`",
+      ));
+    }
+    execFileSync("git", ["-C", repo, "add", "."]);
+    execFileSync("git", ["-C", repo, "-c", "user.name=Studio smoke", "-c", "user.email=studio@example.invalid", "commit", "-qm", "Set up SPEC-0001"]);
+    await writeFile(join(dir, "bin", "claude"), `#!/bin/sh
+case "$1" in
+  --version) echo '2.0.0 (Claude Code)'; exit 0 ;;
+  auth) echo '{"loggedIn":true}'; exit 0 ;;
+esac
+exec "$ELECTRON_SMOKE_NODE" "$STUDIO_PERMISSION_AGENT" "$@"
+`, { mode: 0o755 });
+    const receipt = join(dir, "permission-received");
+    desktop = await createDesktopWindow({ repo, dataDir, backendEnv: {
+      ...backendEnv, STUDIO_PERMISSION_AGENT: decodeURIComponent(new URL("./fixtures/permission-agent.mjs", import.meta.url).pathname),
+      STUDIO_PERMISSION_RESULT: receipt,
+    }, show: false });
+    const { window } = desktop;
+    await visible(window, '!!document.querySelector(".studio-sidebar-team-dock [data-testid=status-backend]")', "agents pinned below the workspace menu");
+    await window.webContents.executeJavaScript(`localStorage.setItem(${JSON.stringify(tour)}, JSON.stringify({ offered: true, seen: [] })); document.querySelectorAll('[role=dialog] button').forEach(button => { if (button.textContent === "Not now") button.click(); });`);
+    await navigateWorkspace(window, "inbox");
+    await enter(window, 'input[aria-label="Find decisions"]', "SPEC-0001 T3");
+    await visible(window, `(() => {
+      const row = [...document.querySelectorAll(".studio-inbox-queue button")].find(button => button.getClientRects().length && button.textContent.trim().startsWith("T3"));
+      if (!row) return false;
+      row.click();
+      return true;
+    })()`, "SPEC-0001 · T3");
+    await visible(window, `(() => {
+      const radio = document.querySelector('input[aria-label="Backend bot"]');
+      if (!radio) return false;
+      radio.click();
+      return true;
+    })()`, "Backend selected for T3");
+    await clickText(window, "Assign to Backend");
+    await navigateWorkspace(window, "board");
+    await visible(window, `!![...document.querySelectorAll('[data-testid="next-step"] button')].find(b => b.textContent.trim() === "Review a permission")`, "the exact permission shortcut on Team board");
+
+    const detail = 'document.querySelector("[data-request-id]")';
+    const requestId = async () => {
+      await visible(window, `${detail}?.querySelector("pre")?.textContent === "pnpm build" &&
+        document.querySelector(".studio-inbox-detail")?.innerText.includes("SPEC-0001 · T3")`, "the complete command and its ticket in the Inbox");
+      return window.webContents.executeJavaScript(`${detail}.dataset.requestId`);
+    };
+    await visible(window, `(() => {
+      const button = [...document.querySelectorAll('[data-testid="next-step"] button')].find(b => b.textContent.trim() === "Review a permission");
+      if (!button) return false;
+      button.click();
+      return true;
+    })()`, "review the permission from Team board");
+    const boardRequest = await requestId();
+
+    await navigateWorkspace(window, "operations");
+    await visible(window, `(() => {
+      const button = [...document.querySelectorAll(".ops-pending button")].find(b => b.textContent.trim() === "Review a permission");
+      if (!button) return false;
+      button.click();
+      return true;
+    })()`, "review the permission directly from Operations room");
+    assert.equal(await requestId(), boardRequest);
+
+    await navigateWorkspace(window, "board");
+    await visible(window, `(() => {
+      const button = [...document.querySelectorAll('[data-testid^="toast-approval:"] button')].find(b => b.textContent.trim() === "Review a permission");
+      if (!button) return false;
+      button.click();
+      return true;
+    })()`, "review the same permission from the toast");
+    assert.equal(await requestId(), boardRequest);
+    await assert.rejects(readFile(receipt, "utf8"), { code: "ENOENT" });
+    await clickText(window, "Approve");
+    await visible(window, `document.querySelector('[data-execution-session="permission-flow-t3"] h1')?.textContent === "SPEC-0001 · T3" &&
+      document.querySelector('[aria-label="Execution log"]')?.innerText.includes("Fixture build completed after the permission was granted.")`, "the same execution with its result after approval");
+    const worktree = await readFile(receipt, "utf8");
+    assert.match(worktree, /worktrees\/backend-SPEC-0001-t3$/);
+    console.log("Electron: Team board, Operations room and notifications opened the same T3 permission; approval reached its worktree and returned to its execution.");
   } finally {
     desktop?.window.destroy();
     await desktop?.backend.close();
@@ -1481,7 +1580,7 @@ setTimeout(() => {
   console.error("Timed out waiting for the Electron desktop smoke test.");
   app.exit(1);
 }, 90_000).unref();
-app.whenReady().then(verifyLocalStartup).then(verifyStudioSignIn).then(verifyDesktop).then(verifyLiveDecisionReview).then(verifyDiscovery).then(verifyDiscoveryRecovery).then(verifyDiscoveryBudget).then(verifySignedElectronUpdates).then(
+app.whenReady().then(verifyLocalStartup).then(verifyStudioSignIn).then(verifyDesktop).then(verifyLiveDecisionReview).then(verifyPermissionFlow).then(verifyDiscovery).then(verifyDiscoveryRecovery).then(verifyDiscoveryBudget).then(verifySignedElectronUpdates).then(
   () => app.exit(0),
   (error) => {
     console.error(error);

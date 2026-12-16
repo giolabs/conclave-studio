@@ -55,6 +55,7 @@ pub fn keeps(event: &BotEvent) -> bool {
             | BotEvent::Text { .. }
             | BotEvent::ActionStarted { .. }
             | BotEvent::ApprovalRequested { .. }
+            | BotEvent::RequestResolved { .. }
             | BotEvent::QuestionAsked { .. }
             | BotEvent::PermissionDenied { .. }
             | BotEvent::TurnCompleted { .. }

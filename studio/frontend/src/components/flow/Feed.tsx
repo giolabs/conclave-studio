@@ -1,10 +1,10 @@
-import { PermissionDetails } from "../PermissionDetails";
+import { PermissionLink } from "../inbox/PermissionApproval";
+import type { PermissionRequest } from "../../lib/permissions";
 // The live feed: what each bot is doing and saying right now, then everything that happened,
 // newest first: the bots' messages and actions from their kept conversations, and every
-// handoff. Approvals are answered here; questions go to the Decision inbox.
+// handoff. Requests open in the Decision inbox.
 import { ArrowRight } from "lucide-react";
 import { useState } from "react";
-import { useApi } from "../../lib/api";
 import { type BotLive, type Bots, statusLabel } from "../../lib/bots";
 import { type FeedFilter, handoffKey, isBetweenBots } from "../../lib/flow";
 import { ROLES, activityVerb, ago } from "../../lib/format";
@@ -29,12 +29,9 @@ function Route({ from, to }: { from: Role; to?: Role }) {
 }
 
 /** A bot at work: its action, the handoff it is on, its words as they come, and what it asks. */
-function LiveItem({ role, b, task, onInbox }: { role: Role; b: BotLive; task: Activity | undefined; onInbox?: () => void }) {
-  const api = useApi();
-  const [error, setError] = useState<string | null>(null);
+function LiveItem({ role, b, task, onInbox, onPermission }: { role: Role; b: BotLive; task: Activity | undefined; onInbox?: () => void; onPermission?: (request: PermissionRequest) => void }) {
   const words = b.streaming || b.lastText || "";
   const asks = b.status === "waiting_for_po";
-  const answer = (ok: boolean) => b.approval && api.approve(role, b.approval.requestId, ok).catch((e: unknown) => setError(String(e)));
   return (
     <li data-testid={`live-${role}`} className={`flex flex-col gap-1.5 border-b border-line px-4 py-2.5 ${asks ? "bg-needs-po-soft" : "bg-subtle"}`}>
       <div className="flex items-center gap-1.5 text-xs">
@@ -49,21 +46,12 @@ function LiveItem({ role, b, task, onInbox }: { role: Role; b: BotLive; task: Ac
         </p>
       )}
       {words && <BotText text={words.length > TAIL ? `…${words.slice(-TAIL)}` : words} className={`text-xs text-ink-2 ${b.streaming ? "caret" : ""}`} />}
-      {b.approval && (
-        <>
-          <PermissionDetails approval={b.approval} />
-          <div className="flex gap-1.5 pt-0.5">
-            <Button variant="outline" size="sm" onClick={() => answer(false)}>{t("Deny")}</Button>
-            <Button size="sm" onClick={() => answer(true)}>{t("Approve")}</Button>
-          </div>
-        </>
-      )}
+      <PermissionLink role={role} live={b} onPermission={onPermission} />
       {b.question && onInbox && (
         <div className="pt-0.5">
           <Button size="sm" onClick={onInbox}>{t("Answer in the inbox")}</Button>
         </div>
       )}
-      {error && <p role="alert" className="text-2xs text-bad">{error}</p>}
     </li>
   );
 }
@@ -142,10 +130,11 @@ export interface FeedProps {
   now: number;
   onOpen?: (id: string) => void;
   onInbox?: () => void;
+  onPermission?: (request: PermissionRequest) => void;
   className?: string;
 }
 
-export function Feed({ activity, history = [], bots, now, onOpen, onInbox, className = "" }: FeedProps) {
+export function Feed({ activity, history = [], bots, now, onOpen, onInbox, onPermission, className = "" }: FeedProps) {
   const [filter, setFilter] = useState<FeedFilter>("all");
   const [shown, setShown] = useState(PAGE);
   const working = (Object.entries(bots) as [Role, BotLive][]).filter(([, b]) => SHOWN.includes(b.status));
@@ -171,7 +160,7 @@ export function Feed({ activity, history = [], bots, now, onOpen, onInbox, class
       <ul className="min-h-0 flex-1 overflow-y-auto">
         {working.length === 0 && filter !== "you" && <li className="px-4 py-3 text-xs leading-[1.45] text-ink-3">{t("Nobody is working. Send an idea or assign a task and you will see it move here.")}</li>}
         {live.map(([role, b]) => (
-          <LiveItem key={role} role={role} b={b} task={activity.find((a) => a.handoff.to === role)} onInbox={onInbox} />
+          <LiveItem key={role} role={role} b={b} task={activity.find((a) => a.handoff.to === role)} onInbox={onInbox} onPermission={onPermission} />
         ))}
         {earlier.slice(0, shown).map((p) => ("handoff" in p ? <HandoffItem key={p.key} a={p.handoff} now={now} onOpen={onOpen} /> : <SaidItem key={p.key} e={p.said} now={now} />))}
         {earlier.length > shown && (
