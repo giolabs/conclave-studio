@@ -3,7 +3,7 @@ members = ["studio/backend"]
 
 [package]
 name = "conclave"
-version = "0.2.5"
+version = "0.2.6"
 edition = "2024"
 description = "ADRs and specs with no grey zones: the conclave CLI behind Conclave Studio and its Claude Code plugin."
 license = "MIT"
