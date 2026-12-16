@@ -5,8 +5,8 @@ use serde::{Deserialize, Serialize};
 
 /// Bump when a variant is added, or a variant or field changes meaning. Readers skip envelopes
 /// with a newer version. v2 added `Paused` and `Resumed`; v3 added `ContextUsage`; v4 added `PlanUsage`;
-/// v5 added `QuestionAsked`; v6 added `NextActions`.
-pub const BOT_EVENT_VERSION: u32 = 6;
+/// v5 added `QuestionAsked`; v6 added `NextActions`; v7 added `RequestResolved`.
+pub const BOT_EVENT_VERSION: u32 = 7;
 
 /// What a bot run reports, whatever runtime it runs on.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -29,6 +29,8 @@ pub enum BotEvent {
     /// The bot asks the PO multiple-choice questions and waits for the answers. Answered from
     /// the Decision inbox.
     QuestionAsked { request_id: String, questions: Vec<Question> },
+    /// The runner delivered a response to the exact pending request.
+    RequestResolved { request_id: String },
     /// The runtime refused a tool call, for example `conclave accept` (BR-1).
     PermissionDenied { tool: String, detail: String },
     /// The next steps the bot proposed through the `next` tool, just before its turn ended

@@ -600,8 +600,11 @@ fn turn_end(root: &Path, role: Role, task: Option<&str>, ok: bool) -> Vec<BotEve
 }
 
 /// Send every event to the webview. When the turn ends, the run's proposals come first.
-fn emitter(app: Desktop, root: PathBuf, runtime: team::Runtime, role: Role, task: Option<String>) -> impl FnMut(Envelope) + Send + 'static {
+fn emitter(app: Desktop, root: PathBuf, runtime: team::Runtime, role: Role, task: Option<String>, discovery: bool) -> impl FnMut(Envelope) + Send + 'static {
     move |env: Envelope| {
+        if discovery && let Err(error) = discovery::recovery::record(&root, runtime, &env.event, now_ms()) {
+            logs::warn("discovery", &format!("could not save runtime state: {error:#}"));
+        }
         let extra = match env.event {
             BotEvent::TurnCompleted { ok, .. } => turn_end(&root, role, task.as_deref(), ok),
             _ => vec![],
@@ -649,6 +652,13 @@ fn prepare(root: &Path, def: &BotDef, cwd: &Path, prompt: &str) -> Result<runner
 }
 
 fn launch(app: Desktop, runs: &Runs, root: PathBuf, spec: runner::RunSpec, task: Option<String>) -> Result<(), String> {
+    launch_with_checkpoint(app, runs, root, spec, task, |_| Ok(()))
+}
+
+fn launch_with_checkpoint(
+    app: Desktop, runs: &Runs, root: PathBuf, mut spec: runner::RunSpec, task: Option<String>,
+    checkpoint: impl FnOnce(&Path) -> Result<(), String>,
+) -> Result<(), String> {
     let mut live = runs_lock(runs)?;
     live.retain(|_, run| !run.is_finished());
     let role = spec.bot;
@@ -661,7 +671,13 @@ fn launch(app: Desktop, runs: &Runs, root: PathBuf, spec: runner::RunSpec, task:
     if !stale.is_empty() {
         logs::info("app", &format!("dropped {} next step(s) a previous {} run left", stale.len(), team::key(role)));
     }
-    let run = runner::start(spec, emitter(app, root, runtime, role, task));
+    checkpoint(&root)?;
+    if let Some(config) = &mut spec.discovery_budget {
+        config.budget = discovery::recovery::load(&root).map_err(text)?.budget;
+        config.budget.can_start().map_err(text)?;
+    }
+    let discovery = spec.discovery;
+    let run = runner::start(spec, emitter(app, root, runtime, role, task, discovery));
     live.insert(role, run);
     Ok(())
 }
@@ -707,7 +723,7 @@ fn project_create(parent: String, name: String, git_init: bool) -> Result<String
 
 /// Start the PM on a discovery with the PO's brief. A repo with no conclave config gets the
 /// defaults first, since the discovery writes an idea and ADRs.
-fn discovery_start(app: Desktop, repo: &Repo, runs: &Runs, brief: Brief) -> Result<(), String> {
+fn discovery_start(app: Desktop, repo: &Repo, runs: &Runs, brief: Brief, template: Option<discovery::Template>) -> Result<(), String> {
     let root = root(repo)?;
     let prompt = discovery::prompt(&root, &brief).map_err(text)?;
     if runs_lock(runs)?.get(&Role::Pm).is_some_and(|r| !r.is_finished()) {
@@ -716,9 +732,115 @@ fn discovery_start(app: Desktop, repo: &Repo, runs: &Runs, brief: Brief) -> Resu
     if discovery::ensure_setup(&root, &brief.lang).map_err(text)? {
         logs::info("app", &format!("discovery: set up conclave with defaults in {}", root.display()));
     }
-    let def = discovery::for_questions(bot_for_run(&app, &root, Role::Pm)?);
-    let spec = prepare(&root, &def, &root, &prompt)?;
-    launch(app, runs, root, spec, None)
+    let mut def = bot_for_run(&app, &root, Role::Pm)?;
+    if let Some(template) = template {
+        models::apply_template(&mut def, template.into());
+    }
+    let saved = discovery::recovery::load(&root).map_err(text)?;
+    let spec = discovery_spec(&root, &def, &prompt, saved.budget)?;
+    launch_with_checkpoint(app, runs, root, spec, None, |root| {
+        discovery::recovery::update(root, |saved| {
+            saved.budget.can_start()?;
+            saved.template = template;
+            saved.begin(def.runtime, Some(brief));
+            Ok(())
+        }).map_err(text)
+    })
+}
+
+fn discovery_spec(root: &Path, def: &BotDef, prompt: &str, budget: discovery::budget::Budget) -> Result<runner::RunSpec, String> {
+    let mut spec = prepare(root, def, root, prompt)?;
+    spec.discovery = true;
+    spec.discovery_budget = Some(discovery::budget::Config { root: root.to_path_buf(), budget });
+    if def.runtime == team::Runtime::Codex {
+        spec.thread["dynamicTools"] = serde_json::json!([crate::codex_adapter::discovery_question_tool()]);
+    }
+    Ok(spec)
+}
+
+fn discovery_availability(repo: &Repo) -> Result<discovery::recovery::Status, String> {
+    let root = root(repo)?;
+    discovery::recovery::load(&root).map(|saved| saved.status(now_ms())).map_err(text)
+}
+
+fn discovery_check_agents(repo: &Repo, runtime: Option<team::Runtime>) -> Result<discovery::recovery::Status, String> {
+    use discovery::recovery::Availability;
+    let root = root(repo)?;
+    let before = discovery::recovery::load(&root).map_err(text)?.status(now_ms());
+    let mut checked = Vec::new();
+    for target in [team::Runtime::Claude, team::Runtime::Codex].into_iter().filter(|target| runtime.is_none_or(|selected| selected == *target)) {
+        let program = Path::new(target.program());
+        let setup = setup::check_program(target, program);
+        let availability = if !setup.installed { Some(Availability::Missing) } else if !setup.logged_in { Some(Availability::SignedOut) } else { None };
+        let events = if availability.is_some() {
+            vec![]
+        } else if target == team::Runtime::Codex {
+            models::codex_limits(program).unwrap_or_else(|error| {
+                logs::warn("discovery", &format!("Codex usage could not be checked: {error:#}"));
+                vec![]
+            })
+        } else if before.agents.iter().find(|agent| agent.runtime == target).is_some_and(|agent| agent.has_future_block(now_ms())) {
+            vec![]
+        } else {
+            discovery::recovery::check_claude(program).unwrap_or_else(|error| {
+                logs::warn("discovery", &format!("Claude usage could not be checked: {error:#}"));
+                vec![]
+            })
+        };
+        checked.push((target, availability, events));
+    }
+    discovery::recovery::update(&root, |saved| {
+        for (target, availability, events) in checked {
+            saved.set_setup(target, availability);
+            saved.refresh(target, &events, now_ms());
+        }
+        Ok(saved.status(now_ms()))
+    }).map_err(text)
+}
+
+fn discovery_resume(app: Desktop, repo: &Repo, runs: &Runs, runtime: team::Runtime, brief: Option<Brief>) -> Result<(), String> {
+    use discovery::recovery::{Availability, Block};
+    let root = root(repo)?;
+    let mut saved = discovery::recovery::load(&root).map_err(text)?;
+    if let Some(brief) = brief.clone() {
+        saved.brief = Some(brief);
+    }
+    let status = saved.status(now_ms());
+    let selected = status.agents.iter().find(|agent| agent.runtime == runtime).expect("both runtimes are present");
+    if matches!(selected.status, Availability::Blocked | Availability::Missing | Availability::SignedOut) {
+        return Err("This agent is unavailable. Check its status before continuing.".into());
+    }
+    if status.paused.is_some() && !matches!(selected.status, Availability::Available)
+        && !(status.paused == Some(Block::Context) && status.runtime == runtime) {
+        return Err("Check the agent’s availability before continuing.".into());
+    }
+    let mut def = bot_for_run(&app, &root, Role::Pm)?;
+    if runtime == team::Runtime::Claude && let Some(template) = saved.template {
+        models::apply_template(&mut def, template.into());
+    }
+    if def.runtime != runtime {
+        def.runtime = runtime;
+        def.model = None;
+        def.effort = None;
+    }
+    let prompt = saved.continuation(&root).map_err(text)?;
+    let spec = discovery_spec(&root, &def, &prompt, saved.budget)?;
+    launch_with_checkpoint(app, runs, root, spec, None, |root| {
+        discovery::recovery::update(root, |saved| {
+            saved.budget.can_start()?;
+            saved.begin(runtime, brief);
+            Ok(())
+        }).map_err(text)
+    })
+}
+
+fn discovery_extend(runs: &Runs, repo: &Repo) -> Result<(), String> {
+    let runs = runs_lock(runs)?;
+    if runs.get(&Role::Pm).is_some_and(|run| !run.is_finished()) {
+        return Err("Wait for Discovery to finish pausing.".into());
+    }
+    let root = root(repo)?;
+    discovery::recovery::update(&root, |saved| saved.budget.extend_time()).map_err(text)
 }
 
 /// Start the Designer on the design of a repo that has its product documents.
@@ -844,6 +966,12 @@ fn continue_bot(app: Desktop, repo: &Repo, runs: &Runs, live: &Live, role: Role,
     }
     let session = live_lock(live)?.session(&team::key(role)).ok_or_else(|| format!("{} has no conversation to continue", team::key(role)))?;
     let root = root(repo)?;
+    if role == Role::Pm {
+        let saved = discovery::recovery::load(&root).map_err(text)?;
+        if saved.session_id.as_deref() == Some(session.as_str()) && saved.brief.is_some() {
+            return discovery_resume(app, repo, runs, saved.runtime, None);
+        }
+    }
     let def = bot_for_run(&app, &root, role)?;
     let mut spec = prepare(&root, &def, &root, &prompt)?;
     runner::resume(&mut spec, &session).map_err(text)?;
@@ -1050,7 +1178,8 @@ const LINK_PREFIX: &str = "https://github.com/giolabs/conclave-studio";
 
 /// Open a project page or a public reference linked from Studio.
 fn open_link(url: String) -> Result<(), String> {
-    let allowed = url == "https://github.com/giolabs/sloplens#install"
+    let allowed = url == "https://claude.ai/settings/usage"
+        || url == "https://github.com/giolabs/sloplens#install"
         || url == "https://www.gub.uy/unidad-reguladora-control-datos-personales/politicas-y-gestion/conoce-tus-derechos"
         || url == LINK_PREFIX || url.strip_prefix(LINK_PREFIX).is_some_and(|rest| rest.starts_with('/'));
     if !allowed {
@@ -1073,16 +1202,44 @@ fn repair_apply(repo: &Repo, ids: Vec<String>) -> Result<Vec<String>, String> {
     repair::apply(&root(repo)?, &ids).map_err(text)
 }
 
-fn approve(runs: &Runs, role: Role, request_id: String, approve: bool) -> Result<(), String> {
-    let live = runs_lock(runs)?;
-    let run = live.get(&role).ok_or_else(|| format!("{} is not running", team::key(role)))?;
+fn approve(runs: &Runs, live: &Live, role: Role, request_id: String, approve: bool) -> Result<(), String> {
+    let runs = runs_lock(runs)?;
+    let run = runs.get(&role).ok_or_else(|| format!("{} is not running", team::key(role)))?;
+    if run.discovery && pending_question(live_lock(live)?.turn(&team::key(role)), &request_id).is_some() {
+        return Err("Answer every Discovery question before continuing.".into());
+    }
     run.approve(&request_id, approve).map_err(text)
 }
 
+fn pending_question<'a>(turn: &'a [Envelope], request: &str) -> Option<&'a [crate::event::Question]> {
+    for env in turn.iter().rev() {
+        match &env.event {
+            BotEvent::TurnCompleted { .. } => return None,
+            BotEvent::RequestResolved { request_id } if request_id == request => return None,
+            BotEvent::QuestionAsked { request_id, questions } if request_id == request => return Some(questions),
+            _ => {}
+        }
+    }
+    None
+}
+
 /// The PO's answers to a bot's questions: question text → chosen label(s) or own words.
-fn answer_questions(runs: &Runs, role: Role, request_id: String, answers: serde_json::Map<String, serde_json::Value>) -> Result<(), String> {
-    let live = runs_lock(runs)?;
-    let run = live.get(&role).ok_or_else(|| format!("{} is not running", team::key(role)))?;
+fn answer_questions(repo: &Repo, runs: &Runs, live: &Live, role: Role, request_id: String, answers: serde_json::Map<String, serde_json::Value>) -> Result<(), String> {
+    let runs = runs_lock(runs)?;
+    let run = runs.get(&role).ok_or_else(|| format!("{} is not running", team::key(role)))?;
+    if run.discovery {
+        let root = root(repo)?;
+        let replay = live_lock(live)?;
+        let Some(questions) = pending_question(replay.turn(&team::key(role)), &request_id).filter(|_| !run.is_finished()) else {
+            return Err("This Discovery question is no longer waiting.".into());
+        };
+        if answers.len() != questions.len() || questions.iter().any(|q| {
+            !answers.get(&q.question).and_then(Value::as_str).is_some_and(|answer| !answer.trim().is_empty())
+        }) {
+            return Err("Answer every Discovery question before continuing.".into());
+        }
+        discovery::recovery::record_answers(&root, &request_id, answers.clone()).map_err(text)?;
+    }
     run.answer_questions(&request_id, answers).map_err(text)
 }
 

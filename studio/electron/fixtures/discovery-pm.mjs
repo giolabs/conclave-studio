@@ -23,18 +23,19 @@ const bridgeFlag = process.argv.indexOf("--mcp-config");
 assert.ok(bridgeFlag >= 0);
 const { command, args } = JSON.parse(process.argv[bridgeFlag + 1]).mcpServers.conclave;
 let request = 0;
-function ask(header, question, labels) {
+function ask(header, question, labels, followUp) {
   const options = labels.map((label) => ({ label, description: label }));
   const message = {
     jsonrpc: "2.0", id: ++request, method: "tools/call",
     params: { name: "approve", arguments: {
       tool_name: "AskUserQuestion",
-      input: { questions: [{ header, question, options, multiSelect: false }] },
+      input: { questions: [{ header, question, options, multiSelect: false }, ...(followUp ? [followUp] : [])] },
     } },
   };
   const response = execFileSync(command, args, { input: JSON.stringify(message) + "\n", encoding: "utf8", timeout: 16000 });
   const verdict = JSON.parse(JSON.parse(response).result.content[0].text);
   assert.equal(verdict.behavior, "allow");
+  if (followUp) assert.equal(verdict.updatedInput.answers[followUp.question], followUp.options[0].label);
   return verdict.updatedInput.answers[question];
 }
 
@@ -55,7 +56,10 @@ const files = [
 event({ type: "system", subtype: "init", cwd: process.cwd(), model: "fixture" });
 const research = "# Refund approvals\n\n## Competitors\nHelp desk workflow tools.\n";
 await write(join("docs/product", files[0][0]), research);
-const owner = ask("Grey zone", "Who approves refunds above the limit?", ["Team lead", "Finance reviewer"]);
+const owner = ask("Grey zone", "Who approves refunds above the limit?", ["Team lead", "Finance reviewer"], {
+  header: "Grey zone", question: "Where should approved refunds be recorded?", multiSelect: false,
+  options: [{ label: "Audit log", description: "Keep a history" }, { label: "Team chat", description: "Share in chat" }],
+});
 assert.equal(owner, "Team lead");
 files[0][1] = research + "\n## Trade-offs\nKeep the original refund system.\n\n## Grey zones\nAbove the limit: Team lead.\n\n## Growth\nAdd execution later.\n\n## Must-haves\nReview and record each decision.\n";
 const reviewOptions = ["Approve and continue", "Ask for changes"];
