@@ -7,6 +7,7 @@ use conclave::index::Index;
 use conclave::lint;
 use serde::Serialize;
 use std::path::Path;
+use std::time::UNIX_EPOCH;
 
 /// One row of the Documents list. Sprints also carry their dates and the specs they name.
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -37,6 +38,44 @@ pub struct SearchHit {
     pub title: String,
     pub status: Option<String>,
     pub snippet: String,
+}
+
+#[derive(Serialize)]
+pub struct ActivityDocument {
+    pub id: Option<String>,
+    pub title: String,
+    pub path: String,
+    pub status: Option<String>,
+    pub at_ms: u64,
+}
+
+/// Recent repository Markdown for the operations timeline, including Discovery drafts.
+pub fn activity_documents(root: &Path) -> Vec<ActivityDocument> {
+    let mut docs: Vec<_> = conclave::index::markdown_files(root).into_iter().filter_map(|file| {
+        let path = file.strip_prefix(root).ok()?.to_str()?.replace('\\', "/");
+        if !path.starts_with("docs/") {
+            return None;
+        }
+        let modified = file.metadata().ok()?.modified().ok()?;
+        Some((modified, path, file))
+    }).collect();
+    docs.sort_unstable_by(|a, b| b.0.cmp(&a.0).then(a.1.cmp(&b.1)));
+    docs.into_iter().take(100).filter_map(|(modified, path, file)| {
+        let text = std::fs::read_to_string(file).ok()?;
+        let doc = conclave::doc::parse(&path, &text);
+        let at_ms = modified.duration_since(UNIX_EPOCH).ok()?.as_millis().try_into().ok()?;
+        let fallback = path.rsplit('/').next().unwrap_or(&path);
+        let title = doc.title.as_deref().unwrap_or(fallback);
+        let title = doc.id.as_deref().and_then(|id| title.strip_prefix(id))
+            .map_or(title, |title| title.trim_start_matches(':').trim());
+        Some(ActivityDocument {
+            id: doc.id,
+            title: title.to_string(),
+            path,
+            status: doc.status,
+            at_ms,
+        })
+    }).collect()
 }
 
 pub fn documents(root: &Path) -> Result<Vec<DocRow>> {

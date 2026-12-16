@@ -30,6 +30,7 @@ macro_rules! commands {
             (async) convert_scan[repo]() -> Result<convert::Scan, String>;
             () convert_dismiss[repo]() -> Result<(), String>;
             (async) convert_run[app, repo, runs, live](path: String) -> Result<convert::Progress, String>;
+            (async) activity_documents[repo]() -> Result<Vec<library::ActivityDocument>, String>;
             (async) document_view[repo](id: String) -> Result<DocumentView, String>;
             () document_diff[repo](path: String, commit: String) -> Result<String, String>;
             (async) architecture_preview[repo](id: String) -> Result<architecture::Preview, String>;

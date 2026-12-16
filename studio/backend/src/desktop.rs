@@ -423,6 +423,10 @@ fn security_import(repo: &Repo, scope: security::Scope, raw: String, checkout: S
     security::import(&root, scope, &raw).map_err(|error| format!("{error:#}"))
 }
 
+fn activity_documents(repo: &Repo) -> Result<Vec<library::ActivityDocument>, String> {
+    Ok(library::activity_documents(&root(repo)?))
+}
+
 fn documents(repo: &Repo) -> Result<Vec<library::DocRow>, String> {
     library::documents(&root(repo)?).map_err(text)
 }

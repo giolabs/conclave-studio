@@ -33,6 +33,7 @@ A más largo plazo, el roadmap explora conectar decisiones y tareas con pull req
 <!-- chapter: 2-find-your-way-around -->
 ## Ubicate en el workspace
 
+- **Sala de operaciones** muestra la actividad de los agentes, los documentos y las decisiones en vivo.
 - **Tablero del equipo** muestra las etapas, quién tiene cada tarjeta y qué necesita tu decisión.
 - **Bandeja de decisiones** reúne aprobaciones, preguntas y tareas para asignar.
 - **Flujo de traspasos** muestra el trabajo de los bots y qué artefactos pasan de uno a otro.
@@ -71,6 +72,17 @@ Abrí **Bandeja de decisiones** y entrá en un elemento de **Necesita tu decisi�
 Abrí el documento desde el tablero, la bandeja o la biblioteca. Podés leer el resultado renderizado, ver el Markdown y comparar el diff con otra versión. **Preguntarle al autor** abre una conversación sobre el documento.
 
 Cuando la SPEC tiene una declaración de arquitectura válida, **Ver arquitectura** enlaza los criterios de aceptación con el diagrama, los archivos involucrados y las reglas de los ADR. Desde allí podés pedir cambios en la SPEC o proponer una revisión del ADR.
+
+<!-- chapter: operations-room -->
+## Sala de operaciones
+
+Abrí **Sala de operaciones** desde la barra lateral del workspace. La línea de tiempo reúne los mensajes registrados, las operaciones agrupadas, los cambios de documentos, las decisiones pendientes y los traspasos. Podés filtrar por agente o tipo de evento. Desactivá **Seguir al final** para leer eventos anteriores y usá **Volver a lo último** para ponerte al día.
+
+![Línea de tiempo y panel de decisión de la Sala de operaciones](./images/manual/es/operations-room.webp "Abrí una decisión junto a la actividad registrada del equipo.")
+
+- Elegí **Vista previa** para leer el Markdown junto a la línea de tiempo. **Abrir en Documentos** abre la vista del workspace. Los borradores sin identificador se abren en solo lectura.
+- Elegí **Ver decisión** para revisar la propuesta, el documento relacionado y el impacto registrado. Cuando Studio lo permite, podés aceptar con la confirmación nativa o pedir cambios con una nota. Usá **Abrir en la Bandeja de decisiones** para resolver zonas grises o asignar tareas. Los cuestionarios de Discovery se abren en el wizard para que el PM espere tu respuesta completa.
+- Cuando un agente se detiene, Studio muestra el motivo informado y la hora de renovación si está disponible. Abrí el uso de agentes para consultar los límites o volvé a Discovery para retomar o cambiar de agente.
 
 <!-- chapter: 6-watching-the-team-handoff-flow-activity-and-bot-detail -->
 ## Seguí el trabajo del equipo

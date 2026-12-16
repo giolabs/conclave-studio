@@ -23,6 +23,7 @@ If you're moving from v0.1.x, quit the old app and install the Electron DMG manu
 | Screen | What you can do |
 | --- | --- |
 | **Team Board, Decision Inbox and Handoff Flow** | Track the team's work, review decisions and follow handoffs. Use **Files** in the board to filter the checkout, see Git status and preview files in read-only mode. |
+| **Operations room** | Follow agent activity as it happens, preview updated Markdown and open a pending decision directly in the Decision Inbox. |
 | **New Project, Discovery, Roadmap and Sprints** | Turn an idea into a project, review the discovery documents and plan delivery. |
 | **Architecture Preview** | Open a SPEC to review its acceptance criteria, the proposed layers and files, and the related ADRs. Request a SPEC change or propose an ADR revision from the preview. |
 | **AI Slop and AI Security** | Run the locally installed SlopLens CLI and review its findings. Import Cloudflare audit reports and prepare follow-up work. |

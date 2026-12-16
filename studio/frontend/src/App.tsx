@@ -24,6 +24,8 @@ import { SetupWizard } from "./components/setup/SetupWizard";
 import { DocMapScreen } from "./components/discovery/DocMapScreen";
 import { Design } from "./components/discovery/Design";
 import { Discovery } from "./components/discovery/Discovery";
+import { OperationsDocument, OperationsRoom } from "./components/operations/OperationsRoom";
+import type { ActivityDocument } from "./components/operations/timeline";
 import { StartProject } from "./components/start/StartProject";
 import { designMark, sampleDesignApi, desktopDesign } from "./lib/design";
 import { discoveryMark, sampleDiscovery, desktopDiscovery } from "./lib/discovery";
@@ -364,7 +366,7 @@ function name(path: string): string {
 
 type ArchitectureRoute = { scenario?: string };
 type View =
-  | { screen: Screen }
+  | { screen: Screen; decisionId?: string; operationsFile?: ActivityDocument }
   | { document: string; architecture?: ArchitectureRoute; architectureReturn?: { spec: string; route: ArchitectureRoute } }
   | { bot: Role };
 
@@ -793,10 +795,27 @@ function Studio({ onStatus, introReady }: { introReady: boolean; onStatus: (stat
               if (from) setView({ document: from.spec, architecture: from.route });
             } : undefined}
           />
+        ) : view.screen === "operations" ? (
+          <OperationsRoom key={opened.path} checkout={opened.path} repo={repo} now={now} bots={bots}
+            history={history} activity={opened.board.activity}
+            onDocument={(doc) => doc.id ? open(doc.id) : setView({ screen: "documents", operationsFile: doc })}
+            onInbox={(decision) => {
+              if (discoveryStarted && decision.kind === "agent" && decision.role === "pm" &&
+                  bots.pm?.question?.requestId === decision.request) {
+                returnToDiscovery();
+              } else {
+                setView({ screen: "inbox", decisionId: decision.kind === "artifact" ? decision.id : undefined });
+              }
+            }}
+            onModels={() => setView({ screen: "models" })}
+            onDiscovery={discoveryOpen ? returnToDiscovery : undefined}
+          />
         ) : view.screen === "inbox" ? (
-          <InboxScreen now={now} onOpen={open} bots={bots} activity={opened.board.activity} excludeDiscoveryPm={discoveryStarted} />
+          <InboxScreen now={now} onOpen={open} bots={bots} activity={opened.board.activity} excludeDiscoveryPm={discoveryStarted} initialDecision={view.decisionId} />
         ) : view.screen === "documents" ? (
-          <DocumentsScreen onOpen={open} />
+          view.operationsFile
+            ? <OperationsDocument key={view.operationsFile.path} checkout={opened.path} file={view.operationsFile} onBack={() => setView({ screen: "operations" })} />
+            : <DocumentsScreen onOpen={open} />
         ) : view.screen === "roadmap" ? (
           <RoadmapScreen key={opened.path} data={roadmapData} repo={repo} onSprints={() => setView({ screen: "sprints" })} onDocuments={() => setView({ screen: "documents" })} />
         ) : view.screen === "sprints" ? (
@@ -875,6 +894,7 @@ function DiscoveryAccess({ onNavigate }: { onNavigate: (screen: Screen) => void 
         <PopoverTrigger>{t("Workspace")}</PopoverTrigger>
         <PopoverContent align="end" className="studio-discovery-workspace-menu">
           <button onClick={() => go("board")}>{t("Team board")}</button>
+          <button onClick={() => go("operations")}>{t("Operations room")}</button>
           <button onClick={() => go("flow")}>{t("Handoff flow")}</button>
           <button onClick={() => go("roadmap")}>{t("Roadmap")}</button>
           <button onClick={() => go("sprints")}>{t("Sprints")}</button>

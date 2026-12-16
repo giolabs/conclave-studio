@@ -10,6 +10,7 @@ If you prefer the terminal, every step that touches documents also has a `concla
 - [3. The loop: idea → ADR → spec → tasks → code → review](#3-the-loop-idea--adr--spec--tasks--code--review)
 - [4. The Decision inbox](#4-the-decision-inbox)
 - [5. Reading a document](#5-reading-a-document)
+- [Operations room](#operations-room)
 - [6. Watching the team: Handoff flow, Activity and Bot detail](#6-watching-the-team-handoff-flow-activity-and-bot-detail)
 - [7. Documents, Sprints and search](#7-documents-sprints-and-search)
 - [Discovery, Roadmap and delivery](#discovery-roadmap-and-delivery)
@@ -63,7 +64,7 @@ Studio can work locally. Bots run the `claude` and `codex` CLIs under the login 
 The **sidebar** is always on the left:
 
 - **Projects**: the open repository and the ones you opened before. Switch with a click; **Add repository…** opens another; the **×** next to the open repository closes it and goes back to the picker (the next launch starts there too). Only one repository is open at a time, and Studio refuses to switch while bots are running in it.
-- **Screens**: Team board, Handoff flow, Decision inbox (with a count of what waits for you), Documents, Sprints, Team settings and Requirements.
+- **Screens**: Team board, Operations room, Handoff flow, Decision inbox (with a count of what waits for you), Documents, Sprints, Team settings and Requirements.
 - **Team**: you and each bot, with what it is doing right now (Thinking, Working, Waiting for PO, Blocked, Idle). Click a bot to open its detail.
 - **Runtimes and Usage**: how full the context window of each runtime is and, once a bot run reports it, how much of your plan's 5-hour and weekly limits you have used. **Pause all** / **Resume all** stops or restarts every bot at once.
 - **Footer**: **Help** (⌘?), with the guided tour, a jump to any of its stops, the instruction manual, keyboard shortcuts and the logs. In Graphite, use **Settings → Appearance and language** to change the app language. Bot messages use that language on the next run. Documents keep the repository's `lang`.
@@ -123,6 +124,17 @@ Click any card or document id to open **Document detail**:
 - **On this page**: an outline of the sections.
 - **Status** and the grey zones left. If any remain, the app sends you to the Decision inbox to answer them first.
 - **Ask the author**: a side chat with the bot that wrote the document. Ask why it chose something, ask for the alternatives considered, or ask it to explain the rules. It answers there and changes nothing in the repository. The last ten exchanges about the document stay in the chat when you come back to it.
+
+<!-- chapter: operations-room -->
+## Operations room
+
+Open **Operations room** in the workspace sidebar. The timeline shows recorded bot messages, grouped operations, document changes, pending decisions and handoffs. Filter by agent or event type. Turn off **Follow latest** to read earlier activity, then select **Back to latest** to catch up.
+
+![Operations room timeline and pending decision drawer](./images/manual/en/operations-room.webp "Open a decision alongside the recorded activity of the team.")
+
+- Select **Preview** on a document to read its Markdown alongside the timeline. **Open in Documents** opens the full workspace view. Drafts without an ID open as read-only Markdown.
+- Select **Review decision** to see the proposal, related document and recorded impact. Where Studio allows it, you can accept through the native confirmation or request changes with a note. Use **Open in Decision inbox** for grey zones or task assignment. Discovery questionnaires open in the Discovery wizard so the PM waits for the complete answer.
+- When an agent stops, the timeline shows the reported reason and the reset time if available. Open the agent usage screen to inspect the limits or return to Discovery to resume or switch agents.
 
 ## 6. Watching the team: Handoff flow, Activity and Bot detail
 

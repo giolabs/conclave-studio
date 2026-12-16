@@ -196,10 +196,10 @@ function Approvals({ bots, onError }: { bots: Bots; onError: (e: string) => void
 
 type Tab = "pending" | "decided";
 
-export function InboxScreen({ now, onOpen, bots = {}, activity = [], excludeDiscoveryPm = false }: { now: number; onOpen: (id: string) => void; bots?: Bots; activity?: Activity[]; excludeDiscoveryPm?: boolean }) {
+export function InboxScreen({ now, onOpen, bots = {}, activity = [], excludeDiscoveryPm = false, initialDecision }: { now: number; onOpen: (id: string) => void; bots?: Bots; activity?: Activity[]; excludeDiscoveryPm?: boolean; initialDecision?: string }) {
   const api = useApi();
   const [items, setItems] = useState<InboxItem[] | null>(null);
-  const [selected, setSelected] = useState<string | null>(null);
+  const [selected, setSelected] = useState<string | null>(initialDecision ?? null);
   const [tab, setTab] = useState<Tab>("pending");
   const panel = usePanel("inbox-list", 330, 260, 560);
   const [error, setError] = useState<string | null>(null);

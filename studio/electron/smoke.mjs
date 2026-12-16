@@ -3,7 +3,7 @@ import { createHash, generateKeyPairSync, sign, verify as verifySignature } from
 import { createServer } from "node:http";
 import { execFileSync } from "node:child_process";
 import { mkdtempSync, rmSync } from "node:fs";
-import { copyFile, mkdir, mkdtemp, readFile, readdir, rename, rm, symlink, writeFile } from "node:fs/promises";
+import { appendFile, copyFile, mkdir, mkdtemp, readFile, readdir, rename, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
@@ -226,7 +226,7 @@ async function verifyGraphiteMenu(window) {
   const order = await window.webContents.executeJavaScript(
     '[...document.querySelectorAll(".studio-sidebar nav button")].map((button) => button.querySelector("span:nth-child(2)").textContent)',
   );
-  assert.deepEqual(order, ["Team board", "Decision inbox", "Handoff flow", "Documents", "Roadmap", "Sprints", "Team settings", "Requirements", "AI Slop", "AI Security"]);
+  assert.deepEqual(order, ["Team board", "Operations room", "Decision inbox", "Handoff flow", "Documents", "Roadmap", "Sprints", "Team settings", "Requirements", "AI Slop", "AI Security"]);
   await window.webContents.executeJavaScript(`document.querySelector(${JSON.stringify(project)}).click()`);
   await visible(window, 'document.querySelector("[aria-label=Repositories][data-slot=popover-content]")?.innerText.includes("Add repository")', "project actions in the switcher");
   await clickText(window, "Hide sidebar");
@@ -450,6 +450,80 @@ async function verifyBot(window) {
   assert.equal(await window.webContents.executeJavaScript('globalThis.studioBotEvents.includes("session_started")'), true);
   const history = await invoke(window, "bot_history");
   assert.ok(history.some(({ bot, event }) => bot === "pm" && event?.type === "turn_completed"));
+}
+
+async function verifyOperationsRoom(window, repo) {
+  const select = (query, value) => visible(window, `(() => {
+    const button = [...document.querySelectorAll(${JSON.stringify(query)})].find(item =>
+      !item.disabled && item.textContent.trim() === ${JSON.stringify(value)});
+    if (!button) return false;
+    button.focus();
+    button.click();
+    return true;
+  })()`, value);
+  const heading = '.ops-room h1';
+  const drawer = '.ops-drawer';
+  const timeline = '.ops-feed';
+  const markdown = join(repo, 'docs', 'operations-notes.md');
+  const draft = join(repo, 'docs', 'specs', 'SPEC-4321-operations.md');
+  const originalMessageBox = dialog.showMessageBox;
+  try {
+    await clickText(window, "Operations room");
+    await visible(window, `document.querySelector(${JSON.stringify(heading)})?.textContent === "Operations room"`, "the operations room");
+    await visible(window, `document.querySelector(${JSON.stringify(timeline)})?.innerText.includes("Smoke-test the checkout")`, "the recorded PM conversation");
+    await select('.ops-filter-row button', 'Messages');
+    assert.equal(await window.webContents.executeJavaScript('document.querySelectorAll(".ops-feed .ops-file").length'), 0);
+    await select('.ops-filter-row button', 'Documents');
+    await writeFile(markdown, "# Support notes\n\nOne message from the new Markdown file.\n");
+    await visible(window, 'document.querySelector(".ops-feed .ops-file:last-child") && document.querySelector(".ops-feed").innerText.includes("Support notes")', "a new Markdown document in the running workspace");
+    await visible(window, `(() => {
+      const card = [...document.querySelectorAll(".ops-feed .ops-file")].find(card => card.innerText.includes("Support notes"));
+      if (!card) return false;
+      card.querySelector("button").click();
+      return true;
+    })()`, "opening the Markdown preview");
+    await visible(window, `document.querySelector(${JSON.stringify(drawer)})?.innerText.includes("One message from the new Markdown file.")`, "the Markdown body in the drawer");
+    await select('.ops-drawer button', 'Open in Documents');
+    await visible(window, 'document.querySelector(".ops-reader")?.innerText.includes("One message from the new Markdown file.")', "the Markdown opened in Documents");
+    await clickText(window, "Operations room");
+    await writeFile(draft, spec("Approve an operations decision").replaceAll("SPEC-0001", "SPEC-4321"));
+    await appendFile(join(repo, ".conclave", "studio", "events.jsonl"), JSON.stringify({
+      type: "handoff", from: "tech_lead", to: "po", artifact: "SPEC-4321", stage: "spec", note: null, at_ms: Date.now(),
+    }) + "\n");
+    await select('.ops-filter-row button', 'Decisions');
+    await visible(window, `(() => {
+      const card = [...document.querySelectorAll(".ops-decision")].find(card => card.innerText.includes("Approve an operations decision"));
+      if (!card) return false;
+      card.querySelector("button").click();
+      return true;
+    })()`, "the pending decision drawer");
+    await select('.ops-drawer button', 'Open in Decision inbox');
+    await visible(window, 'document.querySelector(".studio-inbox-detail h2")?.textContent === "Approve an operations decision"', "the selected decision in the Inbox");
+    await clickText(window, "Operations room");
+    await visible(window, `(() => {
+      const card = [...document.querySelectorAll(".ops-decision")].find(card => card.innerText.includes("Approve an operations decision"));
+      if (!card) return false;
+      card.querySelector("button").click();
+      return true;
+    })()`, "the pending decision reopened");
+    const confirmations = [1, 0];
+    dialog.showMessageBox = async () => ({ response: confirmations.shift() });
+    await select('.ops-drawer button', 'Accept');
+    await visible(window, '!!document.querySelector(".ops-drawer") && !document.querySelector(".ops-primary").disabled', "the drawer after cancelling approval");
+    assert.match(await readFile(draft, "utf8"), /status: draft/);
+    await select('.ops-drawer button', 'Accept');
+    await until(async () => /status: ready/.test(await readFile(draft, "utf8")), "the Markdown saved through native confirmation");
+    assert.equal(confirmations.length, 0);
+    await selectTheme(window, "dark");
+    assert.equal(await window.webContents.executeJavaScript('getComputedStyle(document.querySelector(".ops-room")).backgroundColor'), "rgb(21, 21, 19)");
+    await selectTheme(window, "light");
+    assert.equal(await window.webContents.executeJavaScript('getComputedStyle(document.querySelector(".ops-room")).backgroundColor'), "rgb(246, 244, 239)");
+    console.log("Electron: Operations room replayed a real bot fixture, previewed newly written Markdown, linked the selected Inbox item, and accepted only after native confirmation in Graphite.");
+  } finally {
+    dialog.showMessageBox = originalMessageBox;
+    await rm(markdown, { force: true });
+    await rm(draft, { force: true });
+  }
 }
 
 async function verifyArchitecture(window, repo) {
@@ -840,6 +914,7 @@ async function verifyDesktop() {
     console.log("Electron: cancel and accept returned through the native dialog boundary.");
     await verifyBot(window);
     console.log("Electron: the Rust bot event stream reached the UI and was saved to history.");
+    await verifyOperationsRoom(window, options.repo);
     await verifySlop(window, options.repo);
     await verifySecurity(window, options.repo);
     await verifyArchitecture(window, options.repo);
