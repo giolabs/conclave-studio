@@ -196,7 +196,7 @@ function Approvals({ bots, onError }: { bots: Bots; onError: (e: string) => void
 
 type Tab = "pending" | "decided";
 
-export function InboxScreen({ now, onOpen, bots = {}, activity = [] }: { now: number; onOpen: (id: string) => void; bots?: Bots; activity?: Activity[] }) {
+export function InboxScreen({ now, onOpen, bots = {}, activity = [], excludeDiscoveryPm = false }: { now: number; onOpen: (id: string) => void; bots?: Bots; activity?: Activity[]; excludeDiscoveryPm?: boolean }) {
   const api = useApi();
   const [items, setItems] = useState<InboxItem[] | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
@@ -215,7 +215,7 @@ export function InboxScreen({ now, onOpen, bots = {}, activity = [] }: { now: nu
         <SearchField />
       </Toolbar>
       {error && <p role="alert" className="bg-bad-soft px-6 py-1.5 text-xs text-bad">{error}</p>}
-      <BotQuestions bots={bots} onError={setError} />
+      <BotQuestions bots={excludeDiscoveryPm ? { ...bots, pm: undefined } : bots} onError={setError} />
       <Approvals bots={bots} onError={setError} />
       <div className="studio-inbox-layout flex min-h-0 flex-1">
         <section data-tour="inbox-list" aria-label={tab === "pending" ? t("Needs your decision") : t("Decided")} style={{ width: panel.width }} className="relative shrink-0 border-r border-line">

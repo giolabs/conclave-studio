@@ -139,6 +139,8 @@ fn bridge_routes_a_claude_permission_prompt_to_the_po() {
     assert_eq!(action, Action::Command { command: "cargo test auth".into() });
     run.approve(&request_id, true).unwrap();
     assert_eq!(verdict(&ask.join().unwrap()[0])["behavior"], "allow");
+    let resolved = rx.recv_timeout(Duration::from_secs(5)).unwrap();
+    assert_eq!(resolved.event, BotEvent::RequestResolved { request_id });
 
     let accept = std::thread::spawn({
         let path = path.clone();
