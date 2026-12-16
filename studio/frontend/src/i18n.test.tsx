@@ -57,11 +57,14 @@ describe("app language", () => {
 
   it("comes back to the same screen after the window loads again", async () => {
     const first = render(<App />);
+    fireEvent.click(screen.getByRole("button", { name: /Project/ }));
     fireEvent.click(screen.getByRole("button", { name: /Requirements/ }));
     expect(await screen.findByText("What Studio needs to run")).toBeInTheDocument();
     first.unmount();
     render(<App />);
     expect(await screen.findByText("What Studio needs to run")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Project/ })).toHaveAttribute("aria-expanded", "true");
+    expect(screen.getByRole("button", { name: /Requirements/ })).toHaveAttribute("aria-current", "page");
     sessionStorage.clear();
   });
 

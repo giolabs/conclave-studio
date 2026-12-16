@@ -33,12 +33,11 @@ A más largo plazo, el roadmap explora conectar decisiones y tareas con pull req
 <!-- chapter: 2-find-your-way-around -->
 ## Ubicate en el workspace
 
-- **Sala de operaciones** muestra la actividad de los agentes, los documentos y las decisiones en vivo.
-- **Tablero del equipo** muestra las etapas, quién tiene cada tarjeta y qué necesita tu decisión.
-- **Bandeja de decisiones** reúne aprobaciones, preguntas y tareas para asignar.
-- **Flujo de traspasos** muestra el trabajo de los bots y qué artefactos pasan de uno a otro.
-- **Documentos**, **Roadmap** y **Sprints** te ayudan a pasar de los archivos al plan de entrega.
-- El pie de la barra lateral contiene **Ayuda**, el tema y **Ajustes**. El selector de repositorio está arriba.
+- **Trabajo** reúne el **Tablero del equipo**, **Roadmap** y **Sprints**. Usá el tablero para ver quién tiene cada tarjeta y el plan para seguir las entregas.
+- **Ejecuciones** contiene la **Sala de operaciones** y el **Flujo de traspasos**. Ahí podés ver la actividad de los agentes y cómo pasan los artefactos de un rol a otro.
+- **Decisiones** abre la **Bandeja de decisiones**, con aprobaciones, preguntas y tareas para asignar.
+- **Proyecto** reúne **Documentos**, **Requisitos** y **Calidad y seguridad**, que agrupa **AI Slop** y **AI Security** en la app de escritorio.
+- **Ajustes del equipo** queda debajo de esos grupos. **Ayuda**, tema y apariencia e idioma siguen en el pie de la barra lateral.
 
 <!-- chapter: 3-the-loop-idea--adr--spec--tasks--code--review -->
 ## Llevá una idea hasta revisión
