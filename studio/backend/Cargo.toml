@@ -28,7 +28,7 @@ electron = ["dep:base64", "dep:minisign-verify"]
 
 [dependencies]
 anyhow = "1.0.105"
-base64 = { version = "0.22.1", optional = true }
+base64 = { version = "0.23.1", optional = true }
 minisign-verify = { version = "0.3.2", optional = true }
 conclave = { path = "../.." }
 globset = "0.4.22"

@@ -730,7 +730,7 @@ name = "conclave-studio"
 version = "0.2.2"
 dependencies = [
  "anyhow",
- "base64 0.22.1",
+ "base64 0.23.1",
  "conclave",
  "globset",
  "minisign-verify",
