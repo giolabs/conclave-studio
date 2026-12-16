@@ -1,11 +1,13 @@
 import { BotQuestions } from "./BotQuestions";
 import { Resizer, usePanel } from "../lib/resize";
-import { ArrowUpRight, CircleAlert } from "lucide-react";
+import { ArrowUpRight, CircleAlert, MessageSquare } from "lucide-react";
 import { type ReactNode, useCallback, useEffect, useState } from "react";
 import { useApi } from "../lib/api";
 import type { Bots } from "../lib/bots";
+import type { HistoryEntry } from "../lib/history";
+import { AskBot } from "./AskBot";
 import { CODERS, ROLES, ago, statusName } from "../lib/format";
-import type { Activity, InboxItem, Role } from "../lib/types";
+import type { Activity, DocumentView, InboxItem, Question, Role } from "../lib/types";
 import { Avatar } from "./Avatar";
 import { Approval } from "./BotScreen";
 import { DecisionBar, ImpactPanel, QuestionCard, ReadyPanel, VerifyPanel } from "./Decide";
@@ -106,25 +108,54 @@ function Assign({ task, onDone }: { task: string; onDone: () => void }) {
   );
 }
 
-function Detail({ item, now, onOpen, onDone }: { item: InboxItem; now: number; onOpen: (id: string) => void; onDone: () => void }) {
+function questionKey(question: Question): string {
+  return JSON.stringify([question.line, question.text, question.options.map(({ key, text }) => [key, text])]);
+}
+
+function Detail({ item, now, onOpen, onDone, bots, history }: {
+  item: InboxItem; now: number; onOpen: (id: string) => void; onDone: () => void; bots: Bots; history: HistoryEntry[];
+}) {
   const api = useApi();
-  const [picked, setPicked] = useState<Record<number, string>>({});
+  const [picked, setPicked] = useState<Record<string, string>>({});
+  const [chat, setChat] = useState<DocumentView>();
+  const [openingChat, setOpeningChat] = useState(false);
+  const [chatError, setChatError] = useState<string>();
+  const openChat = async () => {
+    setOpeningChat(true);
+    setChatError(undefined);
+    try {
+      setChat(await api.document(item.card.id));
+    } catch (error) {
+      setChatError(String(error));
+    } finally {
+      setOpeningChat(false);
+    }
+  };
   const isTask = item.card.status === null;
   // A task of a ready spec that nobody took yet: the decision is who implements it.
   const unassigned = isTask && item.card.stage === "tasks";
   const blockedBy = item.errors[0] ?? (item.card.grey_zones > 0 ? t("Answer the {0} before accepting.", greyLabel(item.card.grey_zones)) : null);
   const since = item.since_ms === null || ago(item.since_ms, now) === t("now") ? "" : ` ${t("{0} ago", ago(item.since_ms, now))}`;
   // An option's key, or the PO's own words for a question without options.
-  const answered = item.questions.filter((q) => picked[q.line]?.trim());
+  const answered = item.questions.filter((q) => picked[questionKey(q)]?.trim());
   const save = async (note: string) => {
-    for (const q of answered) {
-      const value = picked[q.line].trim();
-      await (q.options.length ? api.answer(item.card.id, q.line, value, note.trim() || null) : api.answerInWords(item.card.id, q.line, value));
+    try {
+      const latest = (await api.inbox()).find(({ card }) => card.id === item.card.id);
+      const lines = answered.map((q) => latest?.questions.find((current) => questionKey(current) === questionKey(q)));
+      if (lines.some((line) => !line)) throw new Error(t("The questions changed. Review the latest version before saving."));
+      // Answering a question can remove its option lines. Work from the end to keep earlier lines stable.
+      for (const q of lines.filter((q): q is Question => Boolean(q)).sort((a, b) => b.line - a.line)) {
+        const value = picked[questionKey(q)].trim();
+        await (q.options.length ? api.answer(item.card.id, q.line, value, note.trim() || null) : api.answerInWords(item.card.id, q.line, value));
+      }
+    } catch (error) {
+      onDone();
+      throw error;
     }
   };
   return (
     <div className="studio-inbox-detail flex min-w-0 flex-1 flex-col">
-      <div className="flex min-h-0 flex-1 overflow-y-auto">
+      <div className="relative flex min-h-0 flex-1 overflow-y-auto">
         <div className="flex max-w-[682px] flex-1 flex-col gap-6 px-6 py-5">
           <header className="flex flex-col gap-2">
             <div className="flex items-center gap-2 text-xs">
@@ -136,11 +167,18 @@ function Detail({ item, now, onOpen, onDone }: { item: InboxItem; now: number; o
               )}
               <span className="flex-1" />
               {!isTask && (
+                <button type="button" disabled={openingChat} aria-expanded={Boolean(chat)}
+                  onClick={() => chat ? setChat(undefined) : void openChat()} className="flex items-center gap-1.5 text-primary-text hover:text-ink disabled:opacity-50">
+                  <MessageSquare size={13} /> {t("Ask {0}", ROLES[item.author].name)}
+                </button>
+              )}
+              {!isTask && (
                 <button onClick={() => onOpen(item.card.id)} className="flex items-center gap-1 text-ink-2 hover:text-ink">
                   {t("Open document")}{" "}<ArrowUpRight size={12} />
                 </button>
               )}
             </div>
+            {chatError && <p role="alert" className="text-xs text-bad">{chatError}</p>}
             <h2 className="text-[22px] leading-tight font-semibold tracking-[-0.3px]">{item.card.title}</h2>
             <p className="flex items-center gap-[7px] text-xs text-ink-2">
               <Avatar role={item.author} size={18} /> {ROLES[item.author].name}{" "}{item.since_ms === null ? t("wrote it: only you answer its grey zones") : t("handed this to you")}{since}
@@ -153,12 +191,15 @@ function Detail({ item, now, onOpen, onDone }: { item: InboxItem; now: number; o
               <span className="text-xs font-normal text-ink-2">{item.questions.length === 0 ? t("none open") : t("{0} open", item.questions.length)}</span>
             </div>
           )}
-          {item.questions.map((q, i) => (
-            <QuestionCard key={q.line} q={q} n={i + 1} picked={picked[q.line]} onPick={(k) => setPicked((p) => ({ ...p, [q.line]: k }))} />
-          ))}
-          {item.unresolved.length > 0 && <UnresolvedGreyZones id={item.card.id} author={item.author} unresolved={item.unresolved} onOpen={onOpen} onDone={onDone} />}
+          {item.questions.map((q, i) => {
+            const key = questionKey(q);
+            return <QuestionCard key={`${key}:${i}`} q={q} n={i + 1} picked={picked[key]} onPick={(value) => setPicked((p) => ({ ...p, [key]: value }))} />;
+          })}
+          {item.unresolved.length > 0 && <UnresolvedGreyZones id={item.card.id} author={item.author} unresolved={item.unresolved} live={bots[item.author]} onOpen={onOpen} onDone={onDone} />}
         </div>
-        {!isTask && (
+        {chat ? (
+          <AskBot doc={chat} role={item.author} live={bots[item.author]} history={history} onClose={() => setChat(undefined)} />
+        ) : !isTask && (
           <aside className="flex w-[260px] shrink-0 flex-col gap-[18px] border-l border-line bg-subtle px-4 py-5">
             {item.errors.length > 0 && (
               <section aria-label={t("Before you accept")} className="flex flex-col gap-2">
@@ -196,17 +237,31 @@ function Approvals({ bots, onError }: { bots: Bots; onError: (e: string) => void
 
 type Tab = "pending" | "decided";
 
-export function InboxScreen({ now, onOpen, bots = {}, activity = [], excludeDiscoveryPm = false, initialDecision }: { now: number; onOpen: (id: string) => void; bots?: Bots; activity?: Activity[]; excludeDiscoveryPm?: boolean; initialDecision?: string }) {
+export function InboxScreen({ now, onOpen, bots = {}, activity = [], history = [], excludeDiscoveryPm = false, initialDecision }: { now: number; onOpen: (id: string) => void; bots?: Bots; activity?: Activity[]; history?: HistoryEntry[]; excludeDiscoveryPm?: boolean; initialDecision?: string }) {
   const api = useApi();
   const [items, setItems] = useState<InboxItem[] | null>(null);
   const [selected, setSelected] = useState<string | null>(initialDecision ?? null);
   const [tab, setTab] = useState<Tab>("pending");
   const panel = usePanel("inbox-list", 330, 260, 560);
   const [error, setError] = useState<string | null>(null);
-  const load = useCallback(() => {
-    api.inbox().then(setItems, (e: unknown) => setError(String(e)));
-  }, [api]);
-  useEffect(load, [load]);
+  const [revision, setRevision] = useState(0);
+  const load = useCallback(() => setRevision((value) => value + 1), []);
+  useEffect(() => {
+    let active = true;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    async function refresh() {
+      try {
+        const next = await api.inbox();
+        if (active) setItems(next);
+      } catch (error) {
+        if (active) setError(String(error));
+      } finally {
+        if (active) timer = setTimeout(() => void refresh(), 2000);
+      }
+    }
+    void refresh();
+    return () => { active = false; clearTimeout(timer); };
+  }, [api, revision]);
   const current = items?.find((i) => i.card.id === selected) ?? items?.[0];
   return (
     <main className="flex min-w-0 flex-1 flex-col">
@@ -236,7 +291,7 @@ export function InboxScreen({ now, onOpen, bots = {}, activity = [], excludeDisc
             {tab === "pending" && items?.length === 0 && <p className="px-4 py-6 text-xs text-ink-3">{t("Nothing waits for you. Bots hand you work here when it needs a decision.")}</p>}
   </div>
         </section>
-        {current && <Detail key={current.card.id} item={current} now={now} onOpen={onOpen} onDone={load} />}
+        {current && <Detail key={current.card.id} item={current} now={now} onOpen={onOpen} onDone={load} bots={bots} history={history} />}
       </div>
     </main>
   );

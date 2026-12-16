@@ -2,6 +2,8 @@
 // The register is Rioplatense voseo ("Elegí", "Podés"): keep new entries in it.
 // A test checks that every text the app shows has an entry here.
 export const ES: Record<string, string> = {
+  "Send question": "Enviar pregunta",
+  "The questions changed. Review the latest version before saving.": "Las preguntas cambiaron. Revisá la última versión antes de guardar.",
   "becomes ready": "pasa a listo",
   "becomes active": "pasa a activo",
   "becomes accepted at version 1.0.0": "pasa a aceptado en la versión 1.0.0",

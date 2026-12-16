@@ -811,7 +811,7 @@ function Studio({ onStatus, introReady }: { introReady: boolean; onStatus: (stat
             onDiscovery={discoveryOpen ? returnToDiscovery : undefined}
           />
         ) : view.screen === "inbox" ? (
-          <InboxScreen now={now} onOpen={open} bots={bots} activity={opened.board.activity} excludeDiscoveryPm={discoveryStarted} initialDecision={view.decisionId} />
+          <InboxScreen key={opened.path} now={now} onOpen={open} bots={bots} history={history} activity={opened.board.activity} excludeDiscoveryPm={discoveryStarted} initialDecision={view.decisionId} />
         ) : view.screen === "documents" ? (
           view.operationsFile
             ? <OperationsDocument key={view.operationsFile.path} checkout={opened.path} file={view.operationsFile} onBack={() => setView({ screen: "operations" })} />

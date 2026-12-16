@@ -1,10 +1,16 @@
 // Pieces shared by the Decision inbox and Document detail: grey-zone questions, the Verify
 // panel and the accept / request-changes bar.
 import { Archive, Check, LockOpen, MessageSquare, Play, RefreshCw, ShieldCheck, Star, TriangleAlert, X } from "lucide-react";
+import Markdown from "react-markdown";
 import { useState } from "react";
 import { useApi } from "../lib/api";
 import type { Impact, Outcome, Question } from "../lib/types";
 import { plural, t } from "../lib/i18n";
+
+function QuestionText({ children }: { children: string }) {
+  return <Markdown skipHtml allowedElements={["p", "strong", "em", "code"]} unwrapDisallowed
+    components={{ p: ({ children }) => <span>{children}</span> }}>{children}</Markdown>;
+}
 
 /** A grey zone to answer: pick an option, or, when the bot left none, write the answer. */
 export function QuestionCard({ q, n, picked, onPick }: { q: Question; n: number; picked: string | undefined; onPick: (key: string) => void }) {
@@ -12,7 +18,7 @@ export function QuestionCard({ q, n, picked, onPick }: { q: Question; n: number;
     <fieldset className="flex flex-col gap-2">
       <legend className="mb-1.5 flex flex-col gap-1.5">
         <span className="w-fit rounded bg-needs-po-soft px-1.5 py-0.5 font-mono text-2xs font-semibold text-needs-po">GZ-{n}</span>
-        <span className="text-sm font-semibold text-ink">{q.text}</span>
+        <span className="text-sm font-semibold text-ink"><QuestionText>{q.text}</QuestionText></span>
       </legend>
       {q.options.length === 0 && (
         <textarea
@@ -31,7 +37,7 @@ export function QuestionCard({ q, n, picked, onPick }: { q: Question; n: number;
             <input type="radio" name={`q-${q.line}`} className="sr-only" checked={on} onChange={() => onPick(o.key)} />
             <span className={`flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-full ${on ? "bg-primary" : "border-[1.5px] border-line-strong"}`}>{on && <span className="h-[5px] w-[5px] rounded-full bg-primary-foreground" />}</span>
             <span className="flex-1 text-sm font-medium text-ink">
-              {o.key}) {o.text}
+              {o.key}) <QuestionText>{o.text}</QuestionText>
             </span>
             {o.recommended && (
               <span className="flex items-center gap-1 text-2xs font-medium text-primary-text">
@@ -142,15 +148,21 @@ export function DecisionBar({ id, canAccept, blockedBy, pending, onDone, onSave 
   const api = useApi();
   const [note, setNote] = useState("");
   const [error, setError] = useState<string | null>(null);
-  const act = (p: Promise<unknown>) =>
-    p.then(
-      () => {
-        setNote("");
-        setError(null);
-        onDone();
-      },
-      (e: unknown) => setError(String(e)),
-    );
+  const [saving, setSaving] = useState(false);
+  const act = async (action: () => Promise<unknown>) => {
+    setSaving(true);
+    setError(null);
+    try {
+      const result = await action();
+      if (result === null) return;
+      setNote("");
+      onDone();
+    } catch (error) {
+      setError(String(error));
+    } finally {
+      setSaving(false);
+    }
+  };
   return (
     <div className="flex flex-col border-t border-line bg-toolbar">
       <label className="mx-6 mt-3 flex h-[34px] items-center gap-2 rounded-lg border border-line bg-subtle px-2.5">
@@ -160,15 +172,15 @@ export function DecisionBar({ id, canAccept, blockedBy, pending, onDone, onSave 
       <div className="flex h-14 items-center gap-3 px-6">
         <ShieldCheck size={14} className="text-ink-3" />
         <span className="flex-1 text-xs text-ink-2">{error ?? blockedBy ?? t("Accepting writes the new status to the repo as you. Bots cannot do this.")}</span>
-        <button disabled={!note.trim()} onClick={() => act(api.requestChanges(id, note))} className="h-7 rounded-full border border-line-strong bg-surface px-[11px] text-sm font-medium text-ink disabled:opacity-50">
+        <button disabled={saving || !note.trim()} onClick={() => void act(() => api.requestChanges(id, note))} className="h-7 rounded-full border border-line-strong bg-surface px-[11px] text-sm font-medium text-ink disabled:opacity-50">
           {t("Request changes")}
         </button>
         {onSave && pending > 0 && (
-          <button onClick={() => act(onSave(note))} className="h-7 rounded-full border border-primary bg-primary-soft px-[11px] text-sm font-semibold text-primary-text">
+          <button disabled={saving} onClick={() => void act(() => onSave(note))} className="h-7 rounded-full border border-primary bg-primary-soft px-[11px] text-sm font-semibold text-primary-text">
             {plural(pending, "Save {0} answer", "Save {0} answers")}
           </button>
         )}
-        <button disabled={!canAccept} onClick={() => act(api.accept(id))} className="flex h-7 items-center gap-1.5 rounded-full bg-primary px-[11px] text-sm font-semibold text-primary-foreground disabled:opacity-50">
+        <button disabled={saving || !canAccept} onClick={() => void act(() => api.accept(id))} className="flex h-7 items-center gap-1.5 rounded-full bg-primary px-[11px] text-sm font-semibold text-primary-foreground disabled:opacity-50">
           <Check size={13} />{" "}{t("Accept")}{" "}{id}
         </button>
       </div>

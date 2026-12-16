@@ -114,6 +114,8 @@ Everything that needs you lands here, newest first, under **Needs your decision*
 - **Tool approvals.** Risky tool calls (anything outside a bot's allowed list) wait here with **Approve** / **Deny**. The bot stays paused until you choose, even if you switch the app language or restart the app.
 - **Tasks to assign.** A ready spec's tasks show **Who takes it?**: the bot you pick starts on the task in its own worktree and hands it to QA when it is done.
 
+Select **Ask Tech Lead bot** on a draft to ask why it recommends an option. The reply appears alongside the decision. If you ask the bot to fill in unresolved assumptions, Studio refreshes the questions and options as the Markdown changes. **Request changes** records the note and returns the draft to its author for review.
+
 ![Decision Inbox showing items waiting for review](./images/manual/en/decision-inbox.webp "Open an item to review the proposal and see the actions it supports.")
 
 ## 5. Reading a document
