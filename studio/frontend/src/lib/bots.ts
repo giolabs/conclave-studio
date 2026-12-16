@@ -94,6 +94,10 @@ export interface BotLive {
 
 export type Bots = Partial<Record<Role, BotLive>>;
 
+export function isBotBusy(live?: BotLive): boolean {
+  return live?.status === "thinking" || live?.status === "working" || live?.status === "waiting_for_po" || live?.status === "paused";
+}
+
 const IDLE: BotLive = { status: "idle", action: null, streaming: "", lastText: null, approval: null };
 
 function base(path: string): string {

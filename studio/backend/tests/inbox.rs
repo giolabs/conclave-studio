@@ -119,6 +119,22 @@ fn inbox_request_changes_sends_the_adr_back_with_the_note() {
 }
 
 #[test]
+fn inbox_requests_changes_on_unhanded_drafts_with_grey_zones() {
+    let r = repo("unhanded");
+    let log = HandoffLog::open(&r.0).unwrap();
+    std::fs::remove_file(r.0.join(".conclave/studio/events.jsonl")).unwrap();
+    let before = inbox::inbox(&r.0).unwrap();
+    assert_eq!(before[0].card.holder, Role::TechLead);
+    assert!(before[0].card.needs_you);
+    let sent = request_changes(&r.0, "ADR-0005", "Explain the trade-off", 41).unwrap();
+    assert_eq!((sent.from, sent.to, sent.stage), (Role::Po, Role::TechLead, Stage::Adr));
+    assert_eq!(log.handoffs().unwrap(), [sent]);
+    assert_eq!(status(&r.0), "proposed");
+    assert!(inbox::inbox(&r.0).unwrap().is_empty());
+    assert!(request_changes(&r.0, "ADR-0005", "Do not duplicate my request", 42).is_err());
+}
+
+#[test]
 fn document_view_has_steps_versions_and_a_diff() {
     let r = repo("doc");
     let v = document::view(&r.0, "adr-0005").unwrap();

@@ -576,3 +576,13 @@ html[data-host="electron"] [data-window-titlebar] {
 html[data-host="electron"] [data-window-titlebar] :is(button, a, input, select, [role="button"]) {
   app-region: no-drag;
 }
+
+
+@media (max-width: 1150px) {
+  .studio-inbox-detail .studio-decision-chat {
+    position: absolute;
+    inset: 0 0 0 auto;
+    max-width: 100%;
+    z-index: 1;
+  }
+}

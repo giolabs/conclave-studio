@@ -526,6 +526,82 @@ async function verifyOperationsRoom(window, repo) {
   }
 }
 
+async function verifyLiveDecisionReview() {
+  const dir = await mkdtemp(join("/tmp", "cs-inbox-"));
+  let desktop;
+  try {
+    const { repo, dataDir, backendEnv } = await fixture(dir);
+    const adr = join(repo, "docs/adr/ADR-0006-auth.md");
+    await mkdir(join(repo, "docs/adr"));
+    const draft = [
+      "---", "kind: adr", "id: ADR-0006", "status: proposed", "applies_to: [src/**]", "---",
+      "# ADR-0006: Review the authentication policy", "", "## Context", "- [?] How is the rule checked?", "",
+    ].join("\n");
+    await writeFile(adr, draft);
+    await writeFile(join(dir, "bin", "claude"), `#!/bin/sh
+case "$1" in
+  --version) echo "2.0.0 (Claude Code)"; exit 0 ;;
+  auth) echo '{"loggedIn":true}'; exit 0 ;;
+esac
+IFS= read -r prompt
+echo '{"type":"system","subtype":"init","session_id":"session-review","model":"fixture"}'
+case "$prompt" in
+  *'Fill in the grey zones'*)
+    tmp="docs/adr/ADR-0006-auth.md.tmp"
+    sed 's/\\[?\\] How is the rule checked?/Use the repository checks./' docs/adr/ADR-0006-auth.md > "$tmp"
+    printf '\n## Open questions\n- [ ] **Which check should we use?**\n  - → a) A build check\n  - → b) A review check ★\n' >> "$tmp"
+    mv "$tmp" docs/adr/ADR-0006-auth.md
+    sleep 5
+    ;;
+  *'do not edit any file'*)
+    echo '{"type":"assistant","message":{"content":[{"type":"text","text":"The build check catches the issue earlier."}]}}'
+    ;;
+  *) exit 1 ;;
+esac
+echo '{"type":"result","subtype":"success","is_error":false,"result":"Complete"}'
+`, { mode: 0o755 });
+    desktop = await createDesktopWindow({ repo, dataDir, backendEnv, show: false });
+    const { window } = desktop;
+    await visible(window, '!!document.querySelector(".studio-sidebar")', "the review workspace");
+    await window.webContents.executeJavaScript(`localStorage.setItem(${JSON.stringify(tour)}, JSON.stringify({ offered: true, seen: [] })); document.querySelectorAll('[role=dialog] button').forEach(button => { if (button.textContent === "Not now") button.click(); });`);
+    await visible(window, `(() => {
+      const button = [...document.querySelectorAll(".studio-sidebar nav button")].find((item) => item.textContent.startsWith("Decision inbox"));
+      if (!button) return false;
+      button.click();
+      return true;
+    })()`, "the Decision inbox with its pending count");
+    await visible(window, 'document.querySelector(".studio-inbox-detail h2")?.textContent === "Review the authentication policy"', "the Tech Lead draft without a handoff");
+    await clickText(window, "Ask the Tech Lead bot to fill them in");
+    await visible(window, 'document.querySelector(".studio-inbox-detail fieldset")?.innerText.includes("A review check")', "the new question and its arrow options without leaving the inbox");
+    assert.match(await window.webContents.executeJavaScript('document.querySelector(".studio-inbox-detail legend strong")?.textContent'), /Which check/);
+    assert.ok(!(await invoke(window, "bot_replay")).some(({ bot, event }) => bot === "tech_lead" && event.type === "turn_completed"),
+      "the questionnaire refreshed before the Tech Lead finished");
+    const before = await readFile(adr, "utf8");
+    await clickText(window, "Ask Tech Lead bot");
+    await visible(window, '!!document.querySelector(".studio-decision-chat input:enabled")', "the Tech Lead chat after the edit finishes");
+    await enter(window, 'input[aria-label="Ask Tech Lead bot about ADR-0006"]', "Why run it in the build?");
+    await visible(window, `(() => {
+      const button = document.querySelector('.studio-decision-chat button[aria-label="Send question"]:enabled');
+      if (!button) return false;
+      button.click();
+      return true;
+    })()`, "the enabled Send question control");
+    await visible(window, 'document.querySelector(".studio-decision-chat")?.innerText.includes("The build check catches the issue earlier.")', "the Tech Lead explanation inside the inbox");
+    assert.equal(await readFile(adr, "utf8"), before);
+    await enter(window, '.studio-inbox-detail input[placeholder^="Add a note"]', "Compare both options first");
+    await clickText(window, "Request changes");
+    await visible(window, 'document.querySelector(".studio-inbox-layout")?.innerText.includes("Nothing waits for you")', "the decision returned to the Tech Lead");
+    const log = await readFile(join(repo, ".conclave/studio/events.jsonl"), "utf8");
+    assert.ok(log.trim().split("\n").map(JSON.parse).some((entry) => entry.artifact === "ADR-0006" &&
+      entry.from === "po" && entry.to === "tech_lead" && entry.note === "Compare both options first"));
+    console.log("Electron: Decision inbox refreshed an edited Markdown questionnaire, explained the draft in-place, and recorded the PO request for changes.");
+  } finally {
+    desktop?.window.destroy();
+    await desktop?.backend.close();
+    await rm(dir, { recursive: true, force: true });
+  }
+}
+
 async function verifyArchitecture(window, repo) {
   const seed = await stageArchitectureRepo(repo);
   await clickText(window, "Team board");
@@ -1367,7 +1443,7 @@ setTimeout(() => {
   console.error("Timed out waiting for the Electron desktop smoke test.");
   app.exit(1);
 }, 90_000).unref();
-app.whenReady().then(verifyLocalStartup).then(verifyStudioSignIn).then(verifyDesktop).then(verifyDiscovery).then(verifyDiscoveryRecovery).then(verifyDiscoveryBudget).then(verifySignedElectronUpdates).then(
+app.whenReady().then(verifyLocalStartup).then(verifyStudioSignIn).then(verifyDesktop).then(verifyLiveDecisionReview).then(verifyDiscovery).then(verifyDiscoveryRecovery).then(verifyDiscoveryBudget).then(verifySignedElectronUpdates).then(
   () => app.exit(0),
   (error) => {
     console.error(error);

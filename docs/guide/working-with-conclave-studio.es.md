@@ -64,6 +64,8 @@ Abrí **Bandeja de decisiones** y entrá en un elemento de **Necesita tu decisi�
 - Si un bot está esperando una respuesta o permiso para ejecutar una herramienta, respondé desde su tarjeta. La pausa se conserva al recargar Studio.
 - En una tarea lista para asignar, elegí el rol que la implementará.
 
+Elegí **Preguntar a Bot Tech Lead** para pedirle que explique una propuesta desde la misma decisión. Su respuesta aparece en el panel de conversación. Si le pedís que complete zonas grises, la Bandeja actualiza las preguntas y opciones a medida que cambia el Markdown. **Pedir cambios** registra tu nota y devuelve el borrador al autor para revisión.
+
 ![Bandeja de decisiones con elementos pendientes de revisión](./images/manual/es/decision-inbox.webp "Abrí un elemento para revisar la propuesta y las acciones disponibles.")
 
 <!-- chapter: 5-reading-a-document -->

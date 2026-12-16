@@ -5,7 +5,7 @@ import { HidePanel, Rail, Resizer, usePanel } from "../lib/resize";
 import { CornerDownLeft, PanelRight } from "lucide-react";
 import { useState } from "react";
 import { useApi } from "../lib/api";
-import type { BotLive } from "../lib/bots";
+import { isBotBusy, type BotLive } from "../lib/bots";
 import { type Exchange, type HistoryEntry, exchanges } from "../lib/history";
 import { ROLES } from "../lib/format";
 import { BotText } from "./shared";
@@ -57,16 +57,17 @@ function Question({ text }: { text: string }) {
 
 /** The chat's state: the kept exchanges about the document, questions sent here that are not
  *  kept yet, the live answer, and `send`. */
-function useConversation(doc: DocumentView, live: BotLive | undefined, history: HistoryEntry[]) {
+function useConversation(doc: DocumentView, role: Role, live: BotLive | undefined, history: HistoryEntry[]) {
   const api = useApi();
-  const role = authorOf(doc);
   const [sent, setSent] = useState<Sent[]>([]);
   const [text, setText] = useState("");
   const [error, setError] = useState<string | null>(null);
-  const busy = live !== undefined && ["thinking", "working", "waiting_for_po", "paused"].includes(live.status);
+  const [sending, setSending] = useState(false);
+  const busy = sending || isBotBusy(live);
   const send = (question: string) => {
     const q = question.trim();
     if (!q || busy) return;
+    setSending(true);
     const before = live?.lastText ?? null;
     api.runBot(role, questionPrompt(doc, q), { text: q, about: doc.id }).then(
       () => {
@@ -75,7 +76,7 @@ function useConversation(doc: DocumentView, live: BotLive | undefined, history: 
         setError(null);
       },
       (e: unknown) => setError(String(e)),
-    );
+    ).finally(() => setSending(false));
   };
   const kept = exchanges(history, role, doc.id, KEPT);
   // Questions sent here that the kept conversation does not have yet.
@@ -89,12 +90,13 @@ function useConversation(doc: DocumentView, live: BotLive | undefined, history: 
   return { kept, waiting, answer, busy, send, text, setText, error };
 }
 
-export function AskBot({ doc, live, history = [] }: { doc: DocumentView; live: BotLive | undefined; history?: HistoryEntry[] }) {
-  const role = authorOf(doc);
+export function AskBot({ doc, role = authorOf(doc), live, history = [], onClose }: {
+  doc: DocumentView; role?: Role; live: BotLive | undefined; history?: HistoryEntry[]; onClose?: () => void;
+}) {
   const name = ROLES[role].name;
-  const { kept, waiting, answer, busy, send, text, setText, error } = useConversation(doc, live, history);
+  const { kept, waiting, answer, busy, send, text, setText, error } = useConversation(doc, role, live, history);
   const panel = usePanel("ask", 300, 260, 560);
-  if (panel.collapsed) {
+  if (panel.collapsed && !onClose) {
     return (
       <Rail panel={panel} side="right" label={t("Show chat")}>
         <PanelRight size={15} />
@@ -102,15 +104,15 @@ export function AskBot({ doc, live, history = [] }: { doc: DocumentView; live: B
     );
   }
   return (
-    <aside aria-label={t("Ask {0}", name)} style={{ width: panel.width }} className="relative flex shrink-0 flex-col border-l border-line">
-      <Resizer panel={panel} edge="left" label={t("Resize chat")} />
+    <aside aria-label={t("Ask {0}", name)} style={{ width: onClose ? 300 : panel.width }} className={`relative flex shrink-0 flex-col border-l border-line bg-window ${onClose ? "studio-decision-chat" : ""}`}>
+      {!onClose && <Resizer panel={panel} edge="left" label={t("Resize chat")} />}
       <header className="flex h-11 shrink-0 items-center gap-[9px] border-b border-line px-4">
         <Avatar role={role} size={22} status={live?.status ?? "idle"} />
         <div className="flex min-w-0 flex-1 flex-col gap-px">
           <span className="text-xs font-semibold text-ink">{name}</span>
           <span className="text-2xs text-ink-3">{t("Author")}</span>
         </div>
-        <HidePanel onClick={panel.toggle} label={t("Hide chat")} />
+        <HidePanel onClick={onClose ?? panel.toggle} label={t("Hide chat")} />
       </header>
       <div className="flex min-h-0 flex-1 flex-col gap-3.5 overflow-y-auto p-4">
         {kept.length === 0 && waiting.length === 0 && <p className="text-xs leading-[1.45] text-ink-3">{t("Ask {0} why it wrote {1} this way. It answers here and changes nothing.", name, doc.id)}</p>}
@@ -138,7 +140,8 @@ export function AskBot({ doc, live, history = [] }: { doc: DocumentView; live: B
         </div>
         <label className="flex h-[34px] items-center gap-2 rounded-lg border border-line bg-surface px-2.5 text-ink-3 focus-within:border-primary">
           <input aria-label={t("Ask {0} about {1}", name, doc.id)} disabled={busy} value={text} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => e.key === "Enter" && send(text)} placeholder={busy ? t("{0} is working…", name) : t("Ask {0} about this document", name)} className="min-w-0 flex-1 bg-transparent text-sm text-ink outline-none placeholder:text-ink-3" />
-          <CornerDownLeft size={13} />
+          <button type="button" aria-label={t("Send question")} title={t("Send question")} disabled={busy || !text.trim()}
+            className="disabled:opacity-50" onClick={() => send(text)}><CornerDownLeft size={13} /></button>
         </label>
       </div>
     </aside>

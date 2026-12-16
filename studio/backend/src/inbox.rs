@@ -181,7 +181,14 @@ pub fn request_changes(root: &Path, id: &str, note: &str, at_ms: u64) -> Result<
     }
     let snapshot = board::snapshot(root)?;
     let c = snapshot.cards.iter().find(|c| c.id == id).with_context(|| format!("{id} is not on the board"))?;
-    let card = Card { artifact: c.id.clone(), stage: c.stage, holder: c.holder, implementer: c.implementer };
+    // Imported or manually written drafts can require a PO decision before their first handoff.
+    // The request still originates from the PO and keeps the existing review transition.
+    let holder = if c.needs_you && c.holder == Role::TechLead && matches!(c.stage, Stage::Adr | Stage::Spec) {
+        Role::Po
+    } else {
+        c.holder
+    };
+    let card = Card { artifact: c.id.clone(), stage: c.stage, holder, implementer: c.implementer };
     let (_, handoff) = advance(&card, &Step::ChangesRequested { note: note.trim().to_string() }, 0, at_ms).map_err(anyhow::Error::from)?;
     HandoffLog::open(root)?.append(&handoff)?;
     Ok(handoff)

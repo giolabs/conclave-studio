@@ -34,6 +34,7 @@ fn option_of(line: &str) -> Option<Opt> {
         return None;
     }
     let item = line.trim().strip_prefix("- ")?;
+    let item = item.strip_prefix("→ ").unwrap_or(item);
     let mut chars = item.chars();
     let key = chars.next().filter(|c| c.is_ascii_lowercase())?;
     let text = chars.as_str().strip_prefix(") ")?;
@@ -273,6 +274,16 @@ mod tests {
     fn section_helpers() {
         assert_eq!(section_stats(SPEC), (1, 3));
         assert_eq!(section(SPEC, "Why"), vec!["The total is wrong.".to_string()]);
+    }
+
+    #[test]
+    fn arrow_options_in_existing_documents_can_be_selected() {
+        let raw = "## Open questions\n- [ ] Which policy?\n  - → a) First policy\n  - → b) Second policy ★\n  - → Supporting detail.\n";
+        let question = &questions(raw)[0];
+        assert_eq!(question.options.len(), 2);
+        assert!(question.options[1].recommended);
+        let chosen = choose(raw, question.line, 'b').unwrap();
+        assert_eq!(chosen, "## Open questions\n- [x] Which policy? → b) Second policy\n  - → Supporting detail.\n");
     }
 
     #[test]

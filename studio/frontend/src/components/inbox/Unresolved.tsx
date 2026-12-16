@@ -3,6 +3,7 @@
 // asks the author bot to fill them in.
 import { ArrowUpRight } from "lucide-react";
 import { useState } from "react";
+import { isBotBusy, type BotLive } from "../../lib/bots";
 import { useApi } from "../../lib/api";
 import { ROLES } from "../../lib/format";
 import { t } from "../../lib/i18n";
@@ -11,7 +12,7 @@ import type { Role, Unresolved } from "../../lib/types";
 /** What the author bot is told, in English whatever the app's language. */
 export function fillPrompt(id: string, unresolved: Unresolved[]): string {
   const items = unresolved.map((u) => (u.field ? `- the \`${u.field}\` frontmatter key` : `- line ${u.line}: ${u.text || "(empty)"}`)).join("\n");
-  return `Fill in the grey zones of ${id} that are not open questions:\n${items}\n\nUse the rest of the document and the repository. Write each one where it is and remove its \`[?]\`. Where you cannot know, keep \`[?]\` and add the question with options under \`## Open questions\` for the Product Owner. Do not change the status.`;
+  return `Fill in the grey zones of ${id} that are not open questions:\n${items}\n\nUse the rest of the document and the repository. Write each one where it is and remove its \`[?]\`. Where you cannot know, keep \`[?]\` and add the question with options as indented bullets such as \`  - a) First option\` under \`## Open questions\` for the Product Owner. Do not change the status.`;
 }
 
 function Row({ id, u, onDone }: { id: string; u: Unresolved; onDone: () => void }) {
@@ -43,28 +44,30 @@ function Row({ id, u, onDone }: { id: string; u: Unresolved; onDone: () => void 
   );
 }
 
-export function UnresolvedGreyZones({ id, author, unresolved, onOpen, onDone }: { id: string; author: Role; unresolved: Unresolved[]; onOpen: (id: string) => void; onDone: () => void }) {
+export function UnresolvedGreyZones({ id, author, unresolved, live, onOpen, onDone }: { id: string; author: Role; unresolved: Unresolved[]; live?: BotLive; onOpen: (id: string) => void; onDone: () => void }) {
   const api = useApi();
-  const [asked, setAsked] = useState(false);
+  const [starting, setStarting] = useState(false);
+  const busy = starting || isBotBusy(live);
   const [error, setError] = useState<string | null>(null);
-  const ask = () =>
-    api.runBot(author, fillPrompt(id, unresolved), { text: t("Fill in the {0} unresolved grey zones", unresolved.length), about: id }).then(
-      () => setAsked(true),
-      (e: unknown) => setError(String(e)),
-    );
+  const ask = () => {
+    setStarting(true);
+    setError(null);
+    void api.runBot(author, fillPrompt(id, unresolved), { text: t("Fill in the {0} unresolved grey zones", unresolved.length), about: id })
+      .catch((e: unknown) => setError(String(e))).finally(() => setStarting(false));
+  };
   return (
     <section aria-label={t("Also unresolved")} className="flex flex-col gap-2">
       <h3 className="text-sm font-semibold text-ink">{t("Also unresolved")}</h3>
       <p className="text-xs text-ink-3">{t("Write what the document should say, or let the bot fill them in from the repository.")}</p>
       <ul className="flex flex-col gap-1.5">
         {unresolved.map((u) => (
-          <Row key={`${u.field ?? ""}-${u.line}`} id={id} u={u} onDone={onDone} />
+          <Row key={JSON.stringify(u)} id={id} u={u} onDone={onDone} />
         ))}
       </ul>
       {error && <p role="alert" className="text-2xs text-bad">{error}</p>}
       <div className="flex items-center gap-3">
-        <button disabled={asked} onClick={ask} className="h-7 rounded-full border border-line-strong bg-surface px-[11px] text-xs font-medium text-ink disabled:opacity-50">
-          {asked ? t("{0} is on it", ROLES[author].name) : t("Ask the {0} to fill them in", ROLES[author].name)}
+        <button disabled={busy} onClick={ask} className="h-7 rounded-full border border-line-strong bg-surface px-[11px] text-xs font-medium text-ink disabled:opacity-50">
+          {busy ? t("{0} is on it", ROLES[author].name) : t("Ask the {0} to fill them in", ROLES[author].name)}
         </button>
         <button onClick={() => onOpen(id)} className="flex items-center gap-1 text-xs text-ink-2 hover:text-ink">
           {t("Open document")}{" "}<ArrowUpRight size={12} />
