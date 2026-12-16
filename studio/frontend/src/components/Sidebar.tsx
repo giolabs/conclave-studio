@@ -1,5 +1,5 @@
 import { Rail, Resizer, usePanel, useWindowWidth } from "../lib/resize";
-import { Activity, ChevronDown, ChevronRight, ChevronsUpDown, FileText, FolderGit2, GitBranch, Inbox, Kanban, PanelLeft, Pause, Play, Plus, Route, Settings2, ShieldCheck, Timer, Users, Workflow, Wrench, X } from "lucide-react";
+import { Activity, ChevronDown, ChevronRight, ChevronsUpDown, FileText, FolderGit2, GitBranch, Inbox, Kanban, PanelLeft, Pause, Play, Plus, Route, Settings2, ShieldCheck, Terminal, Timer, Users, Workflow, Wrench, X } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { ROLES, TEAM } from "../lib/format";
 import { type Bots, type ContextUse, type Plan, fullness, statusLabel } from "../lib/bots";
@@ -14,7 +14,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { graphiteEnabled } from "./graphite/TitleBar";
 import { HelpMenu } from "./tour/HelpMenu";
 
-export type Screen = "board" | "inbox" | "flow" | "documents" | "roadmap" | "sprints" | "team" | "models" | "requirements" | "guide" | "shortcuts" | "appearance" | "slop" | "security";
+export type Screen = "board" | "operations" | "inbox" | "flow" | "documents" | "roadmap" | "sprints" | "team" | "models" | "requirements" | "guide" | "shortcuts" | "appearance" | "slop" | "security";
 
 function NavItem({ icon, label, active, badge, onClick }: { icon: ReactNode; label: string; active?: boolean; badge?: number; onClick?: () => void }) {
   return (
@@ -247,6 +247,7 @@ export function Sidebar({ repo, path, projects = [], onSwitch, onAdd, onForget, 
             )}
           </div>}
           <NavItem icon={<Kanban size={14} />} label={t("Team board")} active={screen === "board"} onClick={() => onNavigate("board")} />
+          <NavItem icon={<Terminal size={14} />} label={t("Operations room")} active={screen === "operations"} onClick={() => onNavigate("operations")} />
           <NavItem icon={<Inbox size={14} />} label={t("Decision inbox")} badge={inbox} active={screen === "inbox"} onClick={() => onNavigate("inbox")} />
           <NavItem icon={<Workflow size={14} />} label={t("Handoff flow")} active={screen === "flow"} onClick={() => onNavigate("flow")} />
           <NavItem icon={<FileText size={14} />} label={t("Documents")} active={screen === "documents"} onClick={() => onNavigate("documents")} />

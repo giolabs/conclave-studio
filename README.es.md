@@ -18,6 +18,7 @@ Si venís de la v0.1.x, cerrá la app anterior e instalá el DMG de Electron de 
 
 | Pantalla | Qué podés hacer |
 | --- | --- |
+| **Sala de operaciones** | Seguí la actividad de los agentes en vivo, previsualizá Markdown y abrí una decisión pendiente directamente en la Bandeja de decisiones. |
 | **Tablero del equipo, Decisiones y Flujo de traspasos** | Seguí el trabajo, revisá decisiones y consultá los traspasos entre agentes. Abrí **Archivos** en el tablero para filtrar el repositorio, ver estados de Git y previsualizar archivos en solo lectura. |
 | **Nuevo proyecto, Discovery, Roadmap y Sprints** | Convertí una idea en un proyecto, revisá sus documentos y planificá la entrega. |
 | **Architecture Preview** | Abrí una SPEC para revisar sus criterios de aceptación, las capas y archivos propuestos, y los ADR relacionados. Desde la vista previa podés solicitar un cambio a la SPEC o proponer una revisión de un ADR. |
