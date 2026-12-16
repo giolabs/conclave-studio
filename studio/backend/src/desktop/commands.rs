@@ -62,7 +62,11 @@ macro_rules! commands {
             (async) doc_map[repo]() -> Result<conclave::docmap::DocMap, String>;
             () projects_dir[]() -> Result<String, String>;
             (async) project_create[](parent: String, name: String, git_init: bool) -> Result<String, String>;
-            () discovery_start[app, repo, runs](brief: Brief) -> Result<(), String>;
+            () discovery_start[app, repo, runs](brief: Brief, template: Option<discovery::Template>) -> Result<(), String>;
+            (async) discovery_availability[repo]() -> Result<discovery::recovery::Status, String>;
+            (async) discovery_check_agents[repo](runtime: Option<team::Runtime>) -> Result<discovery::recovery::Status, String>;
+            () discovery_resume[app, repo, runs](runtime: team::Runtime, brief: Option<Brief>) -> Result<(), String>;
+            () discovery_extend[runs, repo]() -> Result<(), String>;
             () design_start[app, repo, runs](brief: DesignBrief) -> Result<(), String>;
             () design_continue[app, repo, runs, live]() -> Result<(), String>;
             (async) design_prompt[repo](path: String) -> Result<String, String>;
@@ -94,8 +98,8 @@ macro_rules! commands {
             (async) open_link[](url: String) -> Result<(), String>;
             (async) repair_changes[repo]() -> Result<Vec<Change>, String>;
             (async) repair_apply[repo](ids: Vec<String>) -> Result<Vec<String>, String>;
-            () approve[runs](role: Role, request_id: String, approve: bool) -> Result<(), String>;
-            () answer_questions[runs](role: Role, request_id: String, answers: serde_json::Map<String, serde_json::Value>) -> Result<(), String>;
+            () approve[runs, live](role: Role, request_id: String, approve: bool) -> Result<(), String>;
+            () answer_questions[repo, runs, live](role: Role, request_id: String, answers: serde_json::Map<String, serde_json::Value>) -> Result<(), String>;
         }
     };
 }
