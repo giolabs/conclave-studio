@@ -12,7 +12,7 @@ use conclave::index::Index;
 use std::path::Path;
 
 /// `SPEC-0003 · T2` → (`SPEC-0003`, 2).
-fn split_task(task: &str) -> Result<(&str, usize)> {
+pub(crate) fn split_task(task: &str) -> Result<(&str, usize)> {
     let (spec, n) = task.split_once(" · T").with_context(|| format!("`{task}` is not a task id like `SPEC-0003 · T2`"))?;
     Ok((spec, n.parse().with_context(|| format!("`{task}` has no task number"))?))
 }

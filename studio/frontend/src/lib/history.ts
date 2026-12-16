@@ -3,7 +3,7 @@ import { invoke, listen } from "./desktop";
 // said and did, for the live feed and Bot detail. New events join it as they arrive.
 import { useEffect, useState } from "react";
 import * as backend from "./backend";
-import { type BotEvent, BOT_EVENT_VERSION, type Envelope, describe } from "./bots";
+import { type BotEvent, BOT_EVENT_VERSION, type Envelope, describe, permissionLabel } from "./bots";
 import { t } from "./i18n";
 import type { Role } from "./types";
 
@@ -24,7 +24,7 @@ export interface HistoryEntry {
 
 /** The events the app keeps in a conversation; the rest (deltas, usage) only feed live state. */
 export function keeps(e: BotEvent): boolean {
-  return ["session_started", "text", "action_started", "approval_requested", "question_asked", "permission_denied", "turn_completed", "warning"].includes(e.type);
+  return ["session_started", "text", "action_started", "approval_requested", "request_resolved", "question_asked", "permission_denied", "turn_completed", "warning"].includes(e.type);
 }
 
 /** One line for an entry that is not a message, or null for a message (shown as text). */
@@ -35,7 +35,9 @@ export function summary(e: BotEvent): string | null {
     case "action_started":
       return describe(e.action);
     case "approval_requested":
-      return t("asks to {0}", describe(e.action));
+      return t("asks to {0}", permissionLabel(e.action));
+    case "request_resolved":
+      return t("Request answered");
     case "question_asked":
       return t("asks you a question");
     case "permission_denied":

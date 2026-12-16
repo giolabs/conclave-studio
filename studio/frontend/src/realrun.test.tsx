@@ -12,6 +12,7 @@ import type { Activity, InboxItem } from "./lib/types";
 
 const TASK: InboxItem = {
   card: { id: "SPEC-0001 · T3", title: "Add the done filter", stage: "tasks", holder: "po", implementer: null, status: null, grey_zones: 0, needs_you: true },
+  task: { spec_id: "SPEC-0001", spec_title: "Scaffold", verify: "pnpm build" },
   author: "tech_lead",
   questions: [],
   errors: [],
@@ -48,7 +49,16 @@ describe("found on a real run", () => {
         <InboxScreen activity={[]} bots={{}} now={0} onOpen={() => {}} />
       </ApiContext.Provider>,
     );
-    fireEvent.click(await screen.findByRole("button", { name: /Assign to Backend bot/ }));
+    const group = await screen.findByRole("button", { name: /SPEC-0001 · Scaffold/ });
+    expect(group).toHaveAttribute("aria-expanded", "true");
+    fireEvent.click(group);
+    expect(group).toHaveAttribute("aria-expanded", "false");
+    fireEvent.change(screen.getByRole("searchbox", { name: "Find decisions" }), { target: { value: "done filter" } });
+    expect(group).toHaveAttribute("aria-expanded", "true");
+    expect(screen.getByText("pnpm build")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("radio", { name: "Backend bot" }));
+    expect(assigned).toEqual([]);
+    fireEvent.click(screen.getByRole("button", { name: "Assign to Backend" }));
     await waitFor(() => expect(assigned).toEqual(["SPEC-0001 · T3 -> backend"]));
     expect(screen.queryByRole("button", { name: /Accept/ })).toBeNull();
   });

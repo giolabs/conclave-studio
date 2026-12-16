@@ -1,5 +1,5 @@
 import { Rail, Resizer, usePanel, useWindowWidth } from "../lib/resize";
-import { Activity, ChevronDown, ChevronRight, ChevronsUpDown, FileText, FolderGit2, GitBranch, Inbox, Kanban, PanelLeft, Pause, Play, Plus, Route, Settings2, ShieldCheck, Terminal, Timer, Users, Workflow, Wrench, X } from "lucide-react";
+import { ChevronDown, ChevronRight, ChevronsUpDown, FolderGit2, GitBranch, PanelLeft, Pause, Play, Plus, Settings2, X } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { ROLES, TEAM } from "../lib/format";
 import { type Bots, type ContextUse, type Plan, fullness, statusLabel } from "../lib/bots";
@@ -8,29 +8,13 @@ import type { BotStatus, Project, Role, Runtime, RuntimeCheck } from "../lib/typ
 import { Avatar } from "./Avatar";
 import { ContextMeter, PlanMeter } from "./shared";
 import { t } from "../lib/i18n";
-import { inDesktop } from "../lib/desktop";
 import { LangToggle } from "./LangToggle";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { graphiteEnabled } from "./graphite/TitleBar";
 import { HelpMenu } from "./tour/HelpMenu";
+import { WorkspaceNavigation } from "./WorkspaceNavigation";
 
 export type Screen = "board" | "operations" | "inbox" | "flow" | "documents" | "roadmap" | "sprints" | "team" | "models" | "requirements" | "guide" | "shortcuts" | "appearance" | "slop" | "security";
-
-function NavItem({ icon, label, active, badge, onClick }: { icon: ReactNode; label: string; active?: boolean; badge?: number; onClick?: () => void }) {
-  return (
-    <button
-      onClick={onClick}
-      disabled={!onClick}
-      aria-current={active ? "page" : undefined}
-      title={onClick ? undefined : t("Coming in a later version")}
-      className={`studio-sidebar-nav-item flex h-7 items-center gap-[7px] rounded-lg pr-2 pl-[25px] text-left text-sm text-ink disabled:opacity-60 ${active ? "bg-primary-soft font-semibold" : "hover:bg-hover"}`}
-    >
-      <span className={active ? "text-primary" : "text-ink-2"}>{icon}</span>
-      <span className="flex-1">{label}</span>
-      {badge ? <span className="rounded-lg bg-needs-po-soft px-1.5 py-px font-mono text-2xs font-semibold text-needs-po">{badge}</span> : null}
-    </button>
-  );
-}
 
 function statusColor(status: BotStatus): string {
   if (status === "blocked") return "text-bad";
@@ -220,6 +204,8 @@ export function Sidebar({ repo, path, projects = [], onSwitch, onAdd, onForget, 
     );
   }
   const otherProjects = projects.filter((project) => project.path !== path);
+  const featured = bot ?? TEAM.find((role) => bots[role]?.status === "waiting_for_po") ??
+    TEAM.find((role) => bots[role] && bots[role]?.status !== "idle");
   const usage = runtimes && <RuntimeMeters runtimes={runtimes} bots={bots} accounts={accounts} now={now} />;
   return (
     <aside style={{ width: panel.width }} data-graphite-menu={graphite || undefined} className="studio-sidebar relative flex shrink-0 flex-col border-r border-line bg-sidebar" data-tauri-drag-region>
@@ -235,7 +221,8 @@ export function Sidebar({ repo, path, projects = [], onSwitch, onAdd, onForget, 
       </>}
       <div className="studio-sidebar-scroll">
         {graphite && <p className="studio-sidebar-section-label">{t("Workspace")}</p>}
-        <nav data-tour="nav" className="flex flex-col gap-px px-2">
+        <WorkspaceNavigation screen={screen} agentOpen={bot !== null} inbox={inbox} attention={attention}
+          activeRuns={active + paused} onNavigate={onNavigate}>
           {!graphite && <div className="flex h-7 items-center gap-1.5 px-2">
             <ChevronDown size={11} className="text-ink-3" />
             <FolderGit2 size={14} className="text-ink-2" />
@@ -246,19 +233,10 @@ export function Sidebar({ repo, path, projects = [], onSwitch, onAdd, onForget, 
               </button>
             )}
           </div>}
-          <NavItem icon={<Kanban size={14} />} label={t("Team board")} active={screen === "board"} onClick={() => onNavigate("board")} />
-          <NavItem icon={<Terminal size={14} />} label={t("Operations room")} active={screen === "operations"} onClick={() => onNavigate("operations")} />
-          <NavItem icon={<Inbox size={14} />} label={t("Decision inbox")} badge={inbox} active={screen === "inbox"} onClick={() => onNavigate("inbox")} />
-          <NavItem icon={<Workflow size={14} />} label={t("Handoff flow")} active={screen === "flow"} onClick={() => onNavigate("flow")} />
-          <NavItem icon={<FileText size={14} />} label={t("Documents")} active={screen === "documents"} onClick={() => onNavigate("documents")} />
-          <NavItem icon={<Route size={14} />} label={t("Roadmap")} active={screen === "roadmap"} onClick={() => onNavigate("roadmap")} />
-          <NavItem icon={<Timer size={14} />} label={t("Sprints")} active={screen === "sprints"} onClick={() => onNavigate("sprints")} />
-          <NavItem icon={<Users size={14} />} label={t("Team settings")} active={screen === "team" || screen === "models"} onClick={() => onNavigate("team")} />
-          <NavItem icon={<Wrench size={14} />} label={t("Requirements")} badge={attention} active={screen === "requirements"} onClick={() => onNavigate("requirements")} />
-          {inDesktop() && <NavItem icon={<Activity size={14} />} label={t("AI Slop")} active={screen === "slop"} onClick={() => onNavigate("slop")} />}
-          {inDesktop() && <NavItem icon={<ShieldCheck size={14} />} label={t("AI Security")} active={screen === "security"} onClick={() => onNavigate("security")} />}
-        </nav>
+        </WorkspaceNavigation>
         {!graphite && <OtherProjects projects={otherProjects} onSwitch={onSwitch} onAdd={onAdd} onForget={onForget} />}
+      </div>
+      <section aria-label={t("Team status")} className="studio-sidebar-team-dock">
         <div className="studio-sidebar-team-heading flex items-center px-4 pt-[22px] pb-1.5 text-2xs font-semibold text-ink-3">
           <span className="flex-1">{t("Team")}</span>
           {onPauseAll && active + paused > 0 && (
@@ -267,7 +245,7 @@ export function Sidebar({ repo, path, projects = [], onSwitch, onAdd, onForget, 
             </button>
           )}
         </div>
-        <ul className="studio-sidebar-team flex flex-col gap-px px-2" aria-label={t("Team")}>
+        <ul className="studio-sidebar-team" aria-label={t("Team")}>
           {TEAM.map((role) => {
             const live = bots[role];
             const status = live?.status ?? "idle";
@@ -279,11 +257,12 @@ export function Sidebar({ repo, path, projects = [], onSwitch, onAdd, onForget, 
                   data-status={status}
                   onClick={role === "po" || !onOpenBot ? undefined : () => onOpenBot(role)}
                   aria-current={bot === role ? "page" : undefined}
-                  className={`flex h-8 w-full items-center gap-[9px] rounded-lg px-2 text-left ${bot === role ? "bg-primary-soft" : role === "po" ? "cursor-default" : "hover:bg-hover"}`}
+                  title={`${name} · ${label}`}
+                  className={`grid w-full place-items-center rounded-md ${bot === role ? "bg-primary-soft" : role === "po" ? "cursor-default" : "hover:bg-hover"}`}
                 >
-                  <Avatar role={role} size={graphite ? 27 : 20} status={graphite || role === "po" ? undefined : status} />
-                  <span className={`min-w-0 flex-1 truncate text-sm ${bot === role ? "font-semibold" : ""}`}>{name}</span>
-                  <span data-testid={`status-${role}`} className={`max-w-[110px] truncate text-2xs ${role === "po" ? "text-ink-3" : statusColor(status)}`} title={label}>
+                  <Avatar role={role} size={graphite ? 22 : 20} status={role === "po" ? undefined : status} />
+                  <span className="sr-only">{name}</span>
+                  <span data-testid={`status-${role}`} className="sr-only">
                     {label}
                   </span>
                 </button>
@@ -291,7 +270,9 @@ export function Sidebar({ repo, path, projects = [], onSwitch, onAdd, onForget, 
             );
           })}
         </ul>
-      </div>
+        {featured && <p className={`studio-sidebar-agent-summary ${statusColor(bots[featured]?.status ?? "idle")}`}
+          title={`${ROLES[featured].short} · ${statusLabel(bots[featured])}`}>{ROLES[featured].short} · {statusLabel(bots[featured])}</p>}
+      </section>
       {!graphite && usage}
       {graphite ? <div data-tour="sidebar-footer" className="studio-sidebar-footer">
         <div className="min-w-0 flex-1">{onLogs && <HelpMenu onLogs={onLogs} onShortcuts={() => onNavigate("shortcuts")} />}</div>

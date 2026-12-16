@@ -67,6 +67,10 @@ pub struct Diagram {
 }
 
 pub fn tasks(body: &str) -> Vec<(usize, String)> {
+    tasks_with_verification(body).into_iter().map(|(number, title, _)| (number, title)).collect()
+}
+
+pub fn tasks_with_verification(body: &str) -> Vec<(usize, String, Option<String>)> {
     sections(body, "## ")
         .into_iter()
         .filter(|(name, _)| name.eq_ignore_ascii_case("Tasks"))
@@ -74,10 +78,13 @@ pub fn tasks(body: &str) -> Vec<(usize, String)> {
             body.lines()
                 .filter_map(|line| {
                     let (number, title) = line.trim().split_once(". ")?;
-                    Some((
-                        number.parse().ok()?,
-                        title.split(" → verify").next()?.trim().to_owned(),
-                    ))
+                    let (title, verify) = title.split_once(" → verify").map_or((title, None), |(title, suffix)| {
+                        let command = suffix.trim_start().strip_prefix(':').map(str::trim)
+                            .filter(|value| !value.is_empty() && !value.contains("[?]"))
+                            .map(|value| value.strip_prefix('`').and_then(|value| value.strip_suffix('`')).unwrap_or(value).to_owned());
+                        (title, command)
+                    });
+                    Some((number.parse().ok()?, title.trim().to_owned(), verify))
                 })
                 .collect::<Vec<_>>()
         })

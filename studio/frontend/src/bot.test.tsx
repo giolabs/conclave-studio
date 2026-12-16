@@ -1,10 +1,10 @@
 // Bot detail and team settings (SPEC-0004 task 10).
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
 import { ActivityFeed } from "./components/ActivityFeed";
 import { BotScreen } from "./components/BotScreen";
 import { ApiContext } from "./lib/api";
-import type { BotLive } from "./lib/bots";
+import { reduce, type BotLive } from "./lib/bots";
 import { SAMPLE_BOARD, SAMPLE_NOW } from "./lib/sample";
 import { sampleApi } from "./lib/sampleApi";
 import type { Role } from "./lib/types";
@@ -55,12 +55,17 @@ describe("Bot detail", () => {
     await waitFor(() => expect(screen.queryByText("bot/backend/SPEC-0001-t4")).not.toBeInTheDocument());
   });
 
-  it("passes the PO's answer to an approval request", async () => {
-    const live: BotLive = { ...idle, status: "waiting_for_po", action: "asks to editing auth.rs", approval: { requestId: "0", action: "editing auth.rs" } };
-    const api = show("backend", live);
-    fireEvent.click(await screen.findByRole("button", { name: "Approve" }));
-    await waitFor(() => expect(api.calls).toContain("approve backend 0 true"));
-    await waitFor(() => expect(screen.queryByRole("button", { name: "Approve" })).not.toBeInTheDocument());
+  it("opens the pending permission from Bot detail without approving it there", async () => {
+    const live: BotLive = { ...idle, status: "waiting_for_po", approval: {
+      requestId: "0", action: "Edit files", details: { kind: "edit_file", path: "src/auth.rs" }, reason: null,
+    } };
+    const api = sampleApi();
+    const review = vi.fn();
+    render(<ApiContext.Provider value={api}><BotScreen role="backend" live={live} cards={[]} activity={[]} now={0}
+      onPermission={review} /></ApiContext.Provider>);
+    fireEvent.click(await screen.findByRole("button", { name: "Review a permission" }));
+    expect(review).toHaveBeenCalledWith({ role: "backend", id: "0", sessionId: undefined });
+    expect(screen.queryByRole("button", { name: "Approve" })).not.toBeInTheDocument();
   });
 
   it("stops a running bot", async () => {
@@ -93,14 +98,18 @@ describe("Approvals in the Decision inbox", () => {
   it("lists every bot waiting for a yes or no and passes the answer on", async () => {
     const { InboxScreen } = await import("./components/InboxScreen");
     const api = sampleApi();
-    const live: BotLive = { ...idle, status: "waiting_for_po", action: "asks to running tests", approval: { requestId: "p1", action: "running tests" } };
+    const command = "grep -nE 'check|lint|test' harness/fsh.toml";
+    const bots = reduce({}, { v: 7, bot: "tech_lead", event: { type: "approval_requested", request_id: "p1",
+      action: { kind: "command", command }, reason: "Read the verification rules" } });
     render(
       <ApiContext.Provider value={api}>
-        <InboxScreen now={SAMPLE_NOW} onOpen={() => {}} bots={{ tech_lead: live }} />
+        <InboxScreen now={SAMPLE_NOW} onOpen={() => {}} bots={bots} />
       </ApiContext.Provider>,
     );
     const approvals = await screen.findByRole("region", { name: "Approvals" });
-    expect(approvals).toHaveTextContent("Tech Lead bot asks to running tests");
+    expect(approvals).toHaveTextContent("Tech Lead bot asks to Run a shell command");
+    expect(within(approvals).getByLabelText("Requested operation").textContent).toBe(command);
+    expect(approvals).toHaveTextContent("Read the verification rules");
     fireEvent.click(screen.getByRole("button", { name: "Decline" }));
     await waitFor(() => expect(api.calls).toContain("approve tech_lead p1 false"));
   });
@@ -127,7 +136,7 @@ describe("Questions from a bot in the Decision inbox", () => {
 
   it("shows the questions and options, and sends the answers only when all are answered", async () => {
     const api = await ask();
-    expect(screen.getByText("Which store should ideas use?")).toBeInTheDocument();
+    expect(within(screen.getByRole("region", { name: "Questions from the bots" })).getByText("Which store should ideas use?")).toBeInTheDocument();
     expect(screen.getByText("Shared, needs a server")).toBeInTheDocument();
     const send = screen.getByRole("button", { name: "Send answer" });
     expect(send).toBeDisabled();

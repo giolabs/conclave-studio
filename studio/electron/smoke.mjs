@@ -3,7 +3,7 @@ import { createHash, generateKeyPairSync, sign, verify as verifySignature } from
 import { createServer } from "node:http";
 import { execFileSync } from "node:child_process";
 import { mkdtempSync, rmSync } from "node:fs";
-import { appendFile, copyFile, mkdir, mkdtemp, readFile, readdir, rename, rm, symlink, writeFile } from "node:fs/promises";
+import { appendFile, cp, copyFile, mkdir, mkdtemp, readFile, readdir, rename, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
@@ -174,7 +174,7 @@ async function verifyFileExplorer(window, repo, file) {
   assert.equal(await window.webContents.executeJavaScript('document.querySelector(".studio-explorer-path").textContent'), "docs/specs/SPEC-0001-checkout.md");
   await clickText(window, "Open document");
   await visible(window, `document.querySelector('[data-tour="document"]')?.innerText.includes("Checkout after edit")`, "the SPEC document detail");
-  await clickText(window, "Team board");
+  await navigateWorkspace(window, "board");
 
   window.setSize(900, 600);
   await clickText(window, "Files");
@@ -223,10 +223,23 @@ async function selectTheme(window, theme) {
 async function verifyGraphiteMenu(window) {
   const project = 'button[aria-label="Switch repository"]';
   await visible(window, `document.querySelector(${JSON.stringify(project)})?.innerText.includes("Local repository")`, "the Graphite repository switcher");
-  const order = await window.webContents.executeJavaScript(
-    '[...document.querySelectorAll(".studio-sidebar nav button")].map((button) => button.querySelector("span:nth-child(2)").textContent)',
-  );
-  assert.deepEqual(order, ["Team board", "Operations room", "Decision inbox", "Handoff flow", "Documents", "Roadmap", "Sprints", "Team settings", "Requirements", "AI Slop", "AI Security"]);
+  const groups = await window.webContents.executeJavaScript(`[...document.querySelectorAll(".studio-sidebar-navigation > [data-nav-group]")]
+    .map(group => [group.dataset.navGroup, [...group.querySelectorAll("[data-screen]")].map(link => link.dataset.screen)])`);
+  assert.deepEqual(groups, [
+    ["work", ["board", "roadmap", "sprints"]],
+    ["executions", ["operations", "flow"]],
+    ["decisions", ["inbox"]],
+    ["project", ["documents", "requirements", "slop", "security"]],
+  ]);
+  assert.equal(await window.webContents.executeJavaScript('document.querySelector("[data-screen=team]").textContent.trim()'), "Team settings");
+  await navigateWorkspace(window, "flow");
+  await visible(window, '!!document.querySelector("[data-tour=flow-map]") && document.querySelector("[data-nav-group=executions] > button").ariaExpanded === "true"', "Handoff flow inside the expanded Executions group");
+  await navigateWorkspace(window, "roadmap");
+  await visible(window, '!!document.querySelector("[data-tour=roadmap]")', "Roadmap inside Work");
+  await navigateWorkspace(window, "sprints");
+  await visible(window, '!!document.querySelector("[data-tour=sprints]")', "Sprints inside Work");
+  await navigateWorkspace(window, "board");
+  await visible(window, '!!document.querySelector(".graphite-board-workspace")', "Team board restored");
   await window.webContents.executeJavaScript(`document.querySelector(${JSON.stringify(project)}).click()`);
   await visible(window, 'document.querySelector("[aria-label=Repositories][data-slot=popover-content]")?.innerText.includes("Add repository")', "project actions in the switcher");
   await clickText(window, "Hide sidebar");
@@ -373,7 +386,7 @@ async function verifyHelpAndSettings(window, repo) {
   await visible(window, 'document.querySelector("#prologue")?.innerText.includes("Where are we headed?")', "the English prologue");
   await clickText(window, "Architecture Preview");
   await verifyManualIllustration(window, "Proposed architecture", "related ADR");
-  await clickText(window, "Team board");
+  await navigateWorkspace(window, "board");
   await visible(window, '!!document.querySelector(".graphite-board-workspace")', "the same board after both changes");
   console.log("Electron: the Help menu restored keyboard focus, shortcut filtering and both manuals worked, and the language changes kept the repository and its document language.");
 }
@@ -402,21 +415,15 @@ async function verifyManualIllustration(window, alt, caption) {
 async function verifyScreens(window) {
   await window.webContents.executeJavaScript(`document.querySelector(${JSON.stringify(card)}).click()`);
   await visible(window, 'document.querySelector(\'[data-tour="document"]\')?.innerText.includes("Checkout after edit")', "Document detail");
-  for (const [label, marker] of [
-    ["Documents", '[data-tour="documents"]'],
-    ["Decision inbox", '[data-tour="inbox-list"]'],
-    ["Handoff flow", '[data-tour="flow-map"]'],
-    ["Team settings", '[data-tour="team"]'],
-    ["Requirements", '[data-tour="requirements"]'],
+  for (const [screen, marker] of [
+    ["documents", '[data-tour="documents"]'],
+    ["inbox", '[data-tour="inbox-list"]'],
+    ["flow", '[data-tour="flow-map"]'],
+    ["team", '[data-tour="team"]'],
+    ["requirements", '[data-tour="requirements"]'],
   ]) {
-    await visible(window, `(() => {
-      const button = Array.from(document.querySelectorAll("nav button"))
-        .find((item) => item.textContent.trim().startsWith(${JSON.stringify(label)}));
-      if (!button) { document.querySelector('[aria-label="Show sidebar"]')?.click(); return false; }
-      button.click();
-      return true;
-    })()`, `the ${label} navigation button`);
-    await visible(window, `!!document.querySelector(${JSON.stringify(marker)})`, label);
+    await navigateWorkspace(window, screen);
+    await visible(window, `!!document.querySelector(${JSON.stringify(marker)})`, screen);
   }
 }
 
@@ -468,7 +475,7 @@ async function verifyOperationsRoom(window, repo) {
   const draft = join(repo, 'docs', 'specs', 'SPEC-4321-operations.md');
   const originalMessageBox = dialog.showMessageBox;
   try {
-    await clickText(window, "Operations room");
+    await navigateWorkspace(window, "operations");
     await visible(window, `document.querySelector(${JSON.stringify(heading)})?.textContent === "Operations room"`, "the operations room");
     await visible(window, `document.querySelector(${JSON.stringify(timeline)})?.innerText.includes("Smoke-test the checkout")`, "the recorded PM conversation");
     await select('.ops-filter-row button', 'Messages');
@@ -485,7 +492,7 @@ async function verifyOperationsRoom(window, repo) {
     await visible(window, `document.querySelector(${JSON.stringify(drawer)})?.innerText.includes("One message from the new Markdown file.")`, "the Markdown body in the drawer");
     await select('.ops-drawer button', 'Open in Documents');
     await visible(window, 'document.querySelector(".ops-reader")?.innerText.includes("One message from the new Markdown file.")', "the Markdown opened in Documents");
-    await clickText(window, "Operations room");
+    await navigateWorkspace(window, "operations");
     await writeFile(draft, spec("Approve an operations decision").replaceAll("SPEC-0001", "SPEC-4321"));
     await appendFile(join(repo, ".conclave", "studio", "events.jsonl"), JSON.stringify({
       type: "handoff", from: "tech_lead", to: "po", artifact: "SPEC-4321", stage: "spec", note: null, at_ms: Date.now(),
@@ -499,7 +506,7 @@ async function verifyOperationsRoom(window, repo) {
     })()`, "the pending decision drawer");
     await select('.ops-drawer button', 'Open in Decision inbox');
     await visible(window, 'document.querySelector(".studio-inbox-detail h2")?.textContent === "Approve an operations decision"', "the selected decision in the Inbox");
-    await clickText(window, "Operations room");
+    await navigateWorkspace(window, "operations");
     await visible(window, `(() => {
       const card = [...document.querySelectorAll(".ops-decision")].find(card => card.innerText.includes("Approve an operations decision"));
       if (!card) return false;
@@ -564,18 +571,30 @@ echo '{"type":"result","subtype":"success","is_error":false,"result":"Complete"}
     const { window } = desktop;
     await visible(window, '!!document.querySelector(".studio-sidebar")', "the review workspace");
     await window.webContents.executeJavaScript(`localStorage.setItem(${JSON.stringify(tour)}, JSON.stringify({ offered: true, seen: [] })); document.querySelectorAll('[role=dialog] button').forEach(button => { if (button.textContent === "Not now") button.click(); });`);
-    await visible(window, `(() => {
-      const button = [...document.querySelectorAll(".studio-sidebar nav button")].find((item) => item.textContent.startsWith("Decision inbox"));
-      if (!button) return false;
-      button.click();
-      return true;
-    })()`, "the Decision inbox with its pending count");
+    await navigateWorkspace(window, "inbox");
     await visible(window, 'document.querySelector(".studio-inbox-detail h2")?.textContent === "Review the authentication policy"', "the Tech Lead draft without a handoff");
+    await visible(window, 'document.querySelector(".studio-inbox-detail")?.innerText.includes("Context")', "the section containing the placeholder");
     await clickText(window, "Ask the Tech Lead bot to fill them in");
+    await visible(window, 'document.querySelector(`[aria-label="Review result"]`)?.innerText.includes("Review in progress")', "the running review");
     await visible(window, 'document.querySelector(".studio-inbox-detail fieldset")?.innerText.includes("A review check")', "the new question and its arrow options without leaving the inbox");
     assert.match(await window.webContents.executeJavaScript('document.querySelector(".studio-inbox-detail legend strong")?.textContent'), /Which check/);
     assert.ok(!(await invoke(window, "bot_replay")).some(({ bot, event }) => bot === "tech_lead" && event.type === "turn_completed"),
       "the questionnaire refreshed before the Tech Lead finished");
+    await visible(window, 'document.querySelector(`[aria-label="Review result"]`)?.innerText.includes("Review complete")', "the review result");
+    const patch = await window.webContents.executeJavaScript('document.querySelector(`pre[aria-label="Markdown changes"]`)?.innerText');
+    assert.match(patch, /-- \[\?\] How is the rule checked\?/);
+    assert.match(patch, /\+- Use the repository checks\./);
+    await visible(window, '!!document.querySelector("[data-testid=notice-count]")', "unread notifications after the review");
+    await window.webContents.executeJavaScript('document.querySelector("[data-testid=notice-bell]").click()');
+    await visible(window, '!!document.querySelector(".studio-notice-center")', "the notification center");
+    assert.equal(await window.webContents.executeJavaScript('getComputedStyle(document.querySelector(".studio-notice-center")).getPropertyValue("app-region")'), "no-drag");
+    await clickText(window, "Mark all read");
+    await visible(window, '!document.querySelector("[data-testid=notice-count]")', "the cleared unread badge");
+    const noticeKey = JSON.stringify(`conclave-studio-notices:${await invoke(window, "repo_path")}`);
+    const storedNotices = await window.webContents.executeJavaScript(`JSON.parse(localStorage.getItem(${noticeKey}) ?? "[]")`);
+    assert.ok(storedNotices.length > 0 && storedNotices.every(({ read }) => read));
+    await window.webContents.executeJavaScript('document.querySelector("[data-testid=notice-bell]").click()');
+    await visible(window, 'document.querySelector(".studio-inbox-detail h2")?.textContent === "Review the authentication policy"', "the decision remains pending after marking notices read");
     const before = await readFile(adr, "utf8");
     await clickText(window, "Ask Tech Lead bot");
     await visible(window, '!!document.querySelector(".studio-decision-chat input:enabled")', "the Tech Lead chat after the edit finishes");
@@ -594,7 +613,106 @@ echo '{"type":"result","subtype":"success","is_error":false,"result":"Complete"}
     const log = await readFile(join(repo, ".conclave/studio/events.jsonl"), "utf8");
     assert.ok(log.trim().split("\n").map(JSON.parse).some((entry) => entry.artifact === "ADR-0006" &&
       entry.from === "po" && entry.to === "tech_lead" && entry.note === "Compare both options first"));
-    console.log("Electron: Decision inbox refreshed an edited Markdown questionnaire, explained the draft in-place, and recorded the PO request for changes.");
+    console.log("Electron: Decision inbox showed the missing section, tracked the live review, showed the Markdown changes, and cleared unread notifications while keeping the decision pending.");
+  } finally {
+    desktop?.window.destroy();
+    await desktop?.backend.close();
+    await rm(dir, { recursive: true, force: true });
+  }
+}
+
+async function verifyPermissionFlow() {
+  const dir = await mkdtemp(join("/tmp", "cs-permission-"));
+  let desktop;
+  try {
+    const { repo, file, dataDir, backendEnv } = await fixture(dir);
+    const flowstore = process.env.CONCLAVE_SMOKE_FLOWSTORE;
+    if (flowstore) {
+      await rm(file);
+      await Promise.all([
+        cp(join(flowstore, "docs"), join(repo, "docs"), { recursive: true }),
+        cp(join(flowstore, ".conclave/team"), join(repo, ".conclave/team"), { recursive: true }),
+        copyFile(join(flowstore, ".conclave/config.toml"), join(repo, ".conclave/config.toml")),
+      ]);
+    } else {
+      const title = "Shared package scaffold";
+      await writeFile(file, spec(title).replace("status: draft", "status: ready").replace(
+        "1. Read the checkout specification.", "1. Create the workspace.\n2. Add the apps.\n3. Add shared packages. → verify: `pnpm build`",
+      ));
+    }
+    execFileSync("git", ["-C", repo, "add", "."]);
+    execFileSync("git", ["-C", repo, "-c", "user.name=Studio smoke", "-c", "user.email=studio@example.invalid", "commit", "-qm", "Set up SPEC-0001"]);
+    await writeFile(join(dir, "bin", "claude"), `#!/bin/sh
+case "$1" in
+  --version) echo '2.0.0 (Claude Code)'; exit 0 ;;
+  auth) echo '{"loggedIn":true}'; exit 0 ;;
+esac
+exec "$ELECTRON_SMOKE_NODE" "$STUDIO_PERMISSION_AGENT" "$@"
+`, { mode: 0o755 });
+    const receipt = join(dir, "permission-received");
+    desktop = await createDesktopWindow({ repo, dataDir, backendEnv: {
+      ...backendEnv, STUDIO_PERMISSION_AGENT: decodeURIComponent(new URL("./fixtures/permission-agent.mjs", import.meta.url).pathname),
+      STUDIO_PERMISSION_RESULT: receipt,
+    }, show: false });
+    const { window } = desktop;
+    await visible(window, '!!document.querySelector(".studio-sidebar-team-dock [data-testid=status-backend]")', "agents pinned below the workspace menu");
+    await window.webContents.executeJavaScript(`localStorage.setItem(${JSON.stringify(tour)}, JSON.stringify({ offered: true, seen: [] })); document.querySelectorAll('[role=dialog] button').forEach(button => { if (button.textContent === "Not now") button.click(); });`);
+    await navigateWorkspace(window, "inbox");
+    await enter(window, 'input[aria-label="Find decisions"]', "SPEC-0001 T3");
+    await visible(window, `(() => {
+      const row = [...document.querySelectorAll(".studio-inbox-queue button")].find(button => button.getClientRects().length && button.textContent.trim().startsWith("T3"));
+      if (!row) return false;
+      row.click();
+      return true;
+    })()`, "SPEC-0001 · T3");
+    await visible(window, `(() => {
+      const radio = document.querySelector('input[aria-label="Backend bot"]');
+      if (!radio) return false;
+      radio.click();
+      return true;
+    })()`, "Backend selected for T3");
+    await clickText(window, "Assign to Backend");
+    await navigateWorkspace(window, "board");
+    await visible(window, `!![...document.querySelectorAll('[data-testid="next-step"] button')].find(b => b.textContent.trim() === "Review a permission")`, "the exact permission shortcut on Team board");
+
+    const detail = 'document.querySelector("[data-request-id]")';
+    const requestId = async () => {
+      await visible(window, `${detail}?.querySelector("pre")?.textContent === "pnpm build" &&
+        document.querySelector(".studio-inbox-detail")?.innerText.includes("SPEC-0001 · T3")`, "the complete command and its ticket in the Inbox");
+      return window.webContents.executeJavaScript(`${detail}.dataset.requestId`);
+    };
+    await visible(window, `(() => {
+      const button = [...document.querySelectorAll('[data-testid="next-step"] button')].find(b => b.textContent.trim() === "Review a permission");
+      if (!button) return false;
+      button.click();
+      return true;
+    })()`, "review the permission from Team board");
+    const boardRequest = await requestId();
+
+    await navigateWorkspace(window, "operations");
+    await visible(window, `(() => {
+      const button = [...document.querySelectorAll(".ops-pending button")].find(b => b.textContent.trim() === "Review a permission");
+      if (!button) return false;
+      button.click();
+      return true;
+    })()`, "review the permission directly from Operations room");
+    assert.equal(await requestId(), boardRequest);
+
+    await navigateWorkspace(window, "board");
+    await visible(window, `(() => {
+      const button = [...document.querySelectorAll('[data-testid^="toast-approval:"] button')].find(b => b.textContent.trim() === "Review a permission");
+      if (!button) return false;
+      button.click();
+      return true;
+    })()`, "review the same permission from the toast");
+    assert.equal(await requestId(), boardRequest);
+    await assert.rejects(readFile(receipt, "utf8"), { code: "ENOENT" });
+    await clickText(window, "Approve");
+    await visible(window, `document.querySelector('[data-execution-session="permission-flow-t3"] h1')?.textContent === "SPEC-0001 · T3" &&
+      document.querySelector('[aria-label="Execution log"]')?.innerText.includes("Fixture build completed after the permission was granted.")`, "the same execution with its result after approval");
+    const worktree = await readFile(receipt, "utf8");
+    assert.match(worktree, /worktrees\/backend-SPEC-0001-t3$/);
+    console.log("Electron: Team board, Operations room and notifications opened the same T3 permission; approval reached its worktree and returned to its execution.");
   } finally {
     desktop?.window.destroy();
     await desktop?.backend.close();
@@ -604,7 +722,7 @@ echo '{"type":"result","subtype":"success","is_error":false,"result":"Complete"}
 
 async function verifyArchitecture(window, repo) {
   const seed = await stageArchitectureRepo(repo);
-  await clickText(window, "Team board");
+  await navigateWorkspace(window, "board");
   await visible(window, `(() => {
     const card = document.querySelector('[data-testid="card-SPEC-0002"]');
     if (!card) return false;
@@ -730,7 +848,7 @@ async function verifyArchitectureReview(window, seed, spec) {
 }
 
 async function verifySlop(window, repo) {
-  await clickText(window, "AI Slop");
+  await navigateWorkspace(window, "slop");
   await visible(window, 'document.querySelector("[data-testid=slop-screen]")?.innerText.includes("SlopLens setup")', "the missing SlopLens state");
   const binary = process.env.ELECTRON_SLOPLENS_TEST_BIN;
   if (!binary) return;
@@ -797,7 +915,7 @@ async function chooseSecurityReport(window, report) {
 
 async function verifySecurity(window, repo) {
   await writeFile(join(repo, "THREAT-MODEL.md"), "# Threat model: Checkout\n\n## Assets\n- Refund ledger\n");
-  await clickText(window, "AI Security");
+  await navigateWorkspace(window, "security");
   const screen = "[data-testid=security-screen]";
   const inspector = "[data-testid=security-inspector]";
   await visible(window, `document.querySelector(${JSON.stringify(screen)})?.innerText.includes("Select final.json")`, "the empty audit state");
@@ -828,8 +946,8 @@ async function verifySecurity(window, repo) {
   await visible(window, 'document.querySelector(".studio-security-context")?.innerText.includes("Partial coverage")', "the branch coverage status");
   await clickText(window, "Threat model");
   await visible(window, 'document.querySelector(".studio-security-threat")?.innerText.includes("Refund ledger")', "the repository threat model");
-  await clickText(window, "Team board");
-  await clickText(window, "AI Security");
+  await navigateWorkspace(window, "board");
+  await navigateWorkspace(window, "security");
   await visible(window, 'document.querySelector("[data-testid=security-inspector]")?.innerText.includes("Refund approval control missing")', "the persisted full audit");
   console.log("Electron: imported Cloudflare full and branch reports, preserved verdicts, loaded the threat model and prepared a remediation draft.");
 }
@@ -999,6 +1117,25 @@ async function verifyDesktop() {
     await desktop?.backend.close();
     await rm(dir, { recursive: true, force: true });
   }
+}
+
+function navigateWorkspace(window, screen) {
+  return visible(window, `(() => {
+    const navigation = document.querySelector(".studio-sidebar-navigation");
+    if (!navigation) {
+      document.querySelector('[aria-label="Show sidebar"]')?.click();
+      return false;
+    }
+    const destination = navigation.querySelector('[data-screen="${screen}"]');
+    if (!destination) return false;
+    const folded = [...navigation.querySelectorAll(".studio-sidebar-group-items[hidden]")].find(group => group.contains(destination));
+    if (folded) {
+      folded.previousElementSibling.click();
+      return false;
+    }
+    destination.click();
+    return true;
+  })()`, `the ${screen} navigation item`);
 }
 
 function clickText(window, label) {
@@ -1443,7 +1580,7 @@ setTimeout(() => {
   console.error("Timed out waiting for the Electron desktop smoke test.");
   app.exit(1);
 }, 90_000).unref();
-app.whenReady().then(verifyLocalStartup).then(verifyStudioSignIn).then(verifyDesktop).then(verifyLiveDecisionReview).then(verifyDiscovery).then(verifyDiscoveryRecovery).then(verifyDiscoveryBudget).then(verifySignedElectronUpdates).then(
+app.whenReady().then(verifyLocalStartup).then(verifyStudioSignIn).then(verifyDesktop).then(verifyLiveDecisionReview).then(verifyPermissionFlow).then(verifyDiscovery).then(verifyDiscoveryRecovery).then(verifyDiscoveryBudget).then(verifySignedElectronUpdates).then(
   () => app.exit(0),
   (error) => {
     console.error(error);

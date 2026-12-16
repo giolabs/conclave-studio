@@ -20,6 +20,8 @@ const EMPTY_SCOPE: &str = "applies_to";
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct InboxItem {
     pub card: BoardCard,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub task: Option<TaskContext>,
     /// The bot that wrote the document or did the work.
     pub author: Role,
     pub questions: Vec<Question>,
@@ -35,6 +37,15 @@ pub struct InboxItem {
     /// Grey zones that are not open questions: assumptions marked `[?]` and an empty
     /// `applies_to`. The PO rewrites them here, or asks the bot to.
     pub unresolved: Vec<Unresolved>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub review: Option<crate::grey_review::Review>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct TaskContext {
+    pub spec_id: String,
+    pub spec_title: Option<String>,
+    pub verify: Option<String>,
 }
 
 /// A grey zone the PO resolves by writing what the document should say.
@@ -46,6 +57,8 @@ pub struct Unresolved {
     pub field: Option<String>,
     /// What it says now, without its `[?]` markers, for the PO to edit.
     pub text: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub section: Option<String>,
 }
 
 /// Cards that need the PO (see `board`: held by the PO, or with grey zones no handoff ever
@@ -54,25 +67,56 @@ pub fn inbox(root: &Path) -> Result<Vec<InboxItem>> {
     let idx = Index::build(root)?;
     let handoffs = HandoffLog::open(root)?.handoffs()?;
     let layout = board::layout(idx.docs.values(), &handoffs);
-    let mut items: Vec<InboxItem> = layout.cards.into_iter().filter(|c| c.needs_you).map(|card| item(root, &idx, &handoffs, card)).collect::<Result<_>>()?;
+    let mut items = Vec::new();
+    for card in layout.cards {
+        let review = if matches!(card.stage, Stage::Adr | Stage::Spec | Stage::Idea) {
+            match crate::grey_review::load(root, &card.id) {
+                Ok(review) => review,
+                Err(error) => {
+                    crate::logs::warn("inbox", &format!("could not read review for {}: {error:#}", card.id));
+                    None
+                }
+            }
+        } else {
+            None
+        };
+        // The last placeholder can be removed while the bot is still writing. Keep its review
+        // visible until the run returns the draft to the PO.
+        let under_review = matches!(card.status.as_deref(), Some("draft" | "proposed"))
+            && review.as_ref().is_some_and(|r| {
+                (r.outcome == crate::grey_review::Outcome::Running || !r.patch.is_empty())
+                    && !handoffs.iter().any(|h| h.artifact == card.id && h.at_ms >= r.started_at)
+            });
+        if card.needs_you || under_review {
+            items.push(item(root, &idx, &handoffs, card, review)?);
+        }
+    }
     items.sort_by_key(|i| i.since_ms.unwrap_or(0));
     Ok(items)
 }
 
-fn item(root: &Path, idx: &Index, handoffs: &[Handoff], card: BoardCard) -> Result<InboxItem> {
+fn item(root: &Path, idx: &Index, handoffs: &[Handoff], card: BoardCard, review: Option<crate::grey_review::Review>) -> Result<InboxItem> {
     let last = handoffs.iter().rev().find(|h| h.artifact == card.id && h.to == Role::Po);
     let author = card.implementer.or(last.map(|h| h.from)).unwrap_or(Role::TechLead);
     // Tasks waiting for review have no document of their own.
     let Some(d) = lookup(idx, &card.id) else {
-        return Ok(InboxItem { since_ms: last.map(|h| h.at_ms), author, questions: vec![], errors: vec![], verify: vec![], impact: vec![], sections: (0, 0), unresolved: vec![], card });
+        let task = crate::dispatch::split_task(&card.id).ok().and_then(|(spec_id, number)| {
+            let spec = lookup(idx, spec_id)?;
+            let (_, _, verify) = conclave::architecture::tasks_with_verification(&spec.text)
+                .into_iter().find(|(n, _, _)| *n == number)?;
+            Some(TaskContext { spec_id: spec_id.to_owned(), spec_title: spec.title.clone(), verify })
+        });
+        return Ok(InboxItem { task, since_ms: last.map(|h| h.at_ms), author, questions: vec![], errors: vec![], verify: vec![], impact: vec![], sections: (0, 0), unresolved: vec![], review: None, card });
     };
     let raw = read(root, d)?;
     let report = lint::check(d);
     Ok(InboxItem {
+        task: None,
         since_ms: last.map(|h| h.at_ms),
         author,
         questions: grey::questions(&raw),
         unresolved: unresolved(&raw, d, &report.blockers),
+        review,
         errors: report.errors,
         verify: d.verify.clone(),
         impact: impact::of(idx, d),
@@ -99,19 +143,23 @@ pub fn answer(root: &Path, id: &str, line: usize, key: char, note: Option<&str>,
 /// The `[?]` assumptions of `d` and, when its blockers say so, its empty `applies_to`.
 fn unresolved(raw: &str, d: &Doc, blockers: &[String]) -> Vec<Unresolved> {
     let lines: Vec<&str> = raw.split('\n').collect();
+    let headings: Vec<_> = lines.iter().enumerate().filter_map(|(i, line)| {
+        let heading = line.trim().trim_start_matches('#');
+        (heading != line.trim() && heading.starts_with(' ')).then_some((i + 1, heading.trim()))
+    }).collect();
     let mut out: Vec<Unresolved> = d
         .assumptions
         .iter()
         .filter_map(|a| match a.strip_prefix('L').and_then(|r| r.split_once(": ")).and_then(|(n, _)| n.parse::<usize>().ok()) {
-            Some(n) => Some(Unresolved { line: n, field: None, text: grey::assumption_parts(lines.get(n - 1)?.trim_end_matches('\r')).1 }),
+            Some(n) => Some(Unresolved { line: n, field: None, text: grey::assumption_parts(lines.get(n - 1)?.trim_end_matches('\r')).1, section: headings.iter().rev().find(|(line, _)| *line < n).map(|(_, title)| title.to_string()) }),
             None => {
                 let (key, value) = a.split_once(": ")?;
-                Some(Unresolved { line: grey::frontmatter_line(raw, key).unwrap_or(0), field: Some(key.to_string()), text: grey::assumption_parts(value).1 })
+                Some(Unresolved { line: grey::frontmatter_line(raw, key).unwrap_or(0), field: Some(key.to_string()), text: grey::assumption_parts(value).1, section: None })
             }
         })
         .collect();
     if blockers.iter().any(|b| b.contains(EMPTY_SCOPE)) {
-        out.push(Unresolved { line: grey::frontmatter_line(raw, EMPTY_SCOPE).unwrap_or(0), field: Some(EMPTY_SCOPE.to_string()), text: String::new() });
+        out.push(Unresolved { line: grey::frontmatter_line(raw, EMPTY_SCOPE).unwrap_or(0), field: Some(EMPTY_SCOPE.to_string()), text: String::new(), section: None });
     }
     out
 }

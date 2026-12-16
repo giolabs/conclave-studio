@@ -1,5 +1,5 @@
 import {
-  ArrowDown, ArrowDownUp, ArrowLeft, ArrowUpRight, Check, ChevronRight, Eye,
+  ArrowDown, ArrowDownUp, ArrowLeft, ArrowUpRight, Check, CircleCheck, ChevronRight, Eye,
   FileText, Inbox, MessageSquare, Pause, Pencil, Terminal, X,
 } from "lucide-react";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
@@ -17,6 +17,7 @@ import { Avatar } from "../Avatar";
 import { Toolbar } from "../Toolbar";
 import { BotText, Pill } from "../shared";
 import { activityDocuments, groupOperations, timeline, type ActivityDocument, type Decision, type Entry } from "./timeline";
+import { OperationsSummary, PendingActions, pendingActions } from "./OperationsSummary";
 import "./operations.css";
 
 type Drawer = { doc: ActivityDocument; back?: Decision } | { decision: Decision };
@@ -27,6 +28,7 @@ const filters = [
   ["message", "Messages", MessageSquare],
   ["operation", "Operations", Terminal],
   ["document", "Documents", FileText],
+  ["result", "Results", CircleCheck],
   ["decision", "Decisions", Inbox],
   ["handoff", "Handoffs", ArrowDownUp],
 ] as const;
@@ -36,7 +38,7 @@ function formatTime(at: number) {
 }
 
 function Time({ at }: { at: number }) {
-  return at > 0 ? <time dateTime={new Date(at).toISOString()}>{formatTime(at)}</time> : null;
+  return at > 0 ? <time dateTime={new Date(at).toISOString()} title={new Date(at).toLocaleString(lang())}>{formatTime(at)}</time> : null;
 }
 
 export function OperationsMarkdown({ checkout, path }: { checkout: string; path: string }) {
@@ -139,7 +141,6 @@ function DetailDrawer({ drawer, checkout, docs, items, bots, onDrawer, onDocumen
   const doc = item ? docs.find((entry) => entry.id === item.card.id) : undefined;
   const live = decision?.kind === "agent" ? bots[decision.role] : undefined;
   const questions = decision?.kind === "agent" && live?.question?.requestId === decision.request ? live.question.questions : undefined;
-  const approval = decision?.kind === "agent" && live?.approval?.requestId === decision.request ? live.approval : undefined;
   const role = decision?.kind === "agent" ? decision.role : item?.author;
   const label = "doc" in drawer ? t("Preview") : t("Pending decision");
   return (
@@ -160,7 +161,7 @@ function DetailDrawer({ drawer, checkout, docs, items, bots, onDrawer, onDocumen
       </> : <>
         <div className="ops-drawer-body">
           {role && <p className="ops-author"><Avatar role={role} size={28} /><strong>{ROLES[role].name}</strong>{item?.since_ms && <Time at={item.since_ms} />}</p>}
-          <h2>{item?.card.title ?? questions?.[0]?.question ?? approval?.action ?? t("This decision is no longer pending.")}</h2>
+          <h2>{item?.card.title ?? questions?.[0]?.question ?? t("This decision is no longer pending.")}</h2>
           {questions && questions.length > 1 && <ul>{questions.slice(1).map(({ question }) => <li key={question}>{question}</li>)}</ul>}
           {doc && <section><h3>{t("Related document")}</h3><DocumentCard doc={doc} active={false} onPreview={() => onDrawer({ doc, back: drawer.decision })} /></section>}
           {item && item.impact.length > 0 && <section><h3>{t("If you accept")}</h3><ul>{item.impact.map(({ id, effect, note }, index) => <li key={`${id}:${effect}:${index}`}><code>{id}</code>{" "}{t(note)}</li>)}</ul></section>}
@@ -177,10 +178,10 @@ function DetailDrawer({ drawer, checkout, docs, items, bots, onDrawer, onDocumen
 interface Props {
   repo: string; checkout: string; now: number; bots: Bots; history: HistoryEntry[]; activity: Activity[];
   onDocument: (doc: ActivityDocument) => void; onInbox: (decision: Decision) => void;
-  onModels: () => void; onDiscovery?: () => void;
+  onModels: () => void; onPendingInbox: () => void; onDiscovery?: () => void;
 }
 
-export function OperationsRoom({ repo, checkout, now, bots, history, activity, onDocument, onInbox, onModels, onDiscovery }: Props) {
+export function OperationsRoom({ repo, checkout, now, bots, history, activity, onDocument, onInbox, onModels, onPendingInbox, onDiscovery }: Props) {
   const api = useApi();
   const motionReduced = useReducedMotion();
   const [snapshot, setSnapshot] = useState<{ docs: ActivityDocument[]; items: InboxItem[] }>();
@@ -192,6 +193,7 @@ export function OperationsRoom({ repo, checkout, now, bots, history, activity, o
   const [since, setSince] = useState<ReadonlySet<string> | null>(null);
   const [refresh, setRefresh] = useState(0);
   const feed = useRef<HTMLDivElement>(null);
+  const pendingHeading = useRef<HTMLHeadingElement>(null);
   const trigger = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
@@ -214,12 +216,13 @@ export function OperationsRoom({ repo, checkout, now, bots, history, activity, o
     return () => { current = false; clearTimeout(timer); };
   }, [api, refresh]);
 
-  const allRows = useMemo(() => timeline(history, activity, snapshot?.docs ?? [], snapshot?.items ?? [], bots, checkout),
+  const allRows = useMemo(() => timeline(history, activity, snapshot?.docs ?? [], bots, checkout),
     [history, activity, snapshot, bots, checkout]);
   const rows = useMemo(() => allRows.filter((row) =>
     (agent === "all" || row.role === agent) && (filter === "all" || row.type === filter)), [allRows, agent, filter]);
 
   const visible = useMemo(() => groupOperations(rows), [rows]);
+  const pending = useMemo(() => pendingActions(snapshot?.items ?? [], bots), [snapshot?.items, bots]);
   const live = TEAM.filter((role) => bots[role]?.status === "thinking" || bots[role]?.status === "working");
   const paused = TEAM.filter((role) => bots[role]?.status === "paused" || bots[role]?.status === "blocked");
   const resetTimes = paused.flatMap((role) => Object.values(bots[role]?.plan ?? {}).flatMap((limit) =>
@@ -240,6 +243,14 @@ export function OperationsRoom({ repo, checkout, now, bots, history, activity, o
     if (!next) trigger.current?.focus({ preventScroll: true });
   }
 
+  function reviewDecision(decision: Decision) {
+    if (decision.kind === "agent" && decision.requestKind === "approval") {
+      onInbox(decision);
+    } else {
+      changeDrawer({ decision });
+    }
+  }
+
   function stopFollowing() {
     setFollow(false);
     setSince(new Set(allRows.map(({ key }) => key)));
@@ -248,6 +259,7 @@ export function OperationsRoom({ repo, checkout, now, bots, history, activity, o
   function content(row: Entry): ReactNode {
     switch (row.type) {
       case "message":
+      case "result":
       case "handoff": return <BotText text={row.text} />;
       case "document": return <DocumentCard doc={row.doc} active={Boolean(drawer && "doc" in drawer && drawer.doc.path === row.doc.path)}
         onPreview={() => changeDrawer({ doc: row.doc })} onOpen={() => onDocument(row.doc)} />;
@@ -257,7 +269,7 @@ export function OperationsRoom({ repo, checkout, now, bots, history, activity, o
       </details>;
       case "decision": return <div className={row.decision ? "ops-card ops-decision" : undefined}>
         <BotText text={row.text} />
-        {row.decision && <button type="button" className="ops-button ops-accent" onClick={() => row.decision && changeDrawer({ decision: row.decision })}>{t("Review decision")}<ChevronRight size={15} /></button>}
+        {row.decision && <button type="button" className="ops-button ops-accent" onClick={() => row.decision && reviewDecision(row.decision)}>{row.decision.kind === "agent" && row.decision.requestKind === "approval" ? t("Review a permission") : t("Review decision")}<ChevronRight size={15} /></button>}
       </div>;
     }
   }
@@ -274,6 +286,14 @@ export function OperationsRoom({ repo, checkout, now, bots, history, activity, o
             {live.length ? t("Live") : paused.length ? t("Paused") : t("Recorded activity")}
           </span>
         </div>
+        <OperationsSummary bots={bots} docs={snapshot?.docs ?? []} history={history} pending={pending}
+          onPending={() => {
+            changeDrawer(null);
+            requestAnimationFrame(() => pendingHeading.current?.focus());
+          }}
+          onReview={(doc) => doc.id && snapshot?.items.some(({ card }) => card.id === doc.id)
+            ? onInbox({ kind: "artifact", id: doc.id }) : changeDrawer({ doc })} />
+        <h2 className="ops-history-heading">{t("History")}</h2>
         <div className="ops-filters">
           <div className="ops-filter-row" role="group" aria-label={t("Agent")}>
             <span>{t("Agent")}</span>
@@ -291,6 +311,7 @@ export function OperationsRoom({ repo, checkout, now, bots, history, activity, o
           <span className="ops-count">{plural(rows.length, "{0} event", "{0} events")}</span>
         </div>
       </header>
+      <div className="ops-columns">
       <div tabIndex={0} aria-label={t("Team activity timeline")} className="ops-feed" ref={feed} onScroll={(event) => {
         const target = event.currentTarget;
         if (follow && target.scrollHeight - target.scrollTop - target.clientHeight > 32) stopFollowing();
@@ -299,10 +320,10 @@ export function OperationsRoom({ repo, checkout, now, bots, history, activity, o
         {!snapshot && !error && <p role="status">{t("Loading activity…")}</p>}
         {snapshot && visible.length === 0 && <p>{t("No activity matches these filters.")}</p>}
         <ol>
-          {visible.map((row) => <li className="ops-entry" key={row.key}>
+          {visible.map((row) => <li className="ops-entry" data-event={row.type} key={row.key}>
             {row.role ? <Avatar role={row.role} size={30} /> : <span className="ops-repo-icon"><FileText size={16} /></span>}
             <div className="ops-entry-body">
-              <header><strong>{row.role ? ROLES[row.role].short : t("Repository")}</strong><span>{row.label}</span><Time at={row.at} /></header>
+              <header><strong>{row.role ? ROLES[row.role].short : t("Repository")}</strong><span>{row.label}</span>{row.artifact && <code className="ops-artifact">{row.artifact}</code>}<Time at={row.at} /></header>
               {content(row)}
             </div>
           </li>)}
@@ -321,6 +342,8 @@ export function OperationsRoom({ repo, checkout, now, bots, history, activity, o
             </div>
           </div>
         </section>}
+      </div>
+      {!drawer && <PendingActions pending={pending} heading={pendingHeading} onReview={reviewDecision} onOpenInbox={onPendingInbox} />}
       </div>
       {!follow && <button type="button" className="ops-button ops-jump ops-accent" onClick={() => { setFollow(true); setSince(null); }}>
         <ArrowDown size={15} />{t("Back to latest")}{newCount > 0 && <strong>{t("{0} new", newCount)}</strong>}

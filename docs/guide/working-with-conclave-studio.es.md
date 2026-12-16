@@ -33,12 +33,11 @@ A más largo plazo, el roadmap explora conectar decisiones y tareas con pull req
 <!-- chapter: 2-find-your-way-around -->
 ## Ubicate en el workspace
 
-- **Sala de operaciones** muestra la actividad de los agentes, los documentos y las decisiones en vivo.
-- **Tablero del equipo** muestra las etapas, quién tiene cada tarjeta y qué necesita tu decisión.
-- **Bandeja de decisiones** reúne aprobaciones, preguntas y tareas para asignar.
-- **Flujo de traspasos** muestra el trabajo de los bots y qué artefactos pasan de uno a otro.
-- **Documentos**, **Roadmap** y **Sprints** te ayudan a pasar de los archivos al plan de entrega.
-- El pie de la barra lateral contiene **Ayuda**, el tema y **Ajustes**. El selector de repositorio está arriba.
+- **Trabajo** reúne el **Tablero del equipo**, **Roadmap** y **Sprints**. Usá el tablero para ver quién tiene cada tarjeta y el plan para seguir las entregas.
+- **Ejecuciones** contiene la **Sala de operaciones** y el **Flujo de traspasos**. Ahí podés ver la actividad de los agentes y cómo pasan los artefactos de un rol a otro.
+- **Decisiones** abre la **Bandeja de decisiones**, con aprobaciones, preguntas y tareas para asignar.
+- **Proyecto** reúne **Documentos**, **Requisitos** y **Calidad y seguridad**, que agrupa **AI Slop** y **AI Security** en la app de escritorio.
+- **Ajustes del equipo** queda debajo de esos grupos. Los bots y sus estados quedan fijos al pie de la barra lateral, junto a **Ayuda** y a los accesos de tema e idioma.
 
 <!-- chapter: 3-the-loop-idea--adr--spec--tasks--code--review -->
 ## Llevá una idea hasta revisión
@@ -57,14 +56,14 @@ Leé la propuesta, revisá las alternativas y respondé las preguntas pendientes
 <!-- chapter: 4-the-decision-inbox -->
 ## Revisá y tomá decisiones
 
-Abrí **Bandeja de decisiones** y entrá en un elemento de **Necesita tu decisión**. Leé el contexto y respondé las preguntas sin resolver.
+Abrí **Bandeja de decisiones**. En **Pendientes** podés desplegar **Agentes esperando**, **Documentos para revisar** o **Tareas para asignar**. La búsqueda también encuentra tareas dentro de los grupos plegados.
 
 - **Aceptar** aplica el cambio de estado después de tu confirmación.
 - **Solicitar cambios** devuelve el documento con tu comentario.
-- Si un bot está esperando una respuesta o permiso para ejecutar una herramienta, respondé desde su tarjeta. La pausa se conserva al recargar Studio.
-- En una tarea lista para asignar, elegí el rol que la implementará.
+- Si un bot pide permiso, **Revisar permiso** desde el Tablero, la Sala o la notificación abre la misma solicitud en la Bandeja. Revisá el comando completo antes de responder. Cuando aprobás, Studio vuelve al registro de esa ejecución. Las preguntas de Discovery se responden en el wizard.
+- En **Tareas para asignar**, desplegá la SPEC y abrí el ticket. Revisá su alcance y el comando de verificación, si está definido. Elegí un bot y confirmá la asignación para que empiece en su propio worktree.
 
-Elegí **Preguntar a Bot Tech Lead** para pedirle que explique una propuesta desde la misma decisión. Su respuesta aparece en el panel de conversación. Si le pedís que complete zonas grises, la Bandeja actualiza las preguntas y opciones a medida que cambia el Markdown. **Pedir cambios** registra tu nota y devuelve el borrador al autor para revisión.
+Elegí **Preguntar a Bot Tech Lead** para pedirle que explique una propuesta desde la misma decisión. Su respuesta aparece en el panel de conversación. Los campos sin completar muestran la sección y qué información falta. Si le pedís al bot que los complete, la Bandeja actualiza las preguntas en vivo y, cuando termina, muestra qué líneas se agregaron o cambiaron en el Markdown para que puedas revisarlas antes de aceptar. **Pedir cambios** registra tu nota y devuelve el borrador al autor para revisión.
 
 ![Bandeja de decisiones con elementos pendientes de revisión](./images/manual/es/decision-inbox.webp "Abrí un elemento para revisar la propuesta y las acciones disponibles.")
 
@@ -78,7 +77,7 @@ Cuando la SPEC tiene una declaración de arquitectura válida, **Ver arquitectur
 <!-- chapter: operations-room -->
 ## Sala de operaciones
 
-Abrí **Sala de operaciones** desde la barra lateral del workspace. La línea de tiempo reúne los mensajes registrados, las operaciones agrupadas, los cambios de documentos, las decisiones pendientes y los traspasos. Podés filtrar por agente o tipo de evento. Desactivá **Seguir al final** para leer eventos anteriores y usá **Volver a lo último** para ponerte al día.
+Abrí **Sala de operaciones** desde la barra lateral del workspace. Arriba podés ver qué agentes están trabajando, cuántos elementos esperan tu decisión y cuál fue el último resultado. **Necesita tu decisión** reúne las preguntas, los permisos y las tareas agrupadas por SPEC. El historial conserva los mensajes, los cambios de documentos y los traspasos, con filtros por agente o evento. **Marcar todo como leído** limpia el contador de notificaciones. Las decisiones y permisos siguen pendientes hasta que los respondas. Desactivá **Seguir al final** para leer eventos anteriores y usá **Volver a lo último** para ponerte al día.
 
 ![Línea de tiempo y panel de decisión de la Sala de operaciones](./images/manual/es/operations-room.webp "Abrí una decisión junto a la actividad registrada del equipo.")
 

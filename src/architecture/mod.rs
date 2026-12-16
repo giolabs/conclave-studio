@@ -8,7 +8,7 @@ mod spec;
 
 pub use model::{Edge, FileNode, Layer, Model, analyze};
 pub use rules::Violation;
-pub use spec::tasks;
+pub use spec::{tasks, tasks_with_verification};
 
 use crate::doc::{Kind, split_frontmatter};
 use crate::index::Index;

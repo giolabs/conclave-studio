@@ -42,6 +42,7 @@ pub struct RunSpec {
     /// Claude only: the permission bridge socket Studio listens on during the run.
     pub bridge: Option<PathBuf>,
     pub discovery: bool,
+    pub grey_review: Option<crate::grey_review::ReviewRun>,
     pub discovery_budget: Option<BudgetConfig>,
 }
 
@@ -96,6 +97,7 @@ pub fn spec_for(def: &BotDef, cwd: &Path, prompt: &str, bridge_to: Option<Bridge
         turn: team::codex_turn_params(def),
         bridge,
         discovery: false,
+        grey_review: None,
         discovery_budget: None,
     }
 }
@@ -103,7 +105,7 @@ pub fn spec_for(def: &BotDef, cwd: &Path, prompt: &str, bridge_to: Option<Bridge
 enum Input {
     Line(String),
     Eof,
-    Approve { request_id: String, approve: bool },
+    Approve { request_id: String, approve: bool, reply: Sender<bool> },
     Answer { request_id: String, answers: serde_json::Map<String, Value> },
     Asked(Asked),
     Pause,
@@ -121,7 +123,12 @@ pub struct RunHandle {
 impl RunHandle {
     /// Pass the PO's decision on an approval request to the runtime.
     pub fn approve(&self, request_id: &str, approve: bool) -> Result<()> {
-        self.tx.send(Input::Approve { request_id: request_id.to_string(), approve }).context("the run has ended")
+        let (reply, delivered) = channel();
+        self.tx.send(Input::Approve { request_id: request_id.to_string(), approve, reply }).context("the run has ended")?;
+        if !delivered.recv_timeout(std::time::Duration::from_secs(5)).context("Studio could not confirm the response")? {
+            bail!("This request is no longer waiting.");
+        }
+        Ok(())
     }
 
     /// Pass the PO's answers to the questions of `request_id` to the runtime.
@@ -269,9 +276,15 @@ impl<F: FnMut(Envelope)> Run<F> {
             if let Some(input) = input {
                 match input {
                 Input::Line(line) => self.line(&line, stdin)?,
-                Input::Approve { request_id, approve } => {
-                    if self.waiting.contains(&request_id) && self.answer(stdin, &request_id, approve)? {
+                Input::Approve { request_id, approve, reply } => {
+                    let delivered = self.waiting.contains(&request_id) && self.answer(stdin, &request_id, approve)?;
+                    if delivered {
                         self.resolved(request_id);
+                    }
+                    if reply.send(delivered).is_err() {
+                        self.send(BotEvent::Warning {
+                            message: "Studio stopped waiting for the permission response.".into(),
+                        });
                     }
                 }
                 Input::Answer { request_id, answers } => {
