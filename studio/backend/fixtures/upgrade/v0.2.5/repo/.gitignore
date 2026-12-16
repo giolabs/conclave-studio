@@ -1,0 +1,4 @@
+# conclave local memory (regenerate with `conclave scan`)
+.conclave/memory.idx
+# conclave: local state, never committed
+.conclave/studio/
