@@ -1,0 +1,12 @@
+# Conclave Studio: team-wide model choices. Each bot's own model is in its <role>.md.
+template = "economy"
+
+[team_model]
+enabled = false
+runtime = "claude"
+model = "opus"
+effort = "high"
+
+[guard]
+enabled = false
+threshold = 80
