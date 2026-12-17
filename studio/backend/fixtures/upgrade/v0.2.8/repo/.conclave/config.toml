@@ -1,0 +1,21 @@
+# conclave configuration. Edit it by hand or run `conclave init --force`.
+version = 1
+lang = "en"
+team_mode = "solo"
+framework = "none"
+idea_dir = "docs/ideas"
+adr_dir = "docs/adr"
+spec_dir = "docs/specs"
+sprint_dir = "docs/sprints"
+idea_prefix = "IDEA"
+adr_prefix = "ADR"
+spec_prefix = "SPEC"
+sprint_prefix = "SPRINT"
+sources = [
+    "docs",
+    "web",
+    "repo",
+    "github",
+    "tracker",
+]
+stack = []
