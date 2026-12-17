@@ -67,6 +67,13 @@ function invoke(window, command, args = {}) {
   );
 }
 
+const pmAssignment = JSON.stringify([{ task: "SPEC-0001 · T1", role: "backend", reason: "The checkout work belongs to Backend." }]);
+const assignmentTurn = [
+  { type: "system", subtype: "init", session_id: "pm-task-recommendation" },
+  { type: "assistant", message: { content: [{ type: "text", text: pmAssignment }] } },
+  { type: "result", subtype: "success", is_error: false, result: "Task recommendation complete." },
+].map((message) => JSON.stringify(message)).join("\n");
+
 async function fixture(dir) {
   const repo = join(dir, "repo");
   const dataDir = join(dir, "data");
@@ -87,7 +94,15 @@ case "$1" in
   *) if [ -n "$ELECTRON_DISCOVERY_PM" ]; then
        exec "$ELECTRON_SMOKE_NODE" "$ELECTRON_DISCOVERY_PM" "$@"
      fi
-     IFS= read -r prompt; cat "$ELECTRON_SMOKE_RUN" ;;
+     IFS= read -r prompt
+     case "$prompt" in
+       *"Recommend a single implementing bot"*)
+         cat <<'ASSIGNMENT_TURN'
+${assignmentTurn}
+ASSIGNMENT_TURN
+         ;;
+       *) cat "$ELECTRON_SMOKE_RUN" ;;
+     esac ;;
 esac
 `, { mode: 0o755 }),
   ]);
@@ -442,6 +457,10 @@ async function verifyApproval(window, file) {
     assert.equal(await invoke(window, "accept", { id: "SPEC-0001" }), "ready");
     assert.match(await readFile(file, "utf8"), /status: ready/);
     assert.equal(responses.length, 0);
+    await until(async () => {
+      const items = await invoke(window, "inbox_items");
+      return items.some(({card, task}) => card.id === "SPEC-0001 · T1" && task?.proposal?.role === "backend");
+    }, "the PM recommendation after accepting the SPEC");
   } finally {
     dialog.showMessageBox = original;
   }
@@ -452,7 +471,15 @@ async function verifyBot(window) {
     globalThis.studioBotEvents = [];
     void window.conclaveDesktop.listen("bot-event", (envelope) => globalThis.studioBotEvents.push(envelope.event.type));
   `);
-  await invoke(window, "run_bot", { role: "pm", prompt: "Smoke-test the checkout" });
+  await until(async () => {
+    try {
+      await invoke(window, "run_bot", { role: "pm", prompt: "Smoke-test the checkout" });
+      return true;
+    } catch (error) {
+      if (!String(error).includes("pm is already running")) throw error;
+      return false;
+    }
+  }, "the PM available for another run");
   await visible(window, 'globalThis.studioBotEvents.includes("turn_completed")', "a completed Claude fixture turn");
   assert.equal(await window.webContents.executeJavaScript('globalThis.studioBotEvents.includes("session_started")'), true);
   const history = await invoke(window, "bot_history");
