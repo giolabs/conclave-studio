@@ -104,6 +104,7 @@ fn save_next(socket: &Path, args: &Value) -> Result<usize> {
 pub enum Verdict {
     Allow,
     Deny,
+    Refuse(String),
     /// The PO's answers to an `AskUserQuestion` call: question text → chosen label(s) or own
     /// words. Claude Code gets them in the tool's input, next to the questions.
     Answer(serde_json::Map<String, Value>),
@@ -184,6 +185,7 @@ fn serve_connection(stream: UnixStream, on_ask: &dyn Fn(Asked), ids: &AtomicU64)
             match answer.recv() {
                 Ok(Verdict::Allow) => allow(&req["input"]),
                 Ok(Verdict::Answer(answers)) => allow(&with_answers(&req["input"], answers)),
+                Ok(Verdict::Refuse(message)) => deny(&message),
                 Ok(Verdict::Deny) => deny("The PO declined this in Conclave Studio."),
                 Err(_) => deny("The run ended before the PO answered."),
             }

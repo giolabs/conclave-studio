@@ -45,6 +45,10 @@ pub fn branch_for(role: Role, task: &str) -> Result<String> {
     Ok(format!("bot/{}/{}", team::key(role), task_slug(task)?))
 }
 
+pub(crate) fn base_ref(branch: &str) -> String {
+    format!("refs/conclave/task-bases/{branch}")
+}
+
 fn worktrees_dir(root: &Path) -> Result<PathBuf> {
     Ok(studio_dir(root)?.join("worktrees"))
 }
@@ -53,7 +57,7 @@ fn map_path(root: &Path) -> Result<PathBuf> {
     Ok(studio_dir(root)?.join("worktrees.json"))
 }
 
-fn git(root: &Path, args: &[&str]) -> Result<String> {
+pub(crate) fn git(root: &Path, args: &[&str]) -> Result<String> {
     let out = Command::new("git").arg("-C").arg(root).args(args).output().context("run git")?;
     if !out.status.success() {
         bail!("git {}: {}", args.join(" "), String::from_utf8_lossy(&out.stderr).trim());
@@ -164,7 +168,10 @@ pub fn ensure(root: &Path, role: Role, task: &str) -> Result<Worktree> {
     if exists {
         git(root, &["worktree", "add", path_str, &branch])?;
     } else {
-        git(root, &["worktree", "add", "-b", &branch, path_str, "HEAD"])?;
+        let base = git(root, &["rev-parse", "--verify", "HEAD^{commit}"])?;
+        let base = base.trim();
+        git(root, &["update-ref", &base_ref(&branch), base])?;
+        git(root, &["worktree", "add", "-b", &branch, path_str, base])?;
     }
     let w = Worktree { role, task: task.to_string(), branch, path: path_str.to_string() };
     map.push(w.clone());

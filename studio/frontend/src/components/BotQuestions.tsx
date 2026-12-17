@@ -30,7 +30,7 @@ function Options({ q, picks, setPicks }: { q: BotQuestion; picks: Picks; setPick
         <label key={o.label} className={`flex cursor-pointer items-start gap-2.5 rounded-lg border px-3 py-2 ${chosen.includes(o.label) ? "border-primary bg-primary-soft" : "border-line bg-surface"}`}>
           <input type={q.multiSelect ? "checkbox" : "radio"} name={q.question} checked={chosen.includes(o.label)} onChange={() => toggle(o.label)} className="mt-0.5 accent-[var(--accent)]" />
           <span className="flex min-w-0 flex-col gap-0.5">
-            <span className="text-sm font-medium text-ink">{o.label}</span>
+            <span className="text-sm font-medium text-ink">{t(o.label)}</span>
             {o.description && <span className="text-xs text-ink-2">{o.description}</span>}
           </span>
         </label>

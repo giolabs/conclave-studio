@@ -858,6 +858,7 @@ function Studio({ onStatus, introReady }: { introReady: boolean; onStatus: (stat
             onReview={executionTask?.stage === "review" && executionTask.needs_you
               ? () => setView({ screen: "inbox", decisionId: executionTask.id, decisionFocusAt: Date.now() }) : undefined}
             onSpec={executionArtifact && taskReference(executionArtifact) ? () => open(executionArtifact) : undefined}
+            onQuestion={(role, id) => setView({ screen: "inbox", decisionId: requestKey(role, id, "question"), decisionFocusAt: Date.now() })}
             onPermission={openPermission} onBack={() => setView({ screen: "operations" })} />
         ) : view.screen === "operations" ? (
           <OperationsRoom key={opened.path} checkout={opened.path} repo={repo} now={now} bots={bots}

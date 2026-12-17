@@ -59,6 +59,8 @@ macro_rules! commands {
             () team_list[repo]() -> Result<Vec<BotDef>, String>;
             () team_save[repo](def: BotDef) -> Result<BotDef, String>;
             () worktrees[repo]() -> Result<Vec<Worktree>, String>;
+            (async) task_branch_review[repo](role: Role, task: String) -> Result<branch_review::Review, String>;
+            (async) task_branch_diff[repo](role: Role, task: String, head: String, path: String) -> Result<String, String>;
             () worktree_remove[repo](role: Role, task: String) -> Result<(), String>;
             () bot_replay[live]() -> Result<Vec<Envelope>, String>;
             (async) bot_history[repo]() -> Result<Vec<history::Entry>, String>;
