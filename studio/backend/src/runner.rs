@@ -491,17 +491,17 @@ impl<F: FnMut(Envelope)> Run<F> {
                 let result = asked.input["file_path"].as_str().context("The edit is missing its file path.")
                     .and_then(|path| scope.permits_write(path));
                 if let Err(error) = result {
-                    let _ = asked.reply.send(Verdict::Refuse(error.to_string()));
+                    reply_scoped(&asked, Verdict::Refuse(error.to_string()));
                     self.send(BotEvent::PermissionDenied { tool: asked.tool, detail: error.to_string() });
                 } else {
-                    let _ = asked.reply.send(Verdict::Allow);
+                    reply_scoped(&asked, Verdict::Allow);
                 }
                 return;
             }
             if asked.tool == bridge::ASK_TOOL &&
                 !serde_json::from_value::<Vec<Question>>(asked.input["questions"].clone()).is_ok_and(|questions| scope.allows_question(&questions))
             {
-                let _ = asked.reply.send(Verdict::Refuse("Use the governing ADR or SPEC ID as the header and the options Keep the approved plan and Pause for revision.".into()));
+                reply_scoped(&asked, Verdict::Refuse("Use the governing ADR or SPEC ID as the header and the options Keep the approved plan and Pause for revision.".into()));
                 return;
             }
         }
@@ -545,6 +545,12 @@ impl<F: FnMut(Envelope)> Run<F> {
             self.send(BotEvent::Warning { message: format!("request {request_id} is no longer waiting") });
         }
         delivered
+    }
+}
+
+fn reply_scoped(asked: &Asked, verdict: Verdict) {
+    if asked.reply.send(verdict).is_err() {
+        crate::logs::warn("bridge", &format!("the agent closed request {} before the scoped decision arrived", asked.request_id));
     }
 }
 
