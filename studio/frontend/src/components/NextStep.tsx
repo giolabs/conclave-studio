@@ -30,6 +30,7 @@ function actionLabel(action: StepAction): string {
   if ("permission" in target) return t("Review a permission");
   if ("document" in target) return t("Open {0}", target.document);
   if ("bot" in target) return t("Open the {0}", ROLES[target.bot].name);
+  if (target.screen === "board" && target.boardTask) return t("Go to task");
   return target.screen === "inbox" ? t("Open the inbox") : t("Open sprints");
 }
 

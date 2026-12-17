@@ -72,15 +72,15 @@ const FILTERS: Record<Filter, (n: Notice) => boolean> = {
   all: () => true,
 };
 
-function Row({ notice, now, onOpen }: { notice: Notice; now: number; onOpen: () => void }) {
+function Row({ notice, now, closed, onOpen }: { notice: Notice; now: number; closed?: string; onOpen: () => void }) {
   const [Icon, where] = targetLabel(notice.target);
   return (
-    <li>
+    <li data-notice-id={notice.id}>
       <button onClick={onOpen} className={`flex w-full gap-2.5 border-t border-line px-3.5 py-2.5 text-left hover:bg-hover ${notice.read ? "" : "bg-primary-soft/60"}`}>
         <Avatar role={notice.from} size={26} />
         <span className="flex min-w-0 flex-1 flex-col gap-0.5">
           <span className="flex items-center gap-1.5">
-            <span className={`truncate text-sm font-semibold ${notice.kind === "error" ? "text-bad" : "text-ink"}`}>{notice.title}</span>
+            <span className={`truncate text-sm font-semibold ${notice.kind === "error" ? "text-bad" : "text-ink"}`}>{closed ? t(closed) : notice.title}</span>
             <span className="flex-1" />
             <span className="shrink-0 text-2xs text-ink-3">{ago(notice.at, now)}</span>
             {!notice.read && <span className="h-[7px] w-[7px] shrink-0 rounded-full bg-primary" />}
@@ -118,7 +118,7 @@ function Center({ notices, now, onPick }: { notices: Notices; now: number; onPic
       </div>
       <ul className="max-h-[420px] overflow-y-auto">
         {shown.map((n) => (
-          <Row key={n.id} notice={n} now={now} onOpen={() => (notices.open(n), onPick())} />
+          <Row key={n.id} notice={n} now={now} closed={notices.closedPermission?.(n)} onOpen={() => (notices.open(n), onPick())} />
         ))}
         {!shown.length && <li className="border-t border-line px-3.5 py-6 text-center text-xs text-ink-3">{t("Nothing here yet. Bots that finish or need you show up here.")}</li>}
       </ul>

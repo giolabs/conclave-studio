@@ -1,9 +1,10 @@
 import { ArrowUpRight, ChevronRight, Copy, Ellipsis, FolderOpen, GitCommitHorizontal } from "lucide-react";
-import { type ReactNode, useRef, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { useFlip, useReducedMotion } from "../lib/motion";
 import { ROLES, STAGE_LABELS, statusName } from "../lib/format";
 import type { BoardCard, Stage } from "../lib/types";
 import { STAGES } from "../lib/types";
+import { taskReference } from "../lib/permissions";
 import { StartImplementation, type TaskControls } from "./StartImplementation";
 import { InitialCommit } from "./InitialCommit";
 import { Avatar } from "./Avatar";
@@ -74,8 +75,19 @@ function CardFilesMenu({ id, open, onOpenChange, onDocument, onReveal }: {
   );
 }
 
+type TaskLinksProps = { card: BoardCard; onOpen?: (id: string) => void; onTaskExecution?: (card: BoardCard) => void };
+
+function TaskLinks({ card, onOpen, onTaskExecution }: TaskLinksProps) {
+  if (card.status !== null || !taskReference(card.id)) return null;
+  return <div className="flex flex-wrap gap-x-2 text-2xs text-primary-text">
+    {onTaskExecution && card.stage !== "tasks" && <button type="button" className="hover:underline" onClick={() => onTaskExecution(card)}>{t("View execution")}</button>}
+    {onOpen && <button type="button" className="hover:underline" onClick={() => onOpen(card.id)}>{t("Open SPEC")}</button>}
+  </div>;
+}
+
 interface CardProps {
   card: BoardCard;
+  onTaskExecution?: TaskLinksProps["onTaskExecution"];
   onOpen?: (id: string) => void;
   reduced?: boolean;
   onReveal?: Reveal;
@@ -84,7 +96,7 @@ interface CardProps {
   taskControls?: TaskControls;
 }
 
-export function Card({ card, onOpen, onReveal, reduced = false, live = "idle", taskControls }: CardProps) {
+export function Card({ card, onOpen, onReveal, reduced = false, live = "idle", taskControls, onTaskExecution }: CardProps) {
   const [menuOpen, setMenuOpen] = useState(false);
   const dot = card.needs_you ? "bg-needs-po" : DOT[live];
   const border = card.needs_you ? "border-needs-po" : "border-line";
@@ -93,6 +105,7 @@ export function Card({ card, onOpen, onReveal, reduced = false, live = "idle", t
   return (
     <article
       data-testid={`card-${card.id}`}
+      data-task-row={card.id}
       data-flip-id={card.id}
       data-needs-you={card.needs_you}
       data-pulse={card.needs_you && !reduced}
@@ -116,12 +129,13 @@ export function Card({ card, onOpen, onReveal, reduced = false, live = "idle", t
         <Avatar role={owner(card)} size={graphiteEnabled() ? 21 : 16} />
         {card.needs_you ? <Pill tone="needs-po">{t("Needs you")}</Pill> : <span className="text-2xs text-ink-2 first-letter:uppercase">{cardStatus(card)}</span>}
       </div>
+      <TaskLinks card={card} onOpen={onOpen} onTaskExecution={onTaskExecution} />
       {taskControls && isAssigned(card) && <StartImplementation id={card.id} controls={taskControls} status={live} />}
     </article>
   );
 }
 
-function Column({ stage, cards, onOpen, onReveal, reduced, bots, taskControls }: { stage: Stage; cards: BoardCard[]; onOpen?: (id: string) => void; onReveal?: Reveal; reduced: boolean; bots: Bots; taskControls?: TaskControls }) {
+function Column({ onTaskExecution, stage, cards, onOpen, onReveal, reduced, bots, taskControls }: { onTaskExecution?: TaskLinksProps["onTaskExecution"]; stage: Stage; cards: BoardCard[]; onOpen?: (id: string) => void; onReveal?: Reveal; reduced: boolean; bots: Bots; taskControls?: TaskControls }) {
   return (
     <section aria-label={STAGE_LABELS[stage]} className="scroll-quiet flex w-0 min-w-[104px] flex-1 flex-col gap-2 overflow-x-hidden overflow-y-auto rounded-xl bg-subtle p-1.5">
       <header className="flex items-center gap-1.5 px-2 pt-1 pb-0.5">
@@ -131,7 +145,7 @@ function Column({ stage, cards, onOpen, onReveal, reduced, bots, taskControls }:
         <ChevronRight size={12} className="text-ink-3" />
       </header>
       {cards.map((c) => (
-        <Card key={c.id} card={c} onOpen={onOpen} onReveal={onReveal} reduced={reduced} live={bots[owner(c)]?.status} taskControls={taskControls} />
+        <Card key={c.id} onTaskExecution={onTaskExecution} card={c} onOpen={onOpen} onReveal={onReveal} reduced={reduced} live={bots[owner(c)]?.status} taskControls={taskControls} />
       ))}
     </section>
   );
@@ -182,7 +196,7 @@ export function Summary({ cards, bots = {}, sprint, now = Date.now() }: SummaryP
 }
 
 /** The same cards as one table, for when the PO wants to scan instead of see the flow. */
-function ListView({ cards, onOpen, onReveal, bots, taskControls }: { cards: BoardCard[]; onOpen?: (id: string) => void; onReveal?: Reveal; bots: Bots; taskControls?: TaskControls }) {
+function ListView({ onTaskExecution, cards, onOpen, onReveal, bots, taskControls }: { onTaskExecution?: TaskLinksProps["onTaskExecution"]; cards: BoardCard[]; onOpen?: (id: string) => void; onReveal?: Reveal; bots: Bots; taskControls?: TaskControls }) {
   const th = "h-[34px] font-semibold";
   return (
     <div className="min-h-0 flex-1 overflow-y-auto border-t border-line">
@@ -200,11 +214,12 @@ function ListView({ cards, onOpen, onReveal, bots, taskControls }: { cards: Boar
           {cards.map((c) => {
             const open = onOpen && c.status !== null ? () => onOpen(c.id) : undefined;
             return (
-              <tr key={c.id} onClick={open} className={`h-9 border-b border-line ${open ? "cursor-pointer hover:bg-hover" : ""}`}>
+              <tr key={c.id} data-task-row={c.id} onClick={open} className={`h-9 border-b border-line ${open ? "cursor-pointer hover:bg-hover" : ""}`}>
                 <td className="pl-6 font-mono text-2xs font-semibold text-ink">{c.id}</td>
                 <td className="pr-3 text-sm font-medium text-ink">
                   <div className="flex min-w-0 items-center gap-2">
                     <span className="min-w-0 flex-1 truncate">{c.title}</span>
+                    <TaskLinks card={c} onOpen={onOpen} onTaskExecution={onTaskExecution} />
                     {onReveal && open && <CardFilesMenu id={c.id} onDocument={open} onReveal={onReveal} />}
                   </div>
                 </td>
@@ -225,6 +240,9 @@ function ListView({ cards, onOpen, onReveal, bots, taskControls }: { cards: Boar
 }
 
 interface BoardProps {
+  focusedTask?: string;
+  onTaskFocused?: () => void;
+  onTaskExecution?: TaskLinksProps["onTaskExecution"];
   cards: BoardCard[];
   onOpen?: (id: string) => void;
   onReveal?: Reveal;
@@ -237,13 +255,26 @@ interface BoardProps {
   taskControls?: TaskControls;
 }
 
-export function BoardView({ cards, onOpen, onReveal, bots = {}, layout = "board", sprint, now, banner, taskControls }: BoardProps) {
+export function BoardView({ cards, focusedTask, onTaskFocused, onTaskExecution, onOpen, onReveal, bots = {}, layout = "board", sprint, now, banner, taskControls }: BoardProps) {
   const reduced = useReducedMotion();
   const columns = useRef<HTMLDivElement>(null);
+  const board = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!focusedTask) return;
+    const row = [...(board.current?.querySelectorAll<HTMLElement>("[data-task-row]") ?? [])]
+      .find((item) => item.dataset.taskRow === focusedTask && item.getClientRects().length > 0);
+    if (!row) return;
+    const button = row.querySelector<HTMLButtonElement>("button[data-start-task]:not(:disabled)");
+    const target = button ?? row;
+    if (!button) row.tabIndex = -1;
+    target.focus({ preventScroll: true });
+    row.scrollIntoView({ block: "nearest", inline: "nearest" });
+    onTaskFocused?.();
+  }, [focusedTask, layout, onTaskFocused]);
   // Slide a card to its new column when its stage changes.
   useFlip(columns, reduced, [cards.map((c) => `${c.id}:${c.stage}`).join("|")]);
   return (
-    <div className="flex min-w-0 flex-1 flex-col">
+    <div ref={board} className="flex min-w-0 flex-1 flex-col">
       <Summary cards={cards} bots={bots} sprint={sprint} now={now} />
       {taskControls?.block === "first_commit" && (
         <div id="team-board-git-block" role="status" className="mx-6 mb-3 flex shrink-0 items-center gap-2 rounded-lg border border-line bg-surface px-3 py-2 text-xs">
@@ -255,10 +286,10 @@ export function BoardView({ cards, onOpen, onReveal, bots = {}, layout = "board"
         </div>
       )}
       {banner}
-      {layout === "list" && <ListView cards={cards} onOpen={onOpen} onReveal={onReveal} bots={bots} taskControls={taskControls} />}
+      {layout === "list" && <ListView onTaskExecution={onTaskExecution} cards={cards} onOpen={onOpen} onReveal={onReveal} bots={bots} taskControls={taskControls} />}
       <div ref={columns} data-tour="board" className={`studio-board-columns scroll-quiet min-h-0 flex-1 gap-2 overflow-x-auto px-6 pb-6 ${layout === "list" ? "hidden" : "flex"}`}>
         {STAGES.map((s) => (
-          <Column key={s} stage={s} cards={cards.filter((c) => c.stage === s)} onOpen={onOpen} onReveal={onReveal} reduced={reduced} bots={bots} taskControls={taskControls} />
+          <Column key={s} onTaskExecution={onTaskExecution} stage={s} cards={cards.filter((c) => c.stage === s)} onOpen={onOpen} onReveal={onReveal} reduced={reduced} bots={bots} taskControls={taskControls} />
         ))}
       </div>
     </div>

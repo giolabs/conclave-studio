@@ -10,12 +10,13 @@ import { ROLES, ago, statusName } from "../lib/format";
 import type { Activity, DocumentView, InboxItem, Question, Role } from "../lib/types";
 import { Avatar } from "./Avatar";
 import { PermissionApproval } from "./inbox/PermissionApproval";
-import { permissionMatches, pendingPermission, type PermissionRequest } from "../lib/permissions";
+import { permissionMatches, permissionRecord, type ExecutionFocus, pendingPermission, type PermissionRequest } from "../lib/permissions";
 import { DecisionBar, ImpactPanel, QuestionCard, ReadyPanel, VerifyPanel } from "./Decide";
 import { InboxQueue, forRequest, matchesInbox, needsAssignment, requests } from "./inbox/InboxQueue";
 import { TaskAssignment } from "./inbox/TaskAssignment";
 import { ReviewResult } from "./inbox/ReviewResult";
 import { UnresolvedGreyZones } from "./inbox/Unresolved";
+import { Button } from "./ui/button";
 import { Toolbar } from "./Toolbar";
 import { Pill, Segmented } from "./shared";
 import { plural, t } from "../lib/i18n";
@@ -208,7 +209,7 @@ function AgentDetail({ request, onError, onApproved, artifact }: { request: Retu
 
 type Tab = "pending" | "decided";
 
-export function InboxScreen({ now, onOpen, bots = {}, activity = [], history = [], excludeDiscoveryPm = false, initialDecision, focusedPermission, permissionArtifact, onApproved }: { now: number; onOpen: (id: string) => void; bots?: Bots; activity?: Activity[]; history?: HistoryEntry[]; excludeDiscoveryPm?: boolean; initialDecision?: string; focusedPermission?: PermissionRequest; permissionArtifact?: string; onApproved?: (request: PermissionRequest) => void }) {
+export function InboxScreen({ now, onOpen, bots = {}, activity = [], history = [], excludeDiscoveryPm = false, initialDecision, focusedPermission, permissionArtifact, onApproved, onReturnToExecution }: { now: number; onOpen: (id: string) => void; bots?: Bots; activity?: Activity[]; history?: HistoryEntry[]; excludeDiscoveryPm?: boolean; initialDecision?: string; focusedPermission?: PermissionRequest; permissionArtifact?: string; onReturnToExecution?: (execution?: ExecutionFocus) => void; onApproved?: (request: PermissionRequest) => void }) {
   const api = useApi();
   const [items, setItems] = useState<InboxItem[] | null>(null);
   const [selected, setSelected] = useState<string | null>(initialDecision ?? null);
@@ -238,6 +239,7 @@ export function InboxScreen({ now, onOpen, bots = {}, activity = [], history = [
   const selectedItem = items?.find(({ card }) => card.id === selected);
   const strict = focusedPermission && selected === initialDecision;
   const expired = strict && !permissionMatches(focusedPermission, bots[focusedPermission.role]);
+  const closed = expired ? permissionRecord(focusedPermission, history) : undefined;
   const activeAgent = expired ? undefined : agents.find(({ key }) => key === selected) ?? (!strict && !selectedItem ? agents[0] : undefined);
   const current = strict || activeAgent ? undefined : selectedItem ?? items?.[0];
   const total = (items?.length ?? 0) + agents.length;
@@ -264,7 +266,14 @@ export function InboxScreen({ now, onOpen, bots = {}, activity = [], history = [
           </div>
         </section>
         {tab === "pending" && (expired
-          ? <div role="status" className="studio-inbox-detail flex-1 p-5">{t("This request is no longer waiting.")}</div>
+          ? <section className="studio-inbox-detail flex-1 p-5">
+              <div className="grid max-w-lg gap-3 rounded-xl border border-line bg-surface p-4">
+                <p className="text-xs text-ink-2">{ROLES[focusedPermission.role].name}{(closed?.execution.artifact ?? permissionArtifact) && ` · ${closed?.execution.artifact ?? permissionArtifact}`}</p>
+                <h2 role="status" className="font-semibold">{t(closed?.answered ? "Permission answered" : "Permission closed")}</h2>
+                <p className="text-xs text-ink-2">{t("This request is no longer waiting.")}</p>
+                <Button className="justify-self-start" size="sm" onClick={() => onReturnToExecution?.(closed?.execution)}>{t("Back to execution")}</Button>
+              </div>
+            </section>
           : activeAgent
           ? <AgentDetail key={activeAgent.key} request={activeAgent} onError={setError} onApproved={onApproved} artifact={strict ? permissionArtifact : undefined} />
           : current && (needsAssignment(current)
