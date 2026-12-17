@@ -23,6 +23,7 @@ pub mod event;
 mod explorer;
 pub mod grey_review;
 pub mod assignment;
+pub mod git_base;
 pub mod history;
 pub mod impact;
 pub mod inbox;

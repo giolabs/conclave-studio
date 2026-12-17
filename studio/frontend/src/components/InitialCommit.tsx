@@ -5,14 +5,28 @@ import { Button } from "./ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle } from "./ui/dialog";
 import { Input } from "./ui/input";
 
-export function InitialCommit({ checkout }: { checkout: string }) {
+export function InitialCommit({ checkout, techLeadBusy }: { checkout: string; techLeadBusy: boolean }) {
   const api = useApi();
+  const [starting, setStarting] = useState(false);
+  const [prepareError, setPrepareError] = useState<string>();
   const [open, setOpen] = useState(false);
   const [files, setFiles] = useState<string[]>();
   const [selected, setSelected] = useState<string[]>([]);
   const [message, setMessage] = useState("");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string>();
+
+  async function prepare() {
+    setStarting(true);
+    setPrepareError(undefined);
+    try {
+      await api.prepareGitBase(checkout);
+    } catch (failure) {
+      setPrepareError(String(failure));
+    } finally {
+      setStarting(false);
+    }
+  }
 
   function review() {
     setSelected([]);
@@ -36,9 +50,13 @@ export function InitialCommit({ checkout }: { checkout: string }) {
   }
 
   return <>
-    <Button type="button" variant="outline" size="sm" className="ml-auto shrink-0" onClick={review}>
-      {t("Review files for the first commit")}
-    </Button>
+    <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
+      {prepareError && <span role="alert" className="text-bad">{prepareError}</span>}
+      <Button type="button" variant="outline" size="sm" onClick={review}>{t("Review files for the first commit")}</Button>
+      <Button type="button" size="sm" disabled={starting || techLeadBusy} onClick={() => void prepare()}>
+        {techLeadBusy ? t("The Tech Lead is working") : t("Prepare Git with Tech Lead")}
+      </Button>
+    </div>
     <Dialog open={open} onOpenChange={(next) => { if (!saving) setOpen(next); }}>
       <DialogContent showCloseButton={false} className="sm:max-w-xl">
         <DialogTitle>{t("Create first commit")}</DialogTitle>

@@ -1722,6 +1722,8 @@ export const ES: Record<string, string> = {
   "Confirm assignment": "Confirmar asignación",
   "Confirm assignment for {0}": "Confirmar asignación de {0}",
   "Assigned · ready to start": "Asignada · lista para iniciar",
+  "Prepare Git with Tech Lead": "Preparar Git con el Tech Lead",
+  "The Tech Lead is working": "El Tech Lead está trabajando",
   "Review files for the first commit": "Revisar archivos para el primer commit",
   "Create first commit": "Crear primer commit",
   "Select the files to include in this local commit. The task will stay assigned until you start it.": "Elegí qué archivos incluir en el commit local. La tarea queda asignada hasta que la inicies.",

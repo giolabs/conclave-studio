@@ -108,6 +108,14 @@ pub fn has_commit(root: &Path) -> Result<bool> {
     Ok(output.status.success())
 }
 
+pub fn initialize_if_needed(root: &Path) -> Result<()> {
+    if git(root, &["rev-parse", "--show-toplevel"]).is_err() {
+        ensure!(!root.join(".git").exists(), "Git could not open the existing repository.");
+        git(root, &["init"])?;
+    }
+    Ok(())
+}
+
 pub fn initial_files(root: &Path) -> Result<Vec<String>> {
     ensure!(git(root, &["rev-parse", "--show-prefix"])?.trim().is_empty(), "Open the Git repository root to create its first commit.");
     ensure!(!has_commit(root)?, "This repository already has a Git commit.");
@@ -122,6 +130,8 @@ pub fn initial_commit(root: &Path, files: &[String], message: &str) -> Result<()
     let selected: BTreeSet<_> = files.iter().map(String::as_str).collect();
     ensure!(!selected.is_empty() && selected.iter().all(|file| candidates.contains(*file)), "Select files from the latest list.");
     ensure!(!message.trim().is_empty(), "Write a commit message.");
+    git(root, &["var", "GIT_AUTHOR_IDENT"])?;
+    git(root, &["var", "GIT_COMMITTER_IDENT"])?;
     let staged = git(root, &["diff", "--cached", "--name-only", "-z"])?;
     ensure!(staged.split_terminator('\0').all(|name| selected.contains(name)),
         "Some files are already staged. Include them in your selection or unstage them in Git.");
@@ -131,7 +141,9 @@ pub fn initial_commit(root: &Path, files: &[String], message: &str) -> Result<()
     let staged = git(root, &["diff", "--cached", "--name-only", "-z"])?;
     ensure!(selected == staged.split_terminator('\0').collect(), "Git staging changed. Review your selection and try again.");
     ensure!(!has_commit(root)?, "This repository already has a Git commit.");
-    git(root, &["commit", "-m", message.trim()])?;
+    let mut commit = vec!["--literal-pathspecs", "commit", "--only", "-m", message.trim(), "--"];
+    commit.extend(selected.iter().copied());
+    git(root, &commit)?;
     Ok(())
 }
 

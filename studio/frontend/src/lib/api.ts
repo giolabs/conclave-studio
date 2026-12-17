@@ -42,6 +42,7 @@ export interface Api {
   assignTask(task: string, role: Role): Promise<void>;
   proposeAssignments(specId: string): Promise<void>;
   startTask(task: string): Promise<Role>;
+  prepareGitBase(checkout: string): Promise<void>;
   initialCommitFiles(checkout: string): Promise<string[]>;
   createInitialCommit(checkout: string, files: string[], message: string): Promise<void>;
   /** Run a bot that doesn't write code on the repo, with the PO's words. */
@@ -88,6 +89,7 @@ export const desktopApi: Api = {
   worktrees: () => call("worktrees"),
   removeWorktree: (role, task) => call("worktree_remove", { role, task }),
   proposeAssignments: (specId) => call("propose_assignments", { specId }),
+  prepareGitBase: (checkout) => call("prepare_git_base", { checkout }),
   initialCommitFiles: (checkout) => call("initial_commit_files", { checkout }),
   createInitialCommit: (checkout, files, message) => call("create_initial_commit", { checkout, files, message }),
   startTask: (task) => call("start_task", { task }),

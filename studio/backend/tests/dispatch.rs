@@ -131,3 +131,23 @@ fn initial_commit_contains_only_selected_files_and_unblocks_the_assigned_task() 
     assert_eq!(String::from_utf8(tree.stdout).unwrap().trim(), selected[0]);
     assert!(worktree::initial_commit(&r.0, &selected, "Another commit").is_err());
 }
+
+#[test]
+fn tech_lead_bootstrap_commits_the_spec_and_leaves_other_files_unstaged() {
+    use conclave_studio::git_base::Preparation;
+    let r = repo("automatic-base", false);
+    std::fs::write(r.0.join(".env"), "private=fixture").unwrap();
+    std::fs::write(r.0.join("draft.txt"), "Unrelated work").unwrap();
+    git(&r.0, &["config", "user.name", "Studio test"]);
+    git(&r.0, &["config", "user.email", "studio@example.invalid"]);
+    dispatch::confirm(&r.0, TASK, Role::Backend, 5).unwrap();
+    let (preparation, prompt) = Preparation::new(&r.0).unwrap();
+    assert!(prompt.contains("docs/specs/SPEC-0003-sessions.md"));
+    assert!(!prompt.contains(".env") && !prompt.contains("draft.txt"));
+    assert!(!worktree::has_commit(&r.0).unwrap());
+    preparation.commit(&r.0, r#"{"message":"Prepare session baseline"}"#).unwrap();
+    assert_eq!(dispatch::ready_to_start(&r.0, TASK).unwrap(), Role::Backend);
+    let tree = Command::new("git").args(["ls-tree", "-r", "--name-only", "HEAD"]).current_dir(&r.0).output().unwrap();
+    assert_eq!(String::from_utf8(tree.stdout).unwrap().trim(), "docs/specs/SPEC-0003-sessions.md");
+    assert!(worktree::list(&r.0).unwrap().is_empty());
+}

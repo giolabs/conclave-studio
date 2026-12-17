@@ -198,6 +198,7 @@ export function sampleApi(plan: PlanPeak | null = null): Api & { calls: string[]
       worktrees = worktrees.filter((w) => !(w.role === role && w.task === task));
     },
     proposeAssignments: async (id) => { calls.push(`suggest assignments ${id}`); },
+    prepareGitBase: async () => { calls.push("prepare git base"); },
     initialCommitFiles: async () => [],
     createInitialCommit: async () => { calls.push("initial commit"); },
     startTask: async (task) => {
