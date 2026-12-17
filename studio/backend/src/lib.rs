@@ -46,6 +46,7 @@ pub mod setup;
 pub mod slop;
 pub mod team;
 mod task_scope;
+#[cfg(any(test, feature = "app", feature = "electron"))]
 mod branch_review;
 pub mod upgrade;
 pub mod worktree;

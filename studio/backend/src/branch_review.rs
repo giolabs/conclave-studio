@@ -21,10 +21,6 @@ pub struct Review {
     pub files: Vec<ChangedFile>,
 }
 
-pub fn base_ref(branch: &str) -> String {
-    format!("refs/conclave/task-bases/{branch}")
-}
-
 fn commit(root: &Path, reference: &str) -> Result<String> {
     Ok(worktree::git(root, &["rev-parse", "--verify", &format!("{reference}^{{commit}}")])?.trim().into())
 }
@@ -50,7 +46,7 @@ pub fn view(root: &Path, role: Role, task: &str) -> Result<Review> {
     ensure!(role.implements_tasks(), "The task has no implementation branch.");
     let branch = worktree::branch_for(role, task)?;
     let head = commit(root, &format!("refs/heads/{branch}")).context("The task branch has not been created.")?;
-    let recorded = commit(root, &base_ref(&branch)).ok();
+    let recorded = commit(root, &worktree::base_ref(&branch)).ok();
     let recorded_base = recorded.is_some();
     let base = match recorded {
         Some(base) => base,

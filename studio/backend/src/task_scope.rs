@@ -1,7 +1,9 @@
 //! Local file permissions for a single confirmed implementation task.
 
+#[cfg(any(feature = "app", feature = "electron"))]
 use crate::{dispatch, inbox};
 use anyhow::{Context, Result, ensure};
+#[cfg(any(feature = "app", feature = "electron"))]
 use conclave::{doc::Kind, index::Index};
 use std::collections::BTreeMap;
 use std::os::unix::fs::MetadataExt;
@@ -19,6 +21,7 @@ pub struct TaskScope {
 }
 
 impl TaskScope {
+    #[cfg(any(feature = "app", feature = "electron"))]
     pub fn new(repo: &Path, checkout: &Path, task: &str) -> Result<Self> {
         let (id, _) = dispatch::split_task(task)?;
         let index = Index::build(repo)?;
@@ -34,6 +37,7 @@ impl TaskScope {
         Ok(Self { cwd, launch_path: checkout.to_path_buf(), documents })
     }
 
+    #[cfg(any(feature = "app", feature = "electron"))]
     pub fn prompt(&self) -> String {
         let refs = self.documents.keys().map(String::as_str).collect::<Vec<_>>().join(", ");
         format!("\n\nWork within the assigned SPEC and its linked ADRs: {refs}. Use file editing tools in this worktree. Do not edit these governing documents in this run. If a needed change conflicts with one of them, stop before making that change and call AskUserQuestion. Set the header to exactly one document ID from this list. In the question name the rule or acceptance criterion, explain the conflict and list the affected files. Use exactly the option labels `Keep the approved plan` and `Pause for revision`. Write the question and option descriptions in the user’s language. Wait for the Product Owner; a revision request is not permission to edit the documents here. Commit all task changes locally before finishing. Do not publish the branch.")

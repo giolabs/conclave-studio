@@ -45,6 +45,10 @@ pub fn branch_for(role: Role, task: &str) -> Result<String> {
     Ok(format!("bot/{}/{}", team::key(role), task_slug(task)?))
 }
 
+pub(crate) fn base_ref(branch: &str) -> String {
+    format!("refs/conclave/task-bases/{branch}")
+}
+
 fn worktrees_dir(root: &Path) -> Result<PathBuf> {
     Ok(studio_dir(root)?.join("worktrees"))
 }
@@ -166,7 +170,7 @@ pub fn ensure(root: &Path, role: Role, task: &str) -> Result<Worktree> {
     } else {
         let base = git(root, &["rev-parse", "--verify", "HEAD^{commit}"])?;
         let base = base.trim();
-        git(root, &["update-ref", &crate::branch_review::base_ref(&branch), base])?;
+        git(root, &["update-ref", &base_ref(&branch), base])?;
         git(root, &["worktree", "add", "-b", &branch, path_str, base])?;
     }
     let w = Worktree { role, task: task.to_string(), branch, path: path_str.to_string() };
