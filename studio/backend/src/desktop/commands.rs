@@ -52,7 +52,7 @@ macro_rules! commands {
             (async) fill_grey_zones[app, repo, runs](id: String, prompt: String, label: String) -> Result<(), String>;
             () request_changes[repo](id: String, note: String) -> Result<(), String>;
             () run_check[repo](id: String) -> Result<Vec<Outcome>, String>;
-            (async) accept[app, repo](id: String) -> Result<Option<String>, String>;
+            (async) accept[app, repo, runs](id: String) -> Result<Option<String>, String>;
             () team_list[repo]() -> Result<Vec<BotDef>, String>;
             () team_save[repo](def: BotDef) -> Result<BotDef, String>;
             () worktrees[repo]() -> Result<Vec<Worktree>, String>;
@@ -60,6 +60,8 @@ macro_rules! commands {
             () bot_replay[live]() -> Result<Vec<Envelope>, String>;
             (async) bot_history[repo]() -> Result<Vec<history::Entry>, String>;
             () set_ui_language[](lang: String) -> Result<(), String>;
+            () propose_assignments[app, repo, runs](spec_id: String) -> Result<(), String>;
+            () start_task[app, repo, runs](task: String) -> Result<Role, String>;
             () assign_task[app, repo, runs](task: String, role: Role) -> Result<(), String>;
             (async) doc_map[repo]() -> Result<conclave::docmap::DocMap, String>;
             () projects_dir[]() -> Result<String, String>;

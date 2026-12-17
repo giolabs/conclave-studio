@@ -4,10 +4,9 @@
 use crate::board;
 use crate::inbox::find;
 use crate::pipeline::log::HandoffLog;
-use crate::pipeline::{Card, Handoff, Role, Step, advance, log};
+use crate::pipeline::{Card, Handoff, Role, Stage, Step, advance, log};
 use crate::team;
-use crate::worktree::{self, Worktree};
-use anyhow::{Context, Result};
+use anyhow::{Context, Result, ensure};
 use conclave::index::Index;
 use std::path::Path;
 
@@ -35,17 +34,44 @@ pub fn task_prompt(root: &Path, task: &str) -> Result<String> {
     Ok(format!("Implement task {n} of {spec_id} ({}): {title}\n\nRead {spec_id} and the ADRs it follows first. Work only in this worktree, commit on its branch, and run the task's verify command before you finish.", spec.path))
 }
 
-/// The PO assigns a task to a coding bot: worktree first, then the two handoffs
-/// (assigned, started). Returns the worktree the run must use.
-pub fn assign(root: &Path, task: &str, to: Role, at_ms: u64) -> Result<Worktree> {
+/// Confirm an assignment without creating a branch or starting a run.
+pub fn confirm(root: &Path, task: &str, to: Role, at_ms: u64) -> Result<()> {
+    let log = HandoffLog::open(root)?;
+    let board = board::snapshot(root)?;
+    let item = board.cards.iter().find(|c| c.id == task && c.stage == Stage::Tasks)
+        .with_context(|| format!("{task} is not ready for assignment."))?;
+    if item.holder == to && item.implementer == Some(to) {
+        return Ok(());
+    }
+    let card = current(&log.handoffs()?, task)?;
+    let (_, handoff) = advance(&card, &Step::Assigned { to }, 0, at_ms)?;
+    log.append(&handoff)
+}
+
+/// Resolve the PO-confirmed role and validate the Git base before provisioning a worktree.
+pub fn ready_to_start(root: &Path, task: &str) -> Result<Role> {
+    let board = board::snapshot(root)?;
+    let item = board.cards.iter().find(|c| c.id == task && c.stage == Stage::Tasks)
+        .with_context(|| format!("{task} is not ready to start."))?;
+    let role = item.implementer.filter(|role| *role == item.holder)
+        .context("Confirm the task assignment first.")?;
+    ensure!(board.start_block.is_none(), "The repository needs its first Git commit.");
+    Ok(role)
+}
+
+pub fn started(root: &Path, task: &str, at_ms: u64) -> Result<()> {
     let log = HandoffLog::open(root)?;
     let card = current(&log.handoffs()?, task)?;
-    let (assigned, to_bot) = advance(&card, &Step::Assigned { to }, 0, at_ms)?;
-    let (_, started) = advance(&assigned, &Step::Started, 0, at_ms)?;
-    let wt = worktree::ensure(root, to, task)?;
-    log.append(&to_bot)?;
-    log.append(&started)?;
-    Ok(wt)
+    let (_, handoff) = advance(&card, &Step::Started, 0, at_ms)?;
+    log.append(&handoff)
+}
+
+/// Return failed launches to the confirmed assignment so the PO can retry them.
+pub fn interrupted(root: &Path, task: &str, at_ms: u64) -> Result<()> {
+    let log = HandoffLog::open(root)?;
+    let card = current(&log.handoffs()?, task)?;
+    let (_, handoff) = advance(&card, &Step::Interrupted, 0, at_ms)?;
+    log.append(&handoff)
 }
 
 /// A coding run ended well: the task goes to QA for review.

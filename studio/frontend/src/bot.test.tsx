@@ -33,18 +33,18 @@ describe("Bot detail", () => {
     expect(await screen.findByText(/Codex · default model/)).toBeInTheDocument();
   });
 
-  it("assigns a ready task to a coding bot", async () => {
+  it("opens the decision inbox for unassigned SPEC work", () => {
     const api = sampleApi();
+    const assignments = vi.fn();
     const ready = { id: "SPEC-0003 · T2", title: "Token check", stage: "tasks" as const, holder: "po" as const, implementer: null, status: null, grey_zones: 0, needs_you: true };
     render(
       <ApiContext.Provider value={api}>
-        <BotScreen role="frontend" live={undefined} cards={[...SAMPLE_BOARD.cards, ready]} activity={[]} now={SAMPLE_NOW} />
+        <BotScreen role="frontend" live={undefined} cards={[...SAMPLE_BOARD.cards, ready]} activity={[]} now={SAMPLE_NOW} onAssignments={assignments} />
       </ApiContext.Provider>,
     );
-    expect(screen.getByRole("button", { name: /Assign task/ })).toBeDisabled();
-    fireEvent.change(await screen.findByLabelText("Task to assign"), { target: { value: ready.id } });
-    fireEvent.click(screen.getByRole("button", { name: /Assign task/ }));
-    await waitFor(() => expect(api.calls).toContain("assign SPEC-0003 · T2 frontend"));
+    fireEvent.click(screen.getByRole("button", { name: "Open Decision Inbox" }));
+    expect(assignments).toHaveBeenCalledOnce();
+    expect(api.calls.some((call) => call.startsWith("assign "))).toBe(false);
   });
 
   it("lists the bot's worktrees and removes one", async () => {

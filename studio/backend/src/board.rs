@@ -49,6 +49,8 @@ pub struct Board {
     pub cards: Vec<BoardCard>,
     /// Newest first.
     pub activity: Vec<Activity>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub start_block: Option<&'static str>,
 }
 
 /// Read the documents and the log under `root` and lay out the board.
@@ -56,7 +58,14 @@ pub fn snapshot(root: &Path) -> Result<Board> {
     let idx = Index::build(root)?;
     let handoffs = HandoffLog::open(root)?.handoffs()?;
     let initialized = root.join(conclave::config::CONFIG_FILE).is_file();
-    Ok(Board { initialized, ..layout(idx.docs.values(), &handoffs) })
+    let mut board = layout(idx.docs.values(), &handoffs);
+    board.initialized = initialized;
+    if board.cards.iter().any(|c| c.stage == Stage::Tasks && c.implementer.is_some())
+        && !crate::worktree::has_commit(root)?
+    {
+        board.start_block = Some("first_commit");
+    }
+    Ok(board)
 }
 
 /// The board for these documents and handoffs. Pure, so tests need no repo.
@@ -78,7 +87,7 @@ pub fn layout<'a>(docs: impl IntoIterator<Item = &'a Doc>, handoffs: &[Handoff])
         .rev()
         .map(|h| Activity { handoff: h.clone(), title: titles.get(h.artifact.as_str()).unwrap_or(&"").to_string() })
         .collect();
-    Board { initialized: true, cards: out, activity }
+    Board { initialized: true, cards: out, activity, start_block: None }
 }
 
 /// Column and default holder from the document's kind and status. `None` hides the document.

@@ -46,6 +46,8 @@ pub struct TaskContext {
     pub spec_id: String,
     pub spec_title: Option<String>,
     pub verify: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub proposal: Option<crate::assignment::Proposal>,
 }
 
 /// A grey zone the PO resolves by writing what the document should say.
@@ -104,7 +106,7 @@ fn item(root: &Path, idx: &Index, handoffs: &[Handoff], card: BoardCard, review:
             let spec = lookup(idx, spec_id)?;
             let (_, _, verify) = conclave::architecture::tasks_with_verification(&spec.text)
                 .into_iter().find(|(n, _, _)| *n == number)?;
-            Some(TaskContext { spec_id: spec_id.to_owned(), spec_title: spec.title.clone(), verify })
+            Some(TaskContext { spec_id: spec_id.to_owned(), spec_title: spec.title.clone(), verify, proposal: None })
         });
         return Ok(InboxItem { task, since_ms: last.map(|h| h.at_ms), author, questions: vec![], errors: vec![], verify: vec![], impact: vec![], sections: (0, 0), unresolved: vec![], review: None, card });
     };

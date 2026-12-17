@@ -4,6 +4,7 @@ import { useFlip, useReducedMotion } from "../lib/motion";
 import { ROLES, STAGE_LABELS, statusName } from "../lib/format";
 import type { BoardCard, Stage } from "../lib/types";
 import { STAGES } from "../lib/types";
+import { StartImplementation, type TaskControls } from "./StartImplementation";
 import { Avatar } from "./Avatar";
 import { graphiteEnabled } from "./graphite/TitleBar";
 import type { Bots } from "../lib/bots";
@@ -17,7 +18,12 @@ function owner(card: BoardCard) {
   return card.stage === "done" && card.implementer ? card.implementer : card.holder;
 }
 
+function isAssigned(card: BoardCard) {
+  return card.stage === "tasks" && card.implementer != null && card.id.includes(" · T");
+}
+
 function cardStatus(card: BoardCard): string {
+  if (isAssigned(card)) return t("Assigned · ready to start");
   if (card.stage === "done") return card.status === "accepted" ? t("Accepted") : t("Done");
   if (card.grey_zones > 0) return plural(card.grey_zones, "{0} grey zone", "{0} grey zones");
   return card.status ? statusName(card.status) : ROLES[card.holder].name;
@@ -74,9 +80,10 @@ interface CardProps {
   onReveal?: Reveal;
   /** What the card's owner is doing right now. */
   live?: BotStatus;
+  taskControls?: TaskControls;
 }
 
-export function Card({ card, onOpen, onReveal, reduced = false, live = "idle" }: CardProps) {
+export function Card({ card, onOpen, onReveal, reduced = false, live = "idle", taskControls }: CardProps) {
   const [menuOpen, setMenuOpen] = useState(false);
   const dot = card.needs_you ? "bg-needs-po" : DOT[live];
   const border = card.needs_you ? "border-needs-po" : "border-line";
@@ -107,11 +114,12 @@ export function Card({ card, onOpen, onReveal, reduced = false, live = "idle" }:
         <Avatar role={owner(card)} size={graphiteEnabled() ? 21 : 16} />
         {card.needs_you ? <Pill tone="needs-po">{t("Needs you")}</Pill> : <span className="text-2xs text-ink-2 first-letter:uppercase">{cardStatus(card)}</span>}
       </div>
+      {taskControls && isAssigned(card) && <StartImplementation id={card.id} controls={taskControls} status={live} />}
     </article>
   );
 }
 
-function Column({ stage, cards, onOpen, onReveal, reduced, bots }: { stage: Stage; cards: BoardCard[]; onOpen?: (id: string) => void; onReveal?: Reveal; reduced: boolean; bots: Bots }) {
+function Column({ stage, cards, onOpen, onReveal, reduced, bots, taskControls }: { stage: Stage; cards: BoardCard[]; onOpen?: (id: string) => void; onReveal?: Reveal; reduced: boolean; bots: Bots; taskControls?: TaskControls }) {
   return (
     <section aria-label={STAGE_LABELS[stage]} className="scroll-quiet flex w-0 min-w-[104px] flex-1 flex-col gap-2 overflow-x-hidden overflow-y-auto rounded-xl bg-subtle p-1.5">
       <header className="flex items-center gap-1.5 px-2 pt-1 pb-0.5">
@@ -121,7 +129,7 @@ function Column({ stage, cards, onOpen, onReveal, reduced, bots }: { stage: Stag
         <ChevronRight size={12} className="text-ink-3" />
       </header>
       {cards.map((c) => (
-        <Card key={c.id} card={c} onOpen={onOpen} onReveal={onReveal} reduced={reduced} live={bots[owner(c)]?.status} />
+        <Card key={c.id} card={c} onOpen={onOpen} onReveal={onReveal} reduced={reduced} live={bots[owner(c)]?.status} taskControls={taskControls} />
       ))}
     </section>
   );
@@ -172,7 +180,7 @@ export function Summary({ cards, bots = {}, sprint, now = Date.now() }: SummaryP
 }
 
 /** The same cards as one table, for when the PO wants to scan instead of see the flow. */
-function ListView({ cards, onOpen, onReveal }: { cards: BoardCard[]; onOpen?: (id: string) => void; onReveal?: Reveal }) {
+function ListView({ cards, onOpen, onReveal, bots, taskControls }: { cards: BoardCard[]; onOpen?: (id: string) => void; onReveal?: Reveal; bots: Bots; taskControls?: TaskControls }) {
   const th = "h-[34px] font-semibold";
   return (
     <div className="min-h-0 flex-1 overflow-y-auto border-t border-line">
@@ -204,7 +212,7 @@ function ListView({ cards, onOpen, onReveal }: { cards: BoardCard[]; onOpen?: (i
                     <Avatar role={owner(c)} size={16} /> {ROLES[owner(c)].name}
                   </span>
                 </td>
-                <td className="pr-6">{c.needs_you ? <Pill tone="needs-po">{t("Needs you")}</Pill> : <span className="inline-block text-ink-2 first-letter:uppercase">{cardStatus(c)}</span>}</td>
+                <td className="pr-6">{c.needs_you ? <Pill tone="needs-po">{t("Needs you")}</Pill> : <span className="inline-block text-ink-2 first-letter:uppercase">{cardStatus(c)}</span>}{taskControls && isAssigned(c) && <StartImplementation id={c.id} controls={taskControls} status={bots[c.holder]?.status} />}</td>
               </tr>
             );
           })}
@@ -224,9 +232,10 @@ interface BoardProps {
   now?: number;
   /** Shown between the sprint summary and the columns: the PO's next step. */
   banner?: ReactNode;
+  taskControls?: TaskControls;
 }
 
-export function BoardView({ cards, onOpen, onReveal, bots = {}, layout = "board", sprint, now, banner }: BoardProps) {
+export function BoardView({ cards, onOpen, onReveal, bots = {}, layout = "board", sprint, now, banner, taskControls }: BoardProps) {
   const reduced = useReducedMotion();
   const columns = useRef<HTMLDivElement>(null);
   // Slide a card to its new column when its stage changes.
@@ -235,10 +244,10 @@ export function BoardView({ cards, onOpen, onReveal, bots = {}, layout = "board"
     <div className="flex min-w-0 flex-1 flex-col">
       <Summary cards={cards} bots={bots} sprint={sprint} now={now} />
       {banner}
-      {layout === "list" && <ListView cards={cards} onOpen={onOpen} onReveal={onReveal} />}
+      {layout === "list" && <ListView cards={cards} onOpen={onOpen} onReveal={onReveal} bots={bots} taskControls={taskControls} />}
       <div ref={columns} data-tour="board" className={`studio-board-columns scroll-quiet min-h-0 flex-1 gap-2 overflow-x-auto px-6 pb-6 ${layout === "list" ? "hidden" : "flex"}`}>
         {STAGES.map((s) => (
-          <Column key={s} stage={s} cards={cards.filter((c) => c.stage === s)} onOpen={onOpen} onReveal={onReveal} reduced={reduced} bots={bots} />
+          <Column key={s} stage={s} cards={cards.filter((c) => c.stage === s)} onOpen={onOpen} onReveal={onReveal} reduced={reduced} bots={bots} taskControls={taskControls} />
         ))}
       </div>
     </div>

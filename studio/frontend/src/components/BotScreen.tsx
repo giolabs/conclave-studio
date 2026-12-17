@@ -319,6 +319,7 @@ export interface BotScreenProps {
   now: number;
   /** Opens the setup screen, offered when a run is blocked (CLI missing or signed out). */
   onSetup?: () => void;
+  onAssignments?: () => void;
   onPermission?: (request: PermissionRequest) => void;
 }
 
@@ -336,7 +337,7 @@ function ContinueRun({ role, onError }: { role: Role; onError: (e: string) => vo
 }
 
 /** What the bot is on right now, and the controls to give it work. */
-function Current({ role, live, running, tasks, onSetup, onPermission, onError }: { role: Role; live: BotLive | undefined; running: boolean; tasks: BoardCard[]; onSetup?: () => void; onPermission?: (request: PermissionRequest) => void; onError: (e: string) => void }) {
+function Current({ role, live, running, tasks, onSetup, onAssignments, onPermission, onError }: { role: Role; live: BotLive | undefined; running: boolean; tasks: BoardCard[]; onSetup?: () => void; onAssignments?: () => void; onPermission?: (request: PermissionRequest) => void; onError: (e: string) => void }) {
   return (
     <Section title={t("Current task")} aside={<span className="text-xs text-ink-2">{running ? statusLabel(live) : "Nothing running"}</span>}>
       {live?.status === "blocked" && (
@@ -352,12 +353,14 @@ function Current({ role, live, running, tasks, onSetup, onPermission, onError }:
       )}
       <PermissionLink role={role} live={live} onPermission={onPermission} />
       {live?.lastText && <BotText text={live.lastText} className="rounded-xl border border-line bg-subtle px-3.5 py-3" />}
-      {!running && <Start role={role} tasks={tasks} onError={onError} />}
+      {!running && (CODERS.includes(role) && tasks.length === 0
+        ? onAssignments && <Button size="sm" variant="outline" onClick={onAssignments}>{t("Open Decision Inbox")}</Button>
+        : <Start role={role} tasks={tasks} onError={onError} />)}
     </Section>
   );
 }
 
-export function BotScreen({ role, live, cards, activity, history = [], now, onSetup, onPermission }: BotScreenProps) {
+export function BotScreen({ role, live, cards, activity, history = [], now, onSetup, onAssignments, onPermission }: BotScreenProps) {
   const api = useApi();
   const [def, setDef] = useState<BotDef | null>(null);
   const [trees, setTrees] = useState<Worktree[]>([]);
@@ -370,7 +373,7 @@ export function BotScreen({ role, live, cards, activity, history = [], now, onSe
   const panel = usePanel("bot-handoffs", 380, 280, 640);
   const status = live?.status ?? "idle";
   const running = status === "thinking" || status === "working" || status === "waiting_for_po" || status === "paused";
-  const ready = cards.filter((c) => c.stage === "tasks" && c.holder === "po" && c.status === null);
+  const ready = cards.filter((c) => c.stage === "tasks" && c.holder === "po" && c.status === null && !c.id.includes(" · T"));
   return (
     <main data-tour="bot" className="flex min-w-0 flex-1 flex-col">
       <Toolbar title={ROLES[role].name} breadcrumb={t("team / {0}", role.replace("_", "-"))}>
@@ -384,7 +387,7 @@ export function BotScreen({ role, live, cards, activity, history = [], now, onSe
         <div className="min-w-0 flex-1 overflow-y-auto">
           <Header role={role} live={live} def={def} activity={activity} />
           <div className="flex flex-col gap-[22px] px-6 py-5">
-            <Current role={role} live={live} running={running} tasks={ready} onSetup={onSetup} onPermission={onPermission} onError={setError} />
+            <Current role={role} live={live} running={running} tasks={ready} onSetup={onSetup} onAssignments={onAssignments} onPermission={onPermission} onError={setError} />
             <Conversation said={history.filter((e) => e.bot === role)} now={now} />
             {def && <Settings def={def} onSaved={setDef} onError={setError} />}
             {def && <Tools def={def} />}

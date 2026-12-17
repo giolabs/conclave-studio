@@ -38,8 +38,10 @@ export interface Api {
   codexModels(): Promise<CodexModel[]>;
   worktrees(): Promise<Worktree[]>;
   removeWorktree(role: Role, task: string): Promise<void>;
-  /** Hand a ready task to a coding bot: worktree, handoffs, then the run. */
+  /** Confirm a SPEC task assignment. Plugin stories retain their own workflow. */
   assignTask(task: string, role: Role): Promise<void>;
+  proposeAssignments(specId: string): Promise<void>;
+  startTask(task: string): Promise<Role>;
   /** Run a bot that doesn't write code on the repo, with the PO's words. */
   /** Start a run. `asked` is what the PO typed, kept in the bot's conversation; the prompt by default. */
   runBot(role: Role, prompt: string, asked?: Asked): Promise<void>;
@@ -83,6 +85,8 @@ export const desktopApi: Api = {
   codexModels: () => call("codex_model_list"),
   worktrees: () => call("worktrees"),
   removeWorktree: (role, task) => call("worktree_remove", { role, task }),
+  proposeAssignments: (specId) => call("propose_assignments", { specId }),
+  startTask: (task) => call("start_task", { task }),
   assignTask: (task, role) => call("assign_task", { task, role }),
   runBot: (role, prompt, asked) => call("run_bot", { role, prompt, asked: asked ?? null }),
   nextActions: (proposals) => call("next_actions", { proposals }),

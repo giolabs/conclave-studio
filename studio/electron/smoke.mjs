@@ -671,7 +671,15 @@ exec "$ELECTRON_SMOKE_NODE" "$STUDIO_PERMISSION_AGENT" "$@"
       radio.click();
       return true;
     })()`, "Backend selected for T3");
-    await clickText(window, "Assign to Backend");
+    await clickText(window, "Confirm assignment");
+    await navigateWorkspace(window, "board");
+    await visible(window, `(() => {
+      const button = document.querySelector('[data-testid="card-SPEC-0001 · T3"] button');
+      if (!button || button.disabled || button.textContent.trim() !== "Start implementation") return false;
+      button.click();
+      return true;
+    })()`, "Start implementation on the T3 card");
+    await visible(window, 'document.querySelector("[data-execution-role=backend] h1")?.textContent === "SPEC-0001 · T3"', "the T3 execution");
     await navigateWorkspace(window, "board");
     await visible(window, `!![...document.querySelectorAll('[data-testid="next-step"] button')].find(b => b.textContent.trim() === "Review a permission")`, "the exact permission shortcut on Team board");
 
