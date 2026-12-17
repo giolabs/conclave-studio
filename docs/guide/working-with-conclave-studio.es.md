@@ -61,7 +61,8 @@ Abrí **Bandeja de decisiones**. En **Pendientes** podés desplegar **Agentes es
 - **Aceptar** aplica el cambio de estado después de tu confirmación.
 - **Solicitar cambios** devuelve el documento con tu comentario.
 - Si un bot pide permiso, **Revisar permiso** desde el Tablero, la Sala o la notificación abre la misma solicitud en la Bandeja. Revisá el comando completo antes de responder. Cuando aprobás, Studio vuelve al registro de esa ejecución. Las preguntas de Discovery se responden en el wizard.
-- En **Tareas para asignar**, desplegá la SPEC y abrí el ticket. Revisá su alcance y el comando de verificación, si está definido. Elegí un bot y confirmá la asignación para que empiece en su propio worktree.
+- En **Tareas para asignar**, desplegá la SPEC y abrí el ticket. Revisá su alcance y el comando de verificación, si está definido. Revisá la recomendación del PM y su motivo, o usá **Pedir recomendación al PM** si la SPEC ya estaba lista. Podés cambiar el bot antes de usar **Confirmar asignación**.
+- En **Tablero del equipo**, elegí **Iniciar implementación** en la tarea asignada. Studio crea el worktree y abre la ejecución. Si falta el primer commit de Git, el tablero muestra el bloqueo y la tarea conserva su asignación.
 
 Elegí **Preguntar a Bot Tech Lead** para pedirle que explique una propuesta desde la misma decisión. Su respuesta aparece en el panel de conversación. Los campos sin completar muestran la sección y qué información falta. Si le pedís al bot que los complete, la Bandeja actualiza las preguntas en vivo y, cuando termina, muestra qué líneas se agregaron o cambiaron en el Markdown para que puedas revisarlas antes de aceptar. **Pedir cambios** registra tu nota y devuelve el borrador al autor para revisión.
 

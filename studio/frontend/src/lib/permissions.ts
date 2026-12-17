@@ -12,6 +12,7 @@ export interface ExecutionFocus {
   role: Role;
   sessionId?: string | null;
   startedAt?: number;
+  notBefore?: number;
   artifact?: string;
 }
 
@@ -44,7 +45,7 @@ export function executionFor(request: PermissionRequest, history: HistoryEntry[]
 
 export function executionHistory(history: HistoryEntry[], focus: ExecutionFocus): HistoryEntry[] {
   const entries = history.filter(({ bot }) => bot === focus.role);
-  const matches = ({ event }: HistoryEntry) => event?.type === "session_started" &&
+  const matches = ({ event, at_ms }: HistoryEntry) => at_ms >= (focus.notBefore ?? 0) && event?.type === "session_started" &&
     (!focus.sessionId || event.session_id === focus.sessionId);
   const start = entries.findIndex((entry) => matches(entry) && entry.at_ms === focus.startedAt);
   const beginning = start < 0 ? lastIndex(entries, matches) : start;

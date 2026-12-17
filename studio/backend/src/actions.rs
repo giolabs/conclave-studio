@@ -276,8 +276,6 @@ pub fn prompt(action: &Action) -> String {
 #[derive(Debug, Clone, PartialEq)]
 pub struct Decided {
     pub entry: Dispatched,
-    /// A conclave task (`SPEC-0003 · T2`) waiting for the PO: it goes through `dispatch::assign`.
-    pub task: Option<String>,
 }
 
 /// Route the action, apply the PO's pick and say what runs. Saves the pick when `save_pick`.
@@ -290,10 +288,8 @@ pub fn decide(root: &Path, routing: &Routing, action: &Action, pick: Option<Role
         let area = action.area.clone().or_else(|| card.and_then(|c| c.area.clone()));
         remember(root, SavedRule { action: action.kind, area, bot: role })?;
     }
-    // Only conclave's own tasks (`SPEC-0003 · T2`) have handoffs; a plugin's story runs its command.
-    let task = card.filter(|c| action.kind.writes_code() && c.stage == Stage::Tasks && c.holder == Role::Po && c.id.contains(" · T")).map(|c| c.id.clone());
     let entry = Dispatched { at_ms, action: action.clone(), bot: role, worktree, rule: route.rule, reason: route.reason, overridden };
-    Ok(Decided { entry, task })
+    Ok(Decided { entry })
 }
 
 /// Each id that only a file outside conclave still carries (`ADR-001` in the Scrum plugin's

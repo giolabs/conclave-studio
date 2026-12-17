@@ -57,6 +57,7 @@ pub enum Step {
     Assigned { to: Role },
     /// The implementing bot started working on its task.
     Started,
+    Interrupted,
 }
 
 /// One card on the board: an idea, ADR, spec or task (`SPEC-0003 · T2`).
@@ -143,6 +144,7 @@ fn next(card: &Card, step: &Step) -> Result<(Stage, Role, Option<Role>), Refused
         (Spec, Po, Step::ChangesRequested { .. }) => Some((Spec, TechLead, None)),
         (Tasks, Po, Step::Assigned { to }) if to.implements_tasks() => Some((Tasks, *to, Some(*to))),
         (Tasks, holder, Step::Started) if Some(holder) == imp => Some((Code, holder, imp)),
+        (Code, holder, Step::Interrupted) if Some(holder) == imp => Some((Tasks, holder, imp)),
         (Code, holder, Step::Finished) if Some(holder) == imp => Some((Review, Qa, imp)),
         (Review, Qa, Step::Finished) => Some((Review, Po, imp)),
         (Review, Qa, Step::ChangesRequested { .. }) | (Review, Po, Step::ChangesRequested { .. }) => back_to_implementer(),
@@ -163,6 +165,7 @@ fn step_name(step: &Step) -> &'static str {
         Step::ChangesRequested { .. } => "changes requested",
         Step::Assigned { .. } => "assigned",
         Step::Started => "started",
+        Step::Interrupted => "interrupted",
     }
 }
 

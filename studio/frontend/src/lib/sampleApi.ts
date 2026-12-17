@@ -197,6 +197,11 @@ export function sampleApi(plan: PlanPeak | null = null): Api & { calls: string[]
       calls.push(`remove ${role} ${task}`);
       worktrees = worktrees.filter((w) => !(w.role === role && w.task === task));
     },
+    proposeAssignments: async (id) => { calls.push(`suggest assignments ${id}`); },
+    startTask: async (task) => {
+      calls.push(`start ${task}`);
+      return SAMPLE_BOARD.cards.find((card) => card.id === task)?.implementer ?? "backend";
+    },
     assignTask: async (task, role) => {
       calls.push(`assign ${task} ${role}`);
     },

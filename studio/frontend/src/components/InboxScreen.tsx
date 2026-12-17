@@ -268,7 +268,7 @@ export function InboxScreen({ now, onOpen, bots = {}, activity = [], history = [
           : activeAgent
           ? <AgentDetail key={activeAgent.key} request={activeAgent} onError={setError} onApproved={onApproved} artifact={strict ? permissionArtifact : undefined} />
           : current && (needsAssignment(current)
-            ? <TaskAssignment key={current.card.id} item={current} onOpen={onOpen} onDone={load} />
+            ? <TaskAssignment key={current.card.id} item={current} pmRunning={Boolean(bots.pm && !["idle", "blocked"].includes(bots.pm.status))} onOpen={onOpen} onDone={load} />
             : <Detail key={current.card.id} item={current} now={now} onOpen={onOpen} onDone={load} bots={bots} history={history} />))}
       </div>
     </main>

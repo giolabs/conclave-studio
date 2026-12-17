@@ -53,12 +53,12 @@ export function ExecutionRun({ focus, history, live, onBack, onPermission }: {
             if (!event) return null;
             const item = operation(event);
             const label = summary(event);
-            if (!label && !item && event.type !== "text") return null;
+            if (!label && !item && event.type !== "text" && event.type !== "turn_completed") return null;
             return <div className="border-b border-line px-2 py-2.5" key={`${at_ms}-${index}`}>
               {label && <p className="text-xs font-semibold text-ink-2">{label}</p>}
               {item && <pre className="mt-1 whitespace-pre-wrap break-words font-mono text-xs"><Terminal className="mr-1 inline" size={13} />{item}</pre>}
               {event.type === "text" && <BotText text={event.text} />}
-              {event.type === "turn_completed" && event.ok && <BotText text={event.summary} />}
+              {event.type === "turn_completed" && <BotText text={event.summary} />}
             </div>;
           })}
         </section>

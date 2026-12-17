@@ -86,10 +86,12 @@ Who holds a card next is fixed by the app, not chosen by the bots:
 | ADR | You | Answer grey zones, then **Accept** or **Request changes**. | Accept → Spec, Tech Lead. Changes → back to Tech Lead with your note |
 | Spec | Tech Lead bot | Writes the `SPEC-NNNN` with business rules, scenarios and `## Tasks`. | It finishes → Spec, you |
 | Spec | You | Same as an ADR: answer, then accept (marks it `ready`) or send it back. | Ready → its tasks appear in Tasks |
-| Tasks | You | Pick who builds each task: Backend, Frontend or Designer bot. | Assigned → the bot starts → Code |
+| Tasks | You | Review the PM’s suggestion and confirm the assignee in Decision Inbox. | Start implementation from Team board → Code |
 | Code | Implementing bot | Works in its own git worktree and branch, runs the task's verify command, opens one PR per task. | It finishes → Review, QA |
 | Review | QA bot | Reviews the PR against the spec and runs `conclave check`. | Pass → Review, you. Changes → back to the implementer |
 | Review | You | Approve, or request changes with a note. | Approve → Done |
+
+When a SPEC becomes ready, the PM can recommend a bot for each task and explain its choice. For a SPEC that is already ready, use **Ask PM for a recommendation** in Decision Inbox. **Confirm assignment** saves the assignee. On Team board, choose **Start implementation** to create the task’s worktree and open its execution. A repository without a first Git commit can hold confirmed assignments, and the board explains what is needed to start them.
 
 Two rules hold everywhere:
 
@@ -156,7 +158,7 @@ In a narrow window the three views become tabs.
 **Bot detail** (click a bot in the sidebar) shows one bot up close: its current task and history, the handoffs it sent and received, its context meter, and its worktrees (one branch per task). From there you can:
 
 - **Pause**, **Resume** or **Stop** it, or **Run** it with a message.
-- **Assign task** from the ready tasks.
+- Open **Decision Inbox** to confirm a SPEC task assignment. Start confirmed tasks in **Team board**.
 - **Continue** a run that was cut off (for example by quitting the app); Studio resumes the same Claude Code session. Bot turns are saved in `.conclave/studio/bots/`, so they survive a restart. Everything each bot says and does is also kept in `.conclave/studio/history/`: Bot detail shows it under **Conversation**, and the **Live feed** of the Handoff flow lists it with the handoffs, newest first.
 - Open **Settings** to change its runtime, model, effort, allowed tools and instructions.
 

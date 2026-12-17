@@ -13,7 +13,7 @@ import type { Screen } from "../components/Sidebar";
 import type { ActionKind, Activity, BoardCard, NextAction, Planned, Proposal, Role, Route } from "./types";
 
 /** A screen of the app: what a step or a notification opens. */
-export type Target = { screen: Screen } | { document: string } | { bot: Role } | { permission: PermissionRequest };
+export type Target = { screen: Screen; decisionId?: string } | { document: string } | { bot: Role } | { permission: PermissionRequest };
 
 export type StepAction =
   | { kind: "open"; target: Target }
@@ -159,6 +159,10 @@ function plannedStep(p: Planned): NextStep {
   const r = p.route.runner;
   const base = { key: `do:${a.from ?? "board"}:${a.kind}:${a.artifact ?? ""}:${a.command ?? ""}`, from: a.from ?? "po", title: actionTitle(a), command: a.command, at: null };
   const detail = [a.why, routeReason(p.route, a)].filter(Boolean).join(" · ");
+  if ((a.kind === "implement" || a.kind === "design") && a.artifact?.includes(" · T")) {
+    return { ...base, command: null, title: t("Confirm assignment for {0}", a.artifact), detail,
+      action: { kind: "open", target: { screen: "inbox", decisionId: a.artifact } } };
+  }
   if (r.type === "po") return { ...base, detail, action: { kind: "open", target: r.document ? { document: r.document } : { screen: "inbox" } } };
   return { ...base, detail, action: { kind: "dispatch", planned: p } };
 }
@@ -168,7 +172,9 @@ export function nextSteps(cards: BoardCard[], activity: Activity[], bots: Bots, 
   const waiting = Object.entries(bots).flatMap(([role, b]) => (b && (b.approval || b.question) ? [answerStep(role as Role, b)] : []));
   // Tasks are next actions of their own, routed by the core.
   const reviews = cards.filter((c) => c.needs_you && c.status !== null).map((c) => cardStep(c, activity));
-  const routed = planned.map(plannedStep);
+  const routed = planned.filter(({ action }) => !action.artifact?.includes(" · T") ||
+    !["implement", "design"].includes(action.kind) ||
+    cards.some((card) => card.id === action.artifact && card.stage === "tasks" && card.holder === "po")).map(plannedStep);
   const seen = new Set<string>();
   return [...waiting, ...reviews, ...routed].filter((s) => !dismissed.has(s.key) && !seen.has(s.key) && Boolean(seen.add(s.key)));
 }

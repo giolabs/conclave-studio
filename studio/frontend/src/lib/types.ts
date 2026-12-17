@@ -40,6 +40,7 @@ export interface Board {
   initialized: boolean;
   cards: BoardCard[];
   activity: Activity[];
+  start_block?: "first_commit";
 }
 
 /** What a bot is doing, shown next to its avatar. Filled by bot runs (SPEC-0004 task 10). */
@@ -66,7 +67,7 @@ export interface Impact {
 
 export interface InboxItem {
   card: BoardCard;
-  task?: { spec_id: string; spec_title: string | null; verify: string | null };
+  task?: { spec_id: string; spec_title: string | null; verify: string | null; proposal?: { role: Role; reason: string } };
   author: Role;
   questions: Question[];
   errors: string[];

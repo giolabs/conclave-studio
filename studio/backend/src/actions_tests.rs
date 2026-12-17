@@ -89,12 +89,12 @@ fn plan_routes_proposals_and_waiting_tasks() {
 }
 
 #[test]
-fn decide_logs_the_override_and_hands_off_conclave_tasks() {
+fn decide_logs_the_route_override() {
     let root = repo("decide");
     let r = routing(vec![task("SPEC-0003 · T1", Some("web"))], "");
     let action = Action { artifact: Some("SPEC-0003 · T1".into()), ..Action::new(ActionKind::Implement) };
     let d = decide(&root, &r, &action, Some(Role::Backend), true, 7).unwrap();
-    assert_eq!((d.entry.bot, d.entry.rule, d.entry.overridden, d.task.as_deref()), (Role::Backend, Rule::Area, true, Some("SPEC-0003 · T1")));
+    assert_eq!((d.entry.bot, d.entry.rule, d.entry.overridden), (Role::Backend, Rule::Area, true));
     log(&root, &d.entry).unwrap();
     let line = std::fs::read_to_string(log_path(&root).unwrap()).unwrap();
     let saved = rules(&root).unwrap();
@@ -129,7 +129,7 @@ fn plan_folds_a_suggested_command_into_the_story_it_starts() {
     let root = repo("story");
     let d = decide(&root, &r, &fs.action, None, false, 1).unwrap();
     std::fs::remove_dir_all(&root).unwrap();
-    assert_eq!(d.task, None, "a plugin's story has no conclave handoffs");
+    assert_eq!(d.entry.worktree.as_deref(), Some("FS-005"));
     assert_eq!(prompt(&fs.action), "/conclave-dev FS-005");
 }
 

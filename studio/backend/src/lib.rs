@@ -22,6 +22,7 @@ pub mod event;
 #[cfg(any(feature = "app", feature = "electron", test))]
 mod explorer;
 pub mod grey_review;
+pub mod assignment;
 pub mod history;
 pub mod impact;
 pub mod inbox;

@@ -312,7 +312,19 @@ fn text(e: anyhow::Error) -> String {
 }
 
 fn inbox_items(repo: &Repo) -> Result<Vec<InboxItem>, String> {
-    inbox::inbox(&root(repo)?).map_err(text)
+    let root = root(repo)?;
+    let mut items = inbox::inbox(&root).map_err(text)?;
+    if root.join(crate::pipeline::log::STUDIO_DIR).join("assignments").is_dir()
+        && items.iter().any(|item| item.task.is_some())
+    {
+        let routing = actions::Routing::load(&root, board::snapshot(&root).map_err(text)?).map_err(text)?;
+        for item in &mut items {
+            if let Some(task) = &mut item.task {
+                task.proposal = crate::assignment::proposal(&root, &routing, &item.card).map_err(text)?;
+            }
+        }
+    }
+    Ok(items)
 }
 
 /// The open project's document formats and what converting them would write.
@@ -462,7 +474,7 @@ fn run_check(repo: &Repo, id: String) -> Result<Vec<Outcome>, String> {
 /// Accept only after the PO confirms in a native dialog (R-0003-5). The webview can ask, but it
 /// can't skip the dialog: it is shown here, in the backend. Returns the new status, or None
 /// when the PO cancels.
-fn accept(app: Desktop, repo: &Repo, id: String) -> Result<Option<String>, String> {
+fn accept(app: Desktop, repo: &Repo, runs: &Runs, id: String) -> Result<Option<String>, String> {
     let root = root(repo)?;
     let title = format!("Accept {id}?");
     let message = format!("{title} It is written to the repo as your decision. An accepted ADR becomes version 1.0.0 and immutable; to change it, write a new ADR.");
@@ -470,7 +482,13 @@ fn accept(app: Desktop, repo: &Repo, id: String) -> Result<Option<String>, Strin
     if !confirmed || current(repo)?.as_ref() != Some(&root) {
         return Ok(None);
     }
-    inbox::accept(&root, &id, now_ms()).map(|s| Some(s.to_string())).map_err(text)
+    let status = inbox::accept(&root, &id, now_ms()).map_err(text)?;
+    if status == "ready" && id.starts_with("SPEC-")
+        && let Err(error) = propose_assignments(app, repo, runs, id)
+    {
+        logs::info("assignment", &format!("The PM did not start suggesting assignments: {error}"));
+    }
+    Ok(Some(status.to_string()))
 }
 
 /// The bots running now, one run per bot at a time.
@@ -595,27 +613,63 @@ fn turn_end(root: &Path, role: Role, task: Option<&str>, ok: bool) -> Vec<BotEve
         Ok(_) => {}
         Err(e) => out.push(BotEvent::Warning { message: format!("the next steps it proposed are lost: {e:#}") }),
     }
-    if let (true, Some(task)) = (ok, task)
-        && let Err(e) = dispatch::finished(root, task, now_ms())
-    {
-        out.push(BotEvent::Warning { message: format!("{task} stays where it is: {e:#}") });
+    if let Some(task) = task {
+        let moved = if ok { dispatch::finished(root, task, now_ms()).map(|_| ()) }
+            else { dispatch::interrupted(root, task, now_ms()) };
+        if let Err(error) = moved {
+            out.push(BotEvent::Warning { message: format!("{task} stays where it is: {error:#}") });
+        }
     }
     out
 }
 
 /// Send every event to the webview. When the turn ends, the run's proposals come first.
-fn emitter(app: Desktop, root: PathBuf, runtime: team::Runtime, role: Role, task: Option<String>, discovery: bool, review: Option<crate::grey_review::ReviewRun>) -> impl FnMut(Envelope) + Send + 'static {
-    move |env: Envelope| {
-        if discovery && let Err(error) = discovery::recovery::record(&root, runtime, &env.event, now_ms()) {
+struct RunContext {
+    task: Option<String>,
+    discovery: bool,
+    review: Option<crate::grey_review::ReviewRun>,
+    assignment: Option<crate::assignment::Review>,
+}
+
+fn emitter(app: Desktop, root: PathBuf, runtime: team::Runtime, role: Role, context: RunContext) -> impl FnMut(Envelope) + Send + 'static {
+    let mut response = String::new();
+    move |mut env: Envelope| {
+        if let Some(review) = &context.assignment {
+            match &mut env.event {
+                BotEvent::TextDelta { .. } => return,
+                BotEvent::Text { text } => {
+                    response.clone_from(text);
+                    return;
+                }
+                BotEvent::TurnCompleted { ok, summary, .. } if *ok => {
+                    let spanish = UI_LANG.lock().is_ok_and(|lang| lang.as_str() == "es");
+                    match review.save(&root, &response) {
+                        Ok(count) => {
+                            *summary = review.summary(count, spanish);
+                            let message = Envelope::new(&env.bot, BotEvent::Text { text: summary.clone() });
+                            deliver(&app, &root, runtime, &message);
+                        }
+                        Err(error) => {
+                            *ok = false;
+                            *summary = if spanish { "No se pudieron guardar las recomendaciones del PM." }
+                                else { "Could not save the PM recommendations." }.into();
+                            logs::warn("assignment", &format!("could not save PM recommendations: {error:#}"));
+                        }
+                    }
+                }
+                _ => {}
+            }
+        }
+        if context.discovery && let Err(error) = discovery::recovery::record(&root, runtime, &env.event, now_ms()) {
             logs::warn("discovery", &format!("could not save runtime state: {error:#}"));
         }
-        if let (Some(review), BotEvent::TurnCompleted { ok, summary, .. }) = (&review, &env.event)
+        if let (Some(review), BotEvent::TurnCompleted { ok, summary, .. }) = (&context.review, &env.event)
             && let Err(error) = review.finish(&root, (!ok).then_some(summary.as_str()), now_ms())
         {
             logs::warn("review", &format!("could not save the review result: {error:#}"));
         }
         let extra = match env.event {
-            BotEvent::TurnCompleted { ok, .. } => turn_end(&root, role, task.as_deref(), ok),
+            BotEvent::TurnCompleted { ok, .. } => turn_end(&root, role, context.task.as_deref(), ok),
             _ => vec![],
         };
         let (next, warnings): (Vec<_>, Vec<_>) = extra.into_iter().map(|e| Envelope::new(&env.bot, e)).partition(|e| matches!(e.event, BotEvent::NextActions { .. }));
@@ -665,10 +719,17 @@ fn launch(app: Desktop, runs: &Runs, root: PathBuf, spec: runner::RunSpec, task:
 }
 
 fn launch_with_checkpoint(
-    app: Desktop, runs: &Runs, root: PathBuf, mut spec: runner::RunSpec, task: Option<String>,
+    app: Desktop, runs: &Runs, root: PathBuf, spec: runner::RunSpec, task: Option<String>,
     checkpoint: impl FnOnce(&Path) -> Result<(), String>,
 ) -> Result<(), String> {
     let mut live = runs_lock(runs)?;
+    launch_locked(app, &mut live, root, spec, task, checkpoint)
+}
+
+fn launch_locked(
+    app: Desktop, live: &mut HashMap<Role, RunHandle>, root: PathBuf, mut spec: runner::RunSpec,
+    task: Option<String>, checkpoint: impl FnOnce(&Path) -> Result<(), String>,
+) -> Result<(), String> {
     live.retain(|_, run| !run.is_finished());
     let role = spec.bot;
     if live.contains_key(&role) {
@@ -685,37 +746,67 @@ fn launch_with_checkpoint(
         config.budget = discovery::recovery::load(&root).map_err(text)?.budget;
         config.budget.can_start().map_err(text)?;
     }
-    let discovery = spec.discovery;
-    let review = spec.grey_review.take();
-    if let Some(review) = &review {
+    let context = RunContext { task, discovery: spec.discovery, review: spec.grey_review.take(), assignment: spec.assignment_review.take() };
+    if let Some(review) = &context.review {
         review.start(&root).map_err(text)?;
     }
-    let run = runner::start(spec, emitter(app, root, runtime, role, task, discovery, review));
+    let run = runner::start(spec, emitter(app, root, runtime, role, context));
     live.insert(role, run);
     Ok(())
 }
 
-/// The PO hands a ready task to a coding bot: worktree, handoffs, then the run (BR-4). A story
-/// of the repo's own plugin (`FS-005`) has no handoffs: it runs as a routed action with that bot.
+/// Confirm a SPEC assignment. Repo plugin stories keep their own dispatch behavior.
 fn assign_task(app: Desktop, repo: &Repo, runs: &Runs, task: String, role: Role) -> Result<(), String> {
     let root = root(repo)?;
-    if !task.contains(" · T") {
-        let board = board::snapshot(&root).map_err(text)?;
-        let card = board.cards.iter().find(|c| c.id == task).ok_or_else(|| format!("{task} is not on the board"))?;
-        let action = actions::task_action(card);
-        let routing = actions::Routing::load(&root, board).map_err(text)?;
-        let decided = actions::decide(&root, &routing, &action, Some(role), false, now_ms()).map_err(text)?;
-        return run_decided(app, runs, root, &decided, &action).map(|_| ());
+    if dispatch::split_task(&task).is_ok() {
+        let _runs = runs_lock(runs)?;
+        return dispatch::confirm(&root, &task, role, now_ms()).map_err(text);
+    }
+    let board = board::snapshot(&root).map_err(text)?;
+    let card = board.cards.iter().find(|c| c.id == task).ok_or_else(|| format!("{task} is not on the board"))?;
+    let action = actions::task_action(card);
+    let routing = actions::Routing::load(&root, board).map_err(text)?;
+    let decided = actions::decide(&root, &routing, &action, Some(role), false, now_ms()).map_err(text)?;
+    run_decided(app, runs, root, &decided, &action).map(|_| ())
+}
+
+fn propose_assignments(app: Desktop, repo: &Repo, runs: &Runs, spec_id: String) -> Result<(), String> {
+    let root = root(repo)?;
+    let (review, prompt) = crate::assignment::Review::prepare(&root, &spec_id).map_err(text)?;
+    let def = bot_for_run(&app, &root, Role::Pm)?;
+    let mut spec = prepare(&root, &def, &root, &prompt)?;
+    spec.assignment_review = Some(review);
+    match spec.runtime {
+        team::Runtime::Claude => spec.args.extend(["--tools".into(), String::new()]),
+        team::Runtime::Codex => {
+            spec.thread["sandbox"] = serde_json::json!("read-only");
+            spec.thread["approvalPolicy"] = serde_json::json!("never");
+        }
+    }
+    launch_with_checkpoint(app.clone(), runs, root, spec, None, |root| {
+        record_ask(&app, root, Role::Pm, history::Asked {
+            text: "Suggest task assignments".into(), about: Some(spec_id),
+        })
+    })
+}
+
+fn start_task(app: Desktop, repo: &Repo, runs: &Runs, task: String) -> Result<Role, String> {
+    let root = root(repo)?;
+    let mut live = runs_lock(runs)?;
+    let role = dispatch::ready_to_start(&root, &task).map_err(text)?;
+    if live.get(&role).is_some_and(|run| !run.is_finished()) {
+        return Err(format!("{} is already running; wait for it to finish", team::key(role)));
     }
     let def = bot_for_run(&app, &root, role)?;
     let prompt = dispatch::task_prompt(&root, &task).map_err(text)?;
-    if runs_lock(runs)?.get(&role).is_some_and(|r| !r.is_finished()) {
-        return Err(format!("{} is already running; stop it first", team::key(role)));
-    }
-    let wt = dispatch::assign(&root, &task, role, now_ms()).map_err(text)?;
+    let wt = worktree::ensure(&root, role, &task).map_err(text)?;
     let spec = prepare(&root, &def, Path::new(&wt.path), &prompt)?;
     let asked = history::Asked { text: prompt, about: Some(task.clone()) };
-    launch_with_checkpoint(app.clone(), runs, root, spec, Some(task), |root| record_ask(&app, root, role, asked))
+    launch_locked(app.clone(), &mut live, root, spec, Some(task.clone()), |root| {
+        record_ask(&app, root, role, asked)?;
+        dispatch::started(root, &task, now_ms()).map_err(text)
+    })?;
+    Ok(role)
 }
 
 /// Every markdown file of the open repo, grouped by whether Studio reads it, and whether the
@@ -912,25 +1003,12 @@ fn next_actions(repo: &Repo, proposals: Vec<Proposal>) -> Result<Vec<Planned>, S
     Ok(actions::plan(&routing, &proposals))
 }
 
-/// Where the decided run works and what it is told. A conclave task waiting for the PO goes
-/// through the handoffs (BR-4); other coding work gets a worktree named after its artifact.
-fn workplace(root: &Path, decided: &actions::Decided, action: &Action) -> Result<(PathBuf, String, Option<String>), String> {
-    let role = decided.entry.bot;
-    if let Some(task) = &decided.task {
-        let prompt = dispatch::task_prompt(root, task).map_err(text)?;
-        let wt = dispatch::assign(root, task, role, now_ms()).map_err(text)?;
-        return Ok((PathBuf::from(wt.path), prompt, Some(task.clone())));
-    }
-    let cwd = match &decided.entry.worktree {
-        Some(label) => PathBuf::from(worktree::ensure(root, role, label).map_err(text)?.path),
-        None => root.to_path_buf(),
-    };
-    Ok((cwd, actions::prompt(action), None))
-}
-
 /// Run a next action with the bot its route names, or the one the PO picked, and log it
 /// (R-0005-5). `remember` saves the PO's pick for this kind of action and area.
 fn dispatch_action(app: Desktop, repo: &Repo, runs: &Runs, action: Action, runner: Option<Role>, remember: bool) -> Result<Role, String> {
+    if action.kind.writes_code() && action.artifact.as_deref().is_some_and(|id| dispatch::split_task(id).is_ok()) {
+        return Err("Confirm the task in Decision Inbox and start it from Team Board.".into());
+    }
     let root = root(repo)?;
     let routing = actions::Routing::load(&root, board::snapshot(&root).map_err(text)?).map_err(text)?;
     let decided = actions::decide(&root, &routing, &action, runner, remember, now_ms()).map_err(text)?;
@@ -944,15 +1022,18 @@ fn run_decided(app: Desktop, runs: &Runs, root: PathBuf, decided: &actions::Deci
         return Err(format!("{} is already running; stop it first", team::key(role)));
     }
     let def = bot_for_run(&app, &root, role)?;
-    let (cwd, prompt, task) = workplace(&root, decided, action)?;
+    let cwd = match &decided.entry.worktree {
+        Some(label) => PathBuf::from(worktree::ensure(&root, role, label).map_err(text)?.path),
+        None => root.clone(),
+    };
     actions::log(&root, &decided.entry).map_err(text)?;
-    let spec = prepare(&root, &def, &cwd, &prompt)?;
-    launch(app, runs, root, spec, task)?;
+    let spec = prepare(&root, &def, &cwd, &actions::prompt(action))?;
+    launch(app, runs, root, spec, None)?;
     Ok(role)
 }
 
 /// Run a bot on the repo itself with the PO's words (the PM writing an idea, the Tech Lead
-/// revising an ADR). Bots that write code only run through `assign_task` (R-0003-7).
+/// revising an ADR). Bots that write code only run through task dispatch (R-0003-7).
 fn run_bot(app: Desktop, repo: &Repo, runs: &Runs, role: Role, prompt: String, asked: Option<history::Asked>) -> Result<(), String> {
     if role.implements_tasks() || role == Role::Po {
         return Err(format!("{} works on tasks: assign it one from the board", team::key(role)));

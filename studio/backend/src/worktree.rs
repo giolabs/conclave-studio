@@ -99,6 +99,14 @@ pub fn list(root: &Path) -> Result<Vec<Worktree>> {
     Ok(live)
 }
 
+/// A new worktree needs a committed base, even if the working folder has files.
+pub fn has_commit(root: &Path) -> Result<bool> {
+    let output = Command::new("git").arg("-C").arg(root)
+        .args(["rev-parse", "--verify", "--quiet", "HEAD^{commit}"])
+        .output().context("run git")?;
+    Ok(output.status.success())
+}
+
 /// The worktree for a bot's task, created from `HEAD` the first time. Reuses the branch if it
 /// already exists (a run that was stopped and started again).
 pub fn ensure(root: &Path, role: Role, task: &str) -> Result<Worktree> {

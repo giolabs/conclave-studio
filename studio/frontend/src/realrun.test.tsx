@@ -43,7 +43,7 @@ describe("found on a real run", () => {
 
   it("offers to assign an unassigned task instead of accepting it", async () => {
     const assigned: string[] = [];
-    const api = { ...sampleApi(), inbox: async () => [TASK], assignTask: async (task: string, role: string) => void assigned.push(`${task} -> ${role}`) };
+    const api = { ...sampleApi(), inbox: async () => [{ ...TASK, task: { ...TASK.task!, proposal: { role: "backend" as const, reason: "The filter starts on the server." } } }], assignTask: async (task: string, role: string) => void assigned.push(`${task} -> ${role}`) };
     render(
       <ApiContext.Provider value={api}>
         <InboxScreen activity={[]} bots={{}} now={0} onOpen={() => {}} />
@@ -56,9 +56,10 @@ describe("found on a real run", () => {
     fireEvent.change(screen.getByRole("searchbox", { name: "Find decisions" }), { target: { value: "done filter" } });
     expect(group).toHaveAttribute("aria-expanded", "true");
     expect(screen.getByText("pnpm build")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("radio", { name: "Backend bot" }));
+    expect(screen.getByRole("radio", { name: "Backend bot" })).toBeChecked();
+    expect(screen.getByText("The filter starts on the server.")).toBeInTheDocument();
     expect(assigned).toEqual([]);
-    fireEvent.click(screen.getByRole("button", { name: "Assign to Backend" }));
+    fireEvent.click(screen.getByRole("button", { name: "Confirm assignment" }));
     await waitFor(() => expect(assigned).toEqual(["SPEC-0001 · T3 -> backend"]));
     expect(screen.queryByRole("button", { name: /Accept/ })).toBeNull();
   });

@@ -821,7 +821,7 @@ function Studio({ onStatus, introReady }: { introReady: boolean; onStatus: (stat
             if (next === "tour") setTimeout(() => startTour(0), 0);
           }} />
         ) : "bot" in view ? (
-          <BotScreen key={view.bot} role={view.bot} live={bots[view.bot]} cards={opened.board.cards} activity={opened.board.activity} history={history} now={now} onSetup={() => setSetup(true)} onPermission={openPermission} />
+          <BotScreen key={view.bot} role={view.bot} live={bots[view.bot]} cards={opened.board.cards} activity={opened.board.activity} history={history} now={now} onSetup={() => setSetup(true)} onAssignments={() => setView({ screen: "inbox" })} onPermission={openPermission} />
         ) : "document" in view ? (
           <DocumentScreen
             key={view.document}
@@ -908,6 +908,9 @@ function Studio({ onStatus, introReady }: { introReady: boolean; onStatus: (stat
                   onReveal={boardExplorer ? (id, trigger) => showExplorer(trigger, id) : undefined}
                   bots={bots}
                   layout={layout}
+                  taskControls={{ block: opened.board.start_block, onStarted: (id, role, notBefore) => {
+                    if (currentView.current === view) setView({ screen: "operations", execution: { role, artifact: id, notBefore } });
+                  } }}
                   sprint={sprint}
                   now={now}
                   banner={<NextStepCard steps={next.steps} now={now} onDo={next.act} onAsk={(bot) => setView({ bot })} onDismiss={next.dismiss} onCopy={next.copy} />}
