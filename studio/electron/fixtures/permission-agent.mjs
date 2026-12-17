@@ -3,13 +3,14 @@ import { readFileSync, writeFileSync } from "node:fs";
 
 const command = "pnpm build";
 const prompt = readFileSync(0, "utf8");
-if (!prompt.includes("Implement task 3 of SPEC-0001")) throw new Error("Expected SPEC-0001 · T3");
+const task = process.env.STUDIO_PERMISSION_TASK ?? "3";
+if (!prompt.includes(`Implement task ${task} of SPEC-0001`)) throw new Error(`Expected SPEC-0001 · T${task}`);
 
 function emit(data) {
   process.stdout.write(JSON.stringify(data) + "\n");
 }
 
-emit({ type: "system", subtype: "init", session_id: "permission-flow-t3", model: "fixture" });
+emit({ type: "system", subtype: "init", session_id: `permission-flow-t${task}`, model: "fixture" });
 const config = JSON.parse(process.argv[process.argv.indexOf("--mcp-config") + 1]);
 const server = config.mcpServers.conclave;
 const request = { jsonrpc: "2.0", id: 1, method: "tools/call", params: {

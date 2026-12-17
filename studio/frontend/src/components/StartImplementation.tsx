@@ -37,7 +37,7 @@ export function StartImplementation({ id, controls, status }: {
 
   return <div className="grid gap-1">
     {!blocked && unavailable && <span className="text-xs text-ink-2">{t("The assigned bot is busy.")}</span>}
-    <Button size="sm" variant={blocked ? "outline" : "default"} className="h-auto min-h-7 whitespace-normal px-1 py-1 text-xs"
+    <Button data-start-task size="sm" variant={blocked ? "outline" : "default"} className="h-auto min-h-7 whitespace-normal px-1 py-1 text-xs"
       aria-describedby={blocked ? "team-board-git-block" : undefined}
       disabled={busy || blocked || Boolean(unavailable)} onClick={() => void start()}>
       {busy ? t("Starting implementation…") : t("Start implementation")}

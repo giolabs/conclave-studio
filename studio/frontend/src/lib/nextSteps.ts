@@ -6,14 +6,14 @@
 import { useEffect, useMemo, useState } from "react";
 import { ACCEPTABLE_FROM, type Api } from "./api";
 import type { BotLive, Bots } from "./bots";
-import { pendingPermission, type PermissionRequest } from "./permissions";
+import { pendingPermission, taskReference, type PermissionRequest } from "./permissions";
 import { ROLES } from "./format";
 import { t } from "./i18n";
 import type { Screen } from "../components/Sidebar";
 import type { ActionKind, Activity, BoardCard, NextAction, Planned, Proposal, Role, Route } from "./types";
 
 /** A screen of the app: what a step or a notification opens. */
-export type Target = { screen: Screen; decisionId?: string } | { document: string } | { bot: Role } | { permission: PermissionRequest };
+export type Target = { screen: Screen; decisionId?: string; boardTask?: string } | { document: string } | { bot: Role } | { permission: PermissionRequest };
 
 export type StepAction =
   | { kind: "open"; target: Target }
@@ -175,8 +175,18 @@ export function nextSteps(cards: BoardCard[], activity: Activity[], bots: Bots, 
   const routed = planned.filter(({ action }) => !action.artifact?.includes(" · T") ||
     !["implement", "design"].includes(action.kind) ||
     cards.some((card) => card.id === action.artifact && card.stage === "tasks" && card.holder === "po")).map(plannedStep);
+  const taskReviews = cards.flatMap((card): NextStep[] => card.stage === "review" && card.needs_you && taskReference(card.id) ? [{
+    key: `review:${card.id}`, from: card.implementer ?? card.holder, title: t("Review {0}", card.id),
+    detail: t("This task is waiting for your review."),
+    action: { kind: "open", target: { screen: "inbox", decisionId: card.id } }, command: null, at: null,
+  }] : []);
+  const assigned = cards.flatMap((card): NextStep[] => card.stage === "tasks" && card.implementer ? [{
+    key: `start:${card.id}`, from: card.implementer, title: t("Start implementation for {0}", card.id),
+    detail: t("{0} is assigned. You choose when to start.", ROLES[card.implementer].name),
+    action: { kind: "open", target: { screen: "board", boardTask: card.id } }, command: null, at: null,
+  }] : []);
   const seen = new Set<string>();
-  return [...waiting, ...reviews, ...routed].filter((s) => !dismissed.has(s.key) && !seen.has(s.key) && Boolean(seen.add(s.key)));
+  return [...waiting, ...taskReviews, ...assigned, ...reviews, ...routed].filter((s) => !dismissed.has(s.key) && !seen.has(s.key) && Boolean(seen.add(s.key)));
 }
 
 /** The routes for what the bots proposed and the tasks that wait, asked again when either changes.

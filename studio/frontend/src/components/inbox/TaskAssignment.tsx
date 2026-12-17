@@ -59,7 +59,7 @@ export function TaskAssignment({ item, pmRunning, onOpen, onDone }: {
         <div className="flex items-center gap-2 text-xs">
           <span className="font-semibold text-ink-2">{item.card.id}</span>
           <Pill tone="ok">{t("Ready to assign")}</Pill>
-          {specId && <Button variant="outline" size="sm" className="ml-auto" onClick={() => onOpen(specId)}>{t("Open SPEC")} <ArrowUpRight size={13} /></Button>}
+          {specId && <Button variant="outline" size="sm" className="ml-auto" onClick={() => onOpen(item.card.id)}>{t("Open SPEC")} <ArrowUpRight size={13} /></Button>}
         </div>
         <h2 className="text-[24px] leading-tight font-semibold">{item.card.title.replaceAll("`", "")}</h2>
       </header>

@@ -68,7 +68,7 @@ function DocumentHeading({ children }: { children?: ReactNode }) {
   return <h2 tabIndex={-1} id={slug(String(children))}>{children}</h2>;
 }
 
-function Body({ doc, mode, diff, onArchitecture }: { doc: DocumentView; mode: Mode; diff: string | null; onArchitecture?: (scenario?: string) => void }) {
+function Body({ doc, mode, diff, onArchitecture, taskLine }: { taskLine?: number; doc: DocumentView; mode: Mode; diff: string | null; onArchitecture?: (scenario?: string) => void }) {
   if (mode === "source") return <pre className="font-mono text-xs leading-5 whitespace-pre-wrap text-ink">{doc.source}</pre>;
   if (mode === "diff") return diff === null ? <p className="text-xs text-ink-3">{t("Loading diff…")}</p> : <Diff text={diff} />;
   // react-markdown renders no raw HTML, so a document can't inject script into the webview.
@@ -76,6 +76,9 @@ function Body({ doc, mode, diff, onArchitecture }: { doc: DocumentView; mode: Mo
     <div className="prose-doc">
       <Markdown remarkPlugins={[remarkGfm]} components={{
         h2: DocumentHeading,
+        li: ({ node, children, className }) => node?.position?.start.line === taskLine && taskLine !== undefined
+          ? <li id="spec-task-focus" tabIndex={-1} className="scroll-mt-3 rounded-md bg-needs-po-soft outline outline-needs-po">{children}</li>
+          : <li className={className}>{children}</li>,
         h4: ({ node, children }) => {
           const line = node?.position?.start.line;
           const scenario = line ? doc.body.split("\n")[line - 1]?.match(/^#### Scenario: (.+)$/)?.[1].trim() : undefined;
@@ -91,7 +94,29 @@ function Body({ doc, mode, diff, onArchitecture }: { doc: DocumentView; mode: Mo
   );
 }
 
+/** The numbered Markdown item in the SPEC’s Tasks section. */
+function taskSourceLine(body: string, task: number): number | undefined {
+  let inTasks = false;
+  let fence: string | undefined;
+  for (const [index, line] of body.split("\n").entries()) {
+    const marker = line.trim().match(/^(`{3,}|~{3,})(.*)$/);
+    if (fence) {
+      if (marker && marker[1].startsWith(fence) && !marker[2].trim()) fence = undefined;
+      continue;
+    }
+    if (marker) {
+      fence = marker[1];
+      continue;
+    }
+    if (line.startsWith("## ")) inTasks = /^## Tasks\s*$/i.test(line);
+    if (inTasks && new RegExp(`^\\s*${task}\\. `).test(line)) return index + 1;
+  }
+  return undefined;
+}
+
 interface DocumentProps {
+  task?: number;
+  focusReady?: boolean;
   id: string;
   bots?: Bots;
   history?: HistoryEntry[];
@@ -106,7 +131,7 @@ interface DocumentProps {
 }
 
 export function DocumentScreen({
-  id, bots = {}, history = [], onSprints, repo, architecture, canRequestArchitectureChanges, onArchitecture, onCloseArchitecture, onArchitectureAdr, onReturnToArchitecture,
+  id, task, focusReady = true, bots = {}, history = [], onSprints, repo, architecture, canRequestArchitectureChanges, onArchitecture, onCloseArchitecture, onArchitectureAdr, onReturnToArchitecture,
 }: DocumentProps) {
   const api = useApi();
   const [doc, setDoc] = useState<DocumentView | null>(null);
@@ -132,6 +157,14 @@ export function DocumentScreen({
     heading?.focus({ preventScroll: true });
     setJumpToDeclaration(false);
   }, [architecture, doc, jumpToDeclaration]);
+
+  const taskLine = task !== undefined && doc?.kind === "spec" ? taskSourceLine(doc.body, task) : undefined;
+  useEffect(() => {
+    if (!focusReady || task === undefined || !doc || mode !== "rendered" || architecture) return;
+    const item = document.getElementById("spec-task-focus") ?? document.getElementById(slug("Tasks"));
+    item?.focus({ preventScroll: true });
+    item?.scrollIntoView({ block: "nearest" });
+  }, [architecture, doc, focusReady, mode, task]);
 
   if (error) return <p role="alert" className="p-6 text-xs text-bad">{error}</p>;
   if (!doc) return null;
@@ -184,7 +217,7 @@ export function DocumentScreen({
       <div className="flex min-h-0 flex-1">
         <div className="flex min-w-0 flex-1 gap-8 overflow-y-auto px-6 py-[22px]">
           <article className="max-w-[720px] min-w-0 flex-1">
-            <Body doc={doc} mode={mode} diff={diff} onArchitecture={preview} />
+            <Body doc={doc} taskLine={taskLine} mode={mode} diff={diff} onArchitecture={preview} />
           </article>
           <aside className="sticky top-0 flex w-[200px] shrink-0 flex-col gap-[18px] self-start">
             {mode === "rendered" && <Outline body={doc.body} />}

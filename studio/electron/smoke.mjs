@@ -657,6 +657,10 @@ async function verifyPermissionFlow() {
   try {
     const { repo, file, dataDir, backendEnv } = await fixture(dir);
     const flowstore = process.env.CONCLAVE_SMOKE_FLOWSTORE;
+    const task = flowstore ? 1 : 3;
+    const artifact = `SPEC-0001 · T${task}`;
+    const taskCard = `[data-testid="card-${artifact}"]`;
+    const taskTitle = flowstore ? "Crear la raíz del monorepo" : "Add shared packages";
     if (flowstore) {
       await rm(file);
       await Promise.all([
@@ -682,41 +686,57 @@ exec "$ELECTRON_SMOKE_NODE" "$STUDIO_PERMISSION_AGENT" "$@"
     const receipt = join(dir, "permission-received");
     desktop = await createDesktopWindow({ repo, dataDir, backendEnv: {
       ...backendEnv, STUDIO_PERMISSION_AGENT: decodeURIComponent(new URL("./fixtures/permission-agent.mjs", import.meta.url).pathname),
-      STUDIO_PERMISSION_RESULT: receipt,
+      STUDIO_PERMISSION_RESULT: receipt, STUDIO_PERMISSION_TASK: String(task),
     }, show: false });
     const { window } = desktop;
-    await visible(window, '!!document.querySelector(".studio-sidebar-team-dock [data-testid=status-backend]")', "agents pinned below the workspace menu");
+    await visible(window, '!!document.querySelector(".studio-sidebar-team-dock [data-testid=status-backend]") && !document.querySelector(".graphite-launch-screen[inert]")', "agents pinned below the workspace menu after startup");
     await window.webContents.executeJavaScript(`localStorage.setItem(${JSON.stringify(tour)}, JSON.stringify({ offered: true, seen: [] })); document.querySelectorAll('[role=dialog] button').forEach(button => { if (button.textContent === "Not now") button.click(); });`);
     await navigateWorkspace(window, "inbox");
-    await enter(window, 'input[aria-label="Find decisions"]', "SPEC-0001 T3");
+    await enter(window, 'input[aria-label="Find decisions"]', `SPEC-0001 T${task}`);
     await visible(window, `(() => {
-      const row = [...document.querySelectorAll(".studio-inbox-queue button")].find(button => button.getClientRects().length && button.textContent.trim().startsWith("T3"));
+      const row = [...document.querySelectorAll(".studio-inbox-queue button")].find(button => button.getClientRects().length && button.textContent.trim().startsWith("T${task}"));
       if (!row) return false;
       row.click();
       return true;
-    })()`, "SPEC-0001 · T3");
+    })()`, artifact);
+    const openTaskSpec = async () => {
+      await clickText(window, "Open SPEC");
+      await visible(window, `document.activeElement?.id === "spec-task-focus" &&
+        document.activeElement.textContent.includes(${JSON.stringify(taskTitle)}) &&
+        document.querySelector('[data-tour="document"] h1')?.textContent === "SPEC-0001"`, "the SPEC focused on the selected task");
+    };
+    await openTaskSpec();
+    await navigateWorkspace(window, "inbox");
+    await enter(window, 'input[aria-label="Find decisions"]', `SPEC-0001 T${task}`);
+    await visible(window, `(() => {
+      const row = [...document.querySelectorAll(".studio-inbox-queue button")].find(button => button.getClientRects().length && button.textContent.trim().startsWith("T${task}"));
+      if (!row) return false;
+      row.click();
+      return true;
+    })()`, artifact);
     await visible(window, `(() => {
       const radio = document.querySelector('input[aria-label="Backend bot"]');
       if (!radio) return false;
       radio.click();
       return true;
-    })()`, "Backend selected for T3");
+    })()`, "Backend selected for the task");
     await clickText(window, "Confirm assignment");
     await navigateWorkspace(window, "board");
+    await clickText(window, "Go to task");
     await visible(window, `(() => {
-      const button = document.querySelector('[data-testid="card-SPEC-0001 · T3"] button');
-      if (!button || button.disabled || button.textContent.trim() !== "Start implementation") return false;
+      const button = document.querySelector(${JSON.stringify(taskCard + ' [data-start-task]')});
+      if (!button || button.disabled || document.activeElement !== button) return false;
       button.click();
       return true;
-    })()`, "Start implementation on the T3 card");
-    await visible(window, 'document.querySelector("[data-execution-role=backend] h1")?.textContent === "SPEC-0001 · T3"', "the T3 execution");
+    })()`, "Next step focuses Start implementation for the selected task");
+    await visible(window, `document.querySelector("[data-execution-role=backend] h1")?.textContent === ${JSON.stringify(artifact)}`, "the selected execution");
     await navigateWorkspace(window, "board");
     await visible(window, `!![...document.querySelectorAll('[data-testid="next-step"] button')].find(b => b.textContent.trim() === "Review a permission")`, "the exact permission shortcut on Team board");
 
     const detail = 'document.querySelector("[data-request-id]")';
     const requestId = async () => {
       await visible(window, `${detail}?.querySelector("pre")?.textContent === "pnpm build" &&
-        document.querySelector(".studio-inbox-detail")?.innerText.includes("SPEC-0001 · T3")`, "the complete command and its ticket in the Inbox");
+        document.querySelector(".studio-inbox-detail")?.innerText.includes(${JSON.stringify(artifact)})`, "the complete command and its ticket in the Inbox");
       return window.webContents.executeJavaScript(`${detail}.dataset.requestId`);
     };
     await visible(window, `(() => {
@@ -746,11 +766,34 @@ exec "$ELECTRON_SMOKE_NODE" "$STUDIO_PERMISSION_AGENT" "$@"
     assert.equal(await requestId(), boardRequest);
     await assert.rejects(readFile(receipt, "utf8"), { code: "ENOENT" });
     await clickText(window, "Approve");
-    await visible(window, `document.querySelector('[data-execution-session="permission-flow-t3"] h1')?.textContent === "SPEC-0001 · T3" &&
-      document.querySelector('[aria-label="Execution log"]')?.innerText.includes("Fixture build completed after the permission was granted.")`, "the same execution with its result after approval");
+    const verifyExecution = () => visible(window, `document.querySelector('[data-execution-session="permission-flow-t${task}"] h1')?.textContent === ${JSON.stringify(artifact)} &&
+      document.querySelector('[aria-label="Execution log"]')?.innerText.includes("Fixture build completed after the permission was granted.")`, "the selected execution and its recorded output");
+    await verifyExecution();
     const worktree = await readFile(receipt, "utf8");
-    assert.match(worktree, /worktrees\/backend-SPEC-0001-t3$/);
-    console.log("Electron: Team board, Operations room and notifications opened the same T3 permission; approval reached its worktree and returned to its execution.");
+    assert.ok(worktree.endsWith(`worktrees/backend-SPEC-0001-t${task}`));
+    await openTaskSpec();
+    await navigateWorkspace(window, "board");
+    await visible(window, `(() => {
+      const button = [...(document.querySelector(${JSON.stringify(taskCard)})?.querySelectorAll("button") ?? [])].find(button => button.textContent.trim() === "View execution");
+      if (!button) return false;
+      button.click();
+      return true;
+    })()`, "View execution on the task card");
+    await verifyExecution();
+    await navigateWorkspace(window, "board");
+    await visible(window, `!!document.querySelector('[data-testid="notice-bell"]')`, "notification bell");
+    await window.webContents.executeJavaScript(`document.querySelector('[data-testid="notice-bell"]').click()`);
+    await clickText(window, "All");
+    await visible(window, `(() => {
+      const row = [...document.querySelectorAll("[data-notice-id]")].find(item => item.dataset.noticeId.endsWith(${JSON.stringify(":" + boardRequest)}));
+      if (!row?.innerText.includes("Permission answered")) return false;
+      row.querySelector("button").click();
+      return true;
+    })()`, "the answered permission in notifications");
+    await visible(window, 'document.querySelector(".studio-inbox-detail [role=status]")?.textContent === "Permission answered" && !document.querySelector("[data-request-id]")', "the closed request without approval buttons");
+    await clickText(window, "Back to execution");
+    await verifyExecution();
+    console.log(`Electron: ${artifact} opened its SPEC, focused Start implementation, and returned from its answered permission to the same execution.`);
   } finally {
     desktop?.window.destroy();
     await desktop?.backend.close();

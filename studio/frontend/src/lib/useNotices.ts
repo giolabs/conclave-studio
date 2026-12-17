@@ -5,7 +5,9 @@ import * as backend from "./backend";
 import type { Bots, Envelope } from "./bots";
 import { report } from "./errors";
 import type { Target } from "./nextSteps";
-import { KEEP, type Notice, TOAST_MS, cardNotices, noticeFor, toasts as visibleToasts } from "./notices";
+import type { HistoryEntry } from "./history";
+import { permissionRecord } from "./permissions";
+import { stillPending, KEEP, type Notice, TOAST_MS, cardNotices, noticeFor, toasts as visibleToasts } from "./notices";
 import type { Activity, BoardCard } from "./types";
 
 const NATIVE_KEY = "conclave-studio-native-notices";
@@ -15,6 +17,7 @@ export interface Notices {
   all: Notice[];
   toasts: Notice[];
   unread: number;
+  closedPermission?: (notice: Notice) => "Permission closed" | "Permission answered" | undefined;
   /** The clock the times are shown against. */
   now: number;
   /** Whether macOS shows notifications that arrive while Studio is in the background. */
@@ -96,7 +99,7 @@ function useNative(open: (notice: Notice) => void, path?: string): [boolean, (on
   return [native, setNative, send];
 }
 
-export function useNotices(path: string | undefined, cards: BoardCard[], activity: Activity[], bots: Bots, now: number, go: (target: Target) => void, redirect?: (n: Notice) => boolean): Notices {
+export function useNotices(path: string | undefined, cards: BoardCard[], activity: Activity[], bots: Bots, now: number, go: (target: Target) => void, redirect?: (n: Notice) => boolean, history: HistoryEntry[] = []): Notices {
   const [all, update] = useStore(path);
   const [dismissed, setDismissed] = useState<ReadonlySet<string>>(new Set());
   const navigate = useCallback((n: Notice) => {
@@ -122,6 +125,11 @@ export function useNotices(path: string | undefined, cards: BoardCard[], activit
   const read = (ids: (n: Notice) => boolean) => update((list) => list.map((n) => (ids(n) ? { ...n, read: true } : n)));
   return {
     all,
+    closedPermission: (notice) => {
+      if (!notice.approval || stillPending(notice, bots, cards)) return undefined;
+      const record = permissionRecord({ role: notice.from, id: notice.approval.requestId, sessionId: notice.approval.sessionId }, history);
+      return record?.answered ? "Permission answered" : "Permission closed";
+    },
     toasts: visibleToasts(all, dismissed, bots, cards, tick),
     unread: all.filter((n) => !n.read).length,
     now: tick,
