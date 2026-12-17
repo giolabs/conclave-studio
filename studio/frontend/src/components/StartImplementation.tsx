@@ -35,11 +35,10 @@ export function StartImplementation({ id, controls, status }: {
   }
 
   return <div className="grid gap-1">
-    {blocked ? <>
-      <span className="font-medium text-bad">{t("First Git commit required")}</span>
-      <span className="text-ink-2">{t("Review and commit the initial files in Git to start.")}</span>
-    </> : unavailable && <span className="text-ink-2">{t("The assigned bot is busy.")}</span>}
-    <Button size="sm" className="h-auto min-h-7 whitespace-normal px-1 py-1 text-xs" disabled={busy || blocked || Boolean(unavailable)} onClick={() => void start()}>
+    {!blocked && unavailable && <span className="text-xs text-ink-2">{t("The assigned bot is busy.")}</span>}
+    <Button size="sm" variant={blocked ? "outline" : "default"} className="h-auto min-h-7 whitespace-normal px-1 py-1 text-xs"
+      aria-describedby={blocked ? "team-board-git-block" : undefined}
+      disabled={busy || blocked || Boolean(unavailable)} onClick={() => void start()}>
       {busy ? t("Starting implementation…") : t("Start implementation")}
     </Button>
     {error && <span role="alert" className="break-words text-bad">{error}</span>}

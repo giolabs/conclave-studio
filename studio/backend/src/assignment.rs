@@ -62,7 +62,16 @@ impl Review {
         Ok((Self { spec: spec.into(), tasks }, prompt))
     }
 
-    pub fn save(&self, root: &Path, response: &str) -> Result<()> {
+    pub fn summary(&self, count: usize, spanish: bool) -> String {
+        match (count, spanish) {
+            (0, true) => format!("El PM no encontró una recomendación para {}. Podés elegir el bot en la Bandeja de decisiones.", self.spec),
+            (0, false) => format!("The PM found no recommendation for {}. You can pick a bot in Decision Inbox.", self.spec),
+            (_, true) => format!("Las recomendaciones para {} están listas en la Bandeja de decisiones.", self.spec),
+            (_, false) => format!("Recommendations for {} are ready in Decision Inbox.", self.spec),
+        }
+    }
+
+    pub fn save(&self, root: &Path, response: &str) -> Result<usize> {
         let output = response.trim();
         let json = output.strip_prefix("```json").or_else(|| output.strip_prefix("```"))
             .and_then(|s| s.strip_suffix("```")).unwrap_or(output).trim();
@@ -81,7 +90,7 @@ impl Review {
         let file = tempfile::NamedTempFile::new_in(parent)?;
         serde_json::to_writer(file.as_file(), &saved)?;
         file.persist(target)?;
-        Ok(())
+        Ok(saved.len())
     }
 }
 

@@ -633,7 +633,33 @@ struct RunContext {
 
 fn emitter(app: Desktop, root: PathBuf, runtime: team::Runtime, role: Role, context: RunContext) -> impl FnMut(Envelope) + Send + 'static {
     let mut response = String::new();
-    move |env: Envelope| {
+    move |mut env: Envelope| {
+        if let Some(review) = &context.assignment {
+            match &mut env.event {
+                BotEvent::TextDelta { .. } => return,
+                BotEvent::Text { text } => {
+                    response.clone_from(text);
+                    return;
+                }
+                BotEvent::TurnCompleted { ok, summary, .. } if *ok => {
+                    let spanish = UI_LANG.lock().is_ok_and(|lang| lang.as_str() == "es");
+                    match review.save(&root, &response) {
+                        Ok(count) => {
+                            *summary = review.summary(count, spanish);
+                            let message = Envelope::new(&env.bot, BotEvent::Text { text: summary.clone() });
+                            deliver(&app, &root, runtime, &message);
+                        }
+                        Err(error) => {
+                            *ok = false;
+                            *summary = if spanish { "No se pudieron guardar las recomendaciones del PM." }
+                                else { "Could not save the PM recommendations." }.into();
+                            logs::warn("assignment", &format!("could not save PM recommendations: {error:#}"));
+                        }
+                    }
+                }
+                _ => {}
+            }
+        }
         if context.discovery && let Err(error) = discovery::recovery::record(&root, runtime, &env.event, now_ms()) {
             logs::warn("discovery", &format!("could not save runtime state: {error:#}"));
         }
@@ -642,21 +668,10 @@ fn emitter(app: Desktop, root: PathBuf, runtime: team::Runtime, role: Role, cont
         {
             logs::warn("review", &format!("could not save the review result: {error:#}"));
         }
-        let mut extra = match env.event {
+        let extra = match env.event {
             BotEvent::TurnCompleted { ok, .. } => turn_end(&root, role, context.task.as_deref(), ok),
             _ => vec![],
         };
-        if let Some(review) = &context.assignment {
-            match &env.event {
-                BotEvent::Text { text } => response.clone_from(text),
-                BotEvent::TurnCompleted { ok: true, .. } => {
-                    if let Err(error) = review.save(&root, &response) {
-                        extra.push(BotEvent::Warning { message: format!("Could not save PM suggestions: {error:#}") });
-                    }
-                }
-                _ => {}
-            }
-        }
         let (next, warnings): (Vec<_>, Vec<_>) = extra.into_iter().map(|e| Envelope::new(&env.bot, e)).partition(|e| matches!(e.event, BotEvent::NextActions { .. }));
         let events: Vec<Envelope> = next.into_iter().chain([env]).chain(warnings).collect();
         for env in &events {

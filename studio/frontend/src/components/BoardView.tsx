@@ -1,4 +1,4 @@
-import { ArrowUpRight, ChevronRight, Copy, Ellipsis, FolderOpen } from "lucide-react";
+import { ArrowUpRight, ChevronRight, Copy, Ellipsis, FolderOpen, GitCommitHorizontal } from "lucide-react";
 import { type ReactNode, useRef, useState } from "react";
 import { useFlip, useReducedMotion } from "../lib/motion";
 import { ROLES, STAGE_LABELS, statusName } from "../lib/format";
@@ -109,7 +109,8 @@ export function Card({ card, onOpen, onReveal, reduced = false, live = "idle", t
             onReveal={onReveal} />}
         </span>
       </div>
-      <h3 className="text-xs leading-[1.3] font-medium [overflow-wrap:anywhere] text-ink">{card.title}</h3>
+      <h3 title={card.stage === "tasks" ? card.title : undefined}
+        className={`text-xs leading-[1.3] font-medium [overflow-wrap:anywhere] text-ink ${card.stage === "tasks" ? "line-clamp-3" : ""}`}>{card.title}</h3>
       <div className="flex items-center gap-1.5">
         <Avatar role={owner(card)} size={graphiteEnabled() ? 21 : 16} />
         {card.needs_you ? <Pill tone="needs-po">{t("Needs you")}</Pill> : <span className="text-2xs text-ink-2 first-letter:uppercase">{cardStatus(card)}</span>}
@@ -243,6 +244,13 @@ export function BoardView({ cards, onOpen, onReveal, bots = {}, layout = "board"
   return (
     <div className="flex min-w-0 flex-1 flex-col">
       <Summary cards={cards} bots={bots} sprint={sprint} now={now} />
+      {taskControls?.block === "first_commit" && (
+        <div id="team-board-git-block" role="status" className="mx-6 mb-3 flex shrink-0 items-center gap-2 rounded-lg border border-line bg-surface px-3 py-2 text-xs">
+          <GitCommitHorizontal size={16} className="shrink-0 text-bad" aria-hidden />
+          <p><strong className="text-ink">{t("First Git commit required")}</strong>{" "}
+            <span className="text-ink-2">{t("Review and commit the initial files in Git to start.")}</span></p>
+        </div>
+      )}
       {banner}
       {layout === "list" && <ListView cards={cards} onOpen={onOpen} onReveal={onReveal} bots={bots} taskControls={taskControls} />}
       <div ref={columns} data-tour="board" className={`studio-board-columns scroll-quiet min-h-0 flex-1 gap-2 overflow-x-auto px-6 pb-6 ${layout === "list" ? "hidden" : "flex"}`}>

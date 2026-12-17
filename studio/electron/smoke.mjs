@@ -461,6 +461,9 @@ async function verifyApproval(window, file) {
       const items = await invoke(window, "inbox_items");
       return items.some(({card, task}) => card.id === "SPEC-0001 · T1" && task?.proposal?.role === "backend");
     }, "the PM recommendation after accepting the SPEC");
+    const history = await invoke(window, "bot_history");
+    const pmMessages = history.filter(({ bot, event }) => bot === "pm" && event?.type === "text").map(({ event }) => event.text);
+    assert.deepEqual(pmMessages, ["Recommendations for SPEC-0001 are ready in Decision Inbox."]);
   } finally {
     dialog.showMessageBox = original;
   }
