@@ -67,11 +67,11 @@ function invoke(window, command, args = {}) {
   );
 }
 
-const pmAssignment = JSON.stringify([{ task: "SPEC-0001 · T1", role: "backend", reason: "The checkout work belongs to Backend." }]);
+const pmAssignment = { recommendations: [{ task: "SPEC-0001 · T1", role: "backend", reason: "The checkout work belongs to Backend." }] };
 const assignmentTurn = [
   { type: "system", subtype: "init", session_id: "pm-task-recommendation" },
-  { type: "assistant", message: { content: [{ type: "text", text: pmAssignment }] } },
-  { type: "result", subtype: "success", is_error: false, result: "Task recommendation complete." },
+  { type: "assistant", message: { content: [{ type: "text", text: "Here is the recommendation." }] } },
+  { type: "result", subtype: "success", is_error: false, result: "Task recommendation complete.", structured_output: pmAssignment },
 ].map((message) => JSON.stringify(message)).join("\n");
 
 async function fixture(dir) {

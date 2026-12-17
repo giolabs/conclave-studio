@@ -42,6 +42,8 @@ export interface Api {
   assignTask(task: string, role: Role): Promise<void>;
   proposeAssignments(specId: string): Promise<void>;
   startTask(task: string): Promise<Role>;
+  initialCommitFiles(checkout: string): Promise<string[]>;
+  createInitialCommit(checkout: string, files: string[], message: string): Promise<void>;
   /** Run a bot that doesn't write code on the repo, with the PO's words. */
   /** Start a run. `asked` is what the PO typed, kept in the bot's conversation; the prompt by default. */
   runBot(role: Role, prompt: string, asked?: Asked): Promise<void>;
@@ -86,6 +88,8 @@ export const desktopApi: Api = {
   worktrees: () => call("worktrees"),
   removeWorktree: (role, task) => call("worktree_remove", { role, task }),
   proposeAssignments: (specId) => call("propose_assignments", { specId }),
+  initialCommitFiles: (checkout) => call("initial_commit_files", { checkout }),
+  createInitialCommit: (checkout, files, message) => call("create_initial_commit", { checkout, files, message }),
   startTask: (task) => call("start_task", { task }),
   assignTask: (task, role) => call("assign_task", { task, role }),
   runBot: (role, prompt, asked) => call("run_bot", { role, prompt, asked: asked ?? null }),

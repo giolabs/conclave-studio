@@ -198,6 +198,8 @@ export function sampleApi(plan: PlanPeak | null = null): Api & { calls: string[]
       worktrees = worktrees.filter((w) => !(w.role === role && w.task === task));
     },
     proposeAssignments: async (id) => { calls.push(`suggest assignments ${id}`); },
+    initialCommitFiles: async () => [],
+    createInitialCommit: async () => { calls.push("initial commit"); },
     startTask: async (task) => {
       calls.push(`start ${task}`);
       return SAMPLE_BOARD.cards.find((card) => card.id === task)?.implementer ?? "backend";

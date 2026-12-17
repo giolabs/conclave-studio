@@ -1,0 +1,68 @@
+import { useState } from "react";
+import { useApi } from "../lib/api";
+import { t } from "../lib/i18n";
+import { Button } from "./ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle } from "./ui/dialog";
+import { Input } from "./ui/input";
+
+export function InitialCommit({ checkout }: { checkout: string }) {
+  const api = useApi();
+  const [open, setOpen] = useState(false);
+  const [files, setFiles] = useState<string[]>();
+  const [selected, setSelected] = useState<string[]>([]);
+  const [message, setMessage] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string>();
+
+  function review() {
+    setSelected([]);
+    setFiles(undefined);
+    setError(undefined);
+    setOpen(true);
+    api.initialCommitFiles(checkout).then(setFiles, (failure: unknown) => setError(String(failure)));
+  }
+
+  async function commit() {
+    setSaving(true);
+    setError(undefined);
+    try {
+      await api.createInitialCommit(checkout, selected, message);
+      setOpen(false);
+    } catch (failure) {
+      setError(String(failure));
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return <>
+    <Button type="button" variant="outline" size="sm" className="ml-auto shrink-0" onClick={review}>
+      {t("Review files for the first commit")}
+    </Button>
+    <Dialog open={open} onOpenChange={(next) => { if (!saving) setOpen(next); }}>
+      <DialogContent showCloseButton={false} className="sm:max-w-xl">
+        <DialogTitle>{t("Create first commit")}</DialogTitle>
+        <DialogDescription>{t("Select the files to include in this local commit. The task will stay assigned until you start it.")}</DialogDescription>
+        <fieldset disabled={saving} className="grid max-h-[38vh] gap-1 overflow-auto rounded-lg border border-line p-2">
+          {files?.map((file) => <label key={file} className="flex items-center gap-2 break-all font-mono text-xs">
+            <input type="checkbox" checked={selected.includes(file)} onChange={(event) => {
+              const checked = event.target.checked;
+              setSelected((current) => checked ? [...current, file] : current.filter((entry) => entry !== file));
+            }} />
+            {file}
+          </label>)}
+          {files?.length === 0 && <span>{t("No files are available to commit.")}</span>}
+          {!files && !error && <span role="status">{t("Loading files…")}</span>}
+        </fieldset>
+        <label className="grid gap-1">{t("Commit message")}
+          <Input value={message} placeholder={t("Initial project files")} disabled={saving} onChange={(event) => setMessage(event.target.value)} />
+        </label>
+        {error && <p role="alert" className="text-bad">{error}</p>}
+        <DialogFooter>
+          <Button variant="outline" disabled={saving} onClick={() => setOpen(false)}>{t("Cancel")}</Button>
+          <Button disabled={saving || selected.length === 0 || !message.trim()} onClick={() => void commit()}>{t("Create first commit")}</Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  </>;
+}

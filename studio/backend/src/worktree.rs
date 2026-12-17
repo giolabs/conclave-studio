@@ -8,8 +8,9 @@
 use crate::pipeline::Role;
 use crate::pipeline::log::studio_dir;
 use crate::team;
-use anyhow::{Context, Result, bail};
+use anyhow::{Context, Result, bail, ensure};
 use serde::{Deserialize, Serialize};
+use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
@@ -105,6 +106,33 @@ pub fn has_commit(root: &Path) -> Result<bool> {
         .args(["rev-parse", "--verify", "--quiet", "HEAD^{commit}"])
         .output().context("run git")?;
     Ok(output.status.success())
+}
+
+pub fn initial_files(root: &Path) -> Result<Vec<String>> {
+    ensure!(git(root, &["rev-parse", "--show-prefix"])?.trim().is_empty(), "Open the Git repository root to create its first commit.");
+    ensure!(!has_commit(root)?, "This repository already has a Git commit.");
+    let names = git(root, &["ls-files", "--cached", "--others", "--exclude-standard", "-z"])?;
+    Ok(names.split_terminator('\0').filter(|name| {
+        std::fs::symlink_metadata(root.join(name)).is_ok_and(|meta| meta.is_file() || meta.is_symlink())
+    }).map(str::to_owned).collect::<BTreeSet<_>>().into_iter().collect())
+}
+
+pub fn initial_commit(root: &Path, files: &[String], message: &str) -> Result<()> {
+    let candidates: BTreeSet<_> = initial_files(root)?.into_iter().collect();
+    let selected: BTreeSet<_> = files.iter().map(String::as_str).collect();
+    ensure!(!selected.is_empty() && selected.iter().all(|file| candidates.contains(*file)), "Select files from the latest list.");
+    ensure!(!message.trim().is_empty(), "Write a commit message.");
+    let staged = git(root, &["diff", "--cached", "--name-only", "-z"])?;
+    ensure!(staged.split_terminator('\0').all(|name| selected.contains(name)),
+        "Some files are already staged. Include them in your selection or unstage them in Git.");
+    let mut add = vec!["--literal-pathspecs", "add", "--"];
+    add.extend(selected.iter().copied());
+    git(root, &add)?;
+    let staged = git(root, &["diff", "--cached", "--name-only", "-z"])?;
+    ensure!(selected == staged.split_terminator('\0').collect(), "Git staging changed. Review your selection and try again.");
+    ensure!(!has_commit(root)?, "This repository already has a Git commit.");
+    git(root, &["commit", "-m", message.trim()])?;
+    Ok(())
 }
 
 /// The worktree for a bot's task, created from `HEAD` the first time. Reuses the branch if it

@@ -133,6 +133,15 @@ fn checkout_root(repo: &Repo, checkout: String) -> Result<PathBuf, String> {
     Ok(path)
 }
 
+fn initial_commit_files(repo: &Repo, checkout: String) -> Result<Vec<String>, String> {
+    worktree::initial_files(&checkout_root(repo, checkout)?).map_err(text)
+}
+
+fn create_initial_commit(repo: &Repo, runs: &Runs, checkout: String, files: Vec<String>, message: String) -> Result<(), String> {
+    let _runs = runs_lock(runs)?;
+    worktree::initial_commit(&checkout_root(repo, checkout)?, &files, &message).map_err(text)
+}
+
 fn repo_files(repo: &Repo, checkout: String) -> Result<Vec<explorer::Entry>, String> {
     explorer::list(&checkout_root(repo, checkout)?).map_err(text)
 }
@@ -638,11 +647,13 @@ fn emitter(app: Desktop, root: PathBuf, runtime: team::Runtime, role: Role, cont
             match &mut env.event {
                 BotEvent::TextDelta { .. } => return,
                 BotEvent::Text { text } => {
-                    response.clone_from(text);
+                    response.push_str(text);
+                    response.push('\n');
                     return;
                 }
                 BotEvent::TurnCompleted { ok, summary, .. } if *ok => {
                     let spanish = UI_LANG.lock().is_ok_and(|lang| lang.as_str() == "es");
+                    response.push_str(summary);
                     match review.save(&root, &response) {
                         Ok(count) => {
                             *summary = review.summary(count, spanish);
@@ -651,8 +662,8 @@ fn emitter(app: Desktop, root: PathBuf, runtime: team::Runtime, role: Role, cont
                         }
                         Err(error) => {
                             *ok = false;
-                            *summary = if spanish { "No se pudieron guardar las recomendaciones del PM." }
-                                else { "Could not save the PM recommendations." }.into();
+                            *summary = if spanish { "El PM no devolvió recomendaciones que se puedan usar. Reintentá o elegí el bot en la Bandeja." }
+                                else { "The PM returned no usable recommendations. Try again or pick a bot in Decision Inbox." }.into();
                             logs::warn("assignment", &format!("could not save PM recommendations: {error:#}"));
                         }
                     }
@@ -777,7 +788,7 @@ fn propose_assignments(app: Desktop, repo: &Repo, runs: &Runs, spec_id: String) 
     let mut spec = prepare(&root, &def, &root, &prompt)?;
     spec.assignment_review = Some(review);
     match spec.runtime {
-        team::Runtime::Claude => spec.args.extend(["--tools".into(), String::new()]),
+        team::Runtime::Claude => spec.args.extend(["--tools".into(), String::new(), "--json-schema".into(), crate::assignment::SCHEMA.into()]),
         team::Runtime::Codex => {
             spec.thread["sandbox"] = serde_json::json!("read-only");
             spec.thread["approvalPolicy"] = serde_json::json!("never");

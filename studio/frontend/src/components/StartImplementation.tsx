@@ -6,6 +6,7 @@ import { Button } from "./ui/button";
 
 export type TaskControls = {
   block: Board["start_block"];
+  checkout?: string;
   onStarted: (id: string, role: Role, notBefore: number) => void;
 };
 
