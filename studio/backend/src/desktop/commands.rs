@@ -4,6 +4,9 @@ macro_rules! commands {
     ($adapter:ident) => {
         $adapter! {
             () repo_path[repo]() -> Result<Option<String>, String>;
+            (async) prepare_git_base[app, repo, runs](checkout: String) -> Result<(), String>;
+            (async) initial_commit_files[repo](checkout: String) -> Result<Vec<String>, String>;
+            (async) create_initial_commit[repo, runs](checkout: String, files: Vec<String>, message: String) -> Result<(), String>;
             (async) repo_files[repo](checkout: String) -> Result<Vec<explorer::Entry>, String>;
             (async) repo_file_preview[repo](checkout: String, path: String) -> Result<explorer::Preview, String>;
             (async) repo_document_path[repo](checkout: String, id: String) -> Result<Option<String>, String>;

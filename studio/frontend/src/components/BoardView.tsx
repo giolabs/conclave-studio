@@ -5,6 +5,7 @@ import { ROLES, STAGE_LABELS, statusName } from "../lib/format";
 import type { BoardCard, Stage } from "../lib/types";
 import { STAGES } from "../lib/types";
 import { StartImplementation, type TaskControls } from "./StartImplementation";
+import { InitialCommit } from "./InitialCommit";
 import { Avatar } from "./Avatar";
 import { graphiteEnabled } from "./graphite/TitleBar";
 import type { Bots } from "../lib/bots";
@@ -249,6 +250,8 @@ export function BoardView({ cards, onOpen, onReveal, bots = {}, layout = "board"
           <GitCommitHorizontal size={16} className="shrink-0 text-bad" aria-hidden />
           <p><strong className="text-ink">{t("First Git commit required")}</strong>{" "}
             <span className="text-ink-2">{t("Review and commit the initial files in Git to start.")}</span></p>
+          {taskControls.checkout && <InitialCommit key={taskControls.checkout} checkout={taskControls.checkout}
+            techLeadBusy={Boolean(bots.tech_lead && !["idle", "blocked"].includes(bots.tech_lead.status))} />}
         </div>
       )}
       {banner}

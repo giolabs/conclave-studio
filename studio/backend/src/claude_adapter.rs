@@ -164,6 +164,9 @@ fn result(msg: &Value) -> Vec<BotEvent> {
         _ => msg["errors"].as_array().into_iter().flatten().find_map(Value::as_str)
             .or_else(|| msg["subtype"].as_str()).unwrap_or("result").to_string(),
     };
+    if let Some(output) = msg.get("structured_output").filter(|value| ok && !value.is_null()) {
+        out.push(BotEvent::Text { text: output.to_string() });
+    }
     out.push(BotEvent::TurnCompleted { ok, summary, duration_ms: msg["duration_ms"].as_u64(), cost_usd: msg["total_cost_usd"].as_f64() });
     out
 }

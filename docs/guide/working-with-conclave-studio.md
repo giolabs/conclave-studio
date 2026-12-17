@@ -91,7 +91,7 @@ Who holds a card next is fixed by the app, not chosen by the bots:
 | Review | QA bot | Reviews the PR against the spec and runs `conclave check`. | Pass → Review, you. Changes → back to the implementer |
 | Review | You | Approve, or request changes with a note. | Approve → Done |
 
-When a SPEC becomes ready, the PM can recommend a bot for each task and explain its choice. For a SPEC that is already ready, use **Ask PM for a recommendation** in Decision Inbox. **Confirm assignment** saves the assignee. On Team board, choose **Start implementation** to create the task’s worktree and open its execution. A repository without a first Git commit can hold confirmed assignments, and the board explains what is needed to start them.
+When a SPEC becomes ready, the PM can recommend a bot for each task and explain its choice. For a SPEC that is already ready, use **Ask PM for a recommendation** in Decision Inbox. **Confirm assignment** saves the assignee. On Team board, choose **Start implementation** to create the task’s worktree and open its execution. When Git has no first commit, confirming an assignment asks the Tech Lead to prepare a local baseline from the SPEC and linked ADRs. The assignment stays in place while Git is prepared. If preparation needs your input, Team Board offers a retry and a file review.
 
 Two rules hold everywhere:
 

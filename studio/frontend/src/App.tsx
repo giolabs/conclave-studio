@@ -908,7 +908,7 @@ function Studio({ onStatus, introReady }: { introReady: boolean; onStatus: (stat
                   onReveal={boardExplorer ? (id, trigger) => showExplorer(trigger, id) : undefined}
                   bots={bots}
                   layout={layout}
-                  taskControls={{ block: opened.board.start_block, onStarted: (id, role, notBefore) => {
+                  taskControls={{ block: opened.board.start_block, checkout: opened.path, onStarted: (id, role, notBefore) => {
                     if (currentView.current === view) setView({ screen: "operations", execution: { role, artifact: id, notBefore } });
                   } }}
                   sprint={sprint}

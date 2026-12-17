@@ -133,6 +133,15 @@ fn checkout_root(repo: &Repo, checkout: String) -> Result<PathBuf, String> {
     Ok(path)
 }
 
+fn initial_commit_files(repo: &Repo, checkout: String) -> Result<Vec<String>, String> {
+    worktree::initial_files(&checkout_root(repo, checkout)?).map_err(text)
+}
+
+fn create_initial_commit(repo: &Repo, runs: &Runs, checkout: String, files: Vec<String>, message: String) -> Result<(), String> {
+    let _runs = runs_lock(runs)?;
+    worktree::initial_commit(&checkout_root(repo, checkout)?, &files, &message).map_err(text)
+}
+
 fn repo_files(repo: &Repo, checkout: String) -> Result<Vec<explorer::Entry>, String> {
     explorer::list(&checkout_root(repo, checkout)?).map_err(text)
 }
@@ -629,31 +638,43 @@ struct RunContext {
     discovery: bool,
     review: Option<crate::grey_review::ReviewRun>,
     assignment: Option<crate::assignment::Review>,
+    git_base: Option<crate::git_base::Preparation>,
 }
 
 fn emitter(app: Desktop, root: PathBuf, runtime: team::Runtime, role: Role, context: RunContext) -> impl FnMut(Envelope) + Send + 'static {
     let mut response = String::new();
     move |mut env: Envelope| {
-        if let Some(review) = &context.assignment {
+        if context.assignment.is_some() || context.git_base.is_some() {
             match &mut env.event {
                 BotEvent::TextDelta { .. } => return,
                 BotEvent::Text { text } => {
-                    response.clone_from(text);
+                    response.push_str(text);
+                    response.push('\n');
                     return;
                 }
                 BotEvent::TurnCompleted { ok, summary, .. } if *ok => {
                     let spanish = UI_LANG.lock().is_ok_and(|lang| lang.as_str() == "es");
-                    match review.save(&root, &response) {
-                        Ok(count) => {
-                            *summary = review.summary(count, spanish);
+                    response.push_str(summary);
+                    let result = if let Some(review) = &context.assignment {
+                        review.save(&root, &response).map(|count| review.summary(count, spanish))
+                    } else if let Some(preparation) = &context.git_base {
+                        finish_git_base(&app, &root, preparation, &response).map(|()| {
+                            if spanish { "El primer commit de Git está listo. Ya podés iniciar la implementación." }
+                            else { "The first Git commit is ready. You can now start implementation." }.into()
+                        })
+                    } else { unreachable!("checked structured run") };
+                    match result {
+                        Ok(message) => {
+                            *summary = message;
                             let message = Envelope::new(&env.bot, BotEvent::Text { text: summary.clone() });
                             deliver(&app, &root, runtime, &message);
                         }
                         Err(error) => {
                             *ok = false;
-                            *summary = if spanish { "No se pudieron guardar las recomendaciones del PM." }
-                                else { "Could not save the PM recommendations." }.into();
-                            logs::warn("assignment", &format!("could not save PM recommendations: {error:#}"));
+                            *summary = if context.git_base.is_some() { error.to_string() }
+                                else if spanish { "El PM no devolvió recomendaciones que se puedan usar. Reintentá o elegí el bot en la Bandeja.".into() }
+                                else { "The PM returned no usable recommendations. Try again or pick a bot in Decision Inbox.".into() };
+                            logs::warn("app", &format!("could not finish structured run: {error:#}"));
                         }
                     }
                 }
@@ -746,7 +767,7 @@ fn launch_locked(
         config.budget = discovery::recovery::load(&root).map_err(text)?.budget;
         config.budget.can_start().map_err(text)?;
     }
-    let context = RunContext { task, discovery: spec.discovery, review: spec.grey_review.take(), assignment: spec.assignment_review.take() };
+    let context = RunContext { task, discovery: spec.discovery, review: spec.grey_review.take(), assignment: spec.assignment_review.take(), git_base: spec.git_base.take() };
     if let Some(review) = &context.review {
         review.start(&root).map_err(text)?;
     }
@@ -759,8 +780,16 @@ fn launch_locked(
 fn assign_task(app: Desktop, repo: &Repo, runs: &Runs, task: String, role: Role) -> Result<(), String> {
     let root = root(repo)?;
     if dispatch::split_task(&task).is_ok() {
-        let _runs = runs_lock(runs)?;
-        return dispatch::confirm(&root, &task, role, now_ms()).map_err(text);
+        {
+            let _runs = runs_lock(runs)?;
+            dispatch::confirm(&root, &task, role, now_ms()).map_err(text)?;
+        }
+        if !worktree::has_commit(&root).unwrap_or(true)
+            && let Err(error) = prepare_git_base(app, repo, runs, root.display().to_string())
+        {
+            logs::info("git base", &format!("Automatic preparation did not start: {error}"));
+        }
+        return Ok(());
     }
     let board = board::snapshot(&root).map_err(text)?;
     let card = board.cards.iter().find(|c| c.id == task).ok_or_else(|| format!("{task} is not on the board"))?;
@@ -770,6 +799,38 @@ fn assign_task(app: Desktop, repo: &Repo, runs: &Runs, task: String, role: Role)
     run_decided(app, runs, root, &decided, &action).map(|_| ())
 }
 
+fn finish_git_base(app: &Desktop, root: &Path, preparation: &crate::git_base::Preparation, response: &str) -> anyhow::Result<()> {
+    let _runs = runs_lock(&app.0.runs).map_err(anyhow::Error::msg)?;
+    if worktree::has_commit(root)? {
+        return Ok(());
+    }
+    preparation.commit(root, response)
+}
+
+fn prepare_git_base(app: Desktop, repo: &Repo, runs: &Runs, checkout: String) -> Result<(), String> {
+    let root = checkout_root(repo, checkout)?;
+    worktree::initialize_if_needed(&root).map_err(text)?;
+    let (preparation, prompt) = crate::git_base::Preparation::new(&root).map_err(text)?;
+    let def = bot_for_run(&app, &root, Role::TechLead)?;
+    let mut spec = runner::spec_for(&def, preparation.directory(), &prompt, None);
+    match def.runtime {
+        team::Runtime::Claude => spec.args.extend([
+            "--tools".into(), String::new(), "--setting-sources".into(), String::new(),
+            "--strict-mcp-config".into(), "--json-schema".into(), crate::git_base::SCHEMA.into(),
+        ]),
+        team::Runtime::Codex => {
+            spec.thread["sandbox"] = serde_json::json!("read-only");
+            spec.thread["approvalPolicy"] = serde_json::json!("never");
+        }
+    }
+    spec.git_base = Some(preparation);
+    launch_with_checkpoint(app.clone(), runs, root, spec, None, |root| {
+        record_ask(&app, root, Role::TechLead, history::Asked {
+            text: "Prepare the first local Git commit".into(), about: None,
+        })
+    })
+}
+
 fn propose_assignments(app: Desktop, repo: &Repo, runs: &Runs, spec_id: String) -> Result<(), String> {
     let root = root(repo)?;
     let (review, prompt) = crate::assignment::Review::prepare(&root, &spec_id).map_err(text)?;
@@ -777,7 +838,7 @@ fn propose_assignments(app: Desktop, repo: &Repo, runs: &Runs, spec_id: String) 
     let mut spec = prepare(&root, &def, &root, &prompt)?;
     spec.assignment_review = Some(review);
     match spec.runtime {
-        team::Runtime::Claude => spec.args.extend(["--tools".into(), String::new()]),
+        team::Runtime::Claude => spec.args.extend(["--tools".into(), String::new(), "--json-schema".into(), crate::assignment::SCHEMA.into()]),
         team::Runtime::Codex => {
             spec.thread["sandbox"] = serde_json::json!("read-only");
             spec.thread["approvalPolicy"] = serde_json::json!("never");

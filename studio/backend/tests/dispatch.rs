@@ -96,3 +96,58 @@ fn pm_recommendation_does_not_confirm_or_move_a_task() {
     changed.title = "Implement another feature".into();
     assert!(assignment::proposal(&r.0, &routing, &changed).unwrap().is_none());
 }
+
+#[test]
+fn recommendations_accept_wrapped_json_and_markdown_tables() {
+    use conclave_studio::{actions::Routing, assignment, board};
+    let r = repo("structured-pm", true);
+    let (review, _) = assignment::Review::prepare(&r.0, "SPEC-0003").unwrap();
+    let routing = Routing::load(&r.0, board::snapshot(&r.0).unwrap()).unwrap();
+    let card = routing.cards.iter().find(|c| c.id == TASK).unwrap();
+    let table = "Recomendaciones del PM\n\n| Task | Bot | Motivo |\n|---|---|---|\n| T2 | backend | El middleware vive en el servidor. |";
+    assert_eq!(review.save(&r.0, table).unwrap(), 1);
+    assert_eq!(assignment::proposal(&r.0, &routing, card).unwrap().unwrap().role, Role::Backend);
+    let structured = "Listo:\n```json\n{\"recommendations\":[{\"task\":\"SPEC-0003 · T2\",\"role\":\"backend\",\"reason\":\"Server middleware\"}]}\n```\nFin.";
+    assert_eq!(review.save(&r.0, structured).unwrap(), 1);
+    assert_eq!(assignment::proposal(&r.0, &routing, card).unwrap().unwrap().reason, "Server middleware");
+}
+
+#[test]
+fn initial_commit_contains_only_selected_files_and_unblocks_the_assigned_task() {
+    let r = repo("initial-commit", false);
+    std::fs::write(r.0.join(".env"), "PRIVATE=fixture").unwrap();
+    std::fs::write(r.0.join(".gitignore"), ".env\n").unwrap();
+    std::fs::write(r.0.join("unselected.txt"), "User did not select this.").unwrap();
+    git(&r.0, &["config", "user.name", "Studio test"]);
+    git(&r.0, &["config", "user.email", "studio@example.invalid"]);
+    dispatch::confirm(&r.0, TASK, Role::Backend, 5).unwrap();
+    let files = worktree::initial_files(&r.0).unwrap();
+    assert!(!files.iter().any(|file| file == ".env"));
+    assert!(worktree::initial_commit(&r.0, &[".env".into()], "Invalid").is_err());
+    let selected = vec!["docs/specs/SPEC-0003-sessions.md".into()];
+    worktree::initial_commit(&r.0, &selected, "First project commit").unwrap();
+    assert_eq!(dispatch::ready_to_start(&r.0, TASK).unwrap(), Role::Backend);
+    let tree = Command::new("git").args(["ls-tree", "-r", "--name-only", "HEAD"]).current_dir(&r.0).output().unwrap();
+    assert_eq!(String::from_utf8(tree.stdout).unwrap().trim(), selected[0]);
+    assert!(worktree::initial_commit(&r.0, &selected, "Another commit").is_err());
+}
+
+#[test]
+fn tech_lead_bootstrap_commits_the_spec_and_leaves_other_files_unstaged() {
+    use conclave_studio::git_base::Preparation;
+    let r = repo("automatic-base", false);
+    std::fs::write(r.0.join(".env"), "private=fixture").unwrap();
+    std::fs::write(r.0.join("draft.txt"), "Unrelated work").unwrap();
+    git(&r.0, &["config", "user.name", "Studio test"]);
+    git(&r.0, &["config", "user.email", "studio@example.invalid"]);
+    dispatch::confirm(&r.0, TASK, Role::Backend, 5).unwrap();
+    let (preparation, prompt) = Preparation::new(&r.0).unwrap();
+    assert!(prompt.contains("docs/specs/SPEC-0003-sessions.md"));
+    assert!(!prompt.contains(".env") && !prompt.contains("draft.txt"));
+    assert!(!worktree::has_commit(&r.0).unwrap());
+    preparation.commit(&r.0, r#"{"message":"Prepare session baseline"}"#).unwrap();
+    assert_eq!(dispatch::ready_to_start(&r.0, TASK).unwrap(), Role::Backend);
+    let tree = Command::new("git").args(["ls-tree", "-r", "--name-only", "HEAD"]).current_dir(&r.0).output().unwrap();
+    assert_eq!(String::from_utf8(tree.stdout).unwrap().trim(), "docs/specs/SPEC-0003-sessions.md");
+    assert!(worktree::list(&r.0).unwrap().is_empty());
+}
