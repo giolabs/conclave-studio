@@ -46,6 +46,7 @@ pub struct RunSpec {
     pub assignment_review: Option<crate::assignment::Review>,
     pub grey_review: Option<crate::grey_review::ReviewRun>,
     pub discovery_budget: Option<BudgetConfig>,
+    pub(crate) task_scope: Option<crate::task_scope::TaskScope>,
 }
 
 /// Where a Claude run's permission prompts go: Studio's executable and the socket.
@@ -103,6 +104,7 @@ pub fn spec_for(def: &BotDef, cwd: &Path, prompt: &str, bridge_to: Option<Bridge
         assignment_review: None,
         grey_review: None,
         discovery_budget: None,
+        task_scope: None,
     }
 }
 
@@ -184,6 +186,7 @@ struct Run<F> {
     codex_questions: HashMap<String, Value>,
     meter: Option<Meter>,
     waiting: HashSet<String>,
+    task_questions: HashSet<String>,
     /// Claude permission requests waiting for the PO, by request id.
     pending: HashMap<String, Sender<Verdict>>,
     /// The CLI's process id, which is also its process group.
@@ -195,11 +198,16 @@ impl<F: FnMut(Envelope)> Run<F> {
     fn new(mut spec: RunSpec, emit: F) -> Self {
         let meter = spec.discovery_budget.take().map(Meter::new);
         Run { spec, emit, completed: false, codex: CodexAdapter::new(), thread_id: None, codex_questions: HashMap::new(),
-            meter, waiting: HashSet::new(), pending: HashMap::new(), pid: None, paused: false }
+            meter, waiting: HashSet::new(), task_questions: HashSet::new(), pending: HashMap::new(), pid: None, paused: false }
     }
 
     fn send(&mut self, event: BotEvent) {
         self.completed |= matches!(event, BotEvent::TurnCompleted { .. });
+        if let BotEvent::QuestionAsked { request_id, .. } = &event
+            && self.spec.task_scope.is_some()
+        {
+            self.task_questions.insert(request_id.clone());
+        }
         if let BotEvent::QuestionAsked { request_id, .. } | BotEvent::ApprovalRequested { request_id, .. } = &event {
             self.waiting.insert(request_id.clone());
         }
@@ -282,6 +290,7 @@ impl<F: FnMut(Envelope)> Run<F> {
                 Input::Line(line) => self.line(&line, stdin)?,
                 Input::Approve { request_id, approve, reply } => {
                     let delivered = self.waiting.contains(&request_id) && self.answer(stdin, &request_id, approve)?;
+                    let skipped_deviation = delivered && self.task_questions.contains(&request_id);
                     if delivered {
                         self.resolved(request_id);
                     }
@@ -290,10 +299,18 @@ impl<F: FnMut(Envelope)> Run<F> {
                             message: "Studio stopped waiting for the permission response.".into(),
                         });
                     }
+                    if skipped_deviation {
+                        bail!("{}", crate::task_scope::WAITING_ON_REVISION);
+                    }
                 }
                 Input::Answer { request_id, answers } => {
+                    let paused = self.task_questions.contains(&request_id)
+                        && answers.values().any(|answer| answer == crate::task_scope::PAUSE_FOR_REVISION);
                     if self.waiting.contains(&request_id) && self.answer_questions(stdin, &request_id, answers)? {
                         self.resolved(request_id);
+                        if paused {
+                            bail!("{}", crate::task_scope::WAITING_ON_REVISION);
+                        }
                     }
                 }
                 Input::Asked(asked) => self.asked(asked),
@@ -337,7 +354,7 @@ impl<F: FnMut(Envelope)> Run<F> {
             }
             Runtime::Codex => {
                 let version = env!("CARGO_PKG_VERSION");
-                let message = if self.spec.discovery { codex_adapter::initialize_discovery(1, version) } else { codex_adapter::initialize(1, version) };
+                let message = if self.spec.discovery || self.spec.task_scope.is_some() { codex_adapter::initialize_discovery(1, version) } else { codex_adapter::initialize(1, version) };
                 write_line(stdin, &message)
             }
         }
@@ -350,7 +367,8 @@ impl<F: FnMut(Envelope)> Run<F> {
         let events = match self.spec.runtime {
             Runtime::Claude => claude_adapter::map_line(line),
             Runtime::Codex => {
-                if self.spec.discovery && self.codex_question(line, stdin)? { return Ok(()); }
+                if (self.spec.discovery || self.spec.task_scope.is_some()) && self.codex_question(line, stdin)? { return Ok(()); }
+                if self.spec.task_scope.is_some() && self.codex_task_edit(line, stdin)? { return Ok(()); }
                 self.handshake(line, stdin)?;
                 let events = self.codex.map_line(line);
                 if self.spec.discovery {
@@ -375,16 +393,37 @@ impl<F: FnMut(Envelope)> Run<F> {
         let id = &msg["id"];
         let params = &msg["params"];
         let questions = serde_json::from_value::<Vec<Question>>(params["arguments"]["questions"].clone());
-        if params["tool"] == "AskUserQuestion" && params["threadId"].as_str() == self.thread_id.as_deref()
+        if params["tool"] == "AskUserQuestion" && self.thread_id.is_some() && params["threadId"].as_str() == self.thread_id.as_deref()
             && let Ok(questions) = questions
             && (1..=3).contains(&questions.len())
             && questions.iter().all(|q| !q.question.trim().is_empty() && (2..=4).contains(&q.options.len()))
+            && self.spec.task_scope.as_ref().is_none_or(|scope| scope.allows_question(&questions))
         {
             let request_id = id.to_string();
             self.codex_questions.insert(request_id.clone(), id.clone());
             self.send(BotEvent::QuestionAsked { request_id, questions });
         } else {
-            write_line(stdin, &codex_adapter::question_response(id, false, "Invalid Discovery question.".into()))?;
+            write_line(stdin, &codex_adapter::question_response(id, false, "Invalid question. During implementation, use the governing ADR or SPEC ID as the question header.".into()))?;
+        }
+        Ok(true)
+    }
+
+    fn codex_task_edit(&mut self, line: &str, stdin: &mut Option<ChildStdin>) -> Result<bool> {
+        let Ok(msg) = serde_json::from_str::<Value>(line) else { return Ok(false) };
+        if msg["method"] != "item/fileChange/requestApproval" || msg.get("id").is_none() {
+            return Ok(false);
+        }
+        let params = &msg["params"];
+        let scope = self.spec.task_scope.as_ref().expect("task edit requires a scope");
+        let verdict = (self.thread_id.is_some() && params["threadId"].as_str() == self.thread_id.as_deref()
+            && params["grantRoot"].is_null()).then(|| params["itemId"].as_str()).flatten()
+            .and_then(|id| self.codex.file_paths(id))
+            .filter(|paths| !paths.is_empty())
+            .context("Codex did not identify the files for this edit.")
+            .and_then(|paths| paths.iter().try_for_each(|path| scope.permits_write(path)));
+        write_line(stdin, &codex_adapter::approval_response(&msg["id"].to_string(), verdict.is_ok()))?;
+        if let Err(error) = verdict {
+            self.send(BotEvent::PermissionDenied { tool: "file change".into(), detail: error.to_string() });
         }
         Ok(true)
     }
@@ -400,6 +439,7 @@ impl<F: FnMut(Envelope)> Run<F> {
 
     fn resolved(&mut self, request_id: String) {
         self.waiting.remove(&request_id);
+        self.task_questions.remove(&request_id);
         self.send(BotEvent::RequestResolved { request_id });
     }
 
@@ -446,6 +486,25 @@ impl<F: FnMut(Envelope)> Run<F> {
 
     /// A Claude permission request from the bridge. `conclave accept` is denied at once (BR-1).
     fn asked(&mut self, asked: Asked) {
+        if let Some(scope) = &self.spec.task_scope {
+            if matches!(asked.tool.as_str(), "Edit" | "MultiEdit" | "Write") {
+                let result = asked.input["file_path"].as_str().context("The edit is missing its file path.")
+                    .and_then(|path| scope.permits_write(path));
+                if let Err(error) = result {
+                    let _ = asked.reply.send(Verdict::Refuse(error.to_string()));
+                    self.send(BotEvent::PermissionDenied { tool: asked.tool, detail: error.to_string() });
+                } else {
+                    let _ = asked.reply.send(Verdict::Allow);
+                }
+                return;
+            }
+            if asked.tool == bridge::ASK_TOOL &&
+                !serde_json::from_value::<Vec<Question>>(asked.input["questions"].clone()).is_ok_and(|questions| scope.allows_question(&questions))
+            {
+                let _ = asked.reply.send(Verdict::Refuse("Use the governing ADR or SPEC ID as the header and the options Keep the approved plan and Pause for revision.".into()));
+                return;
+            }
+        }
         let action = claude_adapter::action(&asked.tool, &asked.input);
         if let Action::Command { command } = &action
             && is_accept(command)

@@ -45,5 +45,7 @@ pub mod security;
 pub mod setup;
 pub mod slop;
 pub mod team;
+mod task_scope;
+mod branch_review;
 pub mod upgrade;
 pub mod worktree;

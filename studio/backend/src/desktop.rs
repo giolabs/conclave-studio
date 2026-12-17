@@ -12,6 +12,7 @@ pub use electron::run as run_electron;
 #[cfg(feature = "app")]
 pub use tauri_host::run as run_tauri;
 
+use crate::branch_review;
 use crate::account;
 use crate::actions::{self, Planned, Proposal};
 use crate::board::{self, Board};
@@ -523,6 +524,14 @@ fn worktrees(repo: &Repo) -> Result<Vec<Worktree>, String> {
     worktree::list(&root(repo)?).map_err(text)
 }
 
+fn task_branch_review(repo: &Repo, role: Role, task: String) -> Result<branch_review::Review, String> {
+    branch_review::view(&root(repo)?, role, &task).map_err(text)
+}
+
+fn task_branch_diff(repo: &Repo, role: Role, task: String, head: String, path: String) -> Result<String, String> {
+    branch_review::file_diff(&root(repo)?, role, &task, &head, &path).map_err(text)
+}
+
 fn worktree_remove(repo: &Repo, role: Role, task: String) -> Result<(), String> {
     worktree::remove(&root(repo)?, role, &task).map_err(text)
 }
@@ -635,6 +644,7 @@ fn turn_end(root: &Path, role: Role, task: Option<&str>, ok: bool) -> Vec<BotEve
 /// Send every event to the webview. When the turn ends, the run's proposals come first.
 struct RunContext {
     task: Option<String>,
+    task_checkout: Option<(PathBuf, crate::task_scope::TaskScope)>,
     discovery: bool,
     review: Option<crate::grey_review::ReviewRun>,
     assignment: Option<crate::assignment::Review>,
@@ -688,6 +698,13 @@ fn emitter(app: Desktop, root: PathBuf, runtime: team::Runtime, role: Role, cont
             && let Err(error) = review.finish(&root, (!ok).then_some(summary.as_str()), now_ms())
         {
             logs::warn("review", &format!("could not save the review result: {error:#}"));
+        }
+        if let (Some(task), Some((checkout, scope)), BotEvent::TurnCompleted { ok, summary, .. }) =
+            (&context.task, &context.task_checkout, &mut env.event)
+            && *ok && let Err(error) = branch_review::ready(&root, checkout, role, task, scope.documents())
+        {
+            *ok = false;
+            *summary = error.to_string();
         }
         let extra = match env.event {
             BotEvent::TurnCompleted { ok, .. } => turn_end(&root, role, context.task.as_deref(), ok),
@@ -767,7 +784,8 @@ fn launch_locked(
         config.budget = discovery::recovery::load(&root).map_err(text)?.budget;
         config.budget.can_start().map_err(text)?;
     }
-    let context = RunContext { task, discovery: spec.discovery, review: spec.grey_review.take(), assignment: spec.assignment_review.take(), git_base: spec.git_base.take() };
+    let task_checkout = spec.task_scope.clone().map(|scope| (spec.cwd.clone(), scope));
+    let context = RunContext { task, task_checkout, discovery: spec.discovery, review: spec.grey_review.take(), assignment: spec.assignment_review.take(), git_base: spec.git_base.take() };
     if let Some(review) = &context.review {
         review.start(&root).map_err(text)?;
     }
@@ -861,7 +879,17 @@ fn start_task(app: Desktop, repo: &Repo, runs: &Runs, task: String) -> Result<Ro
     let def = bot_for_run(&app, &root, role)?;
     let prompt = dispatch::task_prompt(&root, &task).map_err(text)?;
     let wt = worktree::ensure(&root, role, &task).map_err(text)?;
-    let spec = prepare(&root, &def, Path::new(&wt.path), &prompt)?;
+    let checkout = Path::new(&wt.path);
+    if worktree::git(checkout, &["symbolic-ref", "--short", "HEAD"]).map_err(text)?.trim() != wt.branch {
+        return Err("The worktree is on a different branch. Restore the task branch before starting.".into());
+    }
+    let scope = crate::task_scope::TaskScope::new(&root, checkout, &task).map_err(text)?;
+    let prompt = prompt + &scope.prompt();
+    let mut spec = prepare(&root, &def, checkout, &prompt)?;
+    if spec.runtime == team::Runtime::Codex {
+        spec.thread["dynamicTools"] = serde_json::json!([crate::codex_adapter::discovery_question_tool()]);
+    }
+    spec.task_scope = Some(scope);
     let asked = history::Asked { text: prompt, about: Some(task.clone()) };
     launch_locked(app.clone(), &mut live, root, spec, Some(task.clone()), |root| {
         record_ask(&app, root, role, asked)?;

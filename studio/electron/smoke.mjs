@@ -657,10 +657,10 @@ async function verifyPermissionFlow() {
   try {
     const { repo, file, dataDir, backendEnv } = await fixture(dir);
     const flowstore = process.env.CONCLAVE_SMOKE_FLOWSTORE;
-    const task = flowstore ? 1 : 3;
+    const task = flowstore ? 2 : 3;
     const artifact = `SPEC-0001 · T${task}`;
     const taskCard = `[data-testid="card-${artifact}"]`;
-    const taskTitle = flowstore ? "Crear la raíz del monorepo" : "Add shared packages";
+    const taskTitle = flowstore ? "Crear los cinco apps" : "Add shared packages";
     if (flowstore) {
       await rm(file);
       await Promise.all([
@@ -687,6 +687,7 @@ exec "$ELECTRON_SMOKE_NODE" "$STUDIO_PERMISSION_AGENT" "$@"
     desktop = await createDesktopWindow({ repo, dataDir, backendEnv: {
       ...backendEnv, STUDIO_PERMISSION_AGENT: decodeURIComponent(new URL("./fixtures/permission-agent.mjs", import.meta.url).pathname),
       STUDIO_PERMISSION_RESULT: receipt, STUDIO_PERMISSION_TASK: String(task),
+      STUDIO_DEVIATION_DOCUMENT: flowstore ? "ADR-0002" : "SPEC-0001",
     }, show: false });
     const { window } = desktop;
     await visible(window, '!!document.querySelector(".studio-sidebar-team-dock [data-testid=status-backend]") && !document.querySelector(".graphite-launch-screen[inert]")', "agents pinned below the workspace menu after startup");
@@ -730,8 +731,19 @@ exec "$ELECTRON_SMOKE_NODE" "$STUDIO_PERMISSION_AGENT" "$@"
       return true;
     })()`, "Next step focuses Start implementation for the selected task");
     await visible(window, `document.querySelector("[data-execution-role=backend] h1")?.textContent === ${JSON.stringify(artifact)}`, "the selected execution");
+    const governing = flowstore ? "ADR-0002" : "SPEC-0001";
+    await clickText(window, "Open the inbox");
+    await visible(window, `document.querySelector(".studio-inbox-detail")?.innerText.includes(${JSON.stringify(governing + " conflict")}) &&
+      !document.querySelector("[data-request-id]")`, "the ADR/SPEC deviation in the Inbox after local edits without permission");
+    await visible(window, `(() => {
+      const option = [...document.querySelectorAll(".studio-inbox-detail label")].find(label => label.textContent.includes("Keep the approved plan"));
+      if (!option) return false;
+      option.click();
+      return true;
+    })()`, "the PO's response to the deviation");
+    await clickText(window, "Send answer");
     await navigateWorkspace(window, "board");
-    await visible(window, `!![...document.querySelectorAll('[data-testid="next-step"] button')].find(b => b.textContent.trim() === "Review a permission")`, "the exact permission shortcut on Team board");
+    await visible(window, `!![...document.querySelectorAll('[data-testid="next-step"] button')].find(b => b.textContent.trim() === "Review a permission")`, "the shell permission shortcut on Team board");
 
     const detail = 'document.querySelector("[data-request-id]")';
     const requestId = async () => {
@@ -793,7 +805,24 @@ exec "$ELECTRON_SMOKE_NODE" "$STUDIO_PERMISSION_AGENT" "$@"
     await visible(window, 'document.querySelector(".studio-inbox-detail [role=status]")?.textContent === "Permission answered" && !document.querySelector("[data-request-id]")', "the closed request without approval buttons");
     await clickText(window, "Back to execution");
     await verifyExecution();
-    console.log(`Electron: ${artifact} opened its SPEC, focused Start implementation, and returned from its answered permission to the same execution.`);
+    await clickText(window, "Review changes");
+    const openChangedFile = (name) => visible(window, `(() => {
+      const button = [...document.querySelectorAll('[aria-label="Changed files"] button')]
+        .find(item => item.textContent.startsWith(${JSON.stringify(name)}));
+      if (!button) return false;
+      button.click();
+      return true;
+    })()`, name);
+    await openChangedFile("next.config.ts");
+    await visible(window, `document.querySelector('[aria-label="Branch changes"]')?.innerText.includes("bot/backend/SPEC-0001-t${task}") &&
+      document.querySelector('[aria-label="Changed files"]')?.innerText.includes("next.config.ts") &&
+      document.querySelector('[aria-label="File diff"]')?.innerText.includes("+export default { reactStrictMode: true }")`, "the recorded branch and highlighted diff of its first file");
+    await openChangedFile("package.json");
+    await visible(window, `document.querySelector('[aria-label="File diff"]')?.innerText.includes('+"name"') ||
+      document.querySelector('[aria-label="File diff"]')?.innerText.includes('"name": "fixture-api"')`, "the complete diff of the second file");
+    assert.equal(execFileSync("git", ["-C", repo, "status", "--porcelain", "--", "apps"], { encoding: "utf8" }), "");
+    assert.match(execFileSync("git", ["-C", worktree, "log", "-1", "--format=%s"], { encoding: "utf8" }), /Implement fixture task/);
+    console.log(`Electron: ${artifact} edited two files inside its worktree without prompts, escalated ${governing}, and exposed both diffs on the recorded branch.`);
   } finally {
     desktop?.window.destroy();
     await desktop?.backend.close();

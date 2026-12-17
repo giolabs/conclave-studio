@@ -83,6 +83,7 @@ pub fn approval_response(request_id: &str, approve: bool) -> String {
 #[derive(Debug, Default)]
 pub struct CodexAdapter {
     actions: HashMap<String, Action>,
+    files: HashMap<String, Vec<String>>,
 }
 
 impl CodexAdapter {
@@ -114,6 +115,14 @@ impl CodexAdapter {
             "item/agentMessage/delta" => vec![BotEvent::TextDelta { text: text(&p["delta"]) }],
             "item/started" => self.item_started(&p["item"]).into_iter().collect(),
             "item/completed" => self.item_completed(&p["item"]),
+            "item/fileChange/patchUpdated" => {
+                if let Some(id) = p["itemId"].as_str() {
+                    self.record_file_paths(id, &p["changes"]);
+                } else {
+                    self.files.clear();
+                }
+                vec![]
+            }
             "turn/completed" => vec![turn_completed(&p["turn"])],
             "account/rateLimits/updated" => plan_usage(&p["rateLimits"]),
             "thread/tokenUsage/updated" => token_usage(&p["tokenUsage"]).into_iter().collect(),
@@ -135,6 +144,32 @@ impl CodexAdapter {
         vec![BotEvent::ApprovalRequested { request_id: id.to_string(), action, reason }]
     }
 
+    pub fn file_paths(&self, item_id: &str) -> Option<&[String]> {
+        self.files.get(item_id).map(Vec::as_slice)
+    }
+
+    fn record_file_paths(&mut self, item_id: &str, changes: &Value) {
+        self.files.remove(item_id);
+        let Some(changes) = changes.as_array() else { return };
+        // Require the complete structured change list. A rename includes both ends.
+        let paths = changes.iter().map(|change| {
+            let path = change["path"].as_str()?.to_owned();
+            let kind = &change["kind"];
+            match kind["type"].as_str() {
+                Some("update") => match kind.get("move_path").or_else(|| kind.get("movePath")).unwrap_or(&Value::Null) {
+                    Value::String(target) => Some(vec![path, target.clone()]),
+                    Value::Null => Some(vec![path]),
+                    _ => None,
+                },
+                Some("add" | "delete") => Some(vec![path]),
+                _ => None,
+            }
+        }).collect::<Option<Vec<_>>>();
+        if let Some(paths) = paths {
+            self.files.insert(item_id.to_owned(), paths.into_iter().flatten().collect());
+        }
+    }
+
     fn item_started(&mut self, item: &Value) -> Option<BotEvent> {
         let action = match item["type"].as_str()? {
             "reasoning" => return Some(BotEvent::Thinking),
@@ -145,6 +180,9 @@ impl CodexAdapter {
             _ => return None,
         };
         let call_id = text(&item["id"]);
+        if item["type"] == "fileChange" {
+            self.record_file_paths(&call_id, &item["changes"]);
+        }
         self.actions.insert(call_id.clone(), action.clone());
         Some(BotEvent::ActionStarted { call_id, action })
     }
@@ -158,6 +196,7 @@ impl CodexAdapter {
             "webSearch" => (true, String::new()),
             _ => return vec![],
         };
+        self.files.remove(&call_id);
         let action = self.actions.remove(&call_id);
         let mut out = vec![BotEvent::ActionFinished { call_id, ok, output }];
         if item["status"] == "declined" {
