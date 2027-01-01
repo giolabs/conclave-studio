@@ -9,6 +9,6 @@ jobs:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
-      - uses: giolabs/sloplens@v0.2.0
+      - uses: giolabs/sloplens@v0.3.0
         with:
           max-score: 25
